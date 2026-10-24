@@ -136,7 +136,22 @@ const loadExrTexture = async (blob) => {
                 d.data[bottom + i] = t;
             }
         }
-        const tex = new THREE.DataTexture(d.data, d.width, d.height, d.format, d.type);
+        // Stored values pass through untouched (no premultiply or unpremultiply).
+        // 1 and 2 channel files expand to RGBA like MaterialX's GL texture
+        // handler: (v, v, v, 1) and (c0, c1, 0, 1), c0/c1 in R, G (or Y, A) order.
+        let data = d.data;
+        if (channels === 1 || channels === 2) {
+            const names = ((d.header && d.header.channels) || []).map((c) => String(c.name).split('.').pop());
+            const rank = (n) => { const r = ['R', 'Y', 'G', 'B', 'A'].indexOf(n); return r < 0 ? 9 : r; };
+            const swap = channels === 2 && names.length === 2 && rank(names[1]) < rank(names[0]);
+            const i0 = swap ? 1 : 0, i1 = swap ? 0 : 1;
+            data = new Float32Array(d.width * d.height * 4);
+            for (let i = 0, n = d.width * d.height; i < n; i += 1) {
+                const a = d.data[i * channels + i0], b = channels === 2 ? d.data[i * 2 + i1] : a;
+                data[i * 4] = a; data[i * 4 + 1] = b; data[i * 4 + 2] = channels === 2 ? 0 : a; data[i * 4 + 3] = 1;
+            }
+        }
+        const tex = new THREE.DataTexture(data, d.width, d.height, THREE.RGBAFormat, d.type);
         tex.minFilter = tex.magFilter = THREE.LinearFilter;
         return tex;
     } catch (e) {
