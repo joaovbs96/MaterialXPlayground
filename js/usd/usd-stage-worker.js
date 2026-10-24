@@ -3481,7 +3481,9 @@ async function exportStage(request) {
     }
     lap("write");
     progress("stage");
-    const raw = module.ExportStage(spec);
+    const wantsExtra = Array.isArray(spec.extraPrims) && spec.extraPrims.length > 0;
+    const extraSupported = !!(typeof module.GetBindingsCapabilities === "function" && module.GetBindingsCapabilities()?.extraPrims);
+    const raw = module.ExportStage(wantsExtra && !extraSupported ? { ...spec, extraPrims: undefined } : spec);
     lap("stage");
     progress("readback");
     const files = [];
@@ -3494,6 +3496,8 @@ async function exportStage(request) {
     }
     lap("readback");
     const ok = !!raw?.ok;
+    let warnings = asList(raw?.warnings).map(String);
+    if (wantsExtra && !extraSupported) warnings.push("The environment dome light was not exported because this USD runtime is too old to write it");
     let packaged = null;
     if (ok && request.package) {
       progress("package");
@@ -3505,7 +3509,7 @@ async function exportStage(request) {
     reply({
       ok,
       error: raw?.error ? String(raw.error) : undefined,
-      warnings: asList(raw?.warnings).map(String),
+      warnings,
       files: packaged ? [] : files,
       package: packaged ?? undefined,
       timings,

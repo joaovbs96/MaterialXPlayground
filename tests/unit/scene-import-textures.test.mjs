@@ -316,14 +316,25 @@ test('loadPbrtStage: textured material, PFM texture, image infinite light and di
   assert.ok(!stage.warnings.some((w) => /Texture "wood"/.test(w)));
   assert.ok(stage.warnings.some((w) => /^\[info\] Environment map sky.pfm: pbrt's equal-area square resampled/.test(w)));
 
-  // Export USD packages the TGA and the converted PFM, and writes the distant light.
+  // Export USD packages the TGA, the converted PFM and the resampled sky, writes the
+  // distant light, and writes the image light as an extraPrims DomeLight.
   const job = await buildExportJob(stage, { files, format: 'usda' });
   const paths = job.files.map((f) => f.path);
   assert.ok(paths.includes('textures/wood.tga'));
   assert.ok(paths.includes('textures/__pbrt_rough.hdr'));
+  assert.ok(paths.includes('textures/__pbrt_env_sky.hdr'));
   assert.equal(job.spec.lights.length, 1);
   assert.equal(job.spec.lights[0].type, 'distant');
-  assert.ok(job.warnings.some((w) => /Light skipped.*environment/.test(w)));
+  assert.equal(job.spec.extraPrims.length, 1);
+  const domePrim = job.spec.extraPrims[0];
+  assert.equal(domePrim.typeName, 'DomeLight');
+  assert.deepEqual(domePrim.assets, ['textures/__pbrt_env_sky.hdr']);
+  assert.deepEqual(domePrim.matrix, dome.matrix);
+  const attr = (name) => domePrim.attributes.find((a) => a.name === name);
+  assert.equal(attr('inputs:texture:file').value, 'textures/__pbrt_env_sky.hdr');
+  assert.equal(attr('inputs:texture:format').value, 'latlong');
+  assert.equal(attr('inputs:intensity').value, 2);
+  assert.ok(!job.warnings.some((w) => /Light skipped/.test(w)));
 });
 
 test('loadMitsubaStage: bitmap and checkerboard textures by <ref> and inline', async () => {

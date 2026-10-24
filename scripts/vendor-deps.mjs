@@ -175,17 +175,17 @@ export const VENDOR_DEPS = [
   {
     id: "usd-webview-bindings",
     name: "OpenUSD WebView Bindings",
-    version: "2026.10.1",
+    version: "2026.10.2",
     fetchOnly: true,
     // Patched build published by the USDBindings release (joaovbs96/
     // USDBindings), not raw upstream usd-wg-webview. It also carries the
     // OpenUSD, MaterialX and usd-wg-webview licences (LICENSES.txt).
     source: {
       files: [
-        { url: "https://github.com/joaovbs96/USDBindings/releases/download/v{version}/usdWebViewBindings.js", sha256: "1bd9d2349526e1fbb21a5f31ca2736efeeee04617c825e4e8f2c7094f9bcb6fc", as: "usdWebViewBindings.js" },
-        { url: "https://github.com/joaovbs96/USDBindings/releases/download/v{version}/usdWebViewBindingsModule.js", sha256: "d8795ca7427116a2a6508d5e3df7459c36bb6482369186ec44a9b533ee65130d", as: "usdWebViewBindingsModule.js" },
-        { url: "https://github.com/joaovbs96/USDBindings/releases/download/v{version}/usdWebViewBindingsModule.wasm", sha256: "f62a88652a9d23eee80072eab23bf18f5a08dc931099b36f9bd856f2ca82599c", as: "usdWebViewBindingsModule.wasm" },
-        { url: "https://github.com/joaovbs96/USDBindings/releases/download/v{version}/LICENSES.txt", sha256: "9b3423366cbda9b07e95910c263c91a0866fbe349826398978ca7f4c8217fb11", as: "LICENSE" },
+        { url: "https://github.com/joaovbs96/USDBindings/releases/download/v{version}/usdWebViewBindings.js", sha256: "ff5232f270e9d9b4be1cdaa8e1411ccebf322ef5760951642b2b6ed00ee1a66b", as: "usdWebViewBindings.js" },
+        { url: "https://github.com/joaovbs96/USDBindings/releases/download/v{version}/usdWebViewBindingsModule.js", sha256: "a33f3cde6ae0edc92d12b6541a9b623dc5101babd95589171a71b32c867be8cd", as: "usdWebViewBindingsModule.js" },
+        { url: "https://github.com/joaovbs96/USDBindings/releases/download/v{version}/usdWebViewBindingsModule.wasm", sha256: "2c1d2655fc42d8e6414f9f5c02bd2f358020c2f4e8862f57bc641c9397e98b99", as: "usdWebViewBindingsModule.wasm" },
+        { url: "https://github.com/joaovbs96/USDBindings/releases/download/v{version}/LICENSES.txt", sha256: "c39e376e681d0e79fa8e0f09c05cbe924793e157d3dcde85ceb35865803b2042", as: "LICENSE" },
       ],
     },
     license: { url: "https://github.com/joaovbs96/USDBindings/releases/tag/v{version}", file: "LICENSE" },

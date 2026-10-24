@@ -19,6 +19,23 @@ const OBJ = [
 ].join('\n');
 const MTL = ['newmtl Green', 'Kd 0.1 0.7 0.2', 'Ks 0 0 0', ''].join('\n');
 
+// pbrt-v4 image infinite light: the importer resamples the square map into a lat-long
+// payload asset (__pbrt_env_sky.hdr), which Export USD writes as a textured DomeLight.
+const PBRT_DOME = [
+  'LookAt 0 0 5  0 0 0  0 1 0', 'Camera "perspective" "float fov" 40', 'WorldBegin',
+  'LightSource "infinite" "string filename" "sky.pfm" "float scale" 2',
+  'Material "diffuse" "rgb reflectance" [0.8 0.1 0.1]',
+  'Shape "trianglemesh" "point3 P" [0 0 0 1 0 0 0 1 0] "integer indices" [0 1 2]', '',
+].join('\n');
+
+// A flat 4x4 little-endian PFM (pbrt-v4 needs a square equal-area map).
+function flatPfm(size, value) {
+  const header = Buffer.from('PF\n' + size + ' ' + size + '\n-1\n');
+  const body = Buffer.alloc(size * size * 3 * 4);
+  for (let i = 0; i < size * size * 3; i++) body.writeFloatLE(value, i * 4);
+  return Buffer.concat([header, body]);
+}
+
 async function openScene(page, embedURL, files) {
   await page.addInitScript(() => { delete window.showSaveFilePicker; });
   await page.goto(embedURL + '/index.html#!scene');
@@ -44,7 +61,7 @@ async function exportAs(page, materials, format) {
   const bytes = fs.readFileSync(await download.path());
   await expect(page.getByTestId('usd-scene-export-error')).toHaveCount(0);
   await page.keyboard.press('Escape');
-  return { name: download.suggestedFilename(), zip: await JSZip.loadAsync(bytes) };
+  return { name: download.suggestedFilename(), bytes, zip: await JSZip.loadAsync(bytes) };
 }
 
 async function readEntries(zip) {
@@ -108,5 +125,37 @@ test.describe('Export USD', () => {
     expect(r[1]).toContain('material:binding');
     expect(r[1]).toMatch(/\.mtlx@/);
     expect(Object.keys(entries).some((n) => n.endsWith('.mtlx'))).toBe(true);
+  });
+
+  test('pbrt image light exports as a textured DomeLight and loads back as the environment', async ({ page, embedURL }) => {
+    test.setTimeout(420000);
+    await openScene(page, embedURL, [
+      { name: 'dome.pbrt', mimeType: 'text/plain', buffer: Buffer.from(PBRT_DOME) },
+      { name: 'sky.pfm', mimeType: 'application/octet-stream', buffer: flatPfm(4, 0.5) },
+    ]);
+
+    const usda = await exportAs(page, 'USD + referenced', 'USDA');
+    const entries = await readEntries(usda.zip);
+    const r = rootUsda(entries);
+    expect(r, 'root usda in ' + Object.keys(entries)).toBeTruthy();
+    const dome = r[1].match(/def DomeLight "[^"]+"[\s\S]*?\n\s*}/);
+    expect(dome, 'DomeLight prim in the root layer').toBeTruthy();
+    expect(dome[0]).toMatch(/asset inputs:texture:file = @(\.\/)?textures\/__pbrt_env_sky\.hdr@/);
+    expect(dome[0]).toContain('token inputs:texture:format = "latlong"');
+    expect(dome[0]).toMatch(/float inputs:intensity = 2\b/);
+    expect(Object.keys(entries)).toContainEqual(expect.stringMatching(/(^|\/)textures\/__pbrt_env_sky\.hdr$/));
+
+    const usdz = await exportAs(page, 'MaterialX as UsdShade', 'USDZ');
+    const packed = Object.keys(usdz.zip.files).filter((n) => !usdz.zip.files[n].dir);
+    expect(packed).toContainEqual(expect.stringMatching(/__pbrt_env_sky\.hdr$/));
+
+    // Round trip: the exported USDZ alone brings the textured dome back.
+    await page.goto('about:blank');
+    await openScene(page, embedURL, [{ name: usdz.name, mimeType: 'application/octet-stream', buffer: usdz.bytes }]);
+    await page.waitForFunction(() => !!window.__mtlxUsdSceneHandle);
+    const back = await page.evaluate(() => window.__mtlxUsdSceneHandle.getDomeLight());
+    expect(back, 'dome light after re-import').toBeTruthy();
+    expect(back.fileName).toMatch(/__pbrt_env_sky\.hdr/);
+    expect(back.exposure).toBeCloseTo(2, 5);
   });
 });

@@ -83,6 +83,44 @@ function createTextureResolver(payload, inputFiles) {
   };
 }
 
+const DOME_FORMATS = new Set(["automatic", "latlong", "mirroredBall", "angular"]);
+
+// A payload dome light as an ExportStage extraPrims DomeLight. The record's matrix is
+// already in the UsdLux dome convention (+z at the image centre), so it passes through.
+function domeExtraPrim(light, textureTarget, usedNames, warnings) {
+  const attributes = [];
+  if (light.textureFile) {
+    const target = textureTarget(light.textureFile);
+    if (target) {
+      attributes.push({ name: "inputs:texture:file", sdfType: "asset", value: target });
+      const format = DOME_FORMATS.has(light.textureFormat) ? light.textureFormat : "latlong";
+      attributes.push({ name: "inputs:texture:format", sdfType: "token", value: format });
+    } else warnings.push("Dome light texture unavailable, exported without it: " + light.textureFile);
+  }
+  const num = (name, value, fallback) => {
+    if (Number.isFinite(value) && value !== fallback) attributes.push({ name, sdfType: "float", value });
+  };
+  num("inputs:intensity", light.intensity, 1);
+  num("inputs:exposure", light.exposure, 0);
+  num("inputs:diffuse", light.diffuse, 1);
+  num("inputs:specular", light.specular, 1);
+  const color = Array.isArray(light.color) ? light.color.slice(0, 3) : null;
+  if (color && color.length === 3 && color.every(Number.isFinite) && !color.every((c) => c === 1)) {
+    attributes.push({ name: "inputs:color", sdfType: "color3f", value: color });
+  }
+  const m = Array.isArray(light.matrix) && light.matrix.length === 16 && light.matrix.every(Number.isFinite) ? Array.from(light.matrix) : null;
+  const prim = {
+    path: LIGHT_ROOT + "/" + sanitizeUsdName(light.name || lastSegment(light.primPath), usedNames, "environment"),
+    typeName: "DomeLight",
+    attributes,
+  };
+  if (m) prim.matrix = m;
+  // A default dome still lights the scene (white, intensity 1), so it is always written.
+  const asset = attributes.find((a) => a.name === "inputs:texture:file");
+  if (asset) prim.assets = [asset.value];
+  return prim;
+}
+
 /**
  * Builds the export job. options: { files (loaded input files), stem,
  * materialMode "reference"|"networks", format "usda"|"usdc"|"usdz", id }.
@@ -202,10 +240,17 @@ export async function buildExportJob(payload, options = {}) {
 
   const usedLightNames = new Set();
   const lights = [];
+  const extraPrims = [];
   let standIns = 0;
   for (const light of payload.lights ?? []) {
     // Viewer-only stand-ins for emissive meshes: the meshes themselves are exported.
     if (light && light.derivedFromEmitter) { standIns++; continue; }
+    if (light && String(light.type).toLowerCase() === "domelight") {
+      if (extraPrims.length) { warnings.push("More than one dome light; only the first is exported: " + (light.primPath ?? "?")); continue; }
+      const prim = domeExtraPrim(light, textureTarget, usedLightNames, warnings);
+      if (prim) extraPrims.push(prim);
+      continue;
+    }
     const m = light && Array.isArray(light.matrix) ? light.matrix : null;
     const known = light && (light.type === "distantlight" || light.type === "spherelight");
     if (!m || m.length !== 16 || !m.every(Number.isFinite) || !known) {
@@ -234,6 +279,7 @@ export async function buildExportJob(payload, options = {}) {
     cameras,
     lights,
   };
+  if (extraPrims.length) spec.extraPrims = extraPrims;
   return { spec, files, stem, materialMode, format, warnings };
 }
 
