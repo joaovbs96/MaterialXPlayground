@@ -32,14 +32,13 @@ const TEMPLATE = fs.readFileSync(path.join(REPO_ROOT, 'vscode_extension', 'media
 // Routes the webview.html request to a substituted copy, placeholders
 // pinned to this harness server's own origin (a real webview uses a
 // vscode-webview:// origin instead; only the same-origin relationship matters here).
-async function routeWebview(page, baseURL, { initialHash, docsOnly, sceneOnly }) {
+async function routeWebview(page, baseURL, { initialHash, docsOnly }) {
   const html = substitutePlaceholders(TEMPLATE, {
     cspSource: baseURL,
     baseUri: baseURL + '/',
     bootstrapUri: baseURL + '/vscode_extension/media/bootstrap.js',
     initialHash,
     docsOnly,
-    sceneOnly,
     extensionVersion: 'test',
     vscodeVersion: 'test',
   });
@@ -51,7 +50,7 @@ async function routeWebview(page, baseURL, { initialHash, docsOnly, sceneOnly })
 /** Boots the synthesized webview for one view and returns collected
  * diagnostics: console errors, page errors, and failed/missing (404)
  * requests for script/style/document resources. */
-async function bootWebview(page, baseURL, { initialHash, docsOnly, sceneOnly, globalName }) {
+async function bootWebview(page, baseURL, { initialHash, docsOnly, globalName }) {
   const consoleErrors = [];
   const pageErrors = [];
   const badResponses = [];
@@ -75,7 +74,7 @@ async function bootWebview(page, baseURL, { initialHash, docsOnly, sceneOnly, gl
   });
 
   await page.addInitScript(installFakeVsCodeApi);
-  await routeWebview(page, baseURL, { initialHash, docsOnly, sceneOnly });
+  await routeWebview(page, baseURL, { initialHash, docsOnly });
   await page.goto(baseURL + WEBVIEW_PATH);
 
   // Success: window[globalName] defined, the same condition
@@ -241,104 +240,6 @@ test.describe('VS Code webview simulation', () => {
     await expect.poll(shownGreen, { timeout: 15000, message: 'the second reload is drawn too' }).toBeLessThan(shown05 - 15);
     await expect(page.getByText(/could not parse/i)).toHaveCount(0);
     expect(await handleSwaps()).toBe(false);
-  });
-
-  // A watched .mtlx under an open scene changes (sceneProvider.js resends the
-  // same files with `changed`): the Scene Viewer recompiles that material on
-  // the live scene, and only a material rename falls back to a full reload.
-  test('Scene Viewer applies a referenced .mtlx edit in place', async ({ page, vscodeServer }) => {
-    test.setTimeout(300000);
-    const mtlx = (name, rgb, material = name + '_material') => `<?xml version="1.0"?>
-<materialx version="1.39" colorspace="lin_rec709">
-  <standard_surface name="${name}_surface" type="surfaceshader"><input name="base_color" type="color3" value="${rgb}" /></standard_surface>
-  <surfacematerial name="${material}" type="material"><input name="surfaceshader" type="surfaceshader" nodename="${name}_surface" /></surfacematerial>
-</materialx>`;
-    const quad = (name, x, material) => [
-      '    def Mesh "' + name + '" (',
-      '        prepend apiSchemas = ["MaterialBindingAPI"]',
-      '    ) {',
-      '        uniform token subdivisionScheme = "none"',
-      '        int[] faceVertexCounts = [4]',
-      '        int[] faceVertexIndices = [0, 1, 2, 3]',
-      '        point3f[] points = [(' + (x - 0.4) + ', -0.4, 0), (' + (x + 0.4) + ', -0.4, 0), (' + (x + 0.4) + ', 0.4, 0), (' + (x - 0.4) + ', 0.4, 0)]',
-      '        normal3f[] normals = [(0, 0, 1)] ( interpolation = "constant" )',
-      '        rel material:binding = <' + material + '>',
-      '    }',
-    ];
-    const usda = [
-      '#usda 1.0', '(', '    defaultPrim = "World"', '    upAxis = "Y"', '    metersPerUnit = 1', ')',
-      'def Xform "World" {',
-      '    def Scope "Looks" {',
-      ...['m0', 'm1'].flatMap((n) => [
-        '        def Material "' + n + '" (',
-        '            references = @' + n + '.mtlx@</MaterialX/Materials/' + n + '_material>',
-        '        ) {',
-        '        }',
-      ]),
-      '    }',
-      ...quad('Mesh0', -0.5, '/World/Looks/m0'),
-      ...quad('Mesh1', 0.5, '/World/Looks/m1'),
-      '}', '',
-    ].join('\n');
-    const served = { 'root.usda': usda, 'm0.mtlx': mtlx('m0', '0.8, 0.1, 0.1'), 'm1.mtlx': mtlx('m1', '0.1, 0.1, 0.8') };
-    const stamps = { 'root.usda': 1, 'm0.mtlx': 1, 'm1.mtlx': 1 };
-    await page.route(vscodeServer + '/scene-fixture/**', (route) => {
-      const rel = new URL(route.request().url()).pathname.replace('/scene-fixture/', '');
-      route.fulfill({ status: 200, contentType: 'application/octet-stream', body: served[rel] });
-    });
-    // What sceneProvider.js posts: versioned URLs, mtimes, and on a watch resend `changed`.
-    const post = (seq, changed) => page.evaluate((msg) => window.postMessage(msg, '*'), {
-      type: 'mtlx-open-scene', seq, round: 0, name: 'root.usda', root: 'root.usda',
-      fileUrls: Object.fromEntries(Object.keys(served).map((rel) => [rel, vscodeServer + '/scene-fixture/' + rel + '?v=' + stamps[rel]])),
-      mtimes: Object.fromEntries(Object.keys(served).map((rel) => [rel, 1700000000000 + stamps[rel]])),
-      sizes: Object.fromEntries(Object.keys(served).map((rel) => [rel, served[rel].length])),
-      totalBytes: Object.values(served).reduce((sum, text) => sum + text.length, 0),
-      changed,
-    });
-    const edit = (rel, text) => { served[rel] = text; stamps[rel] += 1; };
-    const colors = () => page.evaluate(() => {
-      const out = {};
-      const handle = window.__mtlxUsdSceneHandle;
-      if (handle) handle.scene.traverse((o) => {
-        const u = o.isMesh && o.material && o.material.uniforms;
-        const key = u && Object.keys(u).find((n) => /base_color/.test(n));
-        if (key) out[o.name] = ['x', 'y', 'z'].map((c) => Math.round(u[key].value[c] * 100) / 100).join(',');
-      });
-      return out;
-    });
-    const status = page.getByTestId('usd-scene-status');
-
-    await bootWebview(page, vscodeServer, { initialHash: '#!scene', docsOnly: false, sceneOnly: true, globalName: 'SceneViewerApp' });
-    await post(1);
-    await expect(status).toHaveText('rendered', { timeout: 150000 });
-    expect(await colors()).toEqual({ Mesh0: '0.8,0.1,0.1', Mesh1: '0.1,0.1,0.8' });
-    const pose = [2, 1, 3];
-    await page.evaluate((p) => {
-      window.__mtlxBefore = window.__mtlxUsdSceneHandle;
-      window.__mtlxUsdSceneHandle.camera.position.set(p[0], p[1], p[2]);
-      // Every status the view passes through from here on.
-      window.__mtlxStatuses = [];
-      const el = document.querySelector('[data-testid="usd-scene-status"]');
-      new MutationObserver(() => window.__mtlxStatuses.push(el.textContent)).observe(el, { childList: true, characterData: true, subtree: true });
-    }, pose);
-    // On screen too: the red quad turning green must raise the frame's mean green.
-    await page.waitForTimeout(1000);
-    const shownGreen = async () => (await shownColours(page, page.getByTestId('usd-scene-canvas').locator('canvas').first())).mean[1];
-    const greenBefore = await shownGreen();
-
-    edit('m0.mtlx', mtlx('m0', '0.2, 0.9, 0.2'));
-    await post(2, ['m0.mtlx']);
-    await expect.poll(colors, { timeout: 120000 }).toEqual({ Mesh0: '0.2,0.9,0.2', Mesh1: '0.1,0.1,0.8' });
-    await expect.poll(shownGreen, { timeout: 15000, message: 'the updated material is drawn' }).toBeGreaterThan(greenBefore + 3);
-    expect(await page.evaluate(() => window.__mtlxUsdSceneHandle === window.__mtlxBefore), 'the scene is not reloaded').toBe(true);
-    expect(await page.evaluate(() => window.__mtlxUsdSceneHandle.camera.position.toArray().map((v) => Math.round(v * 1000) / 1000))).toEqual(pose);
-    expect(await page.evaluate(() => window.__mtlxStatuses)).toEqual([]);
-
-    // Renaming the material changes what the stage composes: a full reload.
-    edit('m0.mtlx', mtlx('m0', '0.5, 0.5, 0.5', 'm0_renamed'));
-    await post(3, ['m0.mtlx']);
-    await expect.poll(() => page.evaluate(() => !!window.__mtlxUsdSceneHandle && window.__mtlxUsdSceneHandle !== window.__mtlxBefore), { timeout: 150000 }).toBe(true);
-    await expect(status).toHaveText('rendered', { timeout: 150000 });
   });
 
   test('Docs (standalone node-documentation) panel boots', async ({ page, vscodeServer }) => {

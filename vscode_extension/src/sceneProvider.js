@@ -7,10 +7,8 @@
 // Protocol (seq numbers one open or reload; round numbers the sets sent
 // for it, 0 being the static collection):
 //   host -> webview  'mtlx-scene-progress' { seq, found, bytes } while collecting
-//                    'mtlx-open-scene' { seq, round, name, root, fileUrls, mtimes, sizes, totalBytes, changed? }
+//                    'mtlx-open-scene' { seq, round, name, root, fileUrls, mtimes, sizes, totalBytes }
 //                    'mtlx-scene-missing-result' { seq, requestId, added, stillMissing }
-// `changed` (the rel paths whose size or mtime moved) marks a file-watch
-// resend of the same root and file list, which the webview may apply in place.
 //   webview -> host  'mtlx-scene-missing' { seq, requestId, missing: [{ asset, introducedBy }] }
 //                    'mtlx-scene-cancel' { seq }, 'mtlx-scene-reload'
 'use strict';
@@ -90,7 +88,6 @@ class UsdSceneProvider {
             let round = 0;
             let roundLimitLoggedSeq = 0;
             let sentSeq = 0; // seq of the last set posted: the one the webview loads
-            let sentStamps = null; // { root, stamps: Map rel -> 'size|mtime' } of the last set posted
             let cancelledUpTo = 0; // Cancel stops every scan and round up to this seq
             let suspended = false; // after Cancel, file changes wait for Reload
             const isDisposed = () => life.disposed;
@@ -134,9 +131,8 @@ class UsdSceneProvider {
             // same-size, same-mtime replacement (e.g. an Explorer copy that
             // preserves the timestamp) still bumps ctime, so the webview's
             // resource cache doesn't keep serving the old bytes.
-            const postSet = async (mySeq, snap, changed) => {
+            const postSet = async (mySeq, snap) => {
                 currentUris = new Set(snap.files.map((f) => f.uri.toString()));
-                sentStamps = { root: snap.root, stamps: new Map(snap.files.map((f) => [f.rel, f.size + '|' + f.mtime])) };
                 const fileUrls = {};
                 const mtimes = {};
                 const sizes = {};
@@ -149,7 +145,7 @@ class UsdSceneProvider {
                 // throttleMs: test-only, see testApi.setSceneFetchThrottle in
                 // editorProvider.js; 0/undefined outside TEST_TRANSPORT.
                 const throttleMs = sceneTestHooks ? sceneTestHooks.sceneFetchThrottleMs : 0;
-                life.post({ type: 'mtlx-open-scene', seq: mySeq, round, name, root: snap.root, fileUrls, mtimes, sizes, totalBytes: snap.totalBytes, throttleMs, changed: changed || undefined });
+                life.post({ type: 'mtlx-open-scene', seq: mySeq, round, name, root: snap.root, fileUrls, mtimes, sizes, totalBytes: snap.totalBytes, throttleMs });
                 watchFolder(snap.baseUri);
             };
 
@@ -181,12 +177,6 @@ class UsdSceneProvider {
                     const signature = snap.root + '\n' + snap.files.map((f) => f.rel + '|' + f.size + '|' + f.mtime).join('\n');
                     if (!force && signature === lastSignature) return;
                     lastSignature = signature;
-                    // A watch resend of the same root and file list names what moved.
-                    let changed = null;
-                    if (!force && sentStamps && sentStamps.root === snap.root && sentStamps.stamps.size === snap.files.length
-                        && snap.files.every((f) => sentStamps.stamps.has(f.rel))) {
-                        changed = snap.files.filter((f) => sentStamps.stamps.get(f.rel) !== f.size + '|' + f.mtime).map((f) => f.rel);
-                    }
                     session = next;
                     sentSeq = mySeq;
                     const sent = setLive(mySeq);
@@ -195,7 +185,7 @@ class UsdSceneProvider {
                     round = 0;
                     const ms = Date.now() - startedAt;
                     if (sceneTestHooks) sceneTestHooks.emitSceneRound({ seq: mySeq, round, ms, files: snap.files.length, bytes: snap.totalBytes, added: snap.files.map((f) => f.rel), stillMissing: [] });
-                    postSet(mySeq, snap, changed && changed.length ? changed : null);
+                    postSet(mySeq, snap);
                 } catch (err) {
                     if (progress) progress.stop();
                     if ((err && err.cancelled) || !live()) return;
