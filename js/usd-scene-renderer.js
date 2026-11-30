@@ -446,6 +446,61 @@ const sceneFileMap = (files, stage) => {
 const sceneStripAssetDelimiters = (value) => String(value == null ? '' : value).trim()
     .replace(/^@@@([\s\S]*)@@@$/, '$1').replace(/^@([\s\S]*)@$/, '$1').replace(/^@+/, '').replace(/@+$/, '').trim();
 const sceneNormPath = (value) => String(value || '').replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\//, '');
+// Sorted names of a MaterialX document's material nodes (type="material"),
+// read from the text: a change here can change what a stage composes from
+// the file, which a material-only refresh cannot follow.
+const sceneMtlxMaterialNames = (xml) => {
+    const names = [];
+    const re = /<([A-Za-z_][\w:.-]*)\b([^>]*)>/g;
+    let m;
+    while ((m = re.exec(String(xml || '')))) {
+        if (/^(input|output)$/i.test(m[1]) || !/\btype\s*=\s*"material"/.test(m[2])) continue;
+        const name = /\bname\s*=\s*"([^"]*)"/.exec(m[2]);
+        names.push(name ? name[1] : '');
+    }
+    return names.sort().join('\n');
+};
+// A MaterialX document's literal input values, 'node|input' -> value text
+// (first wins on a repeated node name), and the nodes wired into the
+// material named by one of `materialNames` (the only material when none
+// matches): a Material-level USD input lands on those.
+const sceneMtlxInputSnapshot = (xml, materialNames) => {
+    const values = new Map();
+    const shaderNodes = [];
+    if (typeof DOMParser !== 'function') return { values, shaderNodes };
+    let doc = null;
+    try { doc = new DOMParser().parseFromString(String(xml || ''), 'application/xml'); } catch (e) { doc = null; }
+    if (!doc || doc.getElementsByTagName('parsererror').length) return { values, shaderNodes };
+    for (const input of Array.from(doc.getElementsByTagName('input'))) {
+        const owner = input.parentElement;
+        const node = owner && owner.getAttribute('name');
+        const value = input.getAttribute('value');
+        const key = node + '|' + input.getAttribute('name');
+        if (node && value != null && !values.has(key)) values.set(key, value);
+    }
+    const materials = Array.from(doc.getElementsByTagName('*')).filter((el) => el.getAttribute('type') === 'material'
+        && !/^(input|output)$/i.test(el.tagName));
+    const material = materials.find((el) => materialNames.indexOf(el.getAttribute('name')) !== -1) || (materials.length === 1 ? materials[0] : null);
+    if (material) {
+        Array.from(material.children).forEach((child) => {
+            if (child.tagName === 'input' && child.getAttribute('nodename')) shaderNodes.push(child.getAttribute('nodename'));
+        });
+    }
+    return { values, shaderNodes };
+};
+// Same USD/MaterialX value text: numbers within float precision, else exact
+// text without USD asset delimiters.
+const sceneSameValueText = (a, b) => {
+    if (a == null || b == null) return false;
+    const num = /[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
+    const x = String(a).match(num);
+    const y = String(b).match(num);
+    const bare = (v) => sceneStripAssetDelimiters(v).replace(/^\(|\)$/g, '').trim();
+    if (x && y && x.length === y.length && bare(a).replace(num, '').replace(/[\s,()]/g, '') === bare(b).replace(num, '').replace(/[\s,()]/g, '')) {
+        return x.every((v, i) => Math.abs(Number(v) - Number(y[i])) <= 1e-5 * Math.max(1, Math.abs(Number(v))));
+    }
+    return bare(a) === bare(b);
+};
 const sceneDir = (value) => {
     const p = sceneNormPath(value);
     const i = p.lastIndexOf('/');
@@ -1881,6 +1936,9 @@ const createMtlxSceneView = async ({
         material.userData.mtlxSceneTransfer = { compiled: transferCompiled, material: transferMaterial, uniforms: transferUniforms };
     };
     const sourceXmlByRecord = new WeakMap();
+    // Last fully resolved source text per record (includes inlined), so an
+    // external edit recompiles only the materials whose text actually changed.
+    const resolvedSourceByRecord = new WeakMap();
     // Node names pruned from a record's network, so overrides aimed at them stay quiet.
     const prunedNodesByRecord = new WeakMap();
     const materialRecords = new Map();
@@ -2559,6 +2617,7 @@ const scenePruneUnreachableNodes = (xml) => {
             fileMap,
             true,
         );
+        resolvedSourceByRecord.set(record, resolved);
         return { source, raw, resolved };
     };
 
@@ -2669,13 +2728,19 @@ const scenePruneUnreachableNodes = (xml) => {
     // yields nothing (hard failure, caller skips the record), or
     // { compiled: null } for a setup/compile error (caller falls back to a
     // neutral material), or { compiled, cacheKey } on success.
+    // This view's compile cache key for a record (compiledByPath and
+    // transferCompiledByPath); content is not part of it, the module cache's key is.
+    const materialCacheKey = (record) => {
+        const label = record && (record.materialName || record.path || record.sourceAsset) || 'material';
+        return String(record.path || record.sourceAsset || label) + '|' + String(record.subIdentifier || '') + '|' + String(version || '') + '|' + materialWorkspace;
+    };
     const ensureCompiledMaterial = async (record, forceCompile = false) => {
         const label = record && (record.materialName || record.path || record.sourceAsset) || 'material';
         if (!window.compileMtlxSceneMaterial || !window.createMtlxSceneUniforms) {
             warnings.push('MaterialX material has no compiled renderable: ' + label);
             return { compiled: null };
         }
-        const cacheKey = String(record.path || record.sourceAsset || label) + '|' + String(record.subIdentifier || '') + '|' + String(version || '') + '|' + materialWorkspace;
+        const cacheKey = materialCacheKey(record);
         if (forceCompile) { compiledByPath.delete(cacheKey); transferCompiledByPath.delete(cacheKey); }
         let compiled = compiledByPath.get(cacheKey);
         if (compiled) return { compiled, cacheKey, transferCompiled: transferCompiledByPath.get(cacheKey) || null };
@@ -6027,12 +6092,15 @@ const scenePruneUnreachableNodes = (xml) => {
                 }
             }
         };
+        // The MaterialX file refresh in flight (reloadMaterialFiles below): a
+        // display rebuild waits for it, so the two never swap materials at once.
+        let materialRefreshRunning = null;
         queueDisplayRebuild = () => {
             if (displayRebuildPromise || stopped || !active || !displayDirty || !isMounted()) return displayRebuildPromise;
             notifyRebuild('materials');
             rebuildProgress.start('materials', 'Updating materials', materialRecords.size);
             const scheduledRevision = displayRevision;
-            displayRebuildPromise = rebuildDisplayMaterials().catch((error) => {
+            displayRebuildPromise = (materialRefreshRunning || Promise.resolve()).catch(() => {}).then(() => rebuildDisplayMaterials()).catch((error) => {
                 if (rebuildingProvisional) rebuildingProvisional.forEach(disposeMaterial);
                 rebuildingProvisional = null;
                 if (!stopped && isMounted()) {
@@ -6048,6 +6116,154 @@ const scenePruneUnreachableNodes = (xml) => {
                 if (!displayRebuildPromise) rebuildProgress.end('materials');
             });
             return displayRebuildPromise;
+        };
+        // External edit to MaterialX files this scene loaded ({ relPath: Blob }):
+        // swaps the new text into the file map and recompiles, on the live
+        // scene, only the materials whose resolved source changed, so the
+        // camera, environment, lights and settings stay. A material that fails
+        // to compile keeps its previous shader. Resolves { reload: true } when
+        // only a full reload can follow the edit: a material added, removed or
+        // renamed, a non-.mtlx file, or no loaded material reading the text.
+        let materialFilesChain = Promise.resolve();
+        const reloadMaterialFiles = (changed) => {
+            const run = materialFilesChain.then(() => reloadMaterialFilesNow(changed || {}));
+            materialFilesChain = run.catch(() => {});
+            return run;
+        };
+        const reloadMaterialFilesNow = async (changed) => {
+            const RELOAD = { reload: true, updated: 0 };
+            while (displayRebuildPromise) await displayRebuildPromise;
+            if (stopped || !active || !isMounted()) return RELOAD;
+            const entries = Object.keys(changed).map((key) => [sceneNormPath(key), changed[key]]);
+            if (!entries.length || entries.some(([key, blob]) => !/\.mtlx$/i.test(key) || !blob || !fileMap[key])) return RELOAD;
+            const texts = await Promise.all(entries.map(([key, blob]) => Promise.all([fileMap[key].text(), blob.text()])));
+            if (texts.every(([before, after]) => before === after)) return { reload: false, updated: 0 };
+            if (texts.some(([before, after]) => sceneMtlxMaterialNames(before) !== sceneMtlxMaterialNames(after))) return RELOAD;
+            if (stopped || !isMounted()) return RELOAD;
+            const body = async () => {
+                entries.forEach(([key, blob]) => { fileMap[key] = new Blob([blob], { type: blob.type || 'application/xml' }); });
+                // Authored sources only: networks synthesized from USD (__usdshade_ and
+                // friends) never read a .mtlx file.
+                const affected = [];
+                for (const [path, record] of materialRecords) {
+                    if (!record || record.renderable || record.node || !record.sourceAsset) continue;
+                    if (/^__/.test(String(record.sourceAsset).split('/').pop() || '')) continue;
+                    const before = resolvedSourceByRecord.get(record);
+                    if (before == null) continue;
+                    let after = null;
+                    try { after = (await resolveRenderableSource(record)).resolved; } catch (e) { after = null; }
+                    if (after !== before) affected.push([path, record, before]);
+                }
+                // A material that showed neutral grey has no shader of its own to
+                // replace on its meshes; a full load assigns it properly.
+                if (!affected.length || affected.some(([path]) => !(byPath.get(path) && byPath.get(path).compiled))) return RELOAD;
+                const oldMaterials = Array.from(materials);
+                const hadDisplacement = affected.some(([path]) => byPath.get(path).compiled.displacement);
+                const results = new Map();
+                const failed = [];
+                const pending = [];
+                notifyRebuild('materials');
+                rebuildProgress.start('materials', 'Updating materials', affected.length);
+                try {
+                    for (let i = 0; i < affected.length; i += 1) {
+                        const [path, record, before] = affected[i];
+                        // A stage that references the .mtlx composes its input values
+                        // onto the Material, and the worker lists them as overrides.
+                        // Those not written in a USD text layer that only echo the
+                        // old file would pin the old values, so they go.
+                        if (Array.isArray(record.overrides) && record.overrides.length) {
+                            const old = sceneMtlxInputSnapshot(before, [record.subIdentifier, record.materialName].filter(Boolean).map(String));
+                            const echoesOld = (ov) => (ov.node ? [ov.node] : old.shaderNodes)
+                                .some((node) => sceneSameValueText(ov.value, old.values.get(node + '|' + ov.input)));
+                            record.overrides = record.overrides.filter((ov) => ov.authored || !echoesOld(ov));
+                        }
+                        const key = materialCacheKey(record);
+                        compiledByPath.delete(key);
+                        transferCompiledByPath.delete(key);
+                        const result = await makeMtlxMaterial(record);
+                        if (result && result.compiled) {
+                            results.set(path, result);
+                            pending.push(...(result.pendingTextures || []));
+                        } else {
+                            // makeMtlxMaterial's neutral stand-in: unused, the old shader stays.
+                            if (result && result.material) { try { result.material.dispose(); } catch (e) {} }
+                            failed.push(path);
+                        }
+                        rebuildProgress.progress('materials', i + 1, affected.length);
+                        if (stopped || !isMounted()) break;
+                    }
+                    const discard = () => results.forEach((info) => disposeMaterial(info.material));
+                    if (stopped || !isMounted()) { discard(); return { reload: false, updated: 0 }; }
+                    if (failed.length) {
+                        warnings.push('MaterialX file change: kept ' + failed.length + ' material(s) on their previous shader because they failed to compile: '
+                            + failed.slice(0, 3).join(', ') + (failed.length > 3 ? ', ...' : ''));
+                    }
+                    // Variants are cached by compile key or color, so the old
+                    // ones would come back; drop them so they rebuild from the new shader.
+                    results.forEach((info, path) => {
+                        const prefix = String(info.cacheKey) + '|';
+                        Array.from(udimVariantByMaterial.keys()).forEach((key) => { if (key.startsWith(prefix)) udimVariantByMaterial.delete(key); });
+                        Array.from(displayColorVariantByColor.entries()).forEach(([key, material]) => {
+                            if (material && material.userData && material.userData.mtlxSceneMaterialPath === path) displayColorVariantByColor.delete(key);
+                        });
+                    });
+                    const replacements = new Map();
+                    for (const oldMaterial of oldMaterials) {
+                        const data = oldMaterial && oldMaterial.userData;
+                        const path = data && data.mtlxSceneMaterialPath;
+                        const info = path && results.get(path);
+                        if (!info) continue;
+                        let next = info.material;
+                        if (data.mtlxSceneUdimTile != null) next = udimMaterial(info, data.mtlxSceneUdimTile, data.mtlxSceneSourceAsset || path);
+                        else if (data.mtlxSceneDisplayColor) next = displayColorMaterial(info, data.mtlxSceneDisplayColor);
+                        if (!next || next === oldMaterial) continue;
+                        replacements.set(oldMaterial, next);
+                        if (next.userData && next.userData.mtlxScenePendingTextures) {
+                            pending.push(...next.userData.mtlxScenePendingTextures);
+                            delete next.userData.mtlxScenePendingTextures;
+                        }
+                    }
+                    await awaitTextureJobs(pending, (done, total) => {
+                        rebuildProgress.progress('materials', done, total, 'Loading textures');
+                    });
+                    if (stopped || !isMounted()) {
+                        discard();
+                        replacements.forEach((next) => disposeMaterial(next));
+                        return { reload: false, updated: 0 };
+                    }
+                    if (!replacements.size) { discard(); return { reload: false, updated: 0 }; }
+                    replaceMaterialReferences(replacements);
+                    if (window.applyPeelMaterialMode) {
+                        const forceOn = sceneTransparencyEnabled();
+                        replacements.forEach((material) => {
+                            window.applyPeelMaterialMode(material, !!(material.userData
+                                && (material.userData.mtlxScenePeel ?? material.userData.mtlxSceneTransparent)) && forceOn);
+                        });
+                    }
+                    if (peel) peel.dispose();
+                    results.forEach((info, path) => byPath.set(path, info));
+                    const liveNew = new Set(replacements.values());
+                    results.forEach((info) => { if (info.material && !liveNew.has(info.material)) disposeMaterial(info.material); });
+                    replacements.forEach((next, old) => { if (!liveNew.has(old)) disposeMaterial(old); });
+                    if (hadDisplacement || Array.from(results.values()).some((info) => info.compiled.displacement)) {
+                        await requestSceneRebuild();
+                        if (stopped || !isMounted()) return { reload: false, updated: 0 };
+                    }
+                    applyMaterialEnvironment();
+                    markLocalEnvDirty();
+                    compileScenePrograms();
+                    reportUnrunnableMaterials(' after a MaterialX file change');
+                    return { reload: false, updated: results.size };
+                } finally {
+                    rebuildProgress.end('materials');
+                }
+            };
+            materialRefreshRunning = body();
+            try {
+                return await materialRefreshRunning;
+            } finally {
+                materialRefreshRunning = null;
+            }
         };
         // First point that can touch a surface program on the visible renderer:
         // the display rebuild below calls renderer.compile(). Every earlier step
@@ -7327,6 +7543,7 @@ const scenePruneUnreachableNodes = (xml) => {
                 setSkyVisibility, setSkyVisibilityStrength, getSkyVisibility, setTextureMaxSize,
                 getTextureBudgetBytes, setTextureBudgetBytes, getDisplacementSubdivisionOverride,
                 setDisplacementSubdivisionOverride, getTriangleLimits, setTriangleLimits, applySceneSettings,
+                reloadMaterialFiles,
                 // Camera state for tests and diagnostics: the applied camera, whether the view is
                 // still exactly on it, and the studio floor the orbit clamp keeps the eye above.
                 getCameraState: () => ({

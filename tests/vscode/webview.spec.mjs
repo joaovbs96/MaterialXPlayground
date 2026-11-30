@@ -32,13 +32,14 @@ const TEMPLATE = fs.readFileSync(path.join(REPO_ROOT, 'vscode_extension', 'media
 // Routes the webview.html request to a substituted copy, placeholders
 // pinned to this harness server's own origin (a real webview uses a
 // vscode-webview:// origin instead; only the same-origin relationship matters here).
-async function routeWebview(page, baseURL, { initialHash, docsOnly }) {
+async function routeWebview(page, baseURL, { initialHash, docsOnly, sceneOnly }) {
   const html = substitutePlaceholders(TEMPLATE, {
     cspSource: baseURL,
     baseUri: baseURL + '/',
     bootstrapUri: baseURL + '/vscode_extension/media/bootstrap.js',
     initialHash,
     docsOnly,
+    sceneOnly,
     extensionVersion: 'test',
     vscodeVersion: 'test',
   });
@@ -50,7 +51,7 @@ async function routeWebview(page, baseURL, { initialHash, docsOnly }) {
 /** Boots the synthesized webview for one view and returns collected
  * diagnostics: console errors, page errors, and failed/missing (404)
  * requests for script/style/document resources. */
-async function bootWebview(page, baseURL, { initialHash, docsOnly, globalName }) {
+async function bootWebview(page, baseURL, { initialHash, docsOnly, sceneOnly, globalName }) {
   const consoleErrors = [];
   const pageErrors = [];
   const badResponses = [];
@@ -74,7 +75,7 @@ async function bootWebview(page, baseURL, { initialHash, docsOnly, globalName })
   });
 
   await page.addInitScript(installFakeVsCodeApi);
-  await routeWebview(page, baseURL, { initialHash, docsOnly });
+  await routeWebview(page, baseURL, { initialHash, docsOnly, sceneOnly });
   await page.goto(baseURL + WEBVIEW_PATH);
 
   // Success: window[globalName] defined, the same condition
@@ -149,6 +150,161 @@ test.describe('VS Code webview simulation', () => {
         return b.width === p.width && b.height === p.height && p.height > 0.5 * window.innerHeight ? 'fill' : JSON.stringify({ b: [b.width, b.height], p: [p.width, p.height] });
       })).toBe('fill');
     }
+  });
+
+  // An external .mtlx edit re-sends the document (editorProvider.js live
+  // reload): the Viewer re-renders in place instead of resetting the scene.
+  test('Viewer keeps camera, environment, backdrop and material across a live reload', async ({ page, vscodeServer }) => {
+    await bootWebview(page, vscodeServer, { initialHash: '#!viewer', docsOnly: false, globalName: 'MaterialViewerApp' });
+    const doc = (g) => `<?xml version="1.0"?><materialx version="1.39">
+<standard_surface name="sA" type="surfaceshader"><input name="base_color" type="color3" value="0.8, 0.2, 0.2" /></standard_surface>
+<surfacematerial name="mA" type="material"><input name="surfaceshader" type="surfaceshader" nodename="sA" /></surfacematerial>
+<standard_surface name="sB" type="surfaceshader"><input name="base_color" type="color3" value="0.2, ${g}, 0.2" /></standard_surface>
+<surfacematerial name="mB" type="material"><input name="surfaceshader" type="surfaceshader" nodename="sB" /></surfacematerial>
+</materialx>`;
+    const send = (xml) => page.evaluate((x) => window.postMessage({ type: 'mtlx-open', mode: 'both', name: 'reload', xml: x, filesB64: {}, fileUrls: {} }, '*'), xml);
+    // Green channel of the live material's base_color: only mB varies it.
+    const green = () => page.evaluate(() => {
+      const u = window.__mtlxViewerHandle && window.__mtlxViewerHandle.uniforms;
+      return u && u.base_color ? Math.round(u.base_color.value.y * 100) / 100 : null;
+    });
+    const handleSwaps = () => page.evaluate(() => window.__mtlxViewerHandle !== window.__mtlxBefore);
+    const markHandle = () => page.evaluate(() => { window.__mtlxBefore = window.__mtlxViewerHandle; });
+
+    await send(doc(0.8));
+    await page.waitForFunction(() => !!window.__mtlxViewerHandle, null, { timeout: 60000 });
+    // The default room scene ignores the backdrop, so move to a sphere first.
+    await markHandle();
+    await page.evaluate(() => window.setGlobalGeom('sphere'));
+    await expect.poll(handleSwaps, { timeout: 60000 }).toBe(true);
+    await page.getByText('mA', { exact: true }).first().click();
+    await page.locator('[role="option"]').filter({ hasText: 'mB' }).first().click();
+    await expect.poll(green, { timeout: 60000 }).toBe(0.8);
+
+    await page.getByTestId('hud-env-pill').click();
+    const pop = page.getByTestId('hud-env-popover');
+    const rotation = pop.locator('input[type="number"]').first();
+    await rotation.fill('90');
+    await rotation.press('Enter');
+    await pop.getByText('Studio', { exact: true }).click();
+    await page.locator('[role="option"]').filter({ hasText: /^None$/ }).first().click();
+    await page.getByTestId('hud-env-pill').click();
+    const pose = { position: [3, 1, 2], target: [0, 0.2, 0] };
+    await page.evaluate((p) => window.__mtlxViewerHandle.setCamera(p), pose);
+    await markHandle();
+
+    await send(doc(0.5));
+    await expect.poll(green, { timeout: 60000 }).toBe(0.5);
+    expect(await handleSwaps(), 'the view is reused, not rebuilt').toBe(false);
+    expect(await page.evaluate(() => window.__mtlxViewerHandle.getCamera())).toEqual(pose);
+    expect(await page.evaluate(() => window.__mtlxViewerHandle.getBackdrop())).toBe('none');
+    await expect(page.getByText('mB', { exact: true }).first()).toBeVisible();
+    await page.getByTestId('hud-env-pill').click();
+    await expect(pop).toContainText('90°');
+    await expect(pop).toContainText('None');
+    await page.getByTestId('hud-env-pill').click();
+
+    // A mid-edit broken file keeps the current material up behind an error banner.
+    await send('<materialx version="1.39"><standard_surface name="sB"');
+    await expect(page.getByText(/could not parse/i)).toBeVisible({ timeout: 60000 });
+    expect(await green()).toBe(0.5);
+    await send(doc(0.3));
+    await expect.poll(green, { timeout: 60000 }).toBe(0.3);
+    await expect(page.getByText(/could not parse/i)).toHaveCount(0);
+    expect(await handleSwaps()).toBe(false);
+  });
+
+  // A watched .mtlx under an open scene changes (sceneProvider.js resends the
+  // same files with `changed`): the Scene Viewer recompiles that material on
+  // the live scene, and only a material rename falls back to a full reload.
+  test('Scene Viewer applies a referenced .mtlx edit in place', async ({ page, vscodeServer }) => {
+    test.setTimeout(300000);
+    const mtlx = (name, rgb, material = name + '_material') => `<?xml version="1.0"?>
+<materialx version="1.39" colorspace="lin_rec709">
+  <standard_surface name="${name}_surface" type="surfaceshader"><input name="base_color" type="color3" value="${rgb}" /></standard_surface>
+  <surfacematerial name="${material}" type="material"><input name="surfaceshader" type="surfaceshader" nodename="${name}_surface" /></surfacematerial>
+</materialx>`;
+    const quad = (name, x, material) => [
+      '    def Mesh "' + name + '" (',
+      '        prepend apiSchemas = ["MaterialBindingAPI"]',
+      '    ) {',
+      '        uniform token subdivisionScheme = "none"',
+      '        int[] faceVertexCounts = [4]',
+      '        int[] faceVertexIndices = [0, 1, 2, 3]',
+      '        point3f[] points = [(' + (x - 0.4) + ', -0.4, 0), (' + (x + 0.4) + ', -0.4, 0), (' + (x + 0.4) + ', 0.4, 0), (' + (x - 0.4) + ', 0.4, 0)]',
+      '        normal3f[] normals = [(0, 0, 1)] ( interpolation = "constant" )',
+      '        rel material:binding = <' + material + '>',
+      '    }',
+    ];
+    const usda = [
+      '#usda 1.0', '(', '    defaultPrim = "World"', '    upAxis = "Y"', '    metersPerUnit = 1', ')',
+      'def Xform "World" {',
+      '    def Scope "Looks" {',
+      ...['m0', 'm1'].flatMap((n) => [
+        '        def Material "' + n + '" (',
+        '            references = @' + n + '.mtlx@</MaterialX/Materials/' + n + '_material>',
+        '        ) {',
+        '        }',
+      ]),
+      '    }',
+      ...quad('Mesh0', -0.5, '/World/Looks/m0'),
+      ...quad('Mesh1', 0.5, '/World/Looks/m1'),
+      '}', '',
+    ].join('\n');
+    const served = { 'root.usda': usda, 'm0.mtlx': mtlx('m0', '0.8, 0.1, 0.1'), 'm1.mtlx': mtlx('m1', '0.1, 0.1, 0.8') };
+    const stamps = { 'root.usda': 1, 'm0.mtlx': 1, 'm1.mtlx': 1 };
+    await page.route(vscodeServer + '/scene-fixture/**', (route) => {
+      const rel = new URL(route.request().url()).pathname.replace('/scene-fixture/', '');
+      route.fulfill({ status: 200, contentType: 'application/octet-stream', body: served[rel] });
+    });
+    // What sceneProvider.js posts: versioned URLs, mtimes, and on a watch resend `changed`.
+    const post = (seq, changed) => page.evaluate((msg) => window.postMessage(msg, '*'), {
+      type: 'mtlx-open-scene', seq, round: 0, name: 'root.usda', root: 'root.usda',
+      fileUrls: Object.fromEntries(Object.keys(served).map((rel) => [rel, vscodeServer + '/scene-fixture/' + rel + '?v=' + stamps[rel]])),
+      mtimes: Object.fromEntries(Object.keys(served).map((rel) => [rel, 1700000000000 + stamps[rel]])),
+      sizes: Object.fromEntries(Object.keys(served).map((rel) => [rel, served[rel].length])),
+      totalBytes: Object.values(served).reduce((sum, text) => sum + text.length, 0),
+      changed,
+    });
+    const edit = (rel, text) => { served[rel] = text; stamps[rel] += 1; };
+    const colors = () => page.evaluate(() => {
+      const out = {};
+      const handle = window.__mtlxUsdSceneHandle;
+      if (handle) handle.scene.traverse((o) => {
+        const u = o.isMesh && o.material && o.material.uniforms;
+        const key = u && Object.keys(u).find((n) => /base_color/.test(n));
+        if (key) out[o.name] = ['x', 'y', 'z'].map((c) => Math.round(u[key].value[c] * 100) / 100).join(',');
+      });
+      return out;
+    });
+    const status = page.getByTestId('usd-scene-status');
+
+    await bootWebview(page, vscodeServer, { initialHash: '#!scene', docsOnly: false, sceneOnly: true, globalName: 'SceneViewerApp' });
+    await post(1);
+    await expect(status).toHaveText('rendered', { timeout: 150000 });
+    expect(await colors()).toEqual({ Mesh0: '0.8,0.1,0.1', Mesh1: '0.1,0.1,0.8' });
+    const pose = [2, 1, 3];
+    await page.evaluate((p) => {
+      window.__mtlxBefore = window.__mtlxUsdSceneHandle;
+      window.__mtlxUsdSceneHandle.camera.position.set(p[0], p[1], p[2]);
+      // Every status the view passes through from here on.
+      window.__mtlxStatuses = [];
+      const el = document.querySelector('[data-testid="usd-scene-status"]');
+      new MutationObserver(() => window.__mtlxStatuses.push(el.textContent)).observe(el, { childList: true, characterData: true, subtree: true });
+    }, pose);
+
+    edit('m0.mtlx', mtlx('m0', '0.2, 0.9, 0.2'));
+    await post(2, ['m0.mtlx']);
+    await expect.poll(colors, { timeout: 120000 }).toEqual({ Mesh0: '0.2,0.9,0.2', Mesh1: '0.1,0.1,0.8' });
+    expect(await page.evaluate(() => window.__mtlxUsdSceneHandle === window.__mtlxBefore), 'the scene is not reloaded').toBe(true);
+    expect(await page.evaluate(() => window.__mtlxUsdSceneHandle.camera.position.toArray().map((v) => Math.round(v * 1000) / 1000))).toEqual(pose);
+    expect(await page.evaluate(() => window.__mtlxStatuses)).toEqual([]);
+
+    // Renaming the material changes what the stage composes: a full reload.
+    edit('m0.mtlx', mtlx('m0', '0.5, 0.5, 0.5', 'm0_renamed'));
+    await post(3, ['m0.mtlx']);
+    await expect.poll(() => page.evaluate(() => !!window.__mtlxUsdSceneHandle && window.__mtlxUsdSceneHandle !== window.__mtlxBefore), { timeout: 150000 }).toBe(true);
+    await expect(status).toHaveText('rendered', { timeout: 150000 });
   });
 
   test('Docs (standalone node-documentation) panel boots', async ({ page, vscodeServer }) => {

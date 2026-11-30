@@ -1269,7 +1269,9 @@ function collectMaterialOverrides(api, root, usdaLayers, mtlxTexts, materialPath
       const retargeted = node !== null && composed ? animatedFallbacks.get(composed) : undefined;
       const valueText = sampled ?? retargeted ?? composed;
       if (!valueText) continue; // metadata-only attribute, no authored value
-      overrides.push({ node, input, value: valueText });
+      // `authored`: written in a text layer here, not only composed from a
+      // referenced .mtlx, so a live .mtlx refresh never drops it.
+      overrides.push(scope?.has(input) ? { node, input, value: valueText, authored: true } : { node, input, value: valueText });
     }
   };
   readInto(materialPath, null);

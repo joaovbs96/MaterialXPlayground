@@ -2442,6 +2442,29 @@
         loadFromHostRef.current = (payload) => {
             if (!payload || !payload.files || !payload.root) return;
             const host = { seq: Number(payload.seq) || 0, round: Number(payload.round) || 0 };
+            // A file-watch resend (bootstrap.js `changed`) that only touched .mtlx
+            // files recompiles the live scene's materials in place, so the camera,
+            // environment and settings stay; the renderer asks for a full load
+            // when the edit needs one (a material added, removed or renamed).
+            const live = handleRef.current;
+            const changed = Array.isArray(payload.changed) ? payload.changed : [];
+            if (changed.length && live && typeof live.reloadMaterialFiles === 'function' && payload.root === rootPath
+                && changed.every((key) => /\.mtlx$/i.test(key) && payload.files[key])) {
+                const generation = generationRef.current;
+                const current = () => mountedRef.current && handleRef.current === live && generationRef.current === generation;
+                const fullLoad = () => { if (current()) loadFromHostRef.current(Object.assign({}, payload, { changed: null })); };
+                const blobs = {};
+                changed.forEach((key) => { blobs[key] = payload.files[key]; });
+                live.reloadMaterialFiles(blobs).then((result) => {
+                    if (!current()) return;
+                    if (result && result.reload) { fullLoad(); return; }
+                    hostLoadRef.current = host;
+                    hostPhaseKeyRef.current = host.seq + ':' + host.round;
+                    adoptHostSeq(host.seq);
+                    setFiles(filesFromMap(payload.files));
+                }, fullLoad);
+                return;
+            }
             hostLoadRef.current = host;
             hostPhaseKeyRef.current = host.seq + ':' + host.round;
             adoptHostSeq(host.seq);
@@ -2464,6 +2487,9 @@
             const round = Number(detail.round) || 0;
             const loaded = hostLoadRef.current;
             if (loaded && (seq < loaded.seq || (seq === loaded.seq && round <= loaded.round))) return; // already loaded
+            // A file-watch resend leaves the shown scene up: loadFromHost applies
+            // it in place, or tears down for a full load itself.
+            if (detail.refresh && handleRef.current) return;
             const key = seq + ':' + round;
             if (hostPhaseKeyRef.current !== key) {
                 hostPhaseKeyRef.current = key;

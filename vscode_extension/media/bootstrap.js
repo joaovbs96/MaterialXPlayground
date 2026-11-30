@@ -1044,6 +1044,9 @@
         var urls = msg.fileUrls || {};
         var mtimes = msg.mtimes || {};
         var sizes = msg.sizes || {};
+        // A file-watch resend of the same files (sceneProvider.js): the view
+        // keeps the loaded scene up and may apply the change in place.
+        var changed = Array.isArray(msg.changed) && msg.changed.length ? msg.changed.slice() : null;
         var keys = Object.keys(urls);
         var bytesTotal = keys.reduce(function (sum, key) { return sum + (Number(sizes[key]) || 0); }, 0);
         var done = 0;
@@ -1058,7 +1061,7 @@
             });
             emitSceneProgress({
                 seq: msg.seq, round: scene.round, phase: 'fetch', done: done, total: keys.length,
-                bytesDone: Math.min(bytes, bytesTotal), bytesTotal: bytesTotal,
+                bytesDone: Math.min(bytes, bytesTotal), bytesTotal: bytesTotal, refresh: !!changed,
             });
         }
         report();
@@ -1095,7 +1098,7 @@
                 var modified = typeof mtimes[key] === 'number' ? mtimes[key] : Date.now();
                 files[key] = new File([blobs[key]], key.slice(key.lastIndexOf('/') + 1), { lastModified: modified });
             });
-            var payload = { files: files, root: msg.root, name: msg.name, seq: msg.seq, round: scene.round };
+            var payload = { files: files, root: msg.root, name: msg.name, seq: msg.seq, round: scene.round, changed: changed };
             window.__mtlxPendingSceneImport = payload;
             window.dispatchEvent(new CustomEvent('mtlx-load-scene', { detail: payload }));
         });

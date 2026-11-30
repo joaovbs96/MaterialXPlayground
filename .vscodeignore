@@ -23,11 +23,13 @@
 !images/tabler-icons/**
 !js/*
 !js/{docs,gen,graph,shared,vendor}/**
-# USD Scene Viewer: the stage worker, its VS Code blob-linking shim, the
+# USD Scene Viewer: the stage worker, its VS Code blob-linking shim (which
+# also links the worker's dynamic imports, usd-stage-export.js included), the
 # glTF/OBJ/pbrt/Mitsuba loaders with their MaterialX converters, and the OpenUSD runtime
 # (js/usd/index.js is a dev-only re-export).
 !js/usd/usd-stage-loader.js
 !js/usd/usd-stage-worker.js
+!js/usd/usd-stage-export.js
 !js/usd/usd-webview-worker-shim.js
 !js/usd/gltf-stage-loader.js
 !js/usd/obj-stage-loader.js

@@ -139,6 +139,8 @@ const RUNTIME_ASSETS = [
   "js/usd/usd-stage-loader.js",
   "js/usd/usd-stage-worker.js",
   "js/usd/usd-webview-worker-shim.js",
+  // The worker's dynamic import, which the VS Code shim links up front.
+  "js/usd/usd-stage-export.js",
   // glTF/OBJ/pbrt/Mitsuba scene roots (js/usd-scene-sources.js import()s the loaders; the
   // loaders and the stage worker import the MaterialX converters).
   "js/usd/gltf-stage-loader.js",
