@@ -6,6 +6,7 @@ Full notes for every release, including every fix, are on the [GitHub Releases p
 
 ## Unreleased
 
+- Editing an open `.mtlx` file outside the app now re-renders the Material Viewer in place, keeping its camera, environment, backdrop and picked material.
 - Added a Desktop app page with downloads for Windows, macOS and Linux, install steps for each system, and a list of what the app can do.
 - The VS Code extension page is up to date again: it now covers the sidebar, formatting, rename, themes, the example gallery and the Scene Viewer, and shows the right install and uninstall steps.
 - Added a blog, linked from the header, with a "Latest posts" strip on the home page.

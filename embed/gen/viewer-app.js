@@ -243,6 +243,9 @@ function MaterialViewerApp({
   const [renderedVersion, setRenderedVersion] = React.useState(null);
   const [renderables, setRenderables] = React.useState([]);
   const [chosenMat, setChosenMat] = React.useState(0);
+  // Read after loadDocument's awaits, where the closure's chosenMat can be stale.
+  const chosenMatRef = React.useRef(chosenMat);
+  chosenMatRef.current = chosenMat;
   // Initial geometry: the `geometry` controlled prop when it names
   // a geometry this component can render, else today's default —
   // undefined (the uncontrolled case, every existing caller)
@@ -489,6 +492,11 @@ function MaterialViewerApp({
   // load AND every material/geometry regeneration.
   const [busy, setBusy] = React.useState(false);
   const loadedRef = React.useRef(null); // { mx, gen, genContext, lightData, doc, renderables }
+  // The `loaded` a soft reload asks the render effect to apply in
+  // place, and what the live view was built with (in-place only
+  // when nothing but the material changed).
+  const softApplyRef = React.useRef(null);
+  const builtWithRef = React.useRef(null);
   // Monotonic guard: two loadDocument calls can be in flight at
   // once (the document picker changed twice quickly). Whichever
   // resolves LAST must not stomp state a newer call already wrote.
@@ -650,8 +658,9 @@ function MaterialViewerApp({
   // `extraOrigins` (optional): a handoff's carried-over .mxsl
   // Original, keyed by the exact .mtlx key it belongs to (see
   // handleImport below), merged in alongside anything expandMxsl
-  // compiles itself.
-  const ingest = async (map, rootKey, extraOrigins) => {
+  // compiles itself. `soft`: the host re-sent the document already
+  // on screen, so the session is kept and loadDocument re-renders in place.
+  const ingest = async (map, rootKey, extraOrigins, soft) => {
     setError(null);
     const mxslOrigins = {}; // populated below, merged into mxslOriginalsRef after the replace/merge decision
     const mxslFailures = []; // {rootKey, message} for .mxsl roots that failed to compile
@@ -689,13 +698,15 @@ function MaterialViewerApp({
       // below: a stale Original from the OLD session must not
       // survive into the new one.
       mxslOriginalsRef.current = mxslOrigins;
-      loadedRef.current = null;
-      setRenderables([]);
-      setChosenMat(0);
-      texLoadGenRef.current++;
-      setTexReport(null);
-      setTexturesLoading(false);
-      setMaterialNotices(null);
+      if (!soft) {
+        loadedRef.current = null;
+        setRenderables([]);
+        setChosenMat(0);
+        texLoadGenRef.current++;
+        setTexReport(null);
+        setTexturesLoading(false);
+        setMaterialNotices(null);
+      }
     } else {
       merged = Object.assign({}, fileMapRef.current, map);
       mxslOriginalsRef.current = Object.assign({}, mxslOriginalsRef.current, mxslOrigins);
@@ -715,7 +726,7 @@ function MaterialViewerApp({
       // sibling .mtlx via xi:include.
       const pick = rootKey && mtlx.indexOf(rootKey) !== -1 ? rootKey : mtlx.length === 1 ? mtlx[0] : null;
       setChosenMtlx(pick);
-      if (pick) loadPromise = loadDocument(pick, merged);else setStatus('This drop contains several .mtlx files. Pick one in the Files panel.' + mxslWarn);
+      if (pick) loadPromise = loadDocument(pick, merged, undefined, soft);else setStatus('This drop contains several .mtlx files. Pick one in the Files panel.' + mxslWarn);
     } else if (chosenMtlx && viewRef.current) {
       // Textures added to a live view: rebind without regenerating.
       trackTexReport(bindDroppedTextures(viewRef.current, merged));
@@ -765,19 +776,26 @@ function MaterialViewerApp({
       return;
     }
     const safeName = (payload.name || 'material').replace(/[^a-z0-9_\-]+/gi, '_') || 'material';
+    const rootKey = safeName + '.mtlx';
     const map = Object.assign({}, payload.files || {}, {
-      [safeName + '.mtlx']: new Blob([payload.xml], {
+      [rootKey]: new Blob([payload.xml], {
         type: 'application/xml'
       })
     });
     // A carried-over .mxsl Original (see openInViewer's `mxsl`),
     // keyed to the exact .mtlx key just created above.
     const extraOrigins = payload.mxsl ? {
-      [safeName + '.mtlx']: {
+      [rootKey]: {
         source: payload.mxsl.source,
         filename: payload.mxsl.filename
       }
     } : undefined;
+    // The host re-sending the document already on screen (VS Code
+    // live reload or Graph -> Viewer sync, the desktop file watcher):
+    // re-render in place so the camera, environment, backdrop and
+    // picked material survive an external edit.
+    const loaded = loadedRef.current;
+    const soft = (IN_VSCODE || IN_ELECTRON && payload.reload) && !!loaded && loaded.path === rootKey;
     // A sender's geometry, re-validated here rather than trusted:
     // resolveViewerGeom drops anything unrenderable and handles
     // the transparent-vs-room fallback.
@@ -787,9 +805,11 @@ function MaterialViewerApp({
     }
     // Same guard as the geometry one above, kept consistent
     // across an inbound import (Send to Viewer, or the embed's
-    // own `load` message, both funnel through here).
-    setBackdropMode(resolveViewerBackdrop(backdropMode, transparent));
-    ingestRef.current(map, undefined, extraOrigins);
+    // own `load` message, both funnel through here). Read from the
+    // ref: the mount-time listener holds this closure, so the state
+    // value would be the first render's and undo the user's pick.
+    setBackdropMode(resolveViewerBackdrop(backdropModeRef.current, transparent));
+    ingestRef.current(map, rootKey, extraOrigins, soft);
   };
   React.useEffect(() => {
     if (window.__mtlxPendingViewerImport) {
@@ -1056,17 +1076,24 @@ function MaterialViewerApp({
     onPickFileList(e.target.files);
     e.target.value = '';
   };
-  const loadDocument = async (path, mapArg, versionArg) => {
+
+  // `soft` (ingest's): re-render the document already on screen in
+  // place, with no busy veil or status line; the render effect swaps
+  // the new material onto the live view (softApplyRef).
+  const loadDocument = async (path, mapArg, versionArg, soft) => {
     const map = mapArg || fileMapRef.current;
     // versionArg forces the FRESH version into this tick (the
     // `version` state closure hasn't re-rendered yet), same
     // reason ingest() passes `merged` instead of the fileMap closure.
     const ver = versionArg || version;
     const id = ++runRef.current;
+    const prev = soft ? loadedRef.current : null;
     setError(null);
-    setTexReport(null);
-    setBusy(true); // stays on through the render effect below
-    setStatus('Parsing ' + path + ' …');
+    if (!prev) {
+      setTexReport(null);
+      setBusy(true); // stays on through the render effect below
+      setStatus('Parsing ' + path + ' …');
+    }
     try {
       // readMtlxText resolves xi:includes; only the resolved
       // text is used here (the raw half is for callers needing
@@ -1085,11 +1112,19 @@ function MaterialViewerApp({
         reportError('The document parsed, but contains no renderable material (no surfacematerial, surfaceshader node, or surface shader node definition).');
         return;
       }
+      // Soft: keep the picked material by name, or its slot when it was renamed.
+      let matIdx = 0;
+      if (prev) {
+        const was = prev.renderables[Math.min(chosenMatRef.current, prev.renderables.length - 1)];
+        const byName = was ? loaded.renderables.findIndex(r => r.name === was.name) : -1;
+        matIdx = byName !== -1 ? byName : Math.min(chosenMatRef.current, loaded.renderables.length - 1);
+        softApplyRef.current = loaded;
+      }
       loadedRef.current = loaded;
       setMxslOriginal(mxslOriginFor(path));
       setRenderables(loaded.renderables);
       if (onRenderablesRef.current) onRenderablesRef.current(loaded.renderables);
-      setChosenMat(0);
+      setChosenMat(matIdx);
       setStatus(null);
       // Rendering itself is driven by the effect below.
     } catch (e2) {
@@ -1120,7 +1155,46 @@ function MaterialViewerApp({
       return undefined;
     }
     let mounted = true;
+    const shellDeps = [geom, customKey, glEpoch, displayTransform, heightToNormalTexel, rebuildKey];
     const run = async () => {
+      // Soft reload (loadDocument): swap the new material onto the
+      // live view when only the document changed, so the camera,
+      // environment and backdrop stay put and nothing flashes.
+      const soft = softApplyRef.current === loaded;
+      softApplyRef.current = null;
+      const live = viewRef.current;
+      const built = builtWithRef.current;
+      if (soft && live && typeof live.applyMaterial === 'function' && built && built.mx === loaded.mx && shellDeps.every((d, i) => d === built.deps[i])) {
+        try {
+          const target = loaded.renderables[Math.min(chosenMat, loaded.renderables.length - 1)];
+          const applyT0 = performance.now();
+          const applied = await live.applyMaterial({
+            mx: loaded.mx,
+            gen: loaded.gen,
+            genContext: loaded.genContext,
+            renderable: target.node,
+            label: target.name,
+            materialName: target.name,
+            isMounted: () => mounted
+          });
+          // null: superseded, the newer run owns the view.
+          if (!applied || !mounted) return;
+          setError(null);
+          if (!chromeless) setViewStats({
+            fsBytes: (live.fs || '').length,
+            uniforms: Object.keys(live.uniforms || {}).length,
+            ms: Math.round(performance.now() - applyT0)
+          });
+          setRenderedMtlx(loaded.path);
+          setRenderedVersion(loaded.version);
+          trackTexReport(bindDroppedTextures(live, fileMapRef.current));
+          setMaterialNotices(live.notices && live.notices.length ? live.notices : null);
+        } catch (e2) {
+          // The previous material keeps rendering.
+          if (mounted) reportError(errMsg(e2));
+        }
+        return;
+      }
       if (viewRef.current) {
         viewRef.current.dispose();
         viewRef.current = null;
@@ -1137,6 +1211,10 @@ function MaterialViewerApp({
       try {
         const target = loaded.renderables[Math.min(chosenMat, loaded.renderables.length - 1)];
         const buildT0 = performance.now();
+        // The view's frame loop runs while isAlive(). A soft
+        // reload keeps the view past this run's cleanup, so it
+        // stays alive while it is still the Viewer's view.
+        let ownView = null;
         const view = await createMtlxRenderView({
           canvas: canvasRef.current,
           mx: loaded.mx,
@@ -1154,6 +1232,7 @@ function MaterialViewerApp({
           wheelMode,
           backdrop: backdropMode,
           isMounted: () => mounted,
+          isAlive: () => mounted || !!ownView && viewRef.current === ownView,
           isActive: () => activeRef.current,
           debugKind: 'material',
           // The embed keeps its own level (Performance), not the Viewer's.
@@ -1164,7 +1243,12 @@ function MaterialViewerApp({
           view.release();
           return;
         }
+        ownView = view;
         viewRef.current = view;
+        builtWithRef.current = {
+          mx: loaded.mx,
+          deps: shellDeps
+        };
         if (!chromeless) setViewStats({
           fsBytes: (view.fs || '').length,
           uniforms: Object.keys(view.uniforms || {}).length,
@@ -1210,6 +1294,8 @@ function MaterialViewerApp({
     run();
     return () => {
       mounted = false;
+      // A pending soft reload keeps the live view for the next run to apply onto.
+      if (softApplyRef.current) return;
       if (viewRef.current) {
         viewRef.current.release();
         viewRef.current = null;
@@ -1217,6 +1303,13 @@ function MaterialViewerApp({
       }
     };
   }, [renderables, chosenMat, geom, customKey, glEpoch, displayTransform, heightToNormalTexel, rebuildKey]);
+  // Unmount with a soft reload still pending: the cleanup above kept the view.
+  React.useEffect(() => () => {
+    if (viewRef.current) {
+      viewRef.current.release();
+      viewRef.current = null;
+    }
+  }, []);
   React.useEffect(() => {
     const onDisplacementStatus = e => {
       const view = viewRef.current;
