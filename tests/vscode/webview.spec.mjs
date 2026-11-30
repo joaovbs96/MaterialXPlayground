@@ -94,6 +94,27 @@ async function bootWebview(page, baseURL, { initialHash, docsOnly, sceneOnly, gl
   return { outcome, errorText, consoleErrors, pageErrors, badResponses, embedRequests };
 }
 
+// A canvas as the page shows it: its centre pixel and mean colour. Never
+// view.snapshot(): that draws a frame itself, so it hides a stopped render loop.
+async function shownColours(page, canvas) {
+  const png = await canvas.screenshot();
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = 'data:image/png;base64,' + b64; });
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    const centre = g.getImageData(Math.floor(img.width / 2), Math.floor(img.height / 2), 1, 1).data;
+    const all = g.getImageData(0, 0, img.width, img.height).data;
+    const sum = [0, 0, 0];
+    for (let i = 0; i < all.length; i += 4) { sum[0] += all[i]; sum[1] += all[i + 1]; sum[2] += all[i + 2]; }
+    const n = all.length / 4;
+    return { centre: [centre[0], centre[1], centre[2]], mean: sum.map((s) => s / n) };
+  }, png.toString('base64'));
+}
+
 test.describe('VS Code webview simulation', () => {
   test('Graph Editor view boots without requesting embed/ (not packaged)', async ({ page, vscodeServer }) => {
     const result = await bootWebview(page, vscodeServer, {
@@ -192,9 +213,16 @@ test.describe('VS Code webview simulation', () => {
     const pose = { position: [3, 1, 2], target: [0, 0.2, 0] };
     await page.evaluate((p) => window.__mtlxViewerHandle.setCamera(p), pose);
     await markHandle();
+    // What the page shows, not just the uniforms: an in-place reload must
+    // also keep the view drawing.
+    await page.waitForTimeout(1000);
+    const shownGreen = async () => (await shownColours(page, page.locator('canvas').first())).centre[1];
+    const shown08 = await shownGreen();
 
     await send(doc(0.5));
     await expect.poll(green, { timeout: 60000 }).toBe(0.5);
+    await expect.poll(shownGreen, { timeout: 15000, message: 'the reloaded material is drawn' }).toBeLessThan(shown08 - 20);
+    const shown05 = await shownGreen();
     expect(await handleSwaps(), 'the view is reused, not rebuilt').toBe(false);
     expect(await page.evaluate(() => window.__mtlxViewerHandle.getCamera())).toEqual(pose);
     expect(await page.evaluate(() => window.__mtlxViewerHandle.getBackdrop())).toBe('none');
@@ -210,6 +238,7 @@ test.describe('VS Code webview simulation', () => {
     expect(await green()).toBe(0.5);
     await send(doc(0.3));
     await expect.poll(green, { timeout: 60000 }).toBe(0.3);
+    await expect.poll(shownGreen, { timeout: 15000, message: 'the second reload is drawn too' }).toBeLessThan(shown05 - 15);
     await expect(page.getByText(/could not parse/i)).toHaveCount(0);
     expect(await handleSwaps()).toBe(false);
   });
@@ -292,10 +321,15 @@ test.describe('VS Code webview simulation', () => {
       const el = document.querySelector('[data-testid="usd-scene-status"]');
       new MutationObserver(() => window.__mtlxStatuses.push(el.textContent)).observe(el, { childList: true, characterData: true, subtree: true });
     }, pose);
+    // On screen too: the red quad turning green must raise the frame's mean green.
+    await page.waitForTimeout(1000);
+    const shownGreen = async () => (await shownColours(page, page.getByTestId('usd-scene-canvas').locator('canvas').first())).mean[1];
+    const greenBefore = await shownGreen();
 
     edit('m0.mtlx', mtlx('m0', '0.2, 0.9, 0.2'));
     await post(2, ['m0.mtlx']);
     await expect.poll(colors, { timeout: 120000 }).toEqual({ Mesh0: '0.2,0.9,0.2', Mesh1: '0.1,0.1,0.8' });
+    await expect.poll(shownGreen, { timeout: 15000, message: 'the updated material is drawn' }).toBeGreaterThan(greenBefore + 3);
     expect(await page.evaluate(() => window.__mtlxUsdSceneHandle === window.__mtlxBefore), 'the scene is not reloaded').toBe(true);
     expect(await page.evaluate(() => window.__mtlxUsdSceneHandle.camera.position.toArray().map((v) => Math.round(v * 1000) / 1000))).toEqual(pose);
     expect(await page.evaluate(() => window.__mtlxStatuses)).toEqual([]);

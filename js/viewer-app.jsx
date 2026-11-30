@@ -1120,6 +1120,10 @@
                     try {
                         const target = loaded.renderables[Math.min(chosenMat, loaded.renderables.length - 1)];
                         const buildT0 = performance.now();
+                        // The view's frame loop runs while isAlive(). A soft
+                        // reload keeps the view past this run's cleanup, so it
+                        // stays alive while it is still the Viewer's view.
+                        let ownView = null;
                         const view = await createMtlxRenderView({
                             canvas: canvasRef.current,
                             mx: loaded.mx, gen: loaded.gen, genContext: loaded.genContext,
@@ -1135,6 +1139,7 @@
                             wheelMode,
                             backdrop: backdropMode,
                             isMounted: () => mounted,
+                            isAlive: () => mounted || (!!ownView && viewRef.current === ownView),
                             isActive: () => activeRef.current,
                             debugKind: 'material',
                             // The embed keeps its own level (Performance), not the Viewer's.
@@ -1142,6 +1147,7 @@
                         });
                         if (!view) return; // superseded: the new run drives `busy`
                         if (!mounted) { view.release(); return; }
+                        ownView = view;
                         viewRef.current = view;
                         builtWithRef.current = { mx: loaded.mx, deps: shellDeps };
                         if (!chromeless) setViewStats({ fsBytes: (view.fs || '').length, uniforms: Object.keys(view.uniforms || {}).length, ms: Math.round(performance.now() - buildT0) });
