@@ -1687,13 +1687,8 @@ const useWindowFileDrop = ({ activeRef, onFiles, onDragState, disabled = false, 
             }
             depth = 0;
             if (onDragStateRef.current) onDragStateRef.current(false);
-            if (typeof window.__mtlxDesktopPathDrop === 'function' && typeof window.__mtlxOpenPath === 'function') {
-                const path = window.__mtlxDesktopPathDrop(e.dataTransfer);
-                if (path) {
-                    window.__mtlxOpenPath(path);
-                    return;
-                }
-            }
+            // Desktop: a single .mtlx opens through main (electron/preload/glue.js).
+            if (typeof window.__mtlxDesktopOpenFiles === 'function' && window.__mtlxDesktopOpenFiles(e.dataTransfer)) return;
             const map = await readDroppedItems(e.dataTransfer);
             if (onFilesRef.current) onFilesRef.current(map);
         };

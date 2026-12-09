@@ -184,6 +184,22 @@
         return path ? path : null;
     };
 
+    // THE routing decision for files a page receives, drops and in-page
+    // pickers alike: what __mtlxDesktopPathDrop resolves to one disk path
+    // opens through main (openDocumentIn, like Cmd+O), so it is watched for
+    // external edits and saves back to that file. Returns false for
+    // anything else, which the caller loads in memory as on the web.
+    // `files`: a DataTransfer or { files }; route: as __mtlxOpenPath.
+    // js/shell.jsx's window-level drop fallback is the one exception: it
+    // must resolve during the event but open later, so it uses the two
+    // halves directly.
+    window.__mtlxDesktopOpenFiles = function (files, route) {
+        var filePath = window.__mtlxDesktopPathDrop(files);
+        if (!filePath) return false;
+        window.__mtlxOpenPath(filePath, route);
+        return true;
+    };
+
     // File > Reveal/Copy Path (js/graph-app.jsx's in-app File menu; the
     // native menu items call shell.showItemInFolder/clipboard.writeText
     // directly in main and do not go through these).
