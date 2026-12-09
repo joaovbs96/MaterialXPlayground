@@ -143,8 +143,10 @@
     window.__mtlxGetPathForFile = function (file) {
         return window.mtlxDesktop.getPathForFile(file);
     };
-    window.__mtlxOpenPath = function (filePath) {
-        return window.mtlxDesktop.openPath(filePath);
+    // route: optional 'graph' | 'viewer', the view an in-page picker wants
+    // the document in; drops leave it out and get documentOpenView.
+    window.__mtlxOpenPath = function (filePath, route) {
+        return window.mtlxDesktop.openPath(filePath, route);
     };
 
     // Electron drop-to-open: resolves a drop to ONE real on-disk path via

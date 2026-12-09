@@ -2269,11 +2269,21 @@
             const importInputRef = React.useRef(null);
 
             const onPickFiles = (e) => {
+                const files = Array.from(e.target.files || []);
+                e.target.value = '';
+                // Desktop: a single .mtlx opens through main like a drop or
+                // Cmd+O, so the file on disk is watched for external edits.
+                if (typeof window.__mtlxDesktopPathDrop === 'function' && typeof window.__mtlxOpenPath === 'function') {
+                    const path = window.__mtlxDesktopPathDrop({ files });
+                    if (path) {
+                        window.__mtlxOpenPath(path, 'graph');
+                        return;
+                    }
+                }
                 const map = {};
-                for (const f of Array.from(e.target.files || [])) {
+                for (const f of files) {
                     map[f.webkitRelativePath || f.name] = f;
                 }
-                e.target.value = '';
                 guardedIngest(map);
             };
 

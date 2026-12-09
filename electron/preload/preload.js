@@ -186,7 +186,7 @@ const api = {
             return '';
         }
     },
-    openPath: (filePath) => ipcRenderer.invoke('mtlx-open-path', filePath),
+    openPath: (filePath, route) => ipcRenderer.invoke('mtlx-open-path', filePath, route),
     revealDocument: () => ipcRenderer.invoke('mtlx-reveal-document'),
     copyDocumentPath: () => ipcRenderer.invoke('mtlx-copy-document-path'),
 };
