@@ -242,6 +242,53 @@ test.describe('VS Code webview simulation', () => {
     expect(await handleSwaps()).toBe(false);
   });
 
+  // A live reload is decided in place before ingest's awaits: if another
+  // document loads meanwhile, the reload must load fresh, not swap onto that
+  // document's view or inherit its material pick.
+  test('Viewer live reload parked behind another document loads fresh', async ({ page, vscodeServer }) => {
+    await bootWebview(page, vscodeServer, { initialHash: '#!viewer', docsOnly: false, globalName: 'MaterialViewerApp' });
+    const mat = (m, c) => `<standard_surface name="s_${m}" type="surfaceshader"><input name="base_color" type="color3" value="${c}" /></standard_surface>
+<surfacematerial name="${m}" type="material"><input name="surfaceshader" type="surfaceshader" nodename="s_${m}" /></surfacematerial>`;
+    const mtlx = (...mats) => `<?xml version="1.0"?><materialx version="1.39">\n${mats.join('\n')}\n</materialx>`;
+    const docA = (g) => mtlx(mat('mA1', '0.8, 0.2, 0.2'), mat('mA2', `0.2, ${g}, 0.2`));
+    const docB = mtlx(mat('mB1', '0.2, 0.2, 0.8'), mat('mB2', '0.6, 0.6, 0.1'));
+    const send = (name, xml) => page.evaluate(([n, x]) => window.postMessage({ type: 'mtlx-open', mode: 'both', name: n, xml: x, filesB64: {}, fileUrls: {} }, '*'), [name, xml]);
+    const baseColor = () => page.evaluate(() => {
+      const u = window.__mtlxViewerHandle && window.__mtlxViewerHandle.uniforms;
+      if (!u || !u.base_color) return null;
+      const v = u.base_color.value;
+      return [v.x, v.y, v.z].map((n) => Math.round(n * 100) / 100).join(',');
+    });
+
+    await send('docA', docA(0.8));
+    await page.waitForFunction(() => !!window.__mtlxViewerHandle, null, { timeout: 60000 });
+    await expect.poll(baseColor, { timeout: 60000 }).toBe('0.8,0.2,0.2');
+
+    // Park the next ingest at its expandMxsl await: a docA reload, decided in place.
+    await page.evaluate(() => {
+      const orig = window.expandMxsl;
+      let hold = true;
+      window.expandMxsl = async function (...args) {
+        if (hold) { hold = false; await new Promise((resolve) => { window.__releaseIngest = resolve; }); }
+        return orig ? orig.apply(this, args) : undefined;
+      };
+    });
+    await send('docA', docA(0.5));
+    await page.waitForFunction(() => typeof window.__releaseIngest === 'function', null, { timeout: 10000 });
+
+    // Meanwhile docB loads and its second material is picked.
+    await send('docB', docB);
+    await expect.poll(baseColor, { timeout: 60000 }).toBe('0.2,0.2,0.8');
+    await page.getByText('mB1', { exact: true }).first().click();
+    await page.locator('[role="option"]').filter({ hasText: 'mB2' }).first().click();
+    await expect.poll(baseColor, { timeout: 60000 }).toBe('0.6,0.6,0.1');
+
+    await page.evaluate(() => { window.__mtlxBefore = window.__mtlxViewerHandle; });
+    await page.evaluate(() => window.__releaseIngest());
+    await expect.poll(baseColor, { timeout: 60000, message: 'docA opens on its first material, not mB2\'s slot' }).toBe('0.8,0.2,0.2');
+    expect(await page.evaluate(() => window.__mtlxViewerHandle !== window.__mtlxBefore), 'docA gets its own view').toBe(true);
+  });
+
   test('Docs (standalone node-documentation) panel boots', async ({ page, vscodeServer }) => {
     const result = await bootWebview(page, vscodeServer, {
       initialHash: '#!docs',
