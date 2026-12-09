@@ -491,3 +491,21 @@ test('a code node\'s large thumbnail is the normal size and centered on its card
   const right = cardBox.x + cardBox.width - (box.x + box.width);
   expect(Math.abs(left - right)).toBeLessThan(1);
 });
+
+test('a code node\'s side panel links the SLX docs in place of About this Node', async ({ page, embedURL }) => {
+  test.skip(!HAS_MXSLC, 'vendor/mxslc not on disk (gitignored, run npm run vendor first)');
+  await openGraphWith(page, embedURL, WITH_NODE);
+  await card(page, 'g:NG_brighten').waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+
+  await card(page, 'g:NG_brighten').click();
+  const slxDocs = page.getByTestId('graph-slx-docs');
+  await expect(slxDocs).toBeVisible();
+  await expect(slxDocs).toHaveAttribute('href', /github\.com\/jakethorn\/ShadingLanguageX\/.*docs/);
+  await expect(slxDocs).toHaveAttribute('target', '_blank');
+  await expect(page.getByRole('button', { name: 'About this Node' })).toHaveCount(0);
+
+  // An ordinary node keeps its own docs button.
+  await card(page, 'n:c1').click();
+  await expect(page.getByRole('button', { name: 'About this Node' })).toBeVisible();
+  await expect(slxDocs).toHaveCount(0);
+});
