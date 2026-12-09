@@ -93,6 +93,27 @@ async function bootWebview(page, baseURL, { initialHash, docsOnly, globalName })
   return { outcome, errorText, consoleErrors, pageErrors, badResponses, embedRequests };
 }
 
+// A canvas as the page shows it: its centre pixel and mean colour. Never
+// view.snapshot(): that draws a frame itself, so it hides a stopped render loop.
+async function shownColours(page, canvas) {
+  const png = await canvas.screenshot();
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = 'data:image/png;base64,' + b64; });
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    const centre = g.getImageData(Math.floor(img.width / 2), Math.floor(img.height / 2), 1, 1).data;
+    const all = g.getImageData(0, 0, img.width, img.height).data;
+    const sum = [0, 0, 0];
+    for (let i = 0; i < all.length; i += 4) { sum[0] += all[i]; sum[1] += all[i + 1]; sum[2] += all[i + 2]; }
+    const n = all.length / 4;
+    return { centre: [centre[0], centre[1], centre[2]], mean: sum.map((s) => s / n) };
+  }, png.toString('base64'));
+}
+
 test.describe('VS Code webview simulation', () => {
   test('Graph Editor view boots without requesting embed/ (not packaged)', async ({ page, vscodeServer }) => {
     const result = await bootWebview(page, vscodeServer, {
@@ -149,6 +170,76 @@ test.describe('VS Code webview simulation', () => {
         return b.width === p.width && b.height === p.height && p.height > 0.5 * window.innerHeight ? 'fill' : JSON.stringify({ b: [b.width, b.height], p: [p.width, p.height] });
       })).toBe('fill');
     }
+  });
+
+  // An external .mtlx edit re-sends the document (editorProvider.js live
+  // reload): the Viewer re-renders in place instead of resetting the scene.
+  test('Viewer keeps camera, environment, backdrop and material across a live reload', async ({ page, vscodeServer }) => {
+    await bootWebview(page, vscodeServer, { initialHash: '#!viewer', docsOnly: false, globalName: 'MaterialViewerApp' });
+    const doc = (g) => `<?xml version="1.0"?><materialx version="1.39">
+<standard_surface name="sA" type="surfaceshader"><input name="base_color" type="color3" value="0.8, 0.2, 0.2" /></standard_surface>
+<surfacematerial name="mA" type="material"><input name="surfaceshader" type="surfaceshader" nodename="sA" /></surfacematerial>
+<standard_surface name="sB" type="surfaceshader"><input name="base_color" type="color3" value="0.2, ${g}, 0.2" /></standard_surface>
+<surfacematerial name="mB" type="material"><input name="surfaceshader" type="surfaceshader" nodename="sB" /></surfacematerial>
+</materialx>`;
+    const send = (xml) => page.evaluate((x) => window.postMessage({ type: 'mtlx-open', mode: 'both', name: 'reload', xml: x, filesB64: {}, fileUrls: {} }, '*'), xml);
+    // Green channel of the live material's base_color: only mB varies it.
+    const green = () => page.evaluate(() => {
+      const u = window.__mtlxViewerHandle && window.__mtlxViewerHandle.uniforms;
+      return u && u.base_color ? Math.round(u.base_color.value.y * 100) / 100 : null;
+    });
+    const handleSwaps = () => page.evaluate(() => window.__mtlxViewerHandle !== window.__mtlxBefore);
+    const markHandle = () => page.evaluate(() => { window.__mtlxBefore = window.__mtlxViewerHandle; });
+
+    await send(doc(0.8));
+    await page.waitForFunction(() => !!window.__mtlxViewerHandle, null, { timeout: 60000 });
+    // The default room scene ignores the backdrop, so move to a sphere first.
+    await markHandle();
+    await page.evaluate(() => window.setGlobalGeom('sphere'));
+    await expect.poll(handleSwaps, { timeout: 60000 }).toBe(true);
+    await page.getByText('mA', { exact: true }).first().click();
+    await page.locator('[role="option"]').filter({ hasText: 'mB' }).first().click();
+    await expect.poll(green, { timeout: 60000 }).toBe(0.8);
+
+    await page.getByTestId('hud-env-pill').click();
+    const pop = page.getByTestId('hud-env-popover');
+    const rotation = pop.locator('input[type="number"]').first();
+    await rotation.fill('90');
+    await rotation.press('Enter');
+    await pop.getByText('Studio', { exact: true }).click();
+    await page.locator('[role="option"]').filter({ hasText: /^None$/ }).first().click();
+    await page.getByTestId('hud-env-pill').click();
+    const pose = { position: [3, 1, 2], target: [0, 0.2, 0] };
+    await page.evaluate((p) => window.__mtlxViewerHandle.setCamera(p), pose);
+    await markHandle();
+    // What the page shows, not just the uniforms: an in-place reload must
+    // also keep the view drawing.
+    await page.waitForTimeout(1000);
+    const shownGreen = async () => (await shownColours(page, page.locator('canvas').first())).centre[1];
+    const shown08 = await shownGreen();
+
+    await send(doc(0.5));
+    await expect.poll(green, { timeout: 60000 }).toBe(0.5);
+    await expect.poll(shownGreen, { timeout: 15000, message: 'the reloaded material is drawn' }).toBeLessThan(shown08 - 20);
+    const shown05 = await shownGreen();
+    expect(await handleSwaps(), 'the view is reused, not rebuilt').toBe(false);
+    expect(await page.evaluate(() => window.__mtlxViewerHandle.getCamera())).toEqual(pose);
+    expect(await page.evaluate(() => window.__mtlxViewerHandle.getBackdrop())).toBe('none');
+    await expect(page.getByText('mB', { exact: true }).first()).toBeVisible();
+    await page.getByTestId('hud-env-pill').click();
+    await expect(pop).toContainText('90°');
+    await expect(pop).toContainText('None');
+    await page.getByTestId('hud-env-pill').click();
+
+    // A mid-edit broken file keeps the current material up behind an error banner.
+    await send('<materialx version="1.39"><standard_surface name="sB"');
+    await expect(page.getByText(/could not parse/i)).toBeVisible({ timeout: 60000 });
+    expect(await green()).toBe(0.5);
+    await send(doc(0.3));
+    await expect.poll(green, { timeout: 60000 }).toBe(0.3);
+    await expect.poll(shownGreen, { timeout: 15000, message: 'the second reload is drawn too' }).toBeLessThan(shown05 - 15);
+    await expect(page.getByText(/could not parse/i)).toHaveCount(0);
+    expect(await handleSwaps()).toBe(false);
   });
 
   test('Docs (standalone node-documentation) panel boots', async ({ page, vscodeServer }) => {

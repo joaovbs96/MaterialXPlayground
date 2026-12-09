@@ -127,7 +127,8 @@ dependencies — it runs directly out of a checkout of this repo.
   clean file after an on-disk change) is picked up on a short debounce
   and reloaded into both views. The extension's own buffer syncs and
   saves are excluded from that reload, so the graph editor never
-  re-ingests its own output.
+  re-ingests its own output. The Material Viewer re-renders in place,
+  keeping its camera, environment, backdrop and picked material.
 
 ### Node Graph Editor: undo/redo
 
