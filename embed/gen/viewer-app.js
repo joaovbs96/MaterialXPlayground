@@ -681,6 +681,8 @@ function MaterialViewerApp({
       reportError(errMsg(e));
       return;
     }
+    // Another document may have loaded during the awaits above.
+    if (soft && !(loadedRef.current && loadedRef.current.path === rootKey)) soft = false;
     // Some .mxsl roots may have compiled while others failed,
     // appended to whichever status message this ingest shows.
     const mxslWarn = mxslFailures.length ? ' (' + mxslFailures.map(f => f.rootKey + ': ' + f.message).join('; ') + ')' : '';
@@ -1165,6 +1167,7 @@ function MaterialViewerApp({
       const live = viewRef.current;
       const built = builtWithRef.current;
       if (soft && live && typeof live.applyMaterial === 'function' && built && built.mx === loaded.mx && shellDeps.every((d, i) => d === built.deps[i])) {
+        setBusy(false); // a load this soft reload superseded may have left the veil up
         try {
           const target = loaded.renderables[Math.min(chosenMat, loaded.renderables.length - 1)];
           const applyT0 = performance.now();
