@@ -671,6 +671,11 @@ function DesktopNoticeBar() {
         const onNotice = (e) => {
             const notice = e.detail;
             if (!notice || !notice.kind) return;
+            // { kind, clear: true } retracts a notice whose cause went away.
+            if (notice.clear) {
+                setNotices((prev) => prev.filter((n) => n.kind !== notice.kind));
+                return;
+            }
             setNotices((prev) => [notice, ...prev.filter((n) => n.kind !== notice.kind)].slice(0, 3));
         };
         window.addEventListener('mtlx-desktop-notice', onNotice);
