@@ -21,6 +21,7 @@ const slx = (g) => `surfaceshader surf = standard_surface();\nsurf.base_color = 
 const installDesktop = async (page) => {
   await page.addInitScript(() => {
     window.__openPathCalls = [];
+    window.__scanCalls = [];
     // What glue reports to js/shell.jsx's DesktopNoticeBar (which only mounts in the real app).
     window.__notices = [];
     window.addEventListener('mtlx-desktop-notice', (e) => window.__notices.push(e.detail));
@@ -28,6 +29,8 @@ const installDesktop = async (page) => {
       getPathForFile: (f) => '/disk/' + f.name,
       openPath: (p, route) => { window.__openPathCalls.push([p, route]); return Promise.resolve({ ok: true }); },
       onOpenFile: (cb) => { window.__mainOpenFile = cb; },
+      // main's mtlx-scan-document: the compiled XML in, its textures out.
+      scanDocument: (xml) => { window.__scanCalls.push(xml); return Promise.resolve({ files: {} }); },
     };
     window.mtlxDesktop = new Proxy(bridge, { get: (t, k) => (k in t ? t[k] : () => undefined) });
   });
@@ -70,6 +73,9 @@ test('main\'s .mxsl sources compile into the graph, and a broken reload keeps th
 
   await sendMxsl(page, slx('0.4'), false);
   await expect.poll(() => green(page), { timeout: WAIT_TIMEOUT }).toBe('0.4');
+  // Main scans the compiled document (not the SLX) for its textures.
+  expect(await page.evaluate(() => window.__scanCalls.length)).toBe(1);
+  expect(await page.evaluate(() => window.__scanCalls[0])).toMatch(/<materialx[\s\S]*value="0\.2, 0\.4, 0\.2"/);
 
   await sendMxsl(page, slx('0.6'), true);
   await expect.poll(() => green(page), { timeout: WAIT_TIMEOUT }).toBe('0.6');

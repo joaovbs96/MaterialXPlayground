@@ -83,6 +83,13 @@
             var xml = await map[mtlxKey].text();
             if (seq !== mxslSeq) return;
             delete map[mtlxKey];
+            // Its textures, read by main from beside the .mxsl, like a .mtlx's.
+            var scanned = await window.mtlxDesktop.scanDocument(xml);
+            if (seq !== mxslSeq) return;
+            var textures = (scanned && scanned.files) || {};
+            Object.keys(textures).forEach(function (key) {
+                if (!map[key]) map[key] = new Blob([textures[key]]);
+            });
             // It compiles again: retract an earlier failure's notice.
             window.dispatchEvent(new CustomEvent('mtlx-desktop-notice', { detail: { kind: 'mxsl-compile', clear: true } }));
             dispatchOpen({

@@ -260,13 +260,16 @@ function stopWatcher(win) {
 }
 
 // Watches the bound document for external edits and re-ingests it on
-// change; `alsoWatch` adds the files a .mxsl pulls in (#include/#library),
-// whose edits reload the same document. editDepth > 0 means the change is
+// change; `alsoWatch` adds the files it pulls in (xi:includes and
+// textures, or a .mxsl's #include/#library sources), whose edits reload
+// the same document. A reload rescans and restarts this, so new refs and
+// atomically replaced files are picked up. editDepth > 0 means the change is
 // OUR OWN write (saveMtlxForWindow), so it's skipped rather than treated as
 // an external edit.
 function startWatcher(win, filePath, alsoWatch = []) {
     stopWatcher(win);
     const state = getWindowState(win);
+    state.watchExtra = alsoWatch;
     let debounceTimer = null;
     const onChange = () => {
         if (getWindowState(win).editDepth > 0) return;
@@ -277,7 +280,7 @@ function startWatcher(win, filePath, alsoWatch = []) {
         }, RELOAD_DEBOUNCE_MS);
     };
     state.watcher = [];
-    for (const p of [filePath, ...alsoWatch]) {
+    for (const p of new Set([filePath, ...alsoWatch])) {
         try {
             state.watcher.push(fsSync.watch(p, onChange));
         } catch (e) {
@@ -346,6 +349,9 @@ async function saveMtlxForWindow(win, { xml, suggestedName, forceDialog } = {}) 
         target = result.filePath;
     }
 
+    // Saving over the bound file keeps what it pulls in watched; a new
+    // path watches just itself until its next reload rescans it.
+    const keepWatching = target === state.currentPath ? (state.watchExtra || []) : [];
     state.editDepth++;
     try {
         await fs.writeFile(target, typeof xml === 'string' ? xml : '', 'utf8');
@@ -361,10 +367,36 @@ async function saveMtlxForWindow(win, { xml, suggestedName, forceDialog } = {}) 
     // recentFiles list (addRecent below) always keeps working.
     if (showRecentInSystem) app.addRecentDocument(target);
     addRecent(target);
-    startWatcher(win, target);
+    startWatcher(win, target, keepWatching);
     updateWindowTitle(win);
     return { ok: true, path: target };
 }
+
+// A .mxsl's textures are only known once the page has compiled it (glue.js's
+// openMxsl): it sends the compiled XML back, and this scans it the way
+// openMtlxFromDisk scans a .mtlx, against the window's own bound .mxsl
+// (never a path from the page), then watches those textures too.
+ipcMain.handle('mtlx-scan-document', async (event, xml) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || typeof xml !== 'string') return { files: {} };
+    const state = getWindowState(win);
+    const bound = state.currentPath;
+    if (!isMxslPath(bound)) return { files: {} };
+    let scanned;
+    try {
+        scanned = await docScanner.scan(bound, xml);
+    } catch (e) {
+        console.error('[main] doc-scanner failed for "' + bound + '": ' + errMsg(e));
+        return { files: {} };
+    }
+    // Rebound or closed meanwhile: the scan is for a document that's gone.
+    if (win.isDestroyed() || state.currentPath !== bound) return { files: {} };
+    scanned.warnings.forEach((w) => console.warn('[main] doc-scanner: ' + w));
+    startWatcher(win, bound, [...(state.mxslSources || []), ...scanned.paths]);
+    const files = {};
+    for (const key of Object.keys(scanned.files)) files[key] = Uint8Array.from(scanned.files[key]);
+    return { files };
+});
 
 ipcMain.handle('mtlx-save', async (event, opts) => {
     const win = BrowserWindow.fromWebContents(event.sender);
@@ -824,7 +856,7 @@ async function openMtlxFromDisk(filePath, win, isReload = false) {
     // recentFiles list (addRecent below) always keeps working.
     if (showRecentInSystem) app.addRecentDocument(filePath);
     addRecent(filePath);
-    startWatcher(win, filePath);
+    startWatcher(win, filePath, scanned.paths || []);
     updateWindowTitle(win);
 
     sendOpenFile(win, { name, xml, files, reload: isReload });
@@ -857,7 +889,9 @@ async function openMxslFromDisk(filePath, win, isReload) {
     state.dirty = false;
     if (showRecentInSystem) app.addRecentDocument(filePath);
     addRecent(filePath);
-    startWatcher(win, filePath, collected.paths.slice(1));
+    // Textures join once the page has compiled it (mtlx-scan-document).
+    state.mxslSources = collected.paths.slice(1);
+    startWatcher(win, filePath, state.mxslSources);
     updateWindowTitle(win);
 
     sendOpenFile(win, {
