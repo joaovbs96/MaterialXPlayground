@@ -414,6 +414,22 @@
             // (the keybinds) still reads THIS render's cards.
             const flowRef = React.useRef(flow);
             flowRef.current = flow;
+            // Backdrops are drawn as 'backdrop' React Flow nodes kept apart from flow.nodes, so every handler
+            // that walks the cards keeps seeing real elements only. Geometry is in position units (240 px).
+            const [bdState, setBdState] = React.useState([]);
+            const bdStateRef = React.useRef(bdState);
+            bdStateRef.current = bdState;
+            const [bdRev, setBdRev] = React.useState(0);
+            const [bdEditing, setBdEditing] = React.useState(null);
+            const bdEditingRef = React.useRef(null);
+            bdEditingRef.current = bdEditing;
+            const [bdHl, setBdHl] = React.useState({ t: [], l: [] });
+            const bdApiRef = React.useRef({});
+            const bdDragRef = React.useRef(null);
+            const bdPendingSelRef = React.useRef(null);
+            const boxSelectingRef = React.useRef(false);
+            const lastPointerRef = React.useRef(null);
+            const bdDocFieldRef = React.useRef(null);
             // Snapshot each card's input-visibility mode before a rebuild.
             // Local actions must not reset the others to the global mode;
             // only the explicit global toggle (setAllPorts) may do that.
@@ -1648,7 +1664,7 @@
                         return;
                     }
                     if (scopeLockedRef.current) return;
-                    if (deleteSelectionRef.current()) e.preventDefault();
+                    if (deleteSelectionRef.current(e.shiftKey)) e.preventDefault();
                 };
                 window.addEventListener('keydown', onKey);
                 return () => window.removeEventListener('keydown', onKey);
@@ -2504,7 +2520,7 @@
                         mxSetAttr(el, 'ypos', String(y));
                         wrote = true;
                     }
-                    if (wrote) { fitBackdrops(c, flow.nodes.filter((n) => posOf[n.id]).map((n) => Object.assign({}, n, { position: posOf[n.id] }))); markDirty(); }
+                    if (wrote) { fitBackdrops(c, flow.nodes.filter((n) => posOf[n.id]).map((n) => Object.assign({}, n, { position: posOf[n.id] }))); setBdRev((r) => r + 1); markDirty(); }
                 }
 
                 setFlow((prev) => ({
@@ -2779,6 +2795,7 @@
             // by the time this fires (plain click vs. Shift/Ctrl toggle);
             // this just updates which node the panel/preview targets.
             const onNodeClick = (evt, node) => {
+                if (node && node.type === 'backdrop') { bdClicked(evt, node); return; }
                 setSelectedId(node.id);
                 setSelectedEdgeId(null);
                 setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
@@ -2819,6 +2836,7 @@
                 selectEdge(edge.id);
             };
             const clearSelection = () => {
+                setBdState((prev) => (prev.some((b) => b.selected) ? prev.map((b) => (b.selected ? Object.assign({}, b, { selected: false }) : b)) : prev));
                 setSelectedId(null);
                 setSelectedEdgeId(null);
                 setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
@@ -2920,6 +2938,7 @@
             // clicking an UNSELECTED node takes over the selection; right-
             // clicking inside an existing one leaves it entirely alone.
             const onNodeContextMenu = (evt, node) => {
+                if (node && node.type === 'backdrop') { bdOpenMenu(node.id.slice(2), evt.clientX, evt.clientY); return; }
                 const already = flow.nodes.some((n) => n.id === node.id && n.selected);
                 // pan=false: focusNode(id, true) animates the viewport, which
                 // would slide the graph out from under a point-anchored menu.
@@ -5482,7 +5501,9 @@
                     && !flow.nodes.some((n) => n.id === ctxMenu.nodeId)) setCtxMenu(null);
                 else if (ctxMenu.kind === 'edge'
                     && !flow.edges.some((e) => e.id === ctxMenu.edgeId)) setCtxMenu(null);
-            }, [ctxMenu, flow]);
+                else if (ctxMenu.kind === 'backdrop'
+                    && !bdState.some((b) => b.name === ctxMenu.name)) setCtxMenu(null);
+            }, [ctxMenu, flow, bdState]);
             React.useEffect(() => {
                 if (!portPicker) return undefined;
                 const onDown = (e) => {
@@ -5803,7 +5824,13 @@
             // What Delete acts on. Deleting a NODEGRAPH is the slow path
             // (shader regen), so it flashes actionBusy and defers behind a
             // double-rAF; plain node deletes stay synchronous.
-            deleteSelectionRef.current = () => {
+            deleteSelectionRef.current = (withBackdropNodes) => {
+                // A selected backdrop goes alone; Shift also deletes the nodes it lists.
+                const bdSel = bdStateRef.current.filter((b) => b.selected).map((b) => b.name);
+                if (bdSel.length) {
+                    bdRemove(bdSel, !!withBackdropNodes);
+                    if (!flow.nodes.some((n) => n.selected)) return true;
+                }
                 // Everything currently selected acts at once: nodes (box or
                 // click) are deleted, edges (box or click) are disconnected.
                 const ids = flow.nodes.filter((n) => n.selected).map((n) => n.id);
@@ -7680,6 +7707,8 @@
             // .selected flags (via onNodesChange below) are the single
             // source of truth for multi-select (shift-click, shift-drag).
             const selectedIds = flow.nodes.filter((n) => n.selected).map((n) => n.id);
+            const selBdList = bdState.filter((b) => b.selected);
+            const selBd = selBdList.length === 1 && selectedIds.length === 0 ? selBdList[0] : null;
             const canDuplicate = !!parsed && !scopeLocked
                 && flow.nodes.some((n) => (n.selected || n.id === selectedId) && isCopyableNode(n));
 
@@ -7759,7 +7788,7 @@
             // inside to count; a box containing no node (an edge-only
             // sweep, however thin) selects on any intersection.
             const edgesInRect = (rect) => {
-                const nodeInBox = [...document.querySelectorAll('.react-flow__node')].some((el) => {
+                const nodeInBox = [...document.querySelectorAll('.react-flow__node:not(.react-flow__node-backdrop)')].some((el) => {
                     const r = el.getBoundingClientRect();
                     return r.left >= rect.left && r.right <= rect.right && r.top >= rect.top && r.bottom <= rect.bottom;
                 });
@@ -7800,6 +7829,7 @@
             const selStartRef = React.useRef(null);
             const selMoveCleanupRef = React.useRef(null);
             const onSelectionStart = (evt) => {
+                boxSelectingRef.current = true;
                 selStartRef.current = { x: evt.clientX, y: evt.clientY };
                 // A fresh box supersedes a click-selected edge.
                 setSelectedEdgeId(null);
@@ -7830,6 +7860,7 @@
                 };
             };
             const onSelectionEnd = (evt) => {
+                setTimeout(() => { boxSelectingRef.current = false; }, 0);
                 if (selMoveCleanupRef.current) selMoveCleanupRef.current();
                 const start = selStartRef.current;
                 selStartRef.current = null;
@@ -7849,7 +7880,10 @@
             // Controlled React Flow needs position changes applied by us
             // or dragging is inert. 'select' changes also pass through —
             // React Flow's own click/box-select logic sets .selected.
-            const onNodesChange = (changes) => {
+            const onNodesChange = (allChanges) => {
+                const bdChanges = allChanges.filter((c) => typeof c.id === 'string' && c.id.indexOf('b:') === 0);
+                if (bdChanges.length) bdApplyChanges(bdChanges);
+                const changes = bdChanges.length ? allChanges.filter((c) => bdChanges.indexOf(c) === -1) : allChanges;
                 const relevant = changes.filter((c) =>
                     c.type === 'position' || c.type === 'dimensions' || c.type === 'select');
                 if (!relevant.length) return;
@@ -7876,6 +7910,7 @@
             };
             const onNodeDragStart = (evt, node, nodes) => {
                 thumbActivity();
+                bdDragBegin(evt, node);
                 dragStartPosRef.current = dragPositions(nodes && nodes.length ? nodes : [node]);
             };
             const onSelectionDragStart = (evt, nodes) => {
@@ -7903,15 +7938,18 @@
                 return false;
             };
             const onNodeDragStopMoved = (evt, node, nodes) => {
+                if (node && node.type === 'backdrop') { bdDragEnd(evt, node); return; }
+                setBdHl(BD_NO_HL);
                 const list = nodes && nodes.length ? nodes : [node];
-                if (dragMoved(evt, list)) { onNodeDragStop(); return; }
+                if (dragMoved(evt, list)) { onNodeDragStop(list); return; }
                 // d3-drag swallows the click after any pointer travel, so a jittery click selects here.
                 if (node && pointerTravel(evt) > 0) onNodeClick(evt, node);
             };
             const onSelectionDragStopMoved = (evt, nodes) => {
-                if (dragMoved(evt, nodes)) onNodeDragStop();
+                setBdHl(BD_NO_HL);
+                if (dragMoved(evt, nodes)) onNodeDragStop(nodes);
             };
-            // Grows backdrops of scope container c over their moved nodes (card sizes in position units).
+            // Grows backdrops of scope container c over their nodes (reorganize); card sizes in position units.
             const fitBackdrops = (c, nodeList) => {
                 const byName = {};
                 for (const n of nodeList) byName[n.id.slice(2)] = n;
@@ -7940,14 +7978,358 @@
                     mxSetAttr(el, 'ypos', String(y));
                     wrote = true;
                 }
-                if (wrote) fitBackdrops(c, nodeList);
                 return wrote;
             };
-            const onNodeDragStop = () => {
+            const onNodeDragStop = (dropped) => {
                 thumbActivity();
                 if (scopeLockedRef.current) return;
-                if (writeLayoutToDoc(flow.nodes)) markDirty();
+                const list = dropped || [];
+                let wrote = writeLayoutToDoc(flow.nodes);
+                const c = scopeContainer();
+                // A box dragged along with a multi-selection (without its members) keeps its new spot.
+                list.filter((n) => n && n.type === 'backdrop').forEach((n) => {
+                    const el = c && backdropByName(c, n.id.slice(2));
+                    if (el) { backdropsWrite(el, { x: n.position.x / BD_UNIT, y: n.position.y / BD_UNIT }); wrote = true; }
+                });
+                const moved = bdApplyDrop(list.filter((n) => n && n.type !== 'backdrop').map((n) => n.id));
+                if (wrote || moved) markDirty();
             };
+
+            // ---- Backdrops: drawing, membership on drop, create/remove/rename ----------------------------
+            const BD_UNIT = 240;
+            const BD_NO_HL = { t: [], l: [] };
+            const isBdMember = (n) => !!n && typeof n.id === 'string'
+                && (n.id.indexOf('n:') === 0 || (n.id.indexOf('g:') === 0 && !(n.data && n.data.functional)));
+            const nodeRectUnits = (n) => ({
+                x: n.position.x / BD_UNIT, y: n.position.y / BD_UNIT,
+                w: (n.width || nodeWidth(n.data)) / BD_UNIT, h: (n.height || nodeHeight(n.data)) / BD_UNIT,
+            });
+            // Boxes for the membership rule; z grows with drawing order and a selected box is drawn above the rest.
+            const bdBoxes = (override) => bdStateRef.current.map((b) => ({
+                name: b.name, rect: (override && override[b.name]) || b.rect, contains: b.contains, z: b.index + (b.selected ? 1000 : 0),
+            }));
+            const bdItemsFor = (ids) => {
+                const set = ids ? new Set(ids) : null;
+                return flowRef.current.nodes.filter((n) => isBdMember(n) && (!set || set.has(n.id)))
+                    .map((n) => ({ name: n.id.slice(2), rect: nodeRectUnits(n) }));
+            };
+            const bdUpdateHighlight = (ids) => {
+                if (!bdStateRef.current.length) return;
+                const plan = backdropsPlanDrop(bdBoxes(), bdItemsFor(ids));
+                const t = [], l = [];
+                plan.forEach((p) => {
+                    if (p.join && t.indexOf(p.join) === -1) t.push(p.join);
+                    p.leave.forEach((x) => { if (l.indexOf(x) === -1) l.push(x); });
+                });
+                setBdHl((cur) => (cur.t.join() + '|' + cur.l.join() === t.join() + '|' + l.join() ? cur : { t, l }));
+            };
+            // Applies the drop rule to the given card ids; true when a `contains` list changed.
+            const bdApplyDrop = (ids) => {
+                const c = scopeContainer();
+                if (!c || !bdStateRef.current.length) return false;
+                const plan = backdropsPlanDrop(bdBoxes(), bdItemsFor(ids));
+                if (!plan.length) return false;
+                backdropsApplyPlan(c, plan);
+                setBdRev((r) => r + 1);
+                return true;
+            };
+            const bdApplyChanges = (chs) => {
+                setBdState((prev) => prev.map((b) => {
+                    let nb = b;
+                    for (const c of chs) {
+                        if (c.id !== 'b:' + b.name) continue;
+                        if (c.type === 'select') {
+                            if (c.selected && boxSelectingRef.current) continue;
+                            if (nb.selected !== c.selected) nb = Object.assign({}, nb, { selected: c.selected });
+                        } else if (c.type === 'position' && c.position) {
+                            nb = Object.assign({}, nb, { rect: Object.assign({}, nb.rect, { x: c.position.x / BD_UNIT, y: c.position.y / BD_UNIT }) });
+                        } else if (c.type === 'dimensions' && c.resizing && c.dimensions) {
+                            nb = Object.assign({}, nb, { rect: Object.assign({}, nb.rect, { w: c.dimensions.width / BD_UNIT, h: c.dimensions.height / BD_UNIT }) });
+                        }
+                    }
+                    return nb;
+                }));
+            };
+            // Header drag: the box moves with exactly its listed members (Alt: the box alone).
+            const bdDragBegin = (evt, node) => {
+                bdDragRef.current = null;
+                if (!node || node.type !== 'backdrop') return;
+                const b = bdStateRef.current.find((x) => 'b:' + x.name === node.id);
+                if (!b) return;
+                const names = new Set(evt && evt.altKey ? [] : b.contains);
+                const byId = {};
+                flowRef.current.nodes.forEach((n) => {
+                    if (n.id.length > 2 && names.has(n.id.slice(2)) && ['n:', 'g:', 'i:', 'o:'].indexOf(n.id.slice(0, 2)) !== -1) {
+                        byId[n.id] = { x: n.position.x, y: n.position.y };
+                    }
+                });
+                bdDragRef.current = { name: b.name, x: node.position.x, y: node.position.y, byId };
+            };
+            const onNodeDragLive = (evt, node, nodes) => {
+                const d = bdDragRef.current;
+                if (node && node.type === 'backdrop') {
+                    if (!d || !Object.keys(d.byId).length) return;
+                    const dx = node.position.x - d.x, dy = node.position.y - d.y;
+                    setFlow((prev) => ({
+                        edges: prev.edges,
+                        nodes: prev.nodes.map((n) => (d.byId[n.id]
+                            ? Object.assign({}, n, { position: { x: d.byId[n.id].x + dx, y: d.byId[n.id].y + dy } }) : n)),
+                    }));
+                    return;
+                }
+                bdUpdateHighlight((nodes && nodes.length ? nodes : [node]).filter((n) => n && n.type !== 'backdrop').map((n) => n.id));
+            };
+            const onSelectionDragLive = (evt, nodes) => {
+                bdUpdateHighlight((nodes || []).filter((n) => n && n.type !== 'backdrop').map((n) => n.id));
+            };
+            const bdDragEnd = (evt, node) => {
+                const d = bdDragRef.current;
+                bdDragRef.current = null;
+                dragStartPosRef.current = null;
+                setBdHl(BD_NO_HL);
+                if (!d) return;
+                const revert = () => {
+                    setBdState((prev) => prev.map((b) => (b.name === d.name
+                        ? Object.assign({}, b, { rect: Object.assign({}, b.rect, { x: d.x / BD_UNIT, y: d.y / BD_UNIT }) }) : b)));
+                    setFlow((prev) => ({
+                        edges: prev.edges,
+                        nodes: prev.nodes.map((n) => (d.byId[n.id] ? Object.assign({}, n, { position: Object.assign({}, d.byId[n.id]) }) : n)),
+                    }));
+                };
+                if (pointerTravel(evt) < DRAG_SLOP_PX || scopeLockedRef.current) {
+                    revert();
+                    setParamsOpen(true);
+                    return;
+                }
+                const c = scopeContainer();
+                const el = c && backdropByName(c, d.name);
+                if (!el) return;
+                // Moving a box never changes membership: only positions are written.
+                backdropsWrite(el, { x: node.position.x / BD_UNIT, y: node.position.y / BD_UNIT });
+                writeLayoutToDoc(flowRef.current.nodes);
+                markDirty();
+            };
+            const bdEdit = (name, attrs) => {
+                if (scopeLockedRef.current) return false;
+                const c = scopeContainer();
+                const el = c && backdropByName(c, name);
+                if (!el) return false;
+                backdropsWrite(el, attrs);
+                setBdRev((r) => r + 1);
+                markDirty();
+                return true;
+            };
+            const bdResizeEnd = (name, p) => {
+                if (scopeLockedRef.current) return;
+                const c = scopeContainer();
+                const el = c && backdropByName(c, name);
+                if (!el) return;
+                const rect = { x: p.x / BD_UNIT, y: p.y / BD_UNIT, w: p.width / BD_UNIT, h: p.height / BD_UNIT };
+                backdropsWrite(el, rect);
+                // Resizing never moves cards; every card in scope follows the drop rule against the new size.
+                const plan = backdropsPlanDrop(bdBoxes({ [name]: rect }), bdItemsFor(null));
+                if (plan.length) backdropsApplyPlan(c, plan);
+                setBdState((prev) => prev.map((b) => (b.name === name ? Object.assign({}, b, { rect }) : b)));
+                setBdRev((r) => r + 1);
+                markDirty();
+            };
+            const bdSelectOnly = (name) => {
+                setBdState((prev) => prev.map((b) => (b.selected === (b.name === name) ? b : Object.assign({}, b, { selected: b.name === name }))));
+                setFlow((prev) => (prev.nodes.some((n) => n.selected) ? {
+                    edges: prev.edges,
+                    nodes: prev.nodes.map((n) => (n.selected ? Object.assign({}, n, { selected: false }) : n)),
+                } : prev));
+                setSelectedId(null);
+                setSelectedEdgeId(null);
+                setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
+            };
+            const bdClicked = (evt, node) => {
+                setParamsOpen(true);
+                if (evt && (evt.shiftKey || evt.ctrlKey || evt.metaKey)) return;
+                bdSelectOnly(node.id.slice(2));
+            };
+            const bdSelectContents = (name) => {
+                const b = bdStateRef.current.find((x) => x.name === name);
+                if (!b) return;
+                const names = new Set(b.contains);
+                const ids = flowRef.current.nodes.filter((n) => isBdMember(n) && names.has(n.id.slice(2))).map((n) => n.id);
+                const set = new Set(ids);
+                setFlow((prev) => ({
+                    edges: prev.edges,
+                    nodes: prev.nodes.map((n) => (!!n.selected === set.has(n.id) ? n : Object.assign({}, n, { selected: set.has(n.id) }))),
+                }));
+                setBdState((prev) => (prev.some((x) => x.selected) ? prev.map((x) => (x.selected ? Object.assign({}, x, { selected: false }) : x)) : prev));
+                setSelectedId(ids.length === 1 ? ids[0] : null);
+                setSelectedEdgeId(null);
+                setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
+            };
+            const bdFitToContents = (name) => {
+                const b = bdStateRef.current.find((x) => x.name === name);
+                if (!b) return;
+                const names = new Set(b.contains);
+                const rects = bdItemsFor(null).filter((it) => names.has(it.name)).map((it) => it.rect);
+                const r = backdropsBoundsOf(rects, BD_PAD_UNITS, BD_HEADER_UNITS);
+                if (r) bdEdit(name, r);
+            };
+            const bdRenameIssue = (oldName, newName) => {
+                if (!isValidMtlxName(newName)) return describeInvalidMtlxName(newName);
+                if (newName === oldName) return null;
+                const c = scopeContainer();
+                if (!c) return null;
+                if (mxSafe(() => c.getChild(newName), null) || backdropsOf(c).some((x) => mxElName(x) === newName)) return 'A sibling element already has this name';
+                return null;
+            };
+            const bdCommitRename = (oldName, newName, force) => {
+                if (!force && bdEditingRef.current !== oldName) return;
+                setBdEditing(null);
+                const nm = String(newName == null ? '' : newName).trim();
+                if (!nm || nm === oldName || bdRenameIssue(oldName, nm) || scopeLockedRef.current) return;
+                const c = scopeContainer();
+                const el = c && backdropByName(c, oldName);
+                if (!el || !mxSafe(() => { el.setName(nm); return true; }, false)) return;
+                bdPendingSelRef.current = nm;
+                setBdRev((r) => r + 1);
+                markDirty();
+            };
+            const bdStartRename = (name) => {
+                if (scopeLockedRef.current) return;
+                bdSelectOnly(name);
+                setBdEditing(name);
+            };
+            const bdOpenMenu = (name, x, y) => {
+                const b = bdStateRef.current.find((q) => q.name === name);
+                if (b && !b.selected) bdSelectOnly(name);
+                setCtxMenu({ kind: 'backdrop', x, y, name });
+            };
+            const bdFocusNote = (name) => {
+                bdSelectOnly(name);
+                setParamsOpen(true);
+                setTimeout(() => { if (bdDocFieldRef.current) bdDocFieldRef.current.focus(); }, 60);
+            };
+            // Removes the boxes; their nodes stay unless withNodes.
+            const bdRemove = (names, withNodes) => {
+                if (guardLocked() || !names.length) return false;
+                const c = scopeContainer();
+                if (!c) return false;
+                const members = new Set();
+                names.forEach((nm) => {
+                    const b = bdStateRef.current.find((q) => q.name === nm);
+                    if (withNodes && b) b.contains.forEach((m) => members.add(m));
+                    backdropsRemove(c, nm);
+                });
+                setBdRev((r) => r + 1);
+                markDirty();
+                if (withNodes) {
+                    flowRef.current.nodes.filter((n) => isBdMember(n) && members.has(n.id.slice(2))).forEach((n) => deleteNode(n.id));
+                }
+                return true;
+            };
+            // Ctrl+Shift+B: the selected boxes, else the boxes holding the selected nodes.
+            const bdRemoveForSelection = () => {
+                let names = bdStateRef.current.filter((b) => b.selected).map((b) => b.name);
+                if (!names.length) {
+                    const sel = new Set(flowRef.current.nodes.filter((n) => n.selected && isBdMember(n)).map((n) => n.id.slice(2)));
+                    names = bdStateRef.current.filter((b) => b.contains.some((m) => sel.has(m))).map((b) => b.name);
+                }
+                return bdRemove(names, false);
+            };
+            // Ctrl+B: a box around the selected nodes (they leave any other box), or an empty one at the cursor.
+            const bdAddAround = () => {
+                if (!parsed || guardLocked()) return false;
+                const c = scopeContainer();
+                if (!c) return false;
+                const sel = flowRef.current.nodes.filter((n) => n.selected && isBdMember(n));
+                let rect;
+                if (sel.length) {
+                    rect = backdropsBoundsOf(sel.map(nodeRectUnits), BD_PAD_UNITS, BD_HEADER_UNITS);
+                } else {
+                    const host = canvasHostRef.current;
+                    const lp = lastPointerRef.current;
+                    const hr = host ? host.getBoundingClientRect() : null;
+                    const inside = lp && hr && lp.x >= hr.left && lp.x <= hr.right && lp.y >= hr.top && lp.y <= hr.bottom;
+                    const pt = viewportCenterFlow(rfInstRef.current, host, inside ? lp : null);
+                    if (!pt) return false;
+                    rect = { x: pt.x / BD_UNIT - 1.5, y: pt.y / BD_UNIT - 1, w: 3, h: 2 };
+                }
+                const members = sel.map((n) => n.id.slice(2));
+                const made = backdropsCreate(c, 'Backdrop1', Object.assign({}, rect, { contains: members }));
+                if (!made) { setError('Could not add a backdrop here.'); return false; }
+                if (members.length) backdropsDetach(c, members, made.name);
+                bdPendingSelRef.current = made.name;
+                setFlow((prev) => (prev.nodes.some((n) => n.selected) ? {
+                    edges: prev.edges,
+                    nodes: prev.nodes.map((n) => (n.selected ? Object.assign({}, n, { selected: false }) : n)),
+                } : prev));
+                setSelectedId(null);
+                setSelectedEdgeId(null);
+                setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
+                setBdEditing(made.name);
+                setBdRev((r) => r + 1);
+                markDirty();
+                return true;
+            };
+            bdApiRef.current = {
+                renameIssue: bdRenameIssue, commitRename: bdCommitRename, cancelRename: () => setBdEditing(null),
+                startRename: bdStartRename, selectContents: bdSelectContents,
+                toggleMinimized: (name) => { const b = bdStateRef.current.find((q) => q.name === name); if (b) bdEdit(name, { minimized: !b.minimized }); },
+                openMenu: bdOpenMenu, resizeEnd: bdResizeEnd,
+            };
+            const bdAddAroundRef = React.useRef(bdAddAround);
+            bdAddAroundRef.current = bdAddAround;
+            const bdRemoveForSelectionRef = React.useRef(bdRemoveForSelection);
+            bdRemoveForSelectionRef.current = bdRemoveForSelection;
+            const bdStartRenameRef = React.useRef(bdStartRename);
+            bdStartRenameRef.current = bdStartRename;
+            React.useEffect(() => {
+                const c = parsed ? scopeContainer() : null;
+                const list = c ? backdropsRead(c) : [];
+                const pending = bdPendingSelRef.current;
+                bdPendingSelRef.current = null;
+                setBdState((prev) => {
+                    const sel = new Set(prev.filter((b) => b.selected).map((b) => b.name));
+                    return list.map((b) => Object.assign({}, b, { selected: pending ? b.name === pending : sel.has(b.name) }));
+                });
+            }, [parsed, scope, docRev, bdRev]);
+            // Ctrl/Cmd+B adds a backdrop, Ctrl/Cmd+Shift+B removes it (nodes stay); F2 renames the selected one.
+            // Same focus guard as Ctrl+G above.
+            React.useEffect(() => {
+                const onKey = (e) => {
+                    if (!activeRef.current) return;
+                    const isB = (e.key === 'b' || e.key === 'B') && (e.ctrlKey || e.metaKey) && !e.altKey;
+                    const isF2 = e.key === 'F2' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
+                    if (!isB && !isF2) return;
+                    const t = e.target;
+                    const tag = ((t && t.tagName) || '').toLowerCase();
+                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+                    if (t && t.isContentEditable) return;
+                    const inStage = t === document.body
+                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
+                    if (!inStage) return;
+                    if (isF2) {
+                        const sel = bdStateRef.current.filter((b) => b.selected);
+                        const nodesSel = flowRef.current.nodes.some((n) => n.selected);
+                        if (sel.length === 1 && !nodesSel) { e.preventDefault(); bdStartRenameRef.current(sel[0].name); }
+                        return;
+                    }
+                    e.preventDefault();
+                    if (e.shiftKey) bdRemoveForSelectionRef.current();
+                    else bdAddAroundRef.current();
+                };
+                window.addEventListener('keydown', onKey);
+                return () => window.removeEventListener('keydown', onKey);
+            }, []);
+            const bdNodes = React.useMemo(() => bdState.map((b) => ({
+                id: 'b:' + b.name, type: 'backdrop', zIndex: -2000 + b.index,
+                position: { x: b.rect.x * BD_UNIT, y: b.rect.y * BD_UNIT },
+                style: { width: b.rect.w * BD_UNIT, height: b.rect.h * BD_UNIT },
+                selected: !!b.selected, dragHandle: '.mtlx-bd-header', draggable: !scopeLocked, deletable: false, connectable: false,
+                data: {
+                    name: b.name, doc: b.doc, minimized: b.minimized, count: b.contains.length, locked: scopeLocked,
+                    editing: bdEditing === b.name, api: bdApiRef,
+                    hl: bdHl.t.indexOf(b.name) !== -1 ? 'target' : (bdHl.l.indexOf(b.name) !== -1 ? 'leaving' : ''),
+                },
+            })), [bdState, bdHl, bdEditing, scopeLocked]);
+            const rfNodes = React.useMemo(() => (bdNodes.length ? bdNodes.concat(flow.nodes) : flow.nodes), [bdNodes, flow.nodes]);
 
             // Shift/Ctrl+press on a node never reaches React Flow. Shift+click adds, Ctrl+click removes;
             // Shift+drag past DRAG_SLOP_PX duplicates once (the node, or its selection) on the spot and
@@ -8012,7 +8394,7 @@
                     const t = e.target;
                     if (!t || !t.closest || t.closest('.react-flow__handle, input, textarea, select, button, [contenteditable="true"], .nodrag')) return;
                     const id = nodeIdAt(t, e.clientX, e.clientY);
-                    if (!id) return;
+                    if (!id || id.indexOf('b:') === 0) return;
                     const x0 = e.clientX, y0 = e.clientY;
                     const travel = (ev) => Math.hypot(ev.clientX - x0, ev.clientY - y0);
                     const remove = e.ctrlKey || e.metaKey;
@@ -8904,6 +9286,12 @@
                 };
             })();
 
+            const ctxBackdropAddRow = { label: 'Add backdrop around selection', icon: 'layout-grid', keys: 'Ctrl+B', disabled: !parsed || scopeLocked,
+                onSelect: () => bdAddAroundRef.current() };
+            const ctxBackdropRemoveRow = { label: 'Remove backdrop, keep nodes', icon: 'layout-grid', keys: 'Ctrl+Shift+B',
+                disabled: scopeLocked || !bdState.some((b) => b.contains.some((m) => selectedIds.indexOf('n:' + m) !== -1 || selectedIds.indexOf('g:' + m) !== -1 || selectedId === 'n:' + m || selectedId === 'g:' + m)),
+                onSelect: () => bdRemoveForSelectionRef.current() };
+
             const ctxRowsForNode = () => (selectedIds.length > 1 ? [
                 { label: 'Copy', icon: 'copy', keys: 'Ctrl+C', disabled: !parsed || !selectedIds.length,
                     onSelect: () => copySelectionRef.current() },
@@ -8922,6 +9310,8 @@
                 ctxThumbRow,
                 ctxSizeRow,
                 { separator: true },
+                ctxBackdropAddRow,
+                ctxBackdropRemoveRow,
                 { label: 'Frame Selection', icon: 'zoom-in-area',
                     onSelect: () => smartFitView({ nodes: selectedIds.map((id) => ({ id })), duration: 400, padding: 0.3 }) },
             ] : [
@@ -8955,10 +9345,29 @@
                     label: 'Convert to Node Definition', icon: 'cube', disabled: scopeLocked || panelSlx,
                     onSelect: () => promoteNodegraph(displayNode.data.name, defaultDefinitionNodeName(displayNode.data.name)) },
                 { separator: true },
+                ctxBackdropAddRow,
+                ctxBackdropRemoveRow,
                 ctxNode && { label: 'Frame Node', icon: 'zoom-in-area',
                     onSelect: () => smartFitView({ nodes: [{ id: ctxNode.id }], duration: 400, padding: 0.4, maxZoom: 1.2 }) },
                 canOpenDocs && { label: 'About this Node', icon: 'help', onSelect: openNodeDocs },
             ]);
+
+            const ctxRowsForBackdrop = () => {
+                const name = ctxMenu.name;
+                const b = bdState.find((q) => q.name === name);
+                return [
+                    { label: 'Rename', icon: 'id', keys: 'F2', disabled: scopeLocked, onSelect: () => bdStartRename(name) },
+                    { label: 'Edit note', icon: 'file-text', disabled: scopeLocked, onSelect: () => bdFocusNote(name) },
+                    { separator: true },
+                    { label: 'Select contents', icon: 'focus-2', disabled: !b || !b.contains.length, onSelect: () => bdSelectContents(name) },
+                    { label: 'Fit to contents', icon: 'zoom-in-area', disabled: scopeLocked || !b || !b.contains.length, onSelect: () => bdFitToContents(name) },
+                    { label: b && b.minimized ? 'Expand' : 'Minimize', icon: b && b.minimized ? 'chevron-down' : 'chevron-up', disabled: scopeLocked,
+                        onSelect: () => bdEdit(name, { minimized: !(b && b.minimized) }) },
+                    { separator: true },
+                    { label: 'Delete backdrop, keep nodes', icon: 'trash', keys: 'Del', disabled: scopeLocked, onSelect: () => bdRemove([name], false) },
+                    { label: 'Delete backdrop and its nodes', icon: 'trash', keys: 'Shift+Del', disabled: scopeLocked, onSelect: () => bdRemove([name], true) },
+                ];
+            };
 
             const ctxRowsForEdge = () => [
                 { label: ctxEdgeIds.length > 1 ? 'Disconnect ' + ctxEdgeIds.length + ' Edges' : 'Disconnect',
@@ -9021,6 +9430,7 @@
 
             const ctxMenuItems = !ctxMenu ? []
                 : (ctxMenu.kind === 'edge' ? ctxRowsForEdge()
+                    : ctxMenu.kind === 'backdrop' ? ctxRowsForBackdrop()
                     : ctxMenu.kind === 'pane' ? ctxRowsForPane() : ctxRowsForNode());
 
             return (
@@ -9136,6 +9546,8 @@
                             underneath it (kept, not hidden: see below). */}
                         <style>{'.gtb-collapsed .gtb-label { display: none !important; } .gtb-wrap { flex-wrap: wrap !important; } '
                             + '.gtb-bar.gtb-stack { grid-template-columns: minmax(0, 1fr) !important; row-gap: 4px; } .gtb-stack .gtb-crumb { justify-content: flex-start; } '
+                            + '.mtlx-graph-editor-canvas .react-flow__node-backdrop { pointer-events: none !important; } '
+                            + '.mtlx-graph-editor-canvas .react-flow__node-backdrop .mtlx-bd-header, .mtlx-graph-editor-canvas .react-flow__node-backdrop .react-flow__resize-control { pointer-events: auto; } '
                             + '.mtlx-graph-editor-canvas .react-flow__attribution { margin: 0 ' + (minimapMarginRight + 200 + 8) + 'px 8px 0 !important; }'}</style>
                         <div ref={topRightClusterRef} className="flex items-center gap-1.5 flex-nowrap justify-end min-w-0">
                             {mtlxPaths.length > 1 && (
@@ -9297,13 +9709,14 @@
                             sidebar is a SIBLING, so its inputs keep the native
                             menu. */}
                         <div ref={canvasHostRef} className="mtlx-graph-editor-canvas relative flex-1 min-w-0"
+                            onPointerMove={(e) => { lastPointerRef.current = { x: e.clientX, y: e.clientY }; }}
                             onPointerDownCapture={onCanvasPointerDownCapture}
                             onMouseDownCapture={onCanvasPointerDownCapture}
                             onContextMenu={(e) => e.preventDefault()}>
                             <div className="absolute inset-0">
                                 <ReactFlowComp
                                     key={graphKey}
-                                    nodes={flow.nodes}
+                                    nodes={rfNodes}
                                     edges={rfEdges}
                                     nodeTypes={NODE_TYPES}
                                     onInit={(inst) => { rfInstRef.current = inst; fitViewSoon({ padding: 0.15 }); }}
@@ -9315,6 +9728,8 @@
                                     onMove={thumbActivity}
                                     onMoveEnd={thumbCanvasIdle}
                                     onNodeDragStart={onNodeDragStart}
+                                    onNodeDrag={onNodeDragLive}
+                                    onSelectionDrag={onSelectionDragLive}
                                     onSelectionDragStart={onSelectionDragStart}
                                     onNodeDragStop={onNodeDragStopMoved}
                                     onSelectionDragStop={onSelectionDragStopMoved}
@@ -9367,7 +9782,7 @@
                                         <MiniMap
                                             pannable zoomable
                                             position="bottom-right"
-                                            nodeColor={(n) => getNodeColor(n.data)}
+                                            nodeColor={(n) => (n.type === 'backdrop' ? MtlxTheme.rgba('accent-fg', 0.3) : getNodeColor(n.data))}
                                             nodeStrokeColor={MtlxTheme.get('graph-minimap-stroke')}
                                             maskColor={minimapMaskColor()}
                                             // Sits LEFT of the preview panel while
@@ -9854,7 +10269,17 @@
                                 </div>
                             </div>
                             <div className={'flex-1 min-h-0 overflow-y-auto custom-scrollbar py-1' + (isDefinitionCard ? ' px-0 [scrollbar-gutter:auto]' : ' px-2.5')}>
-                                {selectedIds.length > 1 ? (
+                                {selBd ? (
+                                    <BackdropPanel
+                                        bd={selBd}
+                                        locked={scopeLocked}
+                                        renameIssue={bdRenameIssue}
+                                        onRename={(o, n) => bdCommitRename(o, n, true)}
+                                        onEdit={bdEdit}
+                                        docRef={bdDocFieldRef}
+                                        onSelectContents={bdSelectContents}
+                                    />
+                                ) : selectedIds.length > 1 ? (
                                     <div className="text-[11px] text-fg-muted py-2 space-y-1.5">
                                         <div>{selectedIds.length} nodes selected.</div>
                                         <div className="text-fg-subtle">
@@ -10386,6 +10811,8 @@
                             onCreateDefinition={createDefinition}
                             slxMode={scope === '' && !portAddFilter && slxCompilerAvailable()}
                             onAddSlx={addSlxNode}
+                            backdropMode={!portAddFilter && !scopeLocked}
+                            onAddBackdrop={() => bdAddAroundRef.current()}
                             initialMode={addInitialMode}
                             onPick={handleCatalogPick}
                             filterMode={portAddFilter && portAddFilter.mode}

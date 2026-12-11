@@ -7,7 +7,7 @@
 // VIEW_DEPS.graph. No top-level import/export — self-exports via
 // Object.assign(window, {}) at the bottom, like other lazy-loaded files.
 
-        const { Handle, Position } = window.ReactFlow;
+        const { Handle, Position, NodeResizeControl } = window.ReactFlow;
 
         // Perf logging (MTLX_PERF_LOG global, defined in js/graph/model.jsx):
         // counts renders and logs a summary at most once/sec, piggybacked
@@ -506,8 +506,87 @@
                 </div>
             );
         }
+        // A <backdrop> box. Only the header and the resize corner take the pointer (the body is
+        // click-through, see the .react-flow__node-backdrop rules in graph-app.jsx), so box-select, pan and
+        // wires work across it. data.api is a ref to the editor's backdrop actions.
+        function BackdropNode({ data, selected }) {
+            const T = window.MtlxTheme;
+            const act = () => data.api.current || {};
+            const [draft, setDraft] = React.useState(data.name);
+            const inputRef = React.useRef(null);
+            React.useEffect(() => {
+                if (!data.editing) return undefined;
+                setDraft(data.name);
+                const t = setTimeout(() => { if (inputRef.current) { inputRef.current.focus(); inputRef.current.select(); } }, 0);
+                return () => clearTimeout(t);
+            }, [data.editing]);
+            const bad = data.editing && draft !== data.name && !!act().renameIssue && act().renameIssue(data.name, draft);
+            const hl = data.hl;
+            const border = hl === 'target' ? T.var('accent-fg') : selected ? T.var('accent-base') : T.rgba('accent-fg', 0.45);
+            const iconBtn = 'nodrag flex-none h-5 min-w-[20px] px-1 inline-flex items-center justify-center rounded text-[11px] text-fg-secondary hover:bg-hover/60';
+            return (
+                <div style={{
+                    width: '100%', height: '100%', boxSizing: 'border-box', borderRadius: 10, pointerEvents: 'none',
+                    border: '1px ' + (hl === 'leaving' ? 'dashed' : 'solid') + ' ' + border,
+                    background: T.rgba('accent-fg', hl === 'target' ? 0.12 : 0.06),
+                    boxShadow: selected ? '0 0 0 1px ' + T.var('accent-base') : 'none',
+                }}>
+                    <div className="mtlx-bd-header flex items-center gap-1.5 px-2.5 select-none"
+                        style={{ height: 30, borderRadius: '9px 9px 0 0', background: T.rgba('accent-fg', 0.18), pointerEvents: 'auto', cursor: data.locked ? 'default' : 'grab' }}>
+                        {data.editing ? (
+                            <input ref={inputRef} value={draft} spellCheck={false}
+                                aria-label="Backdrop title"
+                                title={bad || ''}
+                                onChange={(e) => setDraft(e.target.value)}
+                                onKeyDown={(e) => {
+                                    e.stopPropagation();
+                                    if (e.key === 'Enter') { if (!bad) act().commitRename(data.name, draft); }
+                                    else if (e.key === 'Escape') act().cancelRename();
+                                }}
+                                onBlur={() => { if (!bad) act().commitRename(data.name, draft); else act().cancelRename(); }}
+                                className={'nodrag nopan min-w-0 flex-1 text-[12px] font-semibold bg-surface-sunken border rounded px-1 text-fg focus:outline-none ' + (bad ? 'border-error-hue' : 'border-line-strong')} />
+                        ) : (
+                            <span className="min-w-0 truncate text-[12px] font-semibold text-fg-strong"
+                                style={{ fontFamily: 'inherit' }}
+                                onDoubleClick={(e) => { e.stopPropagation(); if (!data.locked) act().startRename(data.name); }}>{data.name}</span>
+                        )}
+                        {data.minimized && (
+                            <span className="flex-none text-[10px] text-fg-muted border border-line-strong rounded px-1">minimized</span>
+                        )}
+                        <span className="flex-1" />
+                        <button type="button" className={iconBtn + ' text-[10px]'} aria-label={'Select the ' + data.count + ' nodes in ' + data.name}
+                            title="Select the nodes in this backdrop"
+                            onClick={(e) => { e.stopPropagation(); act().selectContents(data.name); }}>
+                            {data.count + (data.count === 1 ? ' node' : ' nodes')}
+                        </button>
+                        <button type="button" className={iconBtn} aria-label={data.minimized ? 'Expand backdrop' : 'Minimize backdrop'}
+                            title={data.minimized ? 'Expand' : 'Minimize'} disabled={data.locked}
+                            onClick={(e) => { e.stopPropagation(); act().toggleMinimized(data.name); }}>
+                            <MtlxIcon name={data.minimized ? 'chevron-down' : 'chevron-up'} className="w-3 h-3" />
+                        </button>
+                        <button type="button" className={iconBtn} aria-label="Backdrop menu" title="Backdrop menu"
+                            onClick={(e) => { e.stopPropagation(); act().openMenu(data.name, e.clientX, e.clientY); }}>
+                            {'⋯'}
+                        </button>
+                    </div>
+                    {data.doc ? (
+                        <div className="px-2.5 pt-1.5 overflow-hidden" style={{ fontSize: 12, color: T.var('accent-fg-strong'), whiteSpace: 'pre-wrap', maxHeight: 'calc(100% - 38px)' }}>{data.doc}</div>
+                    ) : null}
+                    {!data.locked && NodeResizeControl && (
+                        <NodeResizeControl position="bottom-right" minWidth={120} minHeight={64}
+                            className="mtlx-bd-resize nodrag nopan" style={{ width: 18, height: 18, background: 'transparent', border: 'none', transform: 'translate(-100%, -100%)', pointerEvents: 'auto' }}
+                            onResizeEnd={(e, p) => act().resizeEnd(data.name, p)}>
+                            <svg width="14" height="14" viewBox="0 0 14 14" style={{ position: 'absolute', right: 3, bottom: 3, cursor: 'nwse-resize' }} aria-label="Resize backdrop">
+                                <path d="M12 4L4 12M12 8L8 12" stroke={T.var('accent-fg')} strokeWidth="1.5" strokeLinecap="round" fill="none" />
+                            </svg>
+                        </NodeResizeControl>
+                    )}
+                </div>
+            );
+        }
+
         // Defined ONCE at module scope — React Flow warns (and thrashes) when
         // the nodeTypes object identity changes between renders.
-        const NODE_TYPES = { mtlx: MtlxGraphNode };
+        const NODE_TYPES = { mtlx: MtlxGraphNode, backdrop: BackdropNode };
 
-Object.assign(window, { MtlxGraphNode, NODE_TYPES });
+Object.assign(window, { MtlxGraphNode, BackdropNode, NODE_TYPES });

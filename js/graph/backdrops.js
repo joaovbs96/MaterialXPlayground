@@ -148,9 +148,131 @@ const backdropsFit = (container, sizeOf) => {
     return n;
 };
 
+// ---- Drawing, membership and editing (the graph editor's backdrop boxes) ----
+
+// A backdrop without geometry still draws, at this size in position units.
+const BD_DEFAULT_W = 3;
+const BD_DEFAULT_H = 2;
+// The 30px header strip in position units (240 px each).
+const BD_HEADER_UNITS = 30 / 240;
+const BD_PAD_UNITS = 0.25;
+const BD_EPS = 1e-6;
+
+const backdropByName = (container, name) => backdropsOf(container).find((bd) => bdSafe(() => bd.getName(), '') === name) || null;
+
+// Every backdrop of the container as plain data, in document (= drawing) order, geometry in position units.
+const backdropsRead = (container) => backdropsOf(container).map((bd, i) => {
+    const x = bdNum(bd, 'xpos'), y = bdNum(bd, 'ypos'), w = bdNum(bd, 'width'), h = bdNum(bd, 'height');
+    return {
+        name: bdSafe(() => bd.getName(), ''), index: i, contains: bdContainsOf(bd), doc: bdAttr(bd, 'doc'),
+        minimized: bdAttr(bd, 'minimized') === 'true',
+        rect: { x: x === null ? 0 : x, y: y === null ? 0 : y, w: w === null || w <= 0 ? BD_DEFAULT_W : w, h: h === null || h <= 0 ? BD_DEFAULT_H : h },
+    };
+});
+
+const backdropsRectInside = (r, o) => r.x >= o.x - BD_EPS && r.y >= o.y - BD_EPS
+    && r.x + r.w <= o.x + o.w + BD_EPS && r.y + r.h <= o.y + o.h + BD_EPS;
+const backdropsRectsOverlap = (a, b) => a.x < b.x + b.w - BD_EPS && b.x < a.x + a.w - BD_EPS
+    && a.y < b.y + b.h - BD_EPS && b.y < a.y + a.h - BD_EPS;
+
+// Membership after nodes were dropped or a box was resized. boxes: [{ name, rect, contains, z }] (higher z is
+// drawn on top); items: [{ name, rect }]. A node fully inside a box joins the topmost one and leaves every
+// other box listing it; fully outside the boxes that list it, it leaves them; straddling changes nothing.
+// Returns [{ name, join, leave }] for the nodes that change.
+const backdropsPlanDrop = (boxes, items) => {
+    const plan = [];
+    for (const it of items) {
+        const listed = boxes.filter((b) => b.contains.includes(it.name));
+        const inside = boxes.filter((b) => backdropsRectInside(it.rect, b.rect));
+        let join = null, leave = [];
+        if (inside.length) {
+            const top = inside.reduce((a, b) => (b.z > a.z ? b : a));
+            if (!top.contains.includes(it.name)) join = top.name;
+            leave = listed.filter((b) => b.name !== top.name).map((b) => b.name);
+        } else {
+            leave = listed.filter((b) => !backdropsRectsOverlap(it.rect, b.rect)).map((b) => b.name);
+        }
+        if (join || leave.length) plan.push({ name: it.name, join, leave });
+    }
+    return plan;
+};
+
+// Writes a plan into the container's `contains` lists; returns the number of backdrops touched.
+const backdropsApplyPlan = (container, plan) => {
+    const touched = new Set();
+    const lists = {};
+    for (const bd of backdropsOf(container)) lists[bdSafe(() => bd.getName(), '')] = { bd, names: bdContainsOf(bd) };
+    for (const p of plan) {
+        for (const l of p.leave) {
+            const e = lists[l];
+            if (e && e.names.includes(p.name)) { e.names = e.names.filter((s) => s !== p.name); touched.add(l); }
+        }
+        const j = p.join && lists[p.join];
+        if (j && !j.names.includes(p.name)) { j.names.push(p.name); touched.add(p.join); }
+    }
+    for (const k of touched) bdSetContains(lists[k].bd, lists[k].names);
+    return touched.size;
+};
+
+// Takes the names out of every backdrop except keepName.
+const backdropsDetach = (container, names, keepName) => {
+    const gone = new Set(names);
+    let n = 0;
+    for (const bd of backdropsOf(container)) {
+        if (bdSafe(() => bd.getName(), '') === keepName) continue;
+        const cur = bdContainsOf(bd);
+        const kept = cur.filter((s) => !gone.has(s));
+        if (kept.length === cur.length) continue;
+        bdSetContains(bd, kept);
+        n++;
+    }
+    return n;
+};
+
+// Union of rects grown by pad on every side and by the header strip on top.
+const backdropsBoundsOf = (rects, pad, header) => {
+    if (!rects.length) return null;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const r of rects) {
+        x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y);
+        x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h);
+    }
+    return { x: bdRound(x0 - pad), y: bdRound(y0 - pad - header), w: bdRound(x1 - x0 + 2 * pad), h: bdRound(y1 - y0 + 2 * pad + header) };
+};
+
+// Sets position/size (units) and optionally members, note and the minimized flag on a backdrop element.
+const backdropsWrite = (bd, a) => {
+    for (const k of ['xpos', 'ypos', 'width', 'height']) {
+        const key = k === 'xpos' ? 'x' : k === 'ypos' ? 'y' : k === 'width' ? 'w' : 'h';
+        if (a[key] !== undefined) bdSafe(() => { bd.setAttribute(k, String(bdRound(a[key]))); return true; }, false);
+    }
+    if (a.contains) bdSetContains(bd, a.contains);
+    if (a.doc !== undefined) {
+        if (a.doc) bdSafe(() => { bd.setAttribute('doc', a.doc); return true; }, false);
+        else bdSafe(() => { bd.removeAttribute('doc'); return true; }, false);
+    }
+    if (a.minimized !== undefined) {
+        if (a.minimized) bdSafe(() => { bd.setAttribute('minimized', 'true'); return true; }, false);
+        else bdSafe(() => { bd.removeAttribute('minimized'); return true; }, false);
+    }
+};
+
+// Adds a backdrop named base (made unique) and returns { name, bd } or null.
+const backdropsCreate = (container, base, a) => {
+    const nm = bdSafe(() => container.createValidChildName(base), base);
+    const bd = bdSafe(() => container.addBackdrop(nm), null);
+    if (!bd) return null;
+    backdropsWrite(bd, a);
+    return { name: nm, bd };
+};
+
+const backdropsRemove = (container, name) => bdSafe(() => { container.removeBackdrop(name); return true; }, false);
+
 if (typeof window !== 'undefined') {
     Object.assign(window, {
         backdropsOf, backdropsRenameNode, backdropsRemoveNames, backdropsMoveToGraph,
         backdropsCopyMapped, backdropsFit,
+        backdropByName, backdropsRead, backdropsRectInside, backdropsRectsOverlap, backdropsPlanDrop, backdropsApplyPlan,
+        backdropsDetach, backdropsBoundsOf, backdropsWrite, backdropsCreate, backdropsRemove, BD_HEADER_UNITS, BD_PAD_UNITS,
     });
 }

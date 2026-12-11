@@ -11,7 +11,7 @@ const file = path.join(root, 'js', 'graph', 'backdrops.js');
 const api = (() => {
   const ctx = {};
   vm.runInNewContext(fs.readFileSync(file, 'utf8')
-    + '\nthis.api = { backdropsOf, backdropsRenameNode, backdropsRemoveNames, backdropsMoveToGraph, backdropsCopyMapped, backdropsFit };', ctx, { filename: file });
+    + '\nthis.api = { backdropsOf, backdropsRenameNode, backdropsRemoveNames, backdropsMoveToGraph, backdropsCopyMapped, backdropsFit, backdropsRead, backdropsPlanDrop, backdropsApplyPlan, backdropsDetach, backdropsBoundsOf, backdropsWrite, backdropsCreate, backdropsRemove, backdropByName };', ctx, { filename: file });
   return ctx.api;
 })();
 
@@ -22,6 +22,7 @@ function el(name, attrs = {}) {
     getName: () => e.name,
     getAttribute: (k) => (k in e.attrs ? e.attrs[k] : ''),
     setAttribute: (k, v) => { e.attrs[k] = String(v); },
+    removeAttribute: (k) => { delete e.attrs[k]; },
     getChild: (n) => e.kids.find((k) => k.name === n && !k.isBackdrop) || null,
     getBackdrops: () => e.kids.filter((k) => k.isBackdrop),
     addBackdrop: (n) => { const b = el(n); b.isBackdrop = true; e.kids.push(b); return b; },
@@ -82,4 +83,54 @@ test('fit only grows, and skips backdrops without geometry', () => {
   assert.deepEqual([sized.attrs.xpos, sized.attrs.ypos, sized.attrs.width, sized.attrs.height], ['0', '0', '6', '2']);
   assert.equal(bare.attrs.width, undefined);
   assert.deepEqual([big.attrs.xpos, big.attrs.width, big.attrs.height], ['-5', '20', '20']);
+});
+
+const plain = (v) => JSON.parse(JSON.stringify(v));
+const box = (name, x, y, w, h, contains, z) => ({ name, rect: { x, y, w, h }, contains, z });
+const nd = (name, x, y, w = 1, h = 0.5) => ({ name, rect: { x, y, w, h } });
+
+test('a node fully inside joins, fully outside leaves, straddling changes nothing', () => {
+  const boxes = [box('A', 0, 0, 4, 4, ['out', 'edge'], 0)];
+  const plan = api.backdropsPlanDrop(boxes, [nd('in', 1, 1), nd('out', 10, 10), nd('edge', 3.5, 1)]);
+  assert.deepEqual(plain(plan), [{ name: 'in', join: 'A', leave: [] }, { name: 'out', join: null, leave: ['A'] }]);
+});
+
+test('overlapping boxes: the topmost takes the drop and every other box lets go', () => {
+  const boxes = [box('low', 0, 0, 10, 10, ['n'], 0), box('top', 2, 2, 4, 4, [], 1)];
+  assert.deepEqual(plain(api.backdropsPlanDrop(boxes, [nd('n', 3, 3)])), [{ name: 'n', join: 'top', leave: ['low'] }]);
+});
+
+test('a node listed in two boxes keeps only the one it is dropped inside', () => {
+  const boxes = [box('A', 0, 0, 4, 4, ['n'], 0), box('B', 10, 0, 4, 4, ['n'], 1)];
+  assert.deepEqual(plain(api.backdropsPlanDrop(boxes, [nd('n', 1, 1)])), [{ name: 'n', join: null, leave: ['B'] }]);
+});
+
+test('apply writes the plan into contains and one resize rule covers all nodes', () => {
+  const c = el('doc');
+  const a = backdrop(c, 'A', { contains: 'x', xpos: '0', ypos: '0', width: '4', height: '4' });
+  const b = backdrop(c, 'B', { contains: '', xpos: '10', ypos: '0', width: '4', height: '4' });
+  const boxes = api.backdropsRead(c).map((r) => ({ name: r.name, rect: r.rect, contains: r.contains, z: r.index }));
+  const plan = api.backdropsPlanDrop(boxes, [nd('x', 11, 1), nd('y', 1, 1)]);
+  assert.equal(api.backdropsApplyPlan(c, plan), 2);
+  assert.equal(a.attrs.contains, 'y');
+  assert.equal(b.attrs.contains, 'x');
+});
+
+test('create fits the members with padding, detach pulls them out of other boxes', () => {
+  const c = el('doc');
+  const old = backdrop(c, 'Backdrop1', { contains: 'a,b' });
+  const r = api.backdropsBoundsOf([{ x: 1, y: 1, w: 1, h: 0.5 }, { x: 3, y: 2, w: 1, h: 0.5 }], 0.25, 0.125);
+  assert.deepEqual(plain(r), { x: 0.75, y: 0.625, w: 3.5, h: 2.125 });
+  const made = api.backdropsCreate(c, 'Backdrop1', { ...r, contains: ['a'] });
+  assert.equal(made.name, 'Backdrop11');
+  assert.equal(api.backdropsDetach(c, ['a'], made.name), 1);
+  assert.equal(old.attrs.contains, 'b');
+  assert.equal(made.bd.attrs.width, '3.5');
+  api.backdropsWrite(made.bd, { minimized: true, doc: 'note' });
+  assert.equal(made.bd.attrs.minimized, 'true');
+  api.backdropsWrite(made.bd, { minimized: false, doc: '' });
+  assert.equal(made.bd.attrs.minimized, undefined);
+  assert.equal(made.bd.attrs.doc, undefined);
+  assert.equal(api.backdropsRemove(c, made.name), true);
+  assert.equal(api.backdropByName(c, made.name), null);
 });
