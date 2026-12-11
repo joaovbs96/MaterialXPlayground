@@ -556,12 +556,11 @@
                                     {'⋯'}
                                 </button>}
                             </div>
-                            <div className="min-w-0 truncate pl-3.5 text-[10px] text-fg-subtle" style={{ height: 13 }}>
-                                {'backdrop : ' + data.count + (data.count === 1 ? ' node' : ' nodes') + ' hidden'}
-                            </div>
+                            <div className="min-w-0 truncate pl-3.5 text-[10px] text-fg-subtle" style={{ height: 13 }}>backdrop</div>
                         </div>
+                        {/* The count lives in the body, not the subtitle, which reads as a node's type. The note is in the tooltip. */}
                         <div className="relative px-2 flex items-center text-[10px] text-fg-subtle" style={{ height: 22 }}>
-                            <span className="truncate">{data.doc || ''}</span>
+                            <span className="truncate">{data.count + (data.count === 1 ? ' node hidden' : ' nodes hidden')}</span>
                             <Handle type="target" position={Position.Left} id="bd-in" isConnectable={false} style={hs} />
                             <Handle type="source" position={Position.Right} id="bd-out" isConnectable={false} style={hs} />
                         </div>
@@ -588,6 +587,17 @@
                                     onDoubleClick={(e) => { e.stopPropagation(); if (!ro && !data.locked) act().startRename(data.name); }}>{data.name}</span>
                             )}
                             <span className="flex-1" />
+                            {/* Member count beside the buttons, not in the subtitle (that slot reads as a node's type). */}
+                            {ro ? (
+                                <span className="flex-none text-[10px] text-fg-subtle">{data.count + (data.count === 1 ? ' node' : ' nodes')}</span>
+                            ) : (
+                                <button type="button" className="nodrag flex-none text-[10px] text-fg-subtle hover:text-fg"
+                                    aria-label={'Select the ' + data.count + ' nodes in ' + data.name}
+                                    title="Select the nodes in this backdrop"
+                                    onClick={(e) => { e.stopPropagation(); act().selectContents(data.name); }}>
+                                    {data.count + (data.count === 1 ? ' node' : ' nodes')}
+                                </button>
+                            )}
                             {!ro && !data.editing && !data.locked && (
                                 <button type="button" className={roundBtn} aria-label="Rename backdrop" title="Rename"
                                     onClick={(e) => { e.stopPropagation(); act().startRename(data.name); }}>
@@ -605,13 +615,7 @@
                             </button>}
                         </div>
                         <div className="flex items-center gap-1.5 min-w-0 pl-3.5" style={{ height: 13 }}>
-                            <span className="min-w-0 truncate text-[10px] text-fg-subtle">{ro ? 'backdrop : ' + data.count + (data.count === 1 ? ' node' : ' nodes') : 'backdrop :'}</span>
-                            {!ro && <button type="button" className="nodrag min-w-0 truncate text-[10px] text-fg-subtle hover:text-fg -ml-1"
-                                aria-label={'Select the ' + data.count + ' nodes in ' + data.name}
-                                title="Select the nodes in this backdrop"
-                                onClick={(e) => { e.stopPropagation(); act().selectContents(data.name); }}>
-                                {data.count + (data.count === 1 ? ' node' : ' nodes')}
-                            </button>}
+                            <span className="min-w-0 truncate text-[10px] text-fg-subtle">backdrop</span>
                         </div>
                     </div>
                     {data.doc ? (

@@ -25,7 +25,7 @@
 
         function ScopeListRow({ r, hi, selected, onSelect, onOpen, onOpenImpl }) {
             const glyphShape = r.kind === 'input' ? 'rotate-45'
-                : (r.kind === 'output' || r.kind === 'backdrop') ? 'rounded-sm' : 'rounded-full';
+                : r.kind === 'output' ? 'rounded-sm' : 'rounded-full';
             return (
                 <button
                     type="button"
@@ -40,14 +40,13 @@
                     }}
                 >
                     <span className={'flex-none w-2 h-2 ' + glyphShape + (r.kind === 'backdrop' ? ' bg-fg-subtle' : '')} style={r.kind === 'backdrop' ? undefined : { background: r.color }} />
-                    <span className={'flex-none text-[9px] text-fg-subtle ' + (r.kind === 'backdrop' ? 'w-12' : 'w-6')}>
+                    {/* One fixed width for every kind label (the longest is "backdrop") so names line up. */}
+                    <span className="flex-none w-11 text-[9px] text-fg-subtle truncate">
                         {SCOPE_ROW_KIND_LABEL[r.kind] || ''}
                     </span>
                     <span className="truncate">{r.name}</span>
                     {r.kind === 'backdrop' ? (
-                        <span className="ml-auto flex-none text-[9px] text-fg-subtle">
-                            {r.count + (r.count === 1 ? ' node' : ' nodes') + (r.minimized ? ' · minimized' : '')}
-                        </span>
+                        r.minimized ? <span className="ml-auto flex-none text-[9px] text-fg-subtle">minimized</span> : null
                     ) : (
                         <span className="ml-auto flex-none text-[9px]" style={{ color: typeColor(r.type) }}>
                             {r.kind === 'node' ? r.category : r.type}
