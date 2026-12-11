@@ -924,6 +924,16 @@
             React.useEffect(() => { setNote(bd.doc); }, [bd.doc, bd.name]);
             React.useEffect(() => { setSize({ w: String(Math.round(bd.rect.w * 100) / 100), h: String(Math.round(bd.rect.h * 100) / 100) }); }, [bd.rect.w, bd.rect.h, bd.name]);
             const issue = title !== bd.name ? renameIssue(bd.name, title) : null;
+            // A canvas click keeps focus here (React Flow prevents it) and then deselects, so blur never
+            // fires: commit pending note and title edits when the panel closes or switches backdrop.
+            const latest = React.useRef(null);
+            latest.current = { bd, note, title, issue, locked, onEdit, onRename };
+            React.useEffect(() => () => {
+                const L = latest.current;
+                if (L.locked) return;
+                if (L.note !== L.bd.doc) L.onEdit(L.bd.name, { doc: L.note });
+                if (!L.issue && L.title.trim() && L.title !== L.bd.name) L.onRename(L.bd.name, L.title);
+            }, [bd.name]);
             const field = 'w-full text-[12px] font-mono px-1 py-0.5 bg-surface-sunken border rounded text-fg focus:outline-none disabled:opacity-60 ';
             const label = 'text-[11px] text-fg-muted mb-0.5';
             const commitSize = (k) => {
