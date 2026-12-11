@@ -197,6 +197,8 @@ const VIEW_DEPS = {
             'js/graph/zip-export-paths.js',
             // Convert to Node Def naming and validation rules, also unit-tested in Node.
             'js/graph/promote-names.js',
+            // Keeps backdrop contains/geometry in step with node edits, also unit-tested in Node.
+            'js/graph/backdrops.js',
             // Document model + preview builder, shared with the thumbnail worker.
             'js/graph/mtlx-preview-build.js',
             // Node thumbnail controller and its queue logic (the worker loads on demand).

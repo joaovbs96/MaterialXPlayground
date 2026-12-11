@@ -2504,7 +2504,7 @@
                         mxSetAttr(el, 'ypos', String(y));
                         wrote = true;
                     }
-                    if (wrote) markDirty();
+                    if (wrote) { fitBackdrops(c, flow.nodes.filter((n) => posOf[n.id]).map((n) => Object.assign({}, n, { position: posOf[n.id] }))); markDirty(); }
                 }
 
                 setFlow((prev) => ({
@@ -5599,7 +5599,9 @@
                     for (const p of collectConnectables(c)) {
                         if (mxElAttr(p, 'nodename') === oldName) mxSetAttr(p, 'nodename', newName);
                     }
+                    backdropsRenameNode(c, oldName, newName);
                 } else if (kind === 'g:') {
+                    backdropsRenameNode(parsed.doc, oldName, newName);
                     // Referrers to a nodegraph live at the DOC ROOT.
                     for (const p of collectConnectables(parsed.doc)) {
                         if (mxElAttr(p, 'nodegraph') === oldName) mxSetAttr(p, 'nodegraph', newName);
@@ -5757,6 +5759,9 @@
                             mxSafe(() => { o.def.removeOutput(name); return true; }, false);
                             for (const sib of siblingImplGraphs(o)) mxSafe(() => { sib.removeOutput(name); return true; }, false);
                         }
+                    }
+                    if (removed && (id.indexOf('n:') === 0 || id.indexOf('g:') === 0 || id.indexOf('d:') === 0)) {
+                        backdropsRemoveNames(id.indexOf('n:') === 0 ? c : parsed.doc, [name]);
                     }
                     if (removed) { setDocRev((r) => r + 1); markDirty(); }
                     else console.warn('node-graph: node removed on screen, but the document element could not be removed (' + id + ')');
@@ -6242,6 +6247,7 @@
                 for (const p of collectConnectables(parsed.doc)) {
                     if (mxElAttr(p, 'nodegraph') === from) mxSetAttr(p, 'nodegraph', to);
                 }
+                backdropsRenameNode(parsed.doc, from, to);
                 refreshDefinitions(parsed); // scope dropdown
                 renameSlxSynced(from, to);
                 slxDraftsRef.current.delete(from);
@@ -6832,6 +6838,7 @@
                         mxSafe(() => { doc.removeNode(name); return true; }, false)
                             || mxSafe(() => { doc.removeChild(name); return true; }, false);
                     }
+                    backdropsMoveToGraph(doc, g, names);
 
                     // 8: place the collapsed node at the selection centroid.
                     const xs = entries.map((en) => en.pos.x), ys = entries.map((en) => en.pos.y);
@@ -7101,6 +7108,9 @@
                             }
                         }
 
+                        // Backdrops inside the graph follow their nodes to the root.
+                        backdropsCopyMapped(g, doc, nameMap,
+                            posEntries.length ? graphPos.x - centroid.x : 0, posEntries.length ? graphPos.y - centroid.y : 0);
                         // 6: remove the emptied graph RAW — NOT
                         // deleteNode(), which would sever the references
                         // just rewired above (same as encapsulate's step 7).
@@ -7901,6 +7911,16 @@
             const onSelectionDragStopMoved = (evt, nodes) => {
                 if (dragMoved(evt, nodes)) onNodeDragStop();
             };
+            // Grows backdrops of scope container c over their moved nodes (card sizes in position units).
+            const fitBackdrops = (c, nodeList) => {
+                const byName = {};
+                for (const n of nodeList) byName[n.id.slice(2)] = n;
+                backdropsFit(c, (name) => {
+                    const n = byName[name];
+                    if (!n || !n.data) return null;
+                    return mxSafe(() => ({ w: nodeWidth(n.data) / 240, h: nodeHeight(n.data) / 240 }), null);
+                });
+            };
             // Snapshots the given on-screen layout into the document as xpos/ypos; true when anything was written.
             const writeLayoutToDoc = (nodeList) => {
                 const c = scopeContainer();
@@ -7920,6 +7940,7 @@
                     mxSetAttr(el, 'ypos', String(y));
                     wrote = true;
                 }
+                if (wrote) fitBackdrops(c, nodeList);
                 return wrote;
             };
             const onNodeDragStop = () => {
