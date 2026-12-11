@@ -35,7 +35,7 @@ const HUD_PILL_ACTIVE = 'h-7 inline-flex items-center gap-1.5 text-[11px] px-2 r
 // Collapsible parameter-group header (graph editor sidebar + definition
 // panel). Negative margins matching the panel's own px-2.5 pull the
 // border edge-to-edge instead of sitting inset.
-const GROUP_HEADER_CLASS = 'w-[calc(100%+1.25rem)] flex items-center gap-1.5 -mx-2.5 px-2.5 py-1.5 border-t border-b ' + 'border-line bg-chrome/40 text-[10px] font-semibold uppercase tracking-wider text-fg-muted ' + 'hover:bg-chrome/70 hover:text-fg-soft transition-colors';
+const GROUP_HEADER_CLASS = 'w-[calc(100%+1.25rem)] flex items-center gap-1.5 -mx-2.5 px-2.5 py-1.5 border-t border-b ' + 'border-line bg-chrome/40 text-[10px] font-medium text-fg-muted ' + 'hover:bg-chrome/70 hover:text-fg-soft transition-colors';
 
 // Small square icon buttons for list rows (reorder controls, etc).
 const ICON_BTN_SM = 'flex-none w-6 h-6 inline-flex items-center justify-center rounded border border-line-strong bg-control/80 text-fg-secondary hover:bg-hover/80 hover:text-fg transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-control/80 disabled:hover:text-fg-muted';
@@ -103,7 +103,7 @@ const DialogFrame = ({
   }, /*#__PURE__*/React.createElement("div", {
     className: "flex items-center justify-between px-4 py-2.5 border-b border-line bg-chrome/70"
   }, /*#__PURE__*/React.createElement("span", {
-    className: titleClassName || 'text-[13px] font-bold text-fg'
+    className: titleClassName || 'text-[13px] font-semibold text-fg'
   }, title), /*#__PURE__*/React.createElement("div", {
     className: "flex items-center gap-2"
   }, headerRight, /*#__PURE__*/React.createElement("button", {
@@ -828,7 +828,7 @@ const rowMeta = (key, surface) => {
 
 // Scene settings rows carry a quality-level dirty dot and a cost badge.
 const SETTINGS_EXP_BADGE = /*#__PURE__*/React.createElement("span", {
-  className: "text-[9px] uppercase tracking-wide px-1 py-0.5 rounded bg-experimental-hue/10 border border-experimental-hue/40 text-experimental"
+  className: "text-[9px] px-1 py-0.5 rounded border border-line-strong text-experimental"
 }, "Experimental");
 const SettingsDirtyDot = ({
   show
@@ -1034,7 +1034,7 @@ function RenderSettingsSection({
     const labelNode = /*#__PURE__*/React.createElement("span", {
       className: labelClassName + ' inline-flex items-center gap-1.5'
     }, row.label, row.experimental && /*#__PURE__*/React.createElement("span", {
-      className: "text-[9px] uppercase tracking-wide px-1 py-0.5 rounded bg-experimental-hue/10 border border-experimental-hue/40 text-experimental"
+      className: "text-[9px] px-1 py-0.5 rounded border border-line-strong text-experimental"
     }, "Experimental"));
     if (row.type === 'bool') {
       return /*#__PURE__*/React.createElement("div", {
@@ -2377,12 +2377,9 @@ const formatNumberField = (value, decimals) => {
   return Number.isFinite(n) ? n.toFixed(decimals != null ? decimals : 0) : String(value);
 };
 
-// Chromium's native number-input spin button sits INSIDE the content box
-// on the right (about 1.5em at the field's own font size), not in the
-// padding, so a width sized off text length alone clips the last digit
-// under the arrows. This sizes the input from its real parts instead of
-// a guess: digit content (longest formatted min/max/value) + the spinner
-// reserve + the input's own padding/border. `paddingRem`/`borderPx`
+// Sizes a decimalFieldProps input from its real parts instead of a
+// guess: digit content (longest formatted min/max/value) + a little
+// caret room + the input's own padding/border. `paddingRem`/`borderPx`
 // default to TEXT_INPUT_CLS's own chrome (px-2.5 = 0.625rem/side, border
 // = 1px/side); pass the real numbers for different input classes, never
 // guess them. Meant to sit on the <input> itself so `ch`/`em` resolve
@@ -2397,12 +2394,107 @@ const numberFieldStyle = ({
 } = {}) => {
   const longest = Math.max(1, ...[min, max, value].map(v => formatNumberField(v, decimals).length));
   return {
-    width: `calc(${longest}ch + 1.5em + 0.5ch + ${paddingRem}rem + ${borderPx}px)`,
+    width: `calc(${longest}ch + 1ch + ${paddingRem}rem + ${borderPx}px)`,
     boxSizing: 'border-box',
     flex: 'none',
     fontVariantNumeric: 'tabular-nums'
   };
 };
+
+// Props for a fractional number field. A native <input type="number">
+// renders its value in the browser's locale (0,8 under de/pt/fr...)
+// while every other number in the app, and MaterialX itself, uses a
+// dot, so these fields are text inputs that always show a dot. A typed
+// or pasted comma becomes a dot, and ArrowUp/ArrowDown (Shift: x10)
+// step the value by `step` through a native input event with no
+// inputType, the same event the old spinner arrows sent, so callers'
+// onChange (and their "spin = commit now" checks) work unchanged.
+const DECIMAL_VALUE_SETTER = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+const decimalFieldProps = ({
+  step,
+  min,
+  max,
+  onKeyDown
+} = {}) => {
+  const insertText = (el, text) => {
+    // execCommand keeps native undo and fires a typed input event.
+    if (!document.execCommand('insertText', false, text)) {
+      const a = el.selectionStart,
+        b = el.selectionEnd;
+      DECIMAL_VALUE_SETTER.call(el, el.value.slice(0, a) + text + el.value.slice(b));
+      el.dispatchEvent(new Event('input', {
+        bubbles: true
+      }));
+    }
+  };
+  return {
+    type: 'text',
+    inputMode: 'decimal',
+    autoComplete: 'off',
+    spellCheck: false,
+    onKeyDown: e => {
+      if (e.key === ',' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        insertText(e.currentTarget, '.');
+      } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.altKey) {
+        e.preventDefault();
+        const el = e.currentTarget;
+        const st = Math.abs(Number(step)) || 1;
+        const cur = parseFloat(String(el.value).replace(',', '.'));
+        let n = (Number.isFinite(cur) ? cur : 0) + (e.key === 'ArrowUp' ? 1 : -1) * st * (e.shiftKey ? 10 : 1);
+        if (min != null && min !== '' && n < Number(min)) n = Number(min);
+        if (max != null && max !== '' && n > Number(max)) n = Number(max);
+        const dec = Math.max(decimalsFromStep(st), (String(el.value).split('.')[1] || '').length);
+        DECIMAL_VALUE_SETTER.call(el, String(Number(n.toFixed(Math.min(dec, 10)))));
+        el.dispatchEvent(new Event('input', {
+          bubbles: true
+        }));
+      }
+      if (onKeyDown) onKeyDown(e);
+    },
+    onPaste: e => {
+      const text = e.clipboardData && e.clipboardData.getData('text');
+      if (text && text.indexOf(',') !== -1 && /^\s*-?[\d.,]+\s*$/.test(text)) {
+        e.preventDefault();
+        insertText(e.currentTarget, text.trim().replace(/,/g, '.'));
+      }
+    }
+  };
+};
+
+// A decimalFieldProps input bound straight to a number. While focused it
+// shows exactly what is typed ("0.", "-", "") and reports each value that
+// parses; on blur it falls back to `display` (default String(value)).
+function DecimalInput({
+  value,
+  display,
+  onValue,
+  step,
+  min,
+  max,
+  parse = parseFloat,
+  onBlur,
+  ...rest
+}) {
+  const [draft, setDraft] = React.useState(null);
+  return /*#__PURE__*/React.createElement("input", _extends({}, rest, decimalFieldProps({
+    step,
+    min,
+    max
+  }), {
+    value: draft != null ? draft : display != null ? display : String(value),
+    onFocus: e => setDraft(e.target.value),
+    onChange: e => {
+      setDraft(e.target.value);
+      const n = parse(e.target.value);
+      if (!isNaN(n)) onValue(n);
+    },
+    onBlur: e => {
+      setDraft(null);
+      if (onBlur) onBlur(e);
+    }
+  }));
+}
 
 // Same right-click-reset behaviour as SliderField, for a bare
 // <input type="range"> that doesn't go through it: returns an
@@ -2502,11 +2594,17 @@ function SliderField({
     onChange: e => onSlider(e.target.value),
     onContextMenu: resetOnContextMenu,
     className: "flex-1 accent-accent-base h-1.5"
-  }), /*#__PURE__*/React.createElement("input", {
-    type: "number",
-    min: min,
-    max: max,
-    step: step,
+  }), /*#__PURE__*/React.createElement("input", _extends({}, decimalFieldProps({
+    step,
+    min,
+    max,
+    onKeyDown: e => {
+      if (e.key === 'Enter') {
+        commitDraft(draft);
+        e.currentTarget.blur();
+      }
+    }
+  }), {
     disabled: disabled,
     value: focused ? draft : formatNumberField(raw, dec),
     placeholder: placeholder,
@@ -2519,12 +2617,6 @@ function SliderField({
       setFocused(false);
       commitDraft(draft);
     },
-    onKeyDown: e => {
-      if (e.key === 'Enter') {
-        commitDraft(draft);
-        e.currentTarget.blur();
-      }
-    },
     onContextMenu: resetOnContextMenu,
     style: numberFieldStyle({
       min,
@@ -2533,7 +2625,7 @@ function SliderField({
       decimals: dec
     }),
     className: TEXT_INPUT_CLS + ' text-right'
-  })));
+  }))));
 }
 
 // Generic pill toggle/button (HUD control chips, aspect presets). `dashed`
@@ -2616,7 +2708,7 @@ function GeometryTile({
     onClick: onClick,
     className: 'relative h-[84px] rounded-lg border flex flex-col items-center pt-3 px-1.5 gap-1.5 transition-colors ' + (disabled ? 'opacity-50 cursor-not-allowed border-line text-fg-disabled' : selected ? 'border-accent-base text-accent-fg-bright ring-1 ring-accent-wash/15 bg-selection/20' : 'border-line-control text-fg-secondary hover:border-line-strong')
   }, badge && /*#__PURE__*/React.createElement("span", {
-    className: "absolute top-1 right-1 flex-none text-[8px] uppercase tracking-wide px-1 py-0 rounded border bg-chip/60 border-line-heavy/50 text-fg-secondary"
+    className: "absolute top-1 right-1 flex-none text-[9px] px-1 py-0 rounded border bg-chip/60 border-line-heavy/50 text-fg-secondary"
   }, badge), /*#__PURE__*/React.createElement(MtlxIcon, {
     name: icon,
     className: "w-5 h-5 shrink-0"
@@ -2649,7 +2741,7 @@ function CustomModelTile({
   return /*#__PURE__*/React.createElement("div", {
     className: 'relative rounded-lg border overflow-hidden w-full transition-colors ' + (selected ? 'border-accent-base text-accent-fg-bright ring-1 ring-accent-wash/15 bg-selection/20' : 'border-line-control text-fg-secondary hover:border-line-strong') + (className ? ' ' + className : '')
   }, /*#__PURE__*/React.createElement("span", {
-    className: 'absolute top-1 right-1 flex-none text-[8px] uppercase tracking-wide px-1 py-0 rounded border ' + SELECT_BADGE_TONE_CLS.warn,
+    className: 'absolute top-1 right-1 flex-none text-[9px] px-1 py-0 rounded border ' + SELECT_BADGE_TONE_CLS.warn,
     style: {
       color: MXS_BADGE_WARN
     }
@@ -3694,7 +3786,7 @@ const SELECT_BADGE_TONES = {
 // warn's text color is the MXS_BADGE_WARN var (applied inline per row);
 // the tint/border stay literal, there's no separate themed var for them.
 const SELECT_BADGE_TONE_CLS = {
-  warn: 'bg-experimental-hue/10 border-experimental-hue/40',
+  warn: 'border-line-strong text-experimental',
   neutral: 'bg-chip/60 border-line-heavy/50 text-fg-secondary'
 };
 const resolveSelectBadge = badge => {
@@ -4259,7 +4351,7 @@ const MtlxSelect = ({
       style: o.badge.tone === 'warn' ? {
         color: MXS_BADGE_WARN
       } : undefined,
-      className: 'flex-none font-sans text-[9px] uppercase tracking-wide px-1 py-0.5 rounded border ' + SELECT_BADGE_TONE_CLS[o.badge.tone]
+      className: 'flex-none font-sans text-[9px] px-1 py-0.5 rounded border ' + SELECT_BADGE_TONE_CLS[o.badge.tone]
     }, o.badge.text));
     if (!o.isFooter) return row;
     // Divider sets the pinned model-picker row apart from the
@@ -4843,6 +4935,8 @@ Object.assign(window, {
   decimalsFromStep,
   formatNumberField,
   numberFieldStyle,
+  decimalFieldProps,
+  DecimalInput,
   rangeResetOnContextMenu
 });
 })();

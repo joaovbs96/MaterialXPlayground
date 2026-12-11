@@ -244,7 +244,7 @@ function DesktopApp() {
         </div>
     ) : (
         <div className="bg-surface-raised border border-line-subtle rounded-2xl px-5 py-5 flex flex-col gap-3">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">Download for your OS</div>
+            <div className="text-[11px] font-medium text-fg-subtle">Download for your OS</div>
             {mine && mineDownload ? (
                 <a
                     href={mineDownload.href}
@@ -282,12 +282,12 @@ function DesktopApp() {
                 {/* Hero */}
                 <section aria-labelledby="desktop-h1" className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px] gap-8 items-center">
                     <div className="flex flex-col gap-[18px] min-w-0">
-                        <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-fg-strong">
+                        <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-fg-secondary">
                             <MtlxIcon name="device-desktop" className="w-3.5 h-3.5" />
                             Integrate <span className="text-fg-faint">/</span> <span className="text-fg-muted">Desktop app</span>
                         </div>
                         <div className="flex items-center gap-3 flex-wrap">
-                            <h1 id="desktop-h1" className="text-[28px] sm:text-[34px] leading-[1.15] font-bold tracking-[-0.01em] text-fg text-balance">MaterialX Playground for desktop</h1>
+                            <h1 id="desktop-h1" className="text-[28px] sm:text-[34px] leading-[1.15] font-semibold tracking-[-0.01em] text-fg text-balance">MaterialX Playground for desktop</h1>
                             <span className={EXPERIMENTAL_BADGE_CLASS}>Experimental</span>
                         </div>
                         <p className="text-fg-muted text-base leading-6 max-w-[34em]">

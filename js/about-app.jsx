@@ -786,7 +786,7 @@ function AboutSpecTable({ mineVals, probe, setProbe }) {
             </div>
             <table className="w-full text-left text-[12.5px]">
                 <thead>
-                    <tr className="text-[11px] uppercase tracking-[0.08em] text-fg-subtle">
+                    <tr className="text-[11px] text-fg-subtle">
                         <th scope="col" className="px-4 py-1.5 font-semibold">Input</th>
                         <th scope="col" className="px-2 py-1.5 font-semibold">Default</th>
                         <th scope="col" className="px-4 py-1.5 font-semibold">Yours</th>
@@ -1498,8 +1498,8 @@ function AboutHost({ kind, shot, d, carried }) {
     );
 }
 
-const ABOUT_EYEBROW = 'text-[11px] font-semibold uppercase tracking-[0.12em] text-accent-fg-strong';
-const ABOUT_H2 = 'text-[28px] sm:text-[34px] lg:text-[40px] leading-[1.08] font-bold tracking-[-0.02em] text-fg focus:outline-none';
+const ABOUT_EYEBROW = 'text-[11px] font-medium text-fg-secondary';
+const ABOUT_H2 = 'text-[28px] sm:text-[34px] lg:text-[40px] leading-[1.08] font-semibold tracking-[-0.02em] text-fg focus:outline-none';
 const ABOUT_BODY = 'text-[15px] sm:text-base leading-7 text-fg-muted max-w-[36em]';
 
 // A slide heading: the focus target on arrival.
@@ -1914,9 +1914,9 @@ function AboutApp({ active = true } = {}) {
                     <div data-testid="about-brand" className="about-rise inline-flex items-center gap-2.5 text-brand-accent" style={{ '--i': 0 }}>
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"
                             className="w-6 h-6" dangerouslySetInnerHTML={{ __html: window.SITE_LOGO_PATHS }} />
-                        <span className="text-lg sm:text-xl font-bold tracking-[-0.01em]">The MaterialX Playground</span>
+                        <span className="text-lg sm:text-xl font-semibold tracking-[-0.01em]">The MaterialX Playground</span>
                     </div>
-                    <h1 id="about-h1" className="about-rise text-[36px] sm:text-[52px] lg:text-[56px] xl:text-[62px] leading-[1.02] font-bold tracking-[-0.035em] text-fg text-balance" style={{ '--i': 1 }}>
+                    <h1 id="about-h1" className="about-rise text-[36px] sm:text-[52px] lg:text-[56px] xl:text-[62px] leading-[1.02] font-semibold tracking-[-0.035em] text-fg text-balance" style={{ '--i': 1 }}>
                         <span className="block">Render and Learn MaterialX</span>{' '}
                         <span className="block">Easily <span className="text-accent-fg">Anywhere</span></span>
                     </h1>
@@ -2213,7 +2213,7 @@ function AboutApp({ active = true } = {}) {
             case 'anywhere': return (
                 <div className="flex flex-col gap-6 lg:gap-8">
                     <div className="text-center flex flex-col items-center gap-3">
-                        <AboutHeading s={s} className="text-[48px] sm:text-[72px] lg:text-[88px] leading-none font-bold tracking-[-0.045em] text-fg focus:outline-none">
+                        <AboutHeading s={s} className="text-[48px] sm:text-[72px] lg:text-[88px] leading-none font-semibold tracking-[-0.045em] text-fg focus:outline-none">
                             Anywhere<span className="text-accent-fg">.</span>
                         </AboutHeading>
                         <AboutRise i={1}><p className="max-w-[38em] text-base sm:text-lg leading-7 text-fg-muted text-balance">
@@ -2237,7 +2237,7 @@ function AboutApp({ active = true } = {}) {
                         <ol className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-8">
                             {principles.map((p, k) => (
                                 <li key={p.title} className="grid grid-cols-[40px_minmax(0,1fr)] gap-x-2 py-3.5 border-t border-line-subtle">
-                                    <span aria-hidden="true" className="text-[26px] leading-none font-bold tracking-[-0.04em] text-fg-faint tabular-nums">{String(k + 1).padStart(2, '0')}</span>
+                                    <span aria-hidden="true" className="text-[26px] leading-none font-semibold tracking-[-0.04em] text-fg-faint tabular-nums">{String(k + 1).padStart(2, '0')}</span>
                                     <div className="flex flex-col gap-1 min-w-0">
                                         <h3 className="text-[15px] font-semibold text-fg">{p.title}</h3>
                                         <p className="text-[13.5px] leading-[1.55] text-fg-muted">{p.body}</p>

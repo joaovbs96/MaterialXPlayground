@@ -91,7 +91,7 @@
                                 <span className="w-2 h-2 rounded-full flex-none" style={{ background: typeColor(c.type) }} />
                                 <span className="flex-1 truncate">{c.label}</span>
                                 {c.connected && <span className="flex-none text-fg-subtle">(connected)</span>}
-                                <span className="ml-auto flex-none text-[9px] uppercase tracking-wider" style={{ color: typeColor(c.type) }}>{c.type}</span>
+                                <span className="ml-auto flex-none text-[9px]" style={{ color: typeColor(c.type) }}>{c.type}</span>
                             </button>
                         ))}
                     </div>
@@ -9095,7 +9095,7 @@
                                     {docReadOnly && (
                                         <span
                                             title={'View only: material from ' + (docReadOnlySource || 'a scene')}
-                                            className="inline-flex items-center align-middle ml-1.5 px-1 rounded text-[10px] font-semibold uppercase tracking-[0.08em] text-warning bg-warning-hue/10 border border-warning-hue/40"
+                                            className="inline-flex items-center align-middle ml-1.5 px-1 rounded text-[10px] font-medium text-warning bg-warning-hue/10 border border-warning-hue/40"
                                         >
                                             View only
                                         </span>
@@ -9696,7 +9696,7 @@
                                                 autoFocus
                                                 spellCheck={false}
                                                 onFocus={(e) => e.target.select()}
-                                                className={'w-full text-[13px] font-bold font-mono py-0.5 bg-surface-sunken border rounded text-fg focus:outline-none '
+                                                className={'w-full text-[13px] font-semibold font-mono py-0.5 bg-surface-sunken border rounded text-fg focus:outline-none '
                                                     + (nameIssue ? 'pl-1 pr-6 border-error-hue' : 'px-1 border-line-strong')}
                                                 title={nameIssue || ''}
                                                 value={nameDraft}
@@ -9720,7 +9720,7 @@
                                         </div>
                                     ) : (
                                         <div
-                                            className={'text-[13px] font-bold text-fg truncate font-mono flex-1'
+                                            className={'text-[13px] font-semibold text-fg truncate font-mono flex-1'
                                                 + (selectedIds.length <= 1 && nameEditable ? ' cursor-text hover:text-fg-strong' : '')}
                                             title={selectedIds.length <= 1 && nameEditable ? 'Click to rename' : undefined}
                                             onClick={selectedIds.length <= 1 && nameEditable ? startNameEdit : undefined}
@@ -9770,7 +9770,7 @@
                                     {selectedIds.length <= 1 && displayNode && showSigPicker ? (
                                         <div className="flex items-center gap-2 px-3 py-1">
                                             <span
-                                                className="flex-none text-[9px] text-fg-subtle uppercase tracking-wider"
+                                                className="flex-none text-[9px] text-fg-subtle"
                                                 title="This category has several signatures (distinct input/output type sets)"
                                             >sig</span>
                                             <MtlxSelect
@@ -9805,7 +9805,7 @@
                                     {selectedIds.length <= 1 && displayNode && showVersionPicker ? (
                                         <div className="flex items-center gap-2 px-3 py-1">
                                             <span
-                                                className="flex-none text-[9px] text-fg-subtle uppercase tracking-wider"
+                                                className="flex-none text-[9px] text-fg-subtle"
                                                 title="This signature has several versions"
                                             >ver</span>
                                             <MtlxSelect
@@ -9899,7 +9899,7 @@
                                             {promoteOpen && promoteInfo && !panelSlx && (
                                                 <div data-testid="promote-panel" className="rounded border border-line-strong bg-surface-sunken/60 p-2 space-y-2">
                                                     <div className="space-y-1">
-                                                        <label htmlFor="promote-name" className="block text-[10px] uppercase tracking-wider text-fg-subtle">Node name</label>
+                                                        <label htmlFor="promote-name" className="block text-[10px] text-fg-subtle">Node name</label>
                                                         <input
                                                             id="promote-name"
                                                             ref={promoteNameRef}
@@ -9924,14 +9924,14 @@
                                                     </div>
                                                     {promoteInfo.names && (
                                                         <div data-testid="promote-preview" className="rounded border border-line bg-surface-raised px-1.5 py-1 space-y-0.5 text-[10px] font-mono">
-                                                            <div className="text-[9px] uppercase tracking-wider text-fg-subtle font-sans">Will create</div>
+                                                            <div className="text-[9px] text-fg-subtle font-sans">Will create</div>
                                                             <div className="flex gap-1.5"><span className="flex-none w-10 text-fg-subtle">def</span><span data-testid="promote-nd" className="min-w-0 break-all text-fg-soft">{promoteInfo.names.ndName}</span></div>
                                                             <div className="flex gap-1.5"><span className="flex-none w-10 text-fg-subtle">graph</span><span data-testid="promote-ng" className="min-w-0 break-all text-fg-soft">{promoteInfo.names.ngName}</span></div>
                                                             <div className="flex gap-1.5"><span className="flex-none w-10 text-fg-subtle">node</span><span data-testid="promote-inst" className="min-w-0 break-all text-fg-soft">{promoteInfo.names.instName}</span></div>
                                                         </div>
                                                     )}
                                                     <div className="space-y-1">
-                                                        <div className="text-[10px] uppercase tracking-wider text-fg-subtle">Node group (optional)</div>
+                                                        <div className="text-[10px] text-fg-subtle">Node group (optional)</div>
                                                         <MtlxSelect
                                                             block
                                                             align="left"
@@ -9947,7 +9947,7 @@
                                                         />
                                                     </div>
                                                     <div className="space-y-1">
-                                                        <label htmlFor="promote-doc" className="block text-[10px] uppercase tracking-wider text-fg-subtle">Description (optional)</label>
+                                                        <label htmlFor="promote-doc" className="block text-[10px] text-fg-subtle">Description (optional)</label>
                                                         <textarea
                                                             id="promote-doc"
                                                             rows={2}

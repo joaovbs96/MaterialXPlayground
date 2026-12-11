@@ -251,12 +251,12 @@ function VscodeApp({ active } = {}) {
                 {/* Hero */}
                 <section aria-labelledby="vscode-h1" className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_420px] gap-8 items-center">
                     <div className="flex flex-col gap-[18px] min-w-0">
-                        <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-fg-strong">
+                        <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-fg-secondary">
                             <MtlxIcon name="brand-vscode" className="w-3.5 h-3.5" />
                             Integrate <span className="text-fg-faint">/</span> <span className="text-fg-muted">VS Code extension</span>
                         </div>
                         <div className="flex items-center gap-3 flex-wrap">
-                            <h1 id="vscode-h1" className="text-[28px] sm:text-[34px] leading-[1.15] font-bold tracking-[-0.01em] text-fg text-balance">MaterialX Playground for VS Code</h1>
+                            <h1 id="vscode-h1" className="text-[28px] sm:text-[34px] leading-[1.15] font-semibold tracking-[-0.01em] text-fg text-balance">MaterialX Playground for VS Code</h1>
                             <span className={EXPERIMENTAL_BADGE_CLASS}>Experimental</span>
                         </div>
                         <p className="text-fg-muted text-base leading-6 max-w-[34em]">
@@ -404,7 +404,7 @@ function VscodeApp({ active } = {}) {
                                     </React.Fragment>
                                 ))}
                             </div>
-                            <div className="flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-wide text-fg-faint">
+                            <div className="flex items-center gap-2.5 text-[11px] font-medium text-fg-faint">
                                 <span className="h-px flex-1 bg-line-subtle" aria-hidden="true" />
                                 or from a terminal
                                 <span className="h-px flex-1 bg-line-subtle" aria-hidden="true" />

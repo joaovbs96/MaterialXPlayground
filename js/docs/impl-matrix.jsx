@@ -53,7 +53,7 @@
             return (
                 <div className="mt-3 mb-6 text-xs">
                     <div className="flex items-start gap-2 flex-wrap">
-                        <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle pt-0.5">
+                        <span className="text-[11px] font-medium text-fg-subtle pt-0.5">
                             Implementations:
                         </span>
                         <div className="flex flex-col gap-1.5">

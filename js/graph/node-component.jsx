@@ -69,7 +69,7 @@
                             }
                         }}
                         className={'nodrag w-full bg-surface-sunken border rounded py-0 px-1 focus:outline-none '
-                            + (isIface ? 'italic text-fg-secondary' : 'font-bold text-fg')
+                            + (isIface ? 'italic text-fg-secondary' : 'font-semibold text-fg')
                             + (issue ? ' border-error-hue' : ' border-line-strong')}
                     />
                     {issue && (
@@ -350,7 +350,7 @@
                 <InlineRename data={data} isIface={isIface} />
             ) : (
                 <span
-                    className={(isIface ? 'italic text-fg-secondary' : 'font-bold text-fg')
+                    className={(isIface ? 'italic text-fg-secondary' : 'font-semibold text-fg')
                         + ' mtlx-node-name min-w-0 truncate' + (data.onRenameStart ? ' cursor-text' : '')}
                     title={data.onRenameStart ? data.name + '. Double-click to rename' : data.name}
                     onDoubleClick={(e) => {
@@ -372,7 +372,7 @@
             // DEFINITION / INTERFACE / OUTPUT, right-aligned on the type row.
             const badgeText = isDef ? 'definition' : (isIface ? (data.kind === 'input' ? 'interface' : 'output') : '');
             const badgeEl = badgeText ? (
-                <span className="ml-auto flex-none text-[8px] leading-[10px] uppercase tracking-wider text-fg-subtle border border-line-strong border-dashed rounded px-1">
+                <span className="ml-auto flex-none text-[9px] leading-[10px] text-fg-subtle border border-line-strong border-dashed rounded px-1">
                     {badgeText}
                 </span>
             ) : null;

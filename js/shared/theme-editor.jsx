@@ -3,7 +3,7 @@
 // event, then kept mounted. Exports window.MtlxThemeEditor; talks to the page only via window.MtlxTheme.
 
 const TE_ID = 'mtlx-te';
-const TE_MICRO = 'text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle';
+const TE_MICRO = 'text-[11px] font-medium text-fg-subtle';
 const TE_HEX_RE = /^#?([0-9a-fA-F]{6})$/;
 const TE_MAX_LABEL = 40;
 const TE_MAX_IMPORT_BYTES = 64 * 1024;

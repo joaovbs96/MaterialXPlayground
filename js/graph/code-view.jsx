@@ -1296,7 +1296,7 @@
                         className="flex-none flex flex-col bg-surface-raised/95 border-r border-line-strong overflow-hidden font-mono">
                         <div className="flex items-center gap-2 px-3 py-2 min-h-[45px] border-b border-line bg-chrome/70">
                             <MtlxIcon name="code" className="w-3.5 h-3.5 text-fg-subtle" />
-                            <span className="text-[13px] font-bold text-fg truncate flex-1">ShadingLanguageX</span>
+                            <span className="text-[13px] font-semibold text-fg truncate flex-1">ShadingLanguageX</span>
                             {(modified || stale) && (
                                 <span className="flex-none flex items-center gap-1 text-[10px] cursor-default">
                                     {modified && (

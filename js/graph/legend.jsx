@@ -100,7 +100,7 @@
             return open ? (
                 <div className={cardCls}>
                     <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-semibold text-fg-muted uppercase tracking-wider">Types</span>
+                        <span className="text-xs font-medium text-fg-muted">Types</span>
                         <LegendTriState
                             legendOpen={open}
                             legendShowAll={showAll}
@@ -154,7 +154,7 @@
                         ? 'w-full flex items-center gap-2 px-3 py-1.5 border-t border-line bg-chrome/70 cursor-pointer'
                         : BTN_TOOLBAR + ' cursor-pointer')}
                 >
-                    <span className="text-xs font-semibold text-fg-muted uppercase tracking-wider">Types</span>
+                    <span className="text-xs font-medium text-fg-muted">Types</span>
                     {types.slice(0, 3).map((t) => (
                         <span key={t} className="w-2 h-2 rounded-full" style={{ background: typeColor(t) }} />
                     ))}

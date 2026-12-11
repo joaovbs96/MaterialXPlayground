@@ -18,7 +18,7 @@ const GALLERY_FAMILY_ORDER = [
 // way MTLX_PRESETS paths are (relative to resources/Materials/Examples/).
 const GALLERY_EXAMPLES_PREFIX = 'resources/Materials/Examples/';
 // Gray "micro pill" tag idiom, copied from vscode-app.jsx's TAG_PILL_CLASS.
-const GALLERY_TAG_CLASS = 'text-[10px] font-medium uppercase tracking-wide px-[7px] py-px rounded-full border border-line-strong text-fg-muted';
+const GALLERY_TAG_CLASS = 'text-[10px] font-medium px-[7px] py-px rounded-full border border-line-strong text-fg-muted';
 // Same idiom, but clickable: the overlay's family/Textured/Procedural
 // pills, which apply a filter and need an obvious hover affordance.
 const GALLERY_TAG_CLASS_LINK = GALLERY_TAG_CLASS + ' cursor-pointer transition-colors hover:border-accent-base/60 hover:text-fg';
@@ -212,7 +212,7 @@ function GalleryEmptyState() {
 function GalleryMetaField({ label, value }) {
     return (
         <div className="min-w-0 flex flex-col gap-0.5">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">{label}</span>
+            <span className="text-[11px] font-medium text-fg-subtle">{label}</span>
             <span className="text-sm text-fg-soft break-words">{value}</span>
         </div>
     );
@@ -815,7 +815,7 @@ function MtlxGalleryApp({ active } = {}) {
                 </nav>
 
                 <div className="space-y-2">
-                    <h1 className="text-[28px] sm:text-[34px] leading-[1.15] font-bold tracking-[-0.01em] text-fg text-balance">
+                    <h1 className="text-[28px] sm:text-[34px] leading-[1.15] font-semibold tracking-[-0.01em] text-fg text-balance">
                         Material Gallery
                     </h1>
                     <p className="text-fg-muted text-sm sm:text-base max-w-[60em]">

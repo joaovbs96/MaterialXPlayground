@@ -8,9 +8,9 @@
 // window at the bottom.
 
         // Turn a normalized header key back into a display label,
-        // e.g. "accepted_values" -> "Accepted Values".
+        // e.g. "accepted_values" -> "Accepted values".
         const headerLabel = (key) =>
-            key.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+            (key.charAt(0).toUpperCase() + key.slice(1)).split('_').join(' ');
 
         // Normalize a node entry so the viewer supports both the new
         // schema ({ port_tables: [{headers, ports}, ...] }) and the old
@@ -275,7 +275,7 @@
                                 <col key={col} className={COL_WIDTHS[col] || ''} />
                             ))}
                         </colgroup>
-                        <thead className="text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle bg-surface-sunken border-b border-line">
+                        <thead className="text-[11px] font-medium text-fg-subtle bg-surface-sunken border-b border-line">
                             <tr>
                                 {columns.map(col => (
                                     <th key={col} scope="col" className={`px-4 py-3 border-r border-line/50 last:border-r-0 ${col === 'port' ? 'whitespace-nowrap' : ''}`}>{headerLabel(col)}</th>
@@ -341,7 +341,7 @@
                     <div className="overflow-x-auto bg-surface-sunken border border-line rounded-xl">
                         <table className="w-full text-sm">
                             <thead>
-                                <tr className="text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle bg-surface-sunken border-b border-line">
+                                <tr className="text-[11px] font-medium text-fg-subtle bg-surface-sunken border-b border-line">
                                     <th className="px-3 py-2 border-r border-line/50 last:border-r-0">Port</th>
                                     <th className="px-3 py-2 border-r border-line/50 last:border-r-0">Kind</th>
                                     <th className="px-3 py-2 border-r border-line/50 last:border-r-0">Type(s)</th>

@@ -2954,7 +2954,7 @@
                         >
                             <MtlxIcon name={open ? 'chevron-down' : 'chevron-right'} className="w-3.5 h-3.5 shrink-0 text-fg-subtle" />
                             <MtlxIcon name={icon} className={'w-3.5 h-3.5 shrink-0 ' + tone} />
-                            <span className={'text-[10px] font-semibold uppercase tracking-[0.08em] ' + tone}>{label}</span>
+                            <span className={'text-[10px] font-medium ' + tone}>{label}</span>
                             <span className="ml-auto text-[10px] font-mono tabular-nums text-fg-muted bg-surface-raised border border-line rounded-full px-1.5 py-0.5">{lines.length}</span>
                         </button>
                         <button
@@ -3815,7 +3815,7 @@
                 <div className="space-y-1 text-[11px] text-fg-secondary">
                     {statisticsRows.map(([label, value, testId, title]) => (
                         <div key={label} className="flex justify-between" title={title}>
-                            <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">{label}</span>
+                            <span className="text-[11px] font-medium text-fg-subtle">{label}</span>
                             <span className="font-mono tabular-nums" data-testid={testId}>{value}</span>
                         </div>
                     ))}
@@ -3912,7 +3912,7 @@
                             {lightRecord.textureFile ? <LightInfoRow label="Texture" raw="inputs:texture:file">{String(lightRecord.textureFile)}</LightInfoRow> : null}
                         </div>
                         <div className="pt-2 border-t border-line/60">
-                            <div className="mb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">In the viewport</div>
+                            <div className="mb-1 text-[11px] font-medium text-fg-subtle">In the viewport</div>
                             <LightInfoRow label="Status" testId="usd-scene-light-status">{status}</LightInfoRow>
                             <LightInfoRow label="Imported as" testId="usd-scene-light-imported">{imported}</LightInfoRow>
                             {lightDetails && lightDetails.converted ? (
@@ -3930,7 +3930,7 @@
                         </div>
                         {notes.length ? (
                             <div data-testid="usd-scene-light-notes" className="pt-2 border-t border-line/60 space-y-1">
-                                <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">Notes</div>
+                                <div className="text-[11px] font-medium text-fg-subtle">Notes</div>
                                 {notes.map((text, i) => <div key={i} className="text-[11px] text-fg-muted break-words">{text}</div>)}
                             </div>
                         ) : null}
@@ -4115,7 +4115,7 @@
                                     {sceneMissing.map((asset) => (
                                         <div key={'missing:' + asset} data-missing="true" className="flex items-baseline justify-between gap-2 px-2 py-0.5 text-[11px]">
                                             <span className="min-w-0 truncate font-mono text-fg-subtle" title={asset}>{asset}</span>
-                                            <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.08em] text-warning/90">Missing</span>
+                                            <span className="shrink-0 text-[10px] font-medium text-warning/90">Missing</span>
                                         </div>
                                     ))}
                                 </div>
@@ -4232,7 +4232,7 @@
                             aria-expanded={knownIssuesOpen}
                             title="Known issues"
                             onClick={() => setKnownIssuesOpen((o) => !o)}
-                            className="ml-2 text-[9px] uppercase tracking-wide px-1 py-0.5 rounded bg-experimental-hue/10 border border-experimental-hue/40 text-experimental hover:bg-experimental-hue/20 hover:border-experimental-hue/60"
+                            className="ml-2 text-[9px] px-1 py-0.5 rounded border border-line-strong text-experimental hover:border-line-heavy"
                         >Experimental</button>
                         <button
                             onClick={() => setSidebarOpen(false)}

@@ -1749,8 +1749,8 @@ function MaterialCompareApp({ active = true } = {}) {
                         <div className="flex items-center gap-2 h-6">
                             <MtlxIcon name="compare" className="w-4 h-4 text-fg-muted shrink-0" />
                             <span className="text-[13px] font-semibold text-fg shrink-0">Difference Metrics</span>
-                            {bothLive && <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">live</span>}
-                            {stats && <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">{'at ' + stats.size[0] + '\u00d7' + stats.size[1]}</span>}
+                            {bothLive && <span className="shrink-0 text-[11px] font-medium text-fg-subtle">Live</span>}
+                            {stats && <span className="shrink-0 text-[11px] font-medium text-fg-subtle">{'at ' + stats.size[0] + '\u00d7' + stats.size[1]}</span>}
                             <div className="flex-1" />
                             <div className="relative shrink-0">
                                 <button

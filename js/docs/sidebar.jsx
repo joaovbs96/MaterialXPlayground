@@ -56,7 +56,7 @@
                         carry their own padding so the header sits flush at top with no overlap. */}
                     <div className="sticky top-0 z-10 bg-surface-raised px-4 pt-4 pb-1">
                         <div className="flex items-center justify-between mb-3 border-b border-line pb-2">
-                            <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+                            <h3 className="text-[11px] font-medium text-fg-subtle">
                                 Node Library
                             </h3>
                             <div className="flex items-center gap-1">
@@ -105,9 +105,7 @@
                             ].map(({ mode, label, title, count }, i) => {
                                 const active = docFilter === mode;
                                 const shownCount = active && matchCount !== null ? matchCount : count;
-                                const countCls = mode === 'undocumented'
-                                    ? 'text-warning-marker'
-                                    : (active ? 'text-accent-fg-strong' : 'text-fg-subtle');
+                                const countCls = active ? 'text-accent-fg-strong' : 'text-fg-subtle';
                                 return (
                                     <button
                                         key={mode}
@@ -123,7 +121,7 @@
                                         }`}
                                     >
                                         <span className="truncate">{label}</span>
-                                        <span className={`font-semibold ${countCls}`}>
+                                        <span className={`tabular-nums ${countCls}`}>
                                             {active && matchCount !== null ? `· ${shownCount}` : shownCount}
                                         </span>
                                     </button>
@@ -135,7 +133,7 @@
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Search nodes..."
+                                placeholder="Search nodes"
                                 className="w-full bg-surface-sunken border border-line-control rounded-md h-8 pl-3 pr-16 text-sm text-fg-soft placeholder-fg-subtle focus:outline-none focus:border-focus"
                             />
                             <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
@@ -265,7 +263,7 @@
                                     onClick={() => toggleLib(lib)}
                                 >
                                     {(expandedLibs[lib] || forceOpen) ? <ChevronDown /> : <ChevronRight />}
-                                    {lib.toUpperCase()}
+                                    {lib}
                                 </div>
 
                                 {/* Group Level */}
@@ -294,13 +292,12 @@
                                                                     && selectedNode.name === nodeName
                                                                     && selectedNode.lib === lib
                                                                     && selectedNode.group === group;
-                                                                // Documented rows hover blue, undocumented hover amber.
                                                                 // Keys come from App's stats memo — avoids recomputing
                                                                 // isUndocumented (and rebuilding port tables) per keystroke.
                                                                 const undoc = stats && stats.undocKeys.has(`${lib}-${group}-${nodeName}`);
                                                                 const rowCls = isSelected
-                                                                    ? 'bg-accent-fill text-on-accent'
-                                                                    : (undoc ? 'text-fg-muted hover:bg-warning-bg/20 hover:text-warning' : 'text-fg-muted hover:bg-hover-accent/20 hover:text-accent-fg-strong');
+                                                                    ? 'bg-selection/20 text-accent-fg-strong'
+                                                                    : 'text-fg-muted hover:bg-hover hover:text-fg';
                                                                 return (
                                                                     <div
                                                                         key={nodeName}
@@ -308,7 +305,7 @@
                                                                         className={`cursor-pointer py-1 px-2 rounded font-mono text-xs break-all ${rowCls}`}
                                                                     >
                                                                         {nodeName}
-                                                                        {undoc && <span className="inline-block w-1.5 h-1.5 rounded-full bg-warning-marker ml-1.5 align-middle" />}
+                                                                        {undoc && <span title="No docs" className="inline-block w-1.5 h-1.5 rounded-full bg-fg-faint ml-1.5 align-middle" />}
                                                                     </div>
                                                                 )
                                                             })}

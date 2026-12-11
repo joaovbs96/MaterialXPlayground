@@ -203,7 +203,7 @@ test.describe('VS Code webview simulation', () => {
 
     await page.getByTestId('hud-env-pill').click();
     const pop = page.getByTestId('hud-env-popover');
-    const rotation = pop.locator('input[type="number"]').first();
+    const rotation = pop.locator('input[inputmode="decimal"]').first();
     await rotation.fill('90');
     await rotation.press('Enter');
     await pop.getByText('Studio', { exact: true }).click();

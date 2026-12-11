@@ -11,7 +11,7 @@ import { test, expect } from './lib/test-base.mjs';
 async function openDocs(page, embedURL, hash) {
   await page.addInitScript(() => { try { localStorage.setItem('mtlx_show_previews', '0'); } catch (e) { /* best-effort */ } });
   await page.goto(embedURL + '/index.html' + hash);
-  await page.getByPlaceholder('Search nodes...').waitFor();
+  await page.getByPlaceholder('Search nodes').waitFor();
 }
 
 // Node rows listed under the sidebar's lib > group folders (the tree in
@@ -20,7 +20,7 @@ async function sidebarRows(page, lib, group) {
   return page.evaluate(([lib, group]) => {
     for (const libEl of document.querySelectorAll('.select-none')) {
       const head = libEl.firstElementChild;
-      if (!head || head.textContent.trim() !== lib.toUpperCase()) continue;
+      if (!head || head.textContent.trim() !== lib) continue;
       for (const d of libEl.querySelectorAll('div.cursor-pointer')) {
         if (d.textContent.trim() === group && d.nextElementSibling) {
           return Array.from(d.nextElementSibling.children).map((r) => r.textContent.trim());
@@ -35,7 +35,7 @@ async function clickSidebarRow(page, lib, group, name) {
   const row = await page.evaluateHandle(([lib, group, name]) => {
     for (const libEl of document.querySelectorAll('.select-none')) {
       const head = libEl.firstElementChild;
-      if (!head || head.textContent.trim() !== lib.toUpperCase()) continue;
+      if (!head || head.textContent.trim() !== lib) continue;
       for (const d of libEl.querySelectorAll('div.cursor-pointer')) {
         if (d.textContent.trim() === group && d.nextElementSibling) {
           return Array.from(d.nextElementSibling.children).find((r) => r.textContent.trim() === name) || null;
@@ -63,7 +63,7 @@ async function signatureOptions(page) {
 test.describe('Node Specs: node names shared across libraries/nodegroups', () => {
   test('in:surfaceshader lists only stdlib compositing mix, which opens on its surfaceshader signature', async ({ page, embedURL }) => {
     await openDocs(page, embedURL, '#!docs');
-    await page.getByPlaceholder('Search nodes...').fill('in:surfaceshader');
+    await page.getByPlaceholder('Search nodes').fill('in:surfaceshader');
     await expect.poll(() => sidebarRows(page, 'stdlib', 'compositing')).toContain('mix');
     // pbrlib's mix only takes BSDF/EDF/VDF: stdlib's surfaceshader mix
     // must not drag it into the filtered tree.
@@ -92,7 +92,7 @@ test.describe('Node Specs: node names shared across libraries/nodegroups', () =>
 
   test('out: type filters match an entry by its own signatures', async ({ page, embedURL }) => {
     await openDocs(page, embedURL, '#!docs');
-    await page.getByPlaceholder('Search nodes...').fill('out:color3');
+    await page.getByPlaceholder('Search nodes').fill('out:color3');
     await expect.poll(() => sidebarRows(page, 'stdlib', 'math')).toContain('multiply');
     expect(await sidebarRows(page, 'stdlib', 'channel')).toContain('convert');
     // Neither pbrlib's closure multiply/add nor stdlib's shader convert
@@ -103,7 +103,7 @@ test.describe('Node Specs: node names shared across libraries/nodegroups', () =>
 
     // Switching between two entries of the same name re-selects the
     // signature the filter asks for instead of keeping the previous one.
-    await page.getByPlaceholder('Search nodes...').fill('out:EDF');
+    await page.getByPlaceholder('Search nodes').fill('out:EDF');
     await expect.poll(() => sidebarRows(page, 'pbrlib', 'pbr')).toContain('multiply');
     await clickSidebarRow(page, 'pbrlib', 'pbr', 'multiply');
     await expect(title(page)).toHaveText(/multiply\s*\(EDF\)/);

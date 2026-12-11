@@ -1995,8 +1995,8 @@ function BuilderApp({ active } = {}) {
                 <div className="flex items-start justify-between gap-3 flex-wrap">
                     <div>
                         <div className="flex items-center gap-2">
-                            <h1 className="text-2xl font-bold text-fg">Embed Builder</h1>
-                            <span className="text-[10px] font-medium uppercase tracking-wide px-2 py-0.5 rounded-full border border-experimental-hue/40 bg-experimental-hue/10 text-experimental">
+                            <h1 className="text-2xl font-semibold text-fg">Embed Builder</h1>
+                            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full border border-line-strong text-experimental">
                                 Experimental
                             </span>
                         </div>

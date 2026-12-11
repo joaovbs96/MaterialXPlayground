@@ -66,8 +66,8 @@ const TRANSPARENT_PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAA
 // Shared badge tone: 'Experimental' gets the amber treatment, anything
 // else (e.g. 'In progress') gets a neutral gray one.
 const badgeClassFor = (badge) => (badge === 'Experimental'
-    ? 'text-[10px] font-medium uppercase tracking-wide px-2 py-0.5 rounded-full border border-experimental-hue/40 bg-experimental-hue/10 text-experimental'
-    : 'text-[10px] font-medium uppercase tracking-wide px-2 py-0.5 rounded-full border border-line-strong/60 bg-chip/40 text-fg-muted');
+    ? 'text-[10px] font-medium px-2 py-0.5 rounded-full border border-line-strong text-experimental'
+    : 'text-[10px] font-medium px-2 py-0.5 rounded-full border border-line-strong/60 bg-chip/40 text-fg-muted');
 
 // Diagonal-stripe placeholder for a card with no screenshot yet.
 function ComingSoonMedia() {
@@ -215,18 +215,18 @@ function FeaturedGallery({ items, active, fadeRef }) {
             <style>{FEATURED_STYLE}</style>
             <a
                 href={card.href}
-                className="relative block overflow-hidden rounded-2xl border border-accent-wash/35 bg-surface-raised ring-4 ring-accent-wash/[0.06] p-6 sm:p-8 hover:border-accent-base/60 transition-colors"
+                className="relative block overflow-hidden rounded-2xl border border-line-strong bg-surface-raised p-6 sm:p-8 hover:border-line-heavy transition-colors"
             >
                 <div key={card.id} className="mtlx-feature-in flex flex-col lg:flex-row lg:items-center gap-6 lg:gap-8">
                     <div className="flex-1 min-w-0 space-y-2.5">
-                        <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-fg-strong">
-                            <MtlxIcon name="sparkles" className="w-3.5 h-3.5" />
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-fg-secondary">
+                            <MtlxIcon name="star" className="w-3 h-3" />
                             Featured
                             <span className="text-fg-faint">/</span>
                             <span className="text-fg-muted">{entry.kicker}</span>
                         </div>
                         <div className="flex items-center flex-wrap gap-2.5">
-                            <span className="text-2xl font-bold text-fg">{card.title}</span>
+                            <span className="text-2xl font-semibold text-fg">{card.title}</span>
                             {card.badge && <span className={badgeClassFor(card.badge)}>{card.badge}</span>}
                         </div>
                         <p className="text-[15px] leading-[22px] text-fg-muted max-w-[520px]">{card.desc}</p>
@@ -356,10 +356,6 @@ function HeroStage({ active, busy, onOpen }) {
 
     return (
         <div className="relative group h-[320px] lg:h-[400px] w-full">
-            <div
-                className="absolute inset-0 rounded-3xl pointer-events-none"
-                style={{ backgroundImage: 'radial-gradient(ellipse at center, rgb(var(--mtlx-accent-wash) / calc(41 / 255)), transparent 66%)' }}
-            />
             <div className="absolute left-1/2 -translate-x-1/2 bottom-10 w-56 h-6 rounded-[100%] bg-shadow/50 blur-xl pointer-events-none" />
             {failed ? (
                 <img
@@ -529,7 +525,7 @@ function HomeApp({ active } = {}) {
                             className="icon icon-tabler icons-tabler-filled icon-tabler-inner-shadow-bottom-right w-10 h-10 text-accent-fg"
                             dangerouslySetInnerHTML={{ __html: window.SITE_LOGO_PATHS }}
                         />
-                        <h1 className="text-3xl sm:text-4xl font-bold text-fg">{title}</h1>
+                        <h1 className="text-3xl sm:text-4xl font-semibold text-fg">{title}</h1>
                     </div>
                     <p className="text-fg-muted text-sm sm:text-base max-w-xl">
                         An interactive, open-source, in-browser playground to browse the standard
@@ -537,26 +533,24 @@ function HomeApp({ active } = {}) {
                         build node graphs visually.
                     </p>
                     <div className="flex flex-wrap gap-3 pt-1">
-                        <a href="#!viewer" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border border-line-strong bg-control/80 hover:bg-hover text-sm font-medium text-fg transition-colors">
-                            <MtlxIcon name="camera" className="w-[18px] h-[18px] text-accent-fg" />
+                        <a href="#!viewer" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-accent-fill hover:bg-accent-fill-hover text-sm font-medium text-on-accent transition-colors">
+                            <MtlxIcon name="camera" className="w-[18px] h-[18px]" />
                             Open Material Viewer
                         </a>
                         <a href="#!graph" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border border-line-strong bg-control/80 hover:bg-hover text-sm font-medium text-fg transition-colors">
-                            <MtlxIcon name="share" className="w-[18px] h-[18px] text-accent-fg" />
+                            <MtlxIcon name="share" className="w-[18px] h-[18px] text-fg-muted" />
                             Open Graph Editor
                         </a>
-                        <a href="#!docs" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border border-line-strong bg-control/80 hover:bg-hover text-sm font-medium text-fg transition-colors">
-                            <MtlxIcon name="file-code" className="w-[18px] h-[18px] text-accent-fg" />
-                            Browse Node Specs
-                        </a>
                     </div>
-                    <p className="text-fg-subtle text-xs">
+                    <p className="flex flex-wrap items-center gap-x-2 text-fg-subtle text-xs">
+                        <a href="#!docs" className="text-fg-muted hover:text-fg underline decoration-line-strong underline-offset-2">Browse node specs</a>
+                        <span aria-hidden="true">·</span>
                         <a
                             href={links.repo}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-accent-fg hover:text-accent-fg-strong underline decoration-accent-wash/40"
-                        >View the source on GitHub</a>.
+                            className="text-fg-muted hover:text-fg underline decoration-line-strong underline-offset-2"
+                        >View the source on GitHub</a>
                     </p>
                 </div>
                 <div className="w-full max-w-[440px] mx-auto lg:mx-0 shrink-0">

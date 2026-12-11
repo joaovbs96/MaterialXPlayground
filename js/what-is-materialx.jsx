@@ -461,10 +461,10 @@ function WhatIsMaterialXApp({ active } = {}) {
                 <section aria-labelledby="whatis-h1" className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_420px] gap-8 items-center">
                     <div className="flex flex-col gap-[18px] min-w-0">
                         <img src="images/materialx-logo.svg" alt="MaterialX" className="mtlx-hero-bowtie w-28 sm:w-32 h-auto" />
-                        <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-fg-strong">
+                        <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-fg-secondary">
                             Learn <span className="text-fg-faint">/</span> <span className="text-fg-muted">What is MaterialX?</span>
                         </div>
-                        <h1 id="whatis-h1" className="text-[28px] sm:text-[34px] leading-[1.15] font-bold tracking-[-0.01em] text-fg text-balance">What is MaterialX?</h1>
+                        <h1 id="whatis-h1" className="text-[28px] sm:text-[34px] leading-[1.15] font-semibold tracking-[-0.01em] text-fg text-balance">What is MaterialX?</h1>
                         <p className="text-fg-muted text-base leading-6 max-w-[34em]">
                             MaterialX is an open standard for describing how a surface looks: the pattern network, the
                             shader it feeds, and the material that puts it on geometry. Write it once as one{' '}
@@ -605,7 +605,7 @@ function WhatIsMaterialXApp({ active } = {}) {
                             <div key={f.k} className={'bg-surface-raised p-3.5 sm:p-4 flex flex-col gap-0.5 min-w-0 '
                                 + (i === WHAT_FACTS.length - 1 ? 'col-span-2 ' : '')
                                 + (f.wide ? 'sm:col-span-3 ' : 'sm:col-span-2 ') + 'lg:col-span-1'}>
-                                <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">{f.k}</span>
+                                <span className="text-[11px] font-medium text-fg-subtle">{f.k}</span>
                                 <span className="text-sm font-medium text-fg truncate">
                                     {stats ? f.get(stats) : <span className="text-fg-faint animate-pulse">…</span>}
                                 </span>
@@ -616,7 +616,7 @@ function WhatIsMaterialXApp({ active } = {}) {
                         strip above, reusing its uppercase label idiom. */}
                     <div className="grid grid-cols-1 [@media(min-width:720px)]:grid-cols-3 gap-x-6 gap-y-4">
                         <div className="space-y-0.5">
-                            <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">Definitions per node</div>
+                            <div className="text-[11px] font-medium text-fg-subtle">Definitions per node</div>
                             <p className="text-xs leading-[18px] text-fg-muted">
                                 <Stat value={stats && stats.nodedefs} /> definitions behind the{' '}
                                 <Stat value={stats && stats.documented} /> nodes in Node Specs: one node can carry
@@ -625,7 +625,7 @@ function WhatIsMaterialXApp({ active } = {}) {
                             </p>
                         </div>
                         <div className="space-y-0.5">
-                            <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">Shading models</div>
+                            <div className="text-[11px] font-medium text-fg-subtle">Shading models</div>
                             <p className="text-xs leading-[18px] text-fg-muted">
                                 All <Stat value={stats && stats.shadingModels && stats.shadingModels.length} />,{' '}
                                 <ShadingModelNames names={stats && stats.shadingModels} />, are node graphs built
@@ -633,7 +633,7 @@ function WhatIsMaterialXApp({ active } = {}) {
                             </p>
                         </div>
                         <div className="space-y-0.5">
-                            <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">Shader targets</div>
+                            <div className="text-[11px] font-medium text-fg-subtle">Shader targets</div>
                             <p className="text-xs leading-[18px] text-fg-muted">
                                 <Stat value={stats && stats.targets} /> targets: genglsl, genosl and genmdl are
                                 independent roots; essl, genmsl and genslang build on the GLSL implementations.
