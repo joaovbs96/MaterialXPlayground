@@ -1060,9 +1060,15 @@ function MaterialViewerApp({
     });
   }, []);
   const onPickFileList = fileList => {
+    const files = Array.from(fileList || []);
+    // Desktop: a single .mtlx opens through main like a drop or
+    // Cmd+O, so the file on disk is watched for external edits.
+    if (typeof window.__mtlxDesktopOpenFiles === 'function' && window.__mtlxDesktopOpenFiles({
+      files
+    }, 'viewer')) return;
     const map = {};
     let skipped = 0;
-    for (const f of Array.from(fileList || [])) {
+    for (const f of files) {
       // webkitdirectory inputs carry relative paths
       const relPath = f.webkitRelativePath || f.name;
       if (isHiddenSideFile(relPath)) {

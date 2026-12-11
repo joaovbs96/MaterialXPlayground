@@ -143,8 +143,10 @@
     window.__mtlxGetPathForFile = function (file) {
         return window.mtlxDesktop.getPathForFile(file);
     };
-    window.__mtlxOpenPath = function (filePath) {
-        return window.mtlxDesktop.openPath(filePath);
+    // route: optional 'graph' | 'viewer', the view an in-page picker wants
+    // the document in; drops leave it out and get documentOpenView.
+    window.__mtlxOpenPath = function (filePath, route) {
+        return window.mtlxDesktop.openPath(filePath, route);
     };
 
     // Electron drop-to-open: resolves a drop to ONE real on-disk path via
@@ -180,6 +182,22 @@
             path = '';
         }
         return path ? path : null;
+    };
+
+    // THE routing decision for files a page receives, drops and in-page
+    // pickers alike: what __mtlxDesktopPathDrop resolves to one disk path
+    // opens through main (openDocumentIn, like Cmd+O), so it is watched for
+    // external edits and saves back to that file. Returns false for
+    // anything else, which the caller loads in memory as on the web.
+    // `files`: a DataTransfer or { files }; route: as __mtlxOpenPath.
+    // js/shell.jsx's window-level drop fallback is the one exception: it
+    // must resolve during the event but open later, so it uses the two
+    // halves directly.
+    window.__mtlxDesktopOpenFiles = function (files, route) {
+        var filePath = window.__mtlxDesktopPathDrop(files);
+        if (!filePath) return false;
+        window.__mtlxOpenPath(filePath, route);
+        return true;
     };
 
     // File > Reveal/Copy Path (js/graph-app.jsx's in-app File menu; the

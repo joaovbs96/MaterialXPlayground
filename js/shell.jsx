@@ -1348,6 +1348,9 @@ function Shell() {
         };
         const onDrop = (e) => {
             if (!hasFiles(e)) return;
+            // The deferred half of glue.js's __mtlxDesktopOpenFiles: resolve
+            // now, while the DataTransfer still has its files, open only if
+            // no view hook claimed the drop.
             if (typeof window.__mtlxDesktopPathDrop !== 'function' || typeof window.__mtlxOpenPath !== 'function') return;
             const path = window.__mtlxDesktopPathDrop(e.dataTransfer);
             if (!path) return;

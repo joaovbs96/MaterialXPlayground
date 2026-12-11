@@ -413,7 +413,9 @@ ipcMain.handle('mtlx-open-recent', (event, filePath) => {
 // Drop-to-open (glue.js's __mtlxDesktopPathDrop, via preload's
 // openPath): mirrors mtlx-open-recent's validation, then routes through
 // openInNewWindow like any other OS-driven open.
-ipcMain.handle('mtlx-open-path', (event, filePath) => {
+// route: optional 'graph' | 'viewer' from an in-page picker (js/graph-app.jsx
+// File > Open, the Viewer's Choose); anything else falls back to documentOpenView.
+ipcMain.handle('mtlx-open-path', (event, filePath, route) => {
     // A dropped scene file (USD, glTF/GLB, OBJ, MTL, pbrt) opens in the Scene Viewer.
     if (typeof filePath === 'string' && sceneFileSet.isSceneRootPath(filePath) && isExistingFile(filePath)) {
         openDocumentInSafe({ filePath: path.resolve(filePath), kind: 'scene', sender: BrowserWindow.fromWebContents(event.sender) });
@@ -429,7 +431,8 @@ ipcMain.handle('mtlx-open-path', (event, filePath) => {
         });
         return { ok: false };
     }
-    openDocumentInSafe({ filePath, kind: 'mtlx', sender: BrowserWindow.fromWebContents(event.sender) });
+    const pickRoute = route === 'graph' || route === 'viewer' ? route : undefined;
+    openDocumentInSafe({ filePath, kind: 'mtlx', route: pickRoute, sender: BrowserWindow.fromWebContents(event.sender) });
     return { ok: true };
 });
 
