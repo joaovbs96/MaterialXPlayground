@@ -2337,6 +2337,25 @@
             const next = await expandChosen(await readFiles(list), generation);
             if (next) applyChosenFiles(next, generation);
         };
+        // Desktop: a "Choose..." pick resolving to one scene root on disk
+        // (electron/preload/glue.js's __mtlxDesktopPathDrop, as for a drop)
+        // opens through main like File > Open, which reads every file the
+        // root references from beside it. Loaded in memory, a lone .usda
+        // would miss its sublayers, references and textures, since only the
+        // picked files reach the page. Only scene roots main itself opens as
+        // one (electron/main/scene-file-set.js's SCENE_ROOT_EXTS) go: a lone
+        // .mtlx (also a valid pick here, but a document to main) and folder
+        // picks keep the in-memory load.
+        const choosePickedFiles = (list) => {
+            if (typeof window.__mtlxDesktopPathDrop === 'function' && typeof window.__mtlxOpenPath === 'function') {
+                const filePath = window.__mtlxDesktopPathDrop({ files: Array.from(list || []) });
+                if (filePath && /\.(usd|usda|usdc|usdz|gltf|glb|obj|mtl|pbrt)$/i.test(filePath)) {
+                    window.__mtlxOpenPath(filePath);
+                    return;
+                }
+            }
+            chooseFiles(list);
+        };
         const chooseFilesFromMap = async (map) => {
             treeSceneKeyRef.current = null;
             const generation = ++generationRef.current;
@@ -3968,7 +3987,7 @@
                                     multiple
                                     icon="files"
                                     accept={'.usd,.usda,.usdc,.usdz,.glb,.gltf,.obj,.mtl,.bin,.mtlx,.pbrt,.ply,.gz,.xml,.zip,' + window.textureAccept()}
-                                    onFiles={chooseFiles}
+                                    onFiles={choosePickedFiles}
                                     inputTestId="usd-scene-file-picker"
                                 />
                             </div>

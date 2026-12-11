@@ -481,10 +481,12 @@ ipcMain.handle('mtlx-get-recents', () => recentFiles.slice());
 // reuses the window the click happened in.
 ipcMain.handle('mtlx-open-recent', (event, filePath) => {
     // Hardening: only ever act on a path we ourselves listed as recent,
-    // and only a real .mtlx path, not whatever string the renderer sent.
+    // and only a real .mtlx/.mxsl document or scene path, not whatever string
+    // the renderer sent.
     const isKnownRecent = typeof filePath === 'string'
         && recentFiles.some((p) => path.normalize(p) === path.normalize(filePath));
-    if (!isKnownRecent || !DOC_PATH_RE.test(filePath)) {
+    const kind = isKnownRecent ? sceneFileSet.openKindOf(filePath) : null;
+    if (!kind) {
         return { ok: false };
     }
     if (!fsSync.existsSync(filePath)) {
@@ -494,7 +496,7 @@ ipcMain.handle('mtlx-open-recent', (event, filePath) => {
         buildJumpList();
         return { ok: false, missing: true, path: filePath };
     }
-    openDocumentInSafe({ filePath, kind: 'mtlx', sender: BrowserWindow.fromWebContents(event.sender) });
+    openDocumentInSafe({ filePath, kind, sender: BrowserWindow.fromWebContents(event.sender) });
     return { ok: true };
 });
 
@@ -1098,6 +1100,10 @@ async function openSceneFromDisk(rootPath, win) {
         return;
     }
     if (!live()) return;
+    // Listed in Open Recent like a document (openMtlxFromDisk), so it can be
+    // reopened from there, the OS recents and the Windows jump list.
+    if (showRecentInSystem) app.addRecentDocument(rootPath);
+    addRecent(rootPath);
     postSceneSet(win, state.scene);
 }
 
@@ -1381,7 +1387,9 @@ function buildRecentSubmenu() {
                 buildJumpList();
                 return;
             }
-            openDocumentInSafe({ filePath, kind: 'mtlx', sender: win });
+            // A recent scene (openSceneFromDisk lists them too) reopens
+            // in the Scene Viewer: the kind comes from the path.
+            openDocumentInSafe({ filePath, sender: win });
         },
     }));
     items.push({ type: 'separator' });
@@ -1409,19 +1417,20 @@ function buildMenuTemplate() {
                     label: 'Open...',
                     accelerator: 'CmdOrCtrl+O',
                     click: async (menuItem, win) => {
+                        // Documents (.mtlx, .mxsl) and scenes (USD, glTF, OBJ,
+                        // pbrt), like a drop or a file association: openDocumentIn infers the kind
+                        // from the path, so a scene opens in the Scene Viewer
+                        // with its referenced files instead of being parsed
+                        // as MaterialX XML.
                         const options = {
-                            filters: [
-                                { name: 'MaterialX or ShadingLanguageX', extensions: ['mtlx', 'mxsl'] },
-                                { name: 'MaterialX Document', extensions: ['mtlx'] },
-                                { name: 'ShadingLanguageX Source', extensions: ['mxsl'] },
-                            ],
+                            filters: sceneFileSet.OPEN_DIALOG_FILTERS,
                             properties: ['openFile'],
                         };
                         const result = win
                             ? await dialog.showOpenDialog(win, options)
                             : await dialog.showOpenDialog(options);
                         if (result.canceled || !result.filePaths[0]) return;
-                        openDocumentInSafe({ filePath: result.filePaths[0], kind: 'mtlx', sender: win });
+                        openDocumentInSafe({ filePath: result.filePaths[0], sender: win });
                     },
                 },
                 { label: 'Open Recent', submenu: buildRecentSubmenu() },
