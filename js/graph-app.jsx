@@ -1901,7 +1901,10 @@
             // successful parse clears the banner even when the skip-identical
             // guard returns before the rebuild effect can.
             const externalParseFailedRef = React.useRef(false);
-            const externalReload = async (map) => {
+            // `origin`: { source, filename } when the host recompiled the
+            // document from a .mxsl (Electron's watcher), so the
+            // ShadingLanguageX "Original" and the code view follow the file.
+            const externalReload = async (map, origin) => {
                 // Mirrors ingest's REPLACE branch: the incoming map
                 // replaces fileMapRef wholesale (not merge) — the host
                 // resends every needed texture, so removed ones disappear.
@@ -1946,6 +1949,20 @@
                 if (externalParseFailedRef.current) {
                     externalParseFailedRef.current = false;
                     setError(null);
+                }
+
+                // Before the skip-identical guard: an edit that only touches
+                // comments or formatting leaves the graph as it is but
+                // still changes the source "Original" shows.
+                if (origin) {
+                    const next = Object.assign({}, mxslOriginalsRef.current[pick], { source: origin.source, filename: origin.filename });
+                    mxslOriginalsRef.current = Object.assign({}, mxslOriginalsRef.current, { [pick]: next });
+                    const nextOrigin = Object.assign({ path: pick }, next);
+                    setMxslOriginal(nextOrigin);
+                    // The code view follows too, unless it holds edits of
+                    // its own (code differs from its baseline).
+                    const view = slxStateRef.current;
+                    if (!view || view.code == null || view.code === view.baseline) resetCodeView(nextOrigin, p);
                 }
 
                 // Skip-identical guard: raw text can't be string-compared
@@ -2106,7 +2123,7 @@
                         if (parsedRef.current && hostDocRef.current) externalReloadRef.current(map);
                         else ingestRef.current(map, undefined, false, true, extraOrigins);
                     } else if (IN_ELECTRON && payload.reload) {
-                        if (parsedRef.current) externalReloadRef.current(map);
+                        if (parsedRef.current) externalReloadRef.current(map, payload.mxsl || undefined);
                         else ingestRef.current(map, undefined, undefined, undefined, extraOrigins);
                     } else {
                         guardedIngestRef.current(map, extraOrigins);

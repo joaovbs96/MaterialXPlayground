@@ -56,6 +56,11 @@ function urlForRoute(route) {
 // precedent value as vscode_extension/src/editorProvider.js.
 const RELOAD_DEBOUNCE_MS = 400;
 
+// Documents main opens itself (and so watches): MaterialX, and ShadingLanguageX
+// sources, which the page compiles (electron/preload/glue.js).
+const DOC_PATH_RE = /\.(mtlx|mxsl)$/i;
+const isMxslPath = (p) => /\.mxsl$/i.test(p || '');
+
 // Every privilege flag below is load-bearing: standard+secure for blob:
 // URLs, clipboard, and postMessage origin checks; supportFetchAPI, stream,
 // and corsEnabled cover the site's fetch()/WASM/.data loading paths.
@@ -229,7 +234,7 @@ function getWindowState(win) {
         };
         windowStates.set(win, state);
         win.on('closed', () => {
-            if (state.watcher) state.watcher.close();
+            if (state.watcher) for (const w of state.watcher) w.close();
             if (state.boundsSaveTimer) clearTimeout(state.boundsSaveTimer);
             windowStates.delete(win);
         });
@@ -249,30 +254,77 @@ function updateWindowTitle(win) {
 function stopWatcher(win) {
     const state = getWindowState(win);
     if (state.watcher) {
-        state.watcher.close();
+        for (const w of state.watcher) w.close();
         state.watcher = null;
     }
 }
 
-// Watches the bound .mtlx file for external edits and re-ingests it on
-// change. editDepth > 0 means the change is OUR OWN write (saveMtlxForWindow),
-// so it's skipped rather than treated as an external edit.
-function startWatcher(win, filePath) {
+// Watches the bound document for external edits and re-ingests it on
+// change; `alsoWatch` adds the files it pulls in (xi:includes and
+// textures, or a .mxsl's #include/#library sources), whose edits reload
+// the same document. A reload rescans and restarts this, so new refs and
+// atomically replaced files are picked up. editDepth > 0 means the change is
+// OUR OWN write (saveMtlxForWindow), so it's skipped rather than treated as
+// an external edit.
+function startWatcher(win, filePath, alsoWatch = []) {
     stopWatcher(win);
     const state = getWindowState(win);
+    state.watchExtra = alsoWatch;
     let debounceTimer = null;
-    try {
-        state.watcher = fsSync.watch(filePath, () => {
-            if (getWindowState(win).editDepth > 0) return;
-            if (debounceTimer) clearTimeout(debounceTimer);
-            debounceTimer = setTimeout(() => {
-                debounceTimer = null;
-                openMtlxFromDisk(filePath, win, true);
-            }, RELOAD_DEBOUNCE_MS);
-        });
-    } catch (e) {
-        console.error('[main] failed to watch "' + filePath + '": ' + errMsg(e));
+    const onChange = () => {
+        if (getWindowState(win).editDepth > 0) return;
+        if (debounceTimer) clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+            debounceTimer = null;
+            openMtlxFromDisk(filePath, win, true);
+        }, RELOAD_DEBOUNCE_MS);
+    };
+    state.watcher = [];
+    for (const p of new Set([filePath, ...alsoWatch])) {
+        try {
+            state.watcher.push(fsSync.watch(p, onChange));
+        } catch (e) {
+            console.error('[main] failed to watch "' + p + '": ' + errMsg(e));
+        }
     }
+}
+
+// A .mxsl root and every file its #include/#library directives reach
+// (transitively, resolved against the including file's folder), keyed by
+// path relative to the root's folder: the sibling map the page's compiler
+// (js/mxslc-engine.js's expandMxsl) expects. Missing targets are skipped;
+// the compiler reports them. Capped so a cyclic or huge tree can't run away.
+const MXSL_DIRECTIVE_RE = /#\s*(?:include|library)\s*"([^"]+)"/g;
+const MXSL_MAX_FILES = 64;
+async function collectMxslSources(rootPath) {
+    const rootDir = path.dirname(rootPath);
+    const files = {};
+    const paths = [];
+    const seen = new Set();
+    const queue = [rootPath];
+    while (queue.length && paths.length < MXSL_MAX_FILES) {
+        const abs = queue.shift();
+        if (seen.has(abs)) continue;
+        seen.add(abs);
+        let bytes;
+        try {
+            bytes = await fs.readFile(abs);
+        } catch (e) {
+            if (abs === rootPath) throw e;
+            continue;
+        }
+        files[path.relative(rootDir, abs).split(path.sep).join('/')] = Uint8Array.from(bytes);
+        paths.push(abs);
+        if (!isMxslPath(abs)) continue; // a #library .mtlx has no directives of its own
+        const text = bytes.toString('utf8');
+        let m;
+        MXSL_DIRECTIVE_RE.lastIndex = 0;
+        while ((m = MXSL_DIRECTIVE_RE.exec(text)) !== null) {
+            const target = path.resolve(path.dirname(abs), m[1]);
+            if (DOC_PATH_RE.test(target) && !seen.has(target)) queue.push(target);
+        }
+    }
+    return { files, paths };
 }
 
 // Writes `xml` to state.currentPath, or prompts a save dialog when there
@@ -281,15 +333,25 @@ function startWatcher(win, filePath) {
 async function saveMtlxForWindow(win, { xml, suggestedName, forceDialog } = {}) {
     const state = getWindowState(win);
     let target = state.currentPath;
+    // A .mxsl is source the app previews, never a file it writes: Save in
+    // a window bound to one always asks for a new .mtlx (SLX goes out
+    // through Export Shader Code's ShadingLanguageX target instead).
+    const fromMxsl = isMxslPath(state.currentPath);
+    if (fromMxsl) forceDialog = true;
     if (forceDialog || !state.currentPath) {
         const result = await dialog.showSaveDialog(win, {
-            defaultPath: state.currentPath || path.join(app.getPath('documents'), suggestedName || 'document.mtlx'),
+            defaultPath: fromMxsl
+                ? state.currentPath.replace(/\.mxsl$/i, '.mtlx')
+                : (state.currentPath || path.join(app.getPath('documents'), suggestedName || 'document.mtlx')),
             filters: [{ name: 'MaterialX Document', extensions: ['mtlx'] }],
         });
         if (result.canceled || !result.filePath) return { ok: false, canceled: true };
         target = result.filePath;
     }
 
+    // Saving over the bound file keeps what it pulls in watched; a new
+    // path watches just itself until its next reload rescans it.
+    const keepWatching = target === state.currentPath ? (state.watchExtra || []) : [];
     state.editDepth++;
     try {
         await fs.writeFile(target, typeof xml === 'string' ? xml : '', 'utf8');
@@ -305,10 +367,36 @@ async function saveMtlxForWindow(win, { xml, suggestedName, forceDialog } = {}) 
     // recentFiles list (addRecent below) always keeps working.
     if (showRecentInSystem) app.addRecentDocument(target);
     addRecent(target);
-    startWatcher(win, target);
+    startWatcher(win, target, keepWatching);
     updateWindowTitle(win);
     return { ok: true, path: target };
 }
+
+// A .mxsl's textures are only known once the page has compiled it (glue.js's
+// openMxsl): it sends the compiled XML back, and this scans it the way
+// openMtlxFromDisk scans a .mtlx, against the window's own bound .mxsl
+// (never a path from the page), then watches those textures too.
+ipcMain.handle('mtlx-scan-document', async (event, xml) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || typeof xml !== 'string') return { files: {} };
+    const state = getWindowState(win);
+    const bound = state.currentPath;
+    if (!isMxslPath(bound)) return { files: {} };
+    let scanned;
+    try {
+        scanned = await docScanner.scan(bound, xml);
+    } catch (e) {
+        console.error('[main] doc-scanner failed for "' + bound + '": ' + errMsg(e));
+        return { files: {} };
+    }
+    // Rebound or closed meanwhile: the scan is for a document that's gone.
+    if (win.isDestroyed() || state.currentPath !== bound) return { files: {} };
+    scanned.warnings.forEach((w) => console.warn('[main] doc-scanner: ' + w));
+    startWatcher(win, bound, [...(state.mxslSources || []), ...scanned.paths]);
+    const files = {};
+    for (const key of Object.keys(scanned.files)) files[key] = Uint8Array.from(scanned.files[key]);
+    return { files };
+});
 
 ipcMain.handle('mtlx-save', async (event, opts) => {
     const win = BrowserWindow.fromWebContents(event.sender);
@@ -396,7 +484,7 @@ ipcMain.handle('mtlx-open-recent', (event, filePath) => {
     // and only a real .mtlx path, not whatever string the renderer sent.
     const isKnownRecent = typeof filePath === 'string'
         && recentFiles.some((p) => path.normalize(p) === path.normalize(filePath));
-    if (!isKnownRecent || !/\.mtlx$/i.test(filePath)) {
+    if (!isKnownRecent || !DOC_PATH_RE.test(filePath)) {
         return { ok: false };
     }
     if (!fsSync.existsSync(filePath)) {
@@ -421,13 +509,13 @@ ipcMain.handle('mtlx-open-path', (event, filePath, route) => {
         openDocumentInSafe({ filePath: path.resolve(filePath), kind: 'scene', sender: BrowserWindow.fromWebContents(event.sender) });
         return { ok: true };
     }
-    if (typeof filePath !== 'string' || !filePath || !fsSync.existsSync(filePath) || !/\.mtlx$/i.test(filePath)) {
+    if (typeof filePath !== 'string' || !filePath || !fsSync.existsSync(filePath) || !DOC_PATH_RE.test(filePath)) {
         const sender = BrowserWindow.fromWebContents(event.sender);
         const base = typeof filePath === 'string' ? path.basename(filePath) : String(filePath);
         sendNotice(sender, {
             kind: 'open-path-rejected',
             level: 'warn',
-            text: 'Could not open ' + base + ': the file is missing or is not a .mtlx document or a scene file.',
+            text: 'Could not open ' + base + ': the file is missing or is not a .mtlx or .mxsl document or a scene file.',
         });
         return { ok: false };
     }
@@ -735,6 +823,7 @@ async function requestCloseConfirmation(win) {
 // result to win as 'mtlx-open-file'. isReload marks a host-driven re-feed
 // of the same document; only the disk watcher passes true.
 async function openMtlxFromDisk(filePath, win, isReload = false) {
+    if (isMxslPath(filePath)) return openMxslFromDisk(filePath, win, isReload);
     let xml;
     try {
         xml = (await fs.readFile(filePath)).toString('utf8');
@@ -767,10 +856,13 @@ async function openMtlxFromDisk(filePath, win, isReload = false) {
     // recentFiles list (addRecent below) always keeps working.
     if (showRecentInSystem) app.addRecentDocument(filePath);
     addRecent(filePath);
-    startWatcher(win, filePath);
+    startWatcher(win, filePath, scanned.paths || []);
     updateWindowTitle(win);
 
-    const payload = { name, xml, files, reload: isReload };
+    sendOpenFile(win, { name, xml, files, reload: isReload });
+}
+
+function sendOpenFile(win, payload) {
     if (win.webContents.isLoading()) {
         win.webContents.once('did-finish-load', () => win.webContents.send('mtlx-open-file', payload));
     } else {
@@ -778,11 +870,44 @@ async function openMtlxFromDisk(filePath, win, isReload = false) {
     }
 }
 
+// openMtlxFromDisk's .mxsl branch: binds and watches the source (plus what
+// it includes) like a .mtlx, but sends the sources uncompiled. glue.js
+// compiles them with the page's own compiler and hands the result on as an
+// ordinary document whose ShadingLanguageX Original is this file.
+async function openMxslFromDisk(filePath, win, isReload) {
+    let collected;
+    try {
+        collected = await collectMxslSources(filePath);
+    } catch (e) {
+        dialog.showErrorBox('MaterialX Playground', 'Could not open "' + filePath + '": ' + errMsg(e));
+        return;
+    }
+    if (win.isDestroyed()) return;
+
+    const state = getWindowState(win);
+    state.currentPath = filePath;
+    state.dirty = false;
+    if (showRecentInSystem) app.addRecentDocument(filePath);
+    addRecent(filePath);
+    // Textures join once the page has compiled it (mtlx-scan-document).
+    state.mxslSources = collected.paths.slice(1);
+    startWatcher(win, filePath, state.mxslSources);
+    updateWindowTitle(win);
+
+    sendOpenFile(win, {
+        name: path.basename(filePath, path.extname(filePath)),
+        xml: null,
+        mxslRoot: path.basename(filePath),
+        files: collected.files,
+        reload: isReload,
+    });
+}
+
 // Finds the first argv entry that looks like an existing .mtlx path
 // (Windows/Linux file-association launch args, and second-instance argv).
 function getMtlxArg(argv) {
     for (const a of argv) {
-        if (typeof a === 'string' && /\.mtlx$/i.test(a) && fsSync.existsSync(a)) return path.resolve(a);
+        if (typeof a === 'string' && DOC_PATH_RE.test(a) && fsSync.existsSync(a)) return path.resolve(a);
     }
     return null;
 }
@@ -1285,7 +1410,11 @@ function buildMenuTemplate() {
                     accelerator: 'CmdOrCtrl+O',
                     click: async (menuItem, win) => {
                         const options = {
-                            filters: [{ name: 'MaterialX Document', extensions: ['mtlx'] }],
+                            filters: [
+                                { name: 'MaterialX or ShadingLanguageX', extensions: ['mtlx', 'mxsl'] },
+                                { name: 'MaterialX Document', extensions: ['mtlx'] },
+                                { name: 'ShadingLanguageX Source', extensions: ['mxsl'] },
+                            ],
                             properties: ['openFile'],
                         };
                         const result = win

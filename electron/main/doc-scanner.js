@@ -76,9 +76,11 @@ function extractFilenameRefs(xml) {
 // Scan a .mtlx document (already-read text) plus everything it pulls in
 // via xi:include, for xi:include siblings and filename (texture) refs.
 // documentPath resolves relative refs; its own bytes are not added to `files`.
+// `paths`: the absolute path of every file read, for the caller's watcher.
 async function scan(documentPath, xmlText) {
     const warnings = [];
     const files = {};
+    const paths = [];
     let totalBytes = Buffer.byteLength(xmlText, 'utf8');
     let capped = false;
 
@@ -107,6 +109,7 @@ async function scan(documentPath, xmlText) {
                     break;
                 }
                 files[item.mapKey] = bytes;
+                paths.push(item.filePath);
                 xml = Buffer.from(bytes).toString('utf8');
             } catch (e) {
                 warnings.push('Could not read included document "' + item.mapKey + '": ' + errMsg(e));
@@ -182,13 +185,14 @@ async function scan(documentPath, xmlText) {
                     break;
                 }
                 files[ref] = bytes;
+                paths.push(refPath);
             } catch (e) {
                 warnings.push('Could not read texture "' + ref + '" (falls back to the checker in the viewer): ' + errMsg(e));
             }
         }
     }
 
-    return { files, warnings };
+    return { files, warnings, paths };
 }
 
 module.exports = { scan, extractFilenameRefs, isUnsafeRef };

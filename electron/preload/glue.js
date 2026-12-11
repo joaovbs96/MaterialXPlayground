@@ -33,12 +33,85 @@
                 blobMap[key] = new Blob([rawFiles[key]]);
             });
         }
-        var loaded = { xml: payload.xml, name: payload.name, files: blobMap, reload: payload.reload, host: true };
+        if (payload.mxslRoot) {
+            openMxsl(payload, blobMap || {});
+            return;
+        }
+        dispatchOpen({ xml: payload.xml, name: payload.name, files: blobMap, reload: payload.reload, host: true });
+    });
+
+    function dispatchOpen(loaded) {
         window.__mtlxPendingImport = loaded;
         window.__mtlxPendingViewerImport = loaded;
         window.dispatchEvent(new CustomEvent('mtlx-load-document', { detail: loaded }));
         window.dispatchEvent(new CustomEvent('mtlx-view-document', { detail: loaded }));
-    });
+    }
+
+    // A .mxsl main opened (main.js's openMxslFromDisk): compiled here with
+    // the page's own compiler (js/mxslc-engine.js's expandMxsl), then handed
+    // on as an ordinary document carrying its ShadingLanguageX Original,
+    // which both views already accept (payload.mxsl). A failed compile keeps
+    // whatever is on screen and says why. mxslSeq drops a stale compile when
+    // a newer save lands first.
+    var mxslSeq = 0;
+    function whenMxslCompilerReady() {
+        // mxslc-engine.js is a lazily transformed script: on a cold start
+        // main's first payload can arrive before it has run.
+        return new Promise(function (resolve, reject) {
+            var waited = 0;
+            (function poll() {
+                if (typeof window.expandMxsl === 'function') return resolve();
+                if ((waited += 100) > 60000) return reject(new Error('the ShadingLanguageX compiler did not load'));
+                setTimeout(poll, 100);
+            })();
+        });
+    }
+    async function openMxsl(payload, blobMap) {
+        var seq = ++mxslSeq;
+        var rootKey = payload.mxslRoot;
+        var mtlxKey = rootKey.replace(/\.mxsl$/i, '.mtlx');
+        try {
+            await whenMxslCompilerReady();
+            var map = Object.assign({}, blobMap);
+            var origins = {};
+            var failures = [];
+            await window.expandMxsl(map, origins, failures);
+            if (!map[mtlxKey]) {
+                var own = failures.filter(function (f) { return f.rootKey === rootKey; })[0];
+                throw new Error(own ? own.message : rootKey + ' did not compile');
+            }
+            var xml = await map[mtlxKey].text();
+            if (seq !== mxslSeq) return;
+            delete map[mtlxKey];
+            // Its textures, read by main from beside the .mxsl, like a .mtlx's.
+            var scanned = await window.mtlxDesktop.scanDocument(xml);
+            if (seq !== mxslSeq) return;
+            var textures = (scanned && scanned.files) || {};
+            Object.keys(textures).forEach(function (key) {
+                if (!map[key]) map[key] = new Blob([textures[key]]);
+            });
+            // It compiles again: retract an earlier failure's notice.
+            window.dispatchEvent(new CustomEvent('mtlx-desktop-notice', { detail: { kind: 'mxsl-compile', clear: true } }));
+            dispatchOpen({
+                xml: xml,
+                name: payload.name,
+                files: map,
+                reload: payload.reload,
+                host: true,
+                mxsl: { source: origins[mtlxKey].source, filename: rootKey },
+            });
+        } catch (e) {
+            if (seq !== mxslSeq) return;
+            var message = ((e && e.message) || String(e)).split('\n').slice(0, 2).join(' ');
+            window.dispatchEvent(new CustomEvent('mtlx-desktop-notice', {
+                detail: {
+                    kind: 'mxsl-compile',
+                    level: 'warn',
+                    text: 'Could not compile ' + rootKey + (payload.reload ? ' after its latest change; the previous version stays up. ' : '. ') + message,
+                },
+            }));
+        }
+    }
 
     // Called by js/graph-app.jsx when a non-host handoff replaces the document, so Save cannot overwrite the old file.
     window.__mtlxDetachDocument = function () {
@@ -150,7 +223,7 @@
     };
 
     // Electron drop-to-open: resolves a drop to ONE real on-disk path via
-    // webUtils, which main opens (mtlx-open-path): a single .mtlx, a single
+    // webUtils, which main opens (mtlx-open-path): a single .mtlx or .mxsl, a single
     // scene file, or the one scene root of a multi-file drop. Returns null
     // for anything else (folders, several roots, web/embeds): in-memory path.
     var SCENE_ROOT_DROP_RE = /\.(usd|usda|usdc|usdz|gltf|glb|obj|pbrt)$/i;
@@ -169,7 +242,7 @@
         var pick = null;
         if (files.length === 1) {
             var name = files[0].name || '';
-            if (/\.mtlx$/i.test(name) || (sceneDropsHere && (SCENE_ROOT_DROP_RE.test(name) || /\.mtl$/i.test(name)))) pick = files[0];
+            if (/\.(mtlx|mxsl)$/i.test(name) || (sceneDropsHere && (SCENE_ROOT_DROP_RE.test(name) || /\.mtl$/i.test(name)))) pick = files[0];
         } else if (sceneDropsHere) {
             var roots = files.filter(function (f) { return SCENE_ROOT_DROP_RE.test(f.name || ''); });
             if (roots.length === 1) pick = roots[0];

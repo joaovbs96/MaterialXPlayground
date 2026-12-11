@@ -187,6 +187,8 @@ const api = {
         }
     },
     openPath: (filePath, route) => ipcRenderer.invoke('mtlx-open-path', filePath, route),
+    // Textures of a compiled .mxsl, read by main from beside the bound file.
+    scanDocument: (xml) => ipcRenderer.invoke('mtlx-scan-document', xml),
     revealDocument: () => ipcRenderer.invoke('mtlx-reveal-document'),
     copyDocumentPath: () => ipcRenderer.invoke('mtlx-copy-document-path'),
 };
