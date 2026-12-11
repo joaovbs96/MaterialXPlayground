@@ -27,4 +27,6 @@
 .mtlx-node-act-icon { display: flex; flex: none; align-items: center; justify-content: center; width: 14px; height: 14px; }
 .mtlx-node-act-label { padding: 0 8px 0 2px; font-size: 10px; line-height: 14px; }
 .react-flow__node:has(.mtlx-node-act:hover, .mtlx-node-act:focus-visible) { z-index: 2000 !important; }
+/* A backdrop stays behind the cards while its chips are hovered (its translucent body would tint them). */
+.react-flow__node-backdrop:has(.mtlx-node-act:hover, .mtlx-node-act:focus-visible) { z-index: -1 !important; }
 @media (prefers-reduced-motion: reduce) { .mtlx-node-act { transition: none; } }

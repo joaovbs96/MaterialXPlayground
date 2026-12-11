@@ -150,14 +150,14 @@ test('backdropsHitTest picks the topmost box under the point', () => {
 
 const mini = (name, contains, minimized, rect) => ({ name, index: 0, contains, doc: '', minimized, rect: rect || { x: 1, y: 2, w: 4, h: 3 } });
 
-test('a minimized box draws node-sized at its position; the stored size stays', () => {
+test('a minimized box draws as its header at its position; the stored size stays', () => {
   const b = mini('bd', ['a'], true);
   const n = api.backdropFlowNode(b);
   assert.equal(n.width, 240);
-  assert.equal(n.height, 62);
+  assert.equal(n.height, 40);
   assert.equal(n.position.x, 240);
   assert.equal(n.position.y, 480);
-  assert.equal(api.backdropsCollapsedRect(b.rect).h, 62 / 240);
+  assert.equal(api.backdropsCollapsedRect(b.rect).h, 40 / 240);
   assert.equal(api.backdropFlowNode(mini('bd', ['a'], false)).width, 960);
   assert.equal(api.backdropFlowNode(b).data.members[0], 'a');
 });

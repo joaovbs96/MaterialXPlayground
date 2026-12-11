@@ -173,9 +173,9 @@ const backdropsRead = (container) => backdropsOf(container).map((bd, i) => {
 // React Flow pixels per position unit.
 const BD_PX_UNIT = 240;
 
-// A minimized box draws as one node-sized card (a node's width, header height plus one row), at its xpos/ypos.
+// A minimized box draws as its header alone, a node's width, at its xpos/ypos.
 const BD_COLLAPSED_W = 1;
-const BD_COLLAPSED_H = (40 + 22) / BD_PX_UNIT;
+const BD_COLLAPSED_H = 40 / BD_PX_UNIT;
 const backdropsCollapsedRect = (rect) => ({ x: rect.x, y: rect.y, w: BD_COLLAPSED_W, h: BD_COLLAPSED_H });
 // The rect a box occupies on screen: the stored one, or the collapsed card when minimized.
 const backdropsShownRect = (b) => (b.minimized ? backdropsCollapsedRect(b.rect) : b.rect);

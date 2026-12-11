@@ -523,8 +523,37 @@
                 },
                 onRenameCancel: () => act().cancelRename(),
             };
-            const roundBtn = 'nodrag flex-none w-4 h-4 inline-flex items-center justify-center rounded-full border text-[10px] leading-none '
-                + 'bg-chip border-graph-node-line-iface text-fg-secondary hover:bg-hover-strong hover:text-fg disabled:opacity-50';
+            // Member count, always at the right end of the header row (a button that selects them when editable).
+            const countText = data.count + (data.count === 1 ? ' node' : ' nodes');
+            const countEl = ro ? (
+                <span className="flex-none text-[10px] text-fg-subtle">{countText}</span>
+            ) : (
+                <button type="button" className="nodrag flex-none text-[10px] text-fg-subtle hover:text-fg"
+                    aria-label={'Select the ' + countText + ' in ' + data.name} title="Select the nodes in this backdrop"
+                    onClick={(e) => { e.stopPropagation(); act().selectContents(data.name); }}
+                    onDoubleClick={(e) => e.stopPropagation()}>{countText}</button>
+            );
+            // Same corner chips as the node cards: stacked at the top-right corner, each widening into a
+            // labelled pill on hover (graph-preview.css).
+            const chipCls = 'mtlx-node-act border text-[10px] leading-none bg-chip border-graph-node-line-iface text-fg-secondary hover:bg-hover-strong hover:text-fg';
+            const chip = (label, icon, onClick) => (
+                <button type="button" className={chipCls} title={label} aria-label={label}
+                    onClick={(e) => { e.stopPropagation(); onClick(e); }} onDoubleClick={(e) => e.stopPropagation()}>
+                    <span className="mtlx-node-act-icon">{icon}</span>
+                    <span className="mtlx-node-act-label">{label}</span>
+                </button>
+            );
+            const acts = ro ? null : (
+                <div className="mtlx-node-acts nodrag absolute -top-2 left-full -ml-2 z-10 flex flex-col items-start gap-1 w-max"
+                    style={{ pointerEvents: 'auto' }}>
+                    {!data.locked && chip(data.minimized ? 'Expand' : 'Minimize',
+                        <MtlxIcon name={data.minimized ? 'chevron-down' : 'chevron-up'} className="w-2.5 h-2.5" />,
+                        () => act().toggleMinimized(data.name))}
+                    {!data.locked && !data.editing && chip('Rename', <MtlxIcon name="pencil" className="w-2.5 h-2.5" />,
+                        () => act().startRename(data.name))}
+                    {chip('More actions', '⋯', (e) => act().openMenu(data.name, e.clientX, e.clientY))}
+                </div>
+            );
             const frame = hl === 'target' ? { borderColor: T.var('graph-node-selected') }
                 : hl === 'leaving' ? { borderStyle: 'dashed', borderColor: T.var('graph-node-line-iface') } : null;
             if (data.minimized) {
@@ -547,23 +576,14 @@
                                     <span className="font-semibold text-fg mtlx-node-name min-w-0 truncate" title={data.name}>{data.name}</span>
                                 )}
                                 <span className="flex-1" />
-                                {!ro && <button type="button" className={roundBtn} aria-label="Expand backdrop" title="Expand" disabled={data.locked}
-                                    onClick={(e) => { e.stopPropagation(); act().toggleMinimized(data.name); }}>
-                                    <MtlxIcon name="chevron-down" className="w-2.5 h-2.5" />
-                                </button>}
-                                {!ro && <button type="button" className={roundBtn} aria-label="Backdrop menu" title="Backdrop menu"
-                                    onClick={(e) => { e.stopPropagation(); act().openMenu(data.name, e.clientX, e.clientY); }}>
-                                    {'⋯'}
-                                </button>}
+                                {countEl}
                             </div>
                             <div className="min-w-0 truncate pl-3.5 text-[10px] text-fg-subtle" style={{ height: 13 }}>backdrop</div>
                         </div>
-                        {/* The count lives in the body, not the subtitle, which reads as a node's type. The note is in the tooltip. */}
-                        <div className="relative px-2 flex items-center text-[10px] text-fg-subtle" style={{ height: 22 }}>
-                            <span className="truncate">{data.count + (data.count === 1 ? ' node hidden' : ' nodes hidden')}</span>
-                            <Handle type="target" position={Position.Left} id="bd-in" isConnectable={false} style={hs} />
-                            <Handle type="source" position={Position.Right} id="bd-out" isConnectable={false} style={hs} />
-                        </div>
+                        {/* Minimized = the header alone; crossing wires attach to its edges, the note is in the tooltip. */}
+                        <Handle type="target" position={Position.Left} id="bd-in" isConnectable={false} style={hs} />
+                        <Handle type="source" position={Position.Right} id="bd-out" isConnectable={false} style={hs} />
+                        {acts}
                     </div>
                 );
             }
@@ -587,37 +607,13 @@
                                     onDoubleClick={(e) => { e.stopPropagation(); if (!ro && !data.locked) act().startRename(data.name); }}>{data.name}</span>
                             )}
                             <span className="flex-1" />
-                            {/* Member count beside the buttons, not in the subtitle (that slot reads as a node's type). */}
-                            {ro ? (
-                                <span className="flex-none text-[10px] text-fg-subtle">{data.count + (data.count === 1 ? ' node' : ' nodes')}</span>
-                            ) : (
-                                <button type="button" className="nodrag flex-none text-[10px] text-fg-subtle hover:text-fg"
-                                    aria-label={'Select the ' + data.count + ' nodes in ' + data.name}
-                                    title="Select the nodes in this backdrop"
-                                    onClick={(e) => { e.stopPropagation(); act().selectContents(data.name); }}>
-                                    {data.count + (data.count === 1 ? ' node' : ' nodes')}
-                                </button>
-                            )}
-                            {!ro && !data.editing && !data.locked && (
-                                <button type="button" className={roundBtn} aria-label="Rename backdrop" title="Rename"
-                                    onClick={(e) => { e.stopPropagation(); act().startRename(data.name); }}>
-                                    <MtlxIcon name="pencil" className="w-2.5 h-2.5" />
-                                </button>
-                            )}
-                            {!ro && <button type="button" className={roundBtn} aria-label="Minimize backdrop"
-                                title="Minimize" disabled={data.locked}
-                                onClick={(e) => { e.stopPropagation(); act().toggleMinimized(data.name); }}>
-                                <MtlxIcon name="chevron-up" className="w-2.5 h-2.5" />
-                            </button>}
-                            {!ro && <button type="button" className={roundBtn} aria-label="Backdrop menu" title="Backdrop menu"
-                                onClick={(e) => { e.stopPropagation(); act().openMenu(data.name, e.clientX, e.clientY); }}>
-                                {'⋯'}
-                            </button>}
+                            {countEl}
                         </div>
                         <div className="flex items-center gap-1.5 min-w-0 pl-3.5" style={{ height: 13 }}>
                             <span className="min-w-0 truncate text-[10px] text-fg-subtle">backdrop</span>
                         </div>
                     </div>
+                    {acts}
                     {data.doc ? (
                         <div className="px-2 pt-1 overflow-hidden text-[10px] text-fg-subtle"
                             style={{ whiteSpace: 'pre-wrap', maxHeight: 'calc(100% - 48px)' }}>{data.doc}</div>
