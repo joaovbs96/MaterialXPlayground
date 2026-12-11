@@ -419,6 +419,10 @@
             const [bdState, setBdState] = React.useState([]);
             const bdStateRef = React.useRef(bdState);
             bdStateRef.current = bdState;
+            // Cards hidden inside minimized boxes and the edge ids redrawn to a box (see bdCollapse below).
+            const BD_NO_IDS = React.useMemo(() => new Set(), []);
+            const bdHiddenRef = React.useRef(BD_NO_IDS);
+            const bdReroutedRef = React.useRef(BD_NO_IDS);
             const [bdRev, setBdRev] = React.useState(0);
             const [bdEditing, setBdEditing] = React.useState(null);
             const bdEditingRef = React.useRef(null);
@@ -2467,7 +2471,9 @@
             // so the layout survives reload/export and marks unsaved.
             const reorganize = () => {
                 if (scopeLockedRef.current) return;
-                const descsLike = flow.nodes.map((n) => ({
+                // Members of minimized boxes stay where they are; the rest is laid out around them.
+                const hid = bdHiddenRef.current;
+                const descsLike = flow.nodes.filter((n) => !hid.has(n.id)).map((n) => ({
                     id: n.id,
                     inputs: (n.data && n.data.inputs) || [],
                     outputs: (n.data && n.data.outputs) || [],
@@ -2477,7 +2483,7 @@
                     value: n.data && n.data.value,
                     pos: null, // ignore stored editor positions: full re-layout
                 }));
-                const posOf = layoutScope(descsLike, flow.edges);
+                const posOf = layoutScope(descsLike, flow.edges.filter((e) => !hid.has(e.source) && !hid.has(e.target)));
 
                 // Re-stack i:/o: pseudo-nodes so their vertical order
                 // follows descriptor (declaration) order instead of
@@ -2526,7 +2532,7 @@
 
                 setFlow((prev) => ({
                     edges: prev.edges,
-                    nodes: prev.nodes.map((n) => Object.assign({}, n, { position: posOf[n.id] })),
+                    nodes: prev.nodes.map((n) => (posOf[n.id] ? Object.assign({}, n, { position: posOf[n.id] }) : n)),
                 }));
                 // Glide the viewport to the fresh layout once applied.
                 // fitView returns false while nodes are unmeasured (a few
@@ -2767,6 +2773,8 @@
             // viewport to it. For programmatic call sites — forces exactly
             // one node selected, unlike onNodeClick's real pointer-click handling.
             const focusNode = (id, pan) => {
+                // A member of a minimized backdrop is hidden: expand the box first.
+                if (id && bdHiddenRef.current.has(id)) backdropsMinimizedFor(bdStateRef.current, id).forEach((nm) => bdEdit(nm, { minimized: false }));
                 setSelectedId(id);
                 setSelectedEdgeId(null); // node and edge selection are exclusive
                 setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
@@ -5859,7 +5867,7 @@
                 // Edges whose endpoint is being deleted anyway are skipped —
                 // deleteNode already removes them from doc and flow.
                 const edgeTargets = flow.edges.filter((e) =>
-                    edgeIdSet.has(e.id) && !nodeSet.has(e.source) && !nodeSet.has(e.target));
+                    edgeIdSet.has(e.id) && !bdReroutedRef.current.has(e.id) && !nodeSet.has(e.source) && !nodeSet.has(e.target));
                 if (!targets.length && !edgeTargets.length) return false;
                 edgeTargets.forEach(disconnectEdge);
                 setSelectedEdgeIds([]);
@@ -7785,9 +7793,14 @@
             // the click-selected edge plus any box-selected ones.
             // Always fresh objects with an explicit boolean — see
             // edgeDeselectEpoch above for why identity must change.
-            const rfEdges = React.useMemo(() => flow.edges.map((e) =>
+            // Minimized boxes: their members hide and the wires crossing the box redraw onto it (backdrops.js).
+            const bdCollapse = React.useMemo(() => (bdState.some((b) => b.minimized)
+                ? backdropsCollapse(bdState, flow.nodes.map((n) => n.id), flow.edges) : null), [bdState, flow.nodes, flow.edges]);
+            bdHiddenRef.current = bdCollapse ? bdCollapse.hidden : BD_NO_IDS;
+            bdReroutedRef.current = bdCollapse ? bdCollapse.rerouted : BD_NO_IDS;
+            const rfEdges = React.useMemo(() => (bdCollapse ? bdCollapse.edges : flow.edges).map((e) =>
                 Object.assign({}, e, { selected: e.id === selectedEdgeId || selectedEdgeIds.indexOf(e.id) !== -1 })),
-                [flow.edges, selectedEdgeId, selectedEdgeIds, edgeDeselectEpoch]);
+                [flow.edges, bdCollapse, selectedEdgeId, selectedEdgeIds, edgeDeselectEpoch]);
 
             // Geometric edge box-selection. React Flow's box only selects
             // NODES (its every-edge-touching-a-selected-node auto-selection
@@ -8021,11 +8034,11 @@
             });
             // Boxes for the membership rule; z grows with drawing order and a selected box is drawn above the rest.
             const bdBoxes = (override) => bdStateRef.current.map((b) => ({
-                name: b.name, rect: (override && override[b.name]) || b.rect, contains: b.contains, z: b.index + (b.selected ? 1000 : 0),
+                name: b.name, rect: (override && override[b.name]) || backdropsShownRect(b), contains: b.contains, z: b.index + (b.selected ? 1000 : 0),
             }));
             const bdItemsFor = (ids) => {
                 const set = ids ? new Set(ids) : null;
-                return flowRef.current.nodes.filter((n) => isBdMember(n) && (!set || set.has(n.id)))
+                return flowRef.current.nodes.filter((n) => isBdMember(n) && !bdHiddenRef.current.has(n.id) && (!set || set.has(n.id)))
                     .map((n) => ({ name: n.id.slice(2), rect: nodeRectUnits(n) }));
             };
             const bdUpdateHighlight = (ids) => {
@@ -8167,7 +8180,7 @@
                 const b = bdStateRef.current.find((x) => x.name === name);
                 if (!b) return;
                 const names = new Set(b.contains);
-                const ids = flowRef.current.nodes.filter((n) => isBdMember(n) && names.has(n.id.slice(2))).map((n) => n.id);
+                const ids = flowRef.current.nodes.filter((n) => isBdMember(n) && !bdHiddenRef.current.has(n.id) && names.has(n.id.slice(2))).map((n) => n.id);
                 const set = new Set(ids);
                 setFlow((prev) => ({
                     edges: prev.edges,
@@ -8256,7 +8269,7 @@
                 if (!parsed || guardLocked()) return false;
                 const c = scopeContainer();
                 if (!c) return false;
-                const sel = flowRef.current.nodes.filter((n) => n.selected && isBdMember(n));
+                const sel = flowRef.current.nodes.filter((n) => n.selected && isBdMember(n) && !bdHiddenRef.current.has(n.id));
                 let rect;
                 if (sel.length) {
                     rect = backdropsBoundsOf(sel.map(nodeRectUnits), BD_PAD_UNITS, BD_HEADER_UNITS);
@@ -8287,11 +8300,21 @@
                 markDirty('bd-create:' + made.name);
                 return true;
             };
+            // Minimizing deselects the members it hides; expanding is the same attribute flipped back (one undo step).
+            const bdToggleMinimized = (name) => {
+                const b = bdStateRef.current.find((q) => q.name === name);
+                if (!b || !bdEdit(name, { minimized: !b.minimized })) return;
+                if (b.minimized) return;
+                const names = new Set(b.contains);
+                const hit = (n) => n.selected && isBdMember(n) && names.has(n.id.slice(2));
+                setFlow((prev) => (prev.nodes.some(hit) ? { edges: prev.edges, nodes: prev.nodes.map((n) => (hit(n) ? Object.assign({}, n, { selected: false }) : n)) } : prev));
+                setSelectedId((cur) => (cur && cur.length > 2 && names.has(cur.slice(2)) ? null : cur));
+            };
             bdApiRef.current = {
                 renameIssue: bdRenameIssue, commitRename: bdCommitRename, cancelRename: () => { bdFreshRef.current = null; setBdEditing(null); },
                 select: (evt, name) => bdClicked(evt, { id: 'b:' + name }),
                 startRename: bdStartRename, selectContents: bdSelectContents,
-                toggleMinimized: (name) => { const b = bdStateRef.current.find((q) => q.name === name); if (b) bdEdit(name, { minimized: !b.minimized }); },
+                toggleMinimized: (name) => bdToggleMinimized(name),
                 openMenu: bdOpenMenu, resizeEnd: bdResizeEnd,
             };
             const bdAddAroundRef = React.useRef(bdAddAround);
@@ -8347,7 +8370,10 @@
                     hl: bdHl.t.indexOf(b.name) !== -1 ? 'target' : (bdHl.l.indexOf(b.name) !== -1 ? 'leaving' : ''),
                 },
             })), [bdState, bdHl, bdEditing, scopeLocked]);
-            const rfNodes = React.useMemo(() => (bdNodes.length ? bdNodes.concat(flow.nodes) : flow.nodes), [bdNodes, flow.nodes]);
+            const rfNodes = React.useMemo(() => {
+                const cards = bdCollapse ? flow.nodes.map((n) => (bdCollapse.hidden.has(n.id) ? Object.assign({}, n, { hidden: true }) : n)) : flow.nodes;
+                return bdNodes.length ? bdNodes.concat(cards) : cards;
+            }, [bdNodes, flow.nodes, bdCollapse]);
 
             // Shift/Ctrl+press on a node never reaches React Flow. Shift+click adds, Ctrl+click removes;
             // Shift+drag past DRAG_SLOP_PX duplicates once (the node, or its selection) on the spot and
@@ -9380,7 +9406,7 @@
                     { label: 'Select contents', icon: 'focus-2', disabled: !b || !b.contains.length, onSelect: () => bdSelectContents(name) },
                     { label: 'Fit to contents', icon: 'zoom-in-area', disabled: scopeLocked || !b || !b.contains.length, onSelect: () => bdFitToContents(name) },
                     { label: b && b.minimized ? 'Expand' : 'Minimize', icon: b && b.minimized ? 'chevron-down' : 'chevron-up', disabled: scopeLocked,
-                        onSelect: () => bdEdit(name, { minimized: !(b && b.minimized) }) },
+                        onSelect: () => bdToggleMinimized(name) },
                     { separator: true },
                     { label: 'Delete backdrop, keep nodes', icon: 'trash', keys: 'Del', disabled: scopeLocked, onSelect: () => bdRemove([name], false) },
                     { label: 'Delete backdrop and its nodes', icon: 'trash', keys: 'Shift+Del', disabled: scopeLocked, onSelect: () => bdRemove([name], true) },
@@ -9389,12 +9415,12 @@
 
             const ctxRowsForEdge = () => [
                 { label: ctxEdgeIds.length > 1 ? 'Disconnect ' + ctxEdgeIds.length + ' Edges' : 'Disconnect',
-                    icon: 'plug', keys: 'Del', disabled: !ctxEdge || scopeLocked,
+                    icon: 'plug', keys: 'Del', disabled: !ctxEdge || scopeLocked || ctxEdgeIds.every((id) => bdReroutedRef.current.has(id)),
                     // Edge-only by construction: deleteSelectionRef would also
                     // delete selected NODES caught by the same box-select.
                     onSelect: () => {
                         const ids = new Set(ctxEdgeIds);
-                        flow.edges.filter((e) => ids.has(e.id)).forEach(disconnectEdge);
+                        flow.edges.filter((e) => ids.has(e.id) && !bdReroutedRef.current.has(e.id)).forEach(disconnectEdge);
                     } },
                 { separator: true },
                 { label: 'Select Source Node', icon: 'arrow-left', disabled: !ctxEdge,

@@ -628,7 +628,10 @@
                 setFlow({ nodes: built.nodes, edges: edgesFixed });
                 setGraphVersion((v) => v + 1);
                 if (!graphAspectSetRef.current) {
-                    const gb = computeGraphBounds(built.nodes);
+                    // Members of minimized boxes are hidden; the collapsed box counts instead.
+                    const hid = backdrops.length ? backdropsCollapse(backdrops, built.nodes.map((n) => n.id), []).hidden : new Set();
+                    let gb = computeGraphBounds(built.nodes.filter((n) => !hid.has(n.id)));
+                    if (!gb && built.backdrops.length) gb = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity, width: 0, height: 0 };
                     for (const b of built.backdrops) {
                         if (!gb) break;
                         gb.minX = Math.min(gb.minX, b.position.x); gb.minY = Math.min(gb.minY, b.position.y);
@@ -673,14 +676,14 @@
                 const rect = graphBoxRef.current ? graphBoxRef.current.getBoundingClientRect() : null;
                 const nodes = inst ? inst.getNodes() : [];
                 const ready = inst && rect && rect.width > 0 && rect.height > 0
-                    && nodes.length > 0 && nodes.every((n) => n.width && n.height);
+                    && nodes.length > 0 && nodes.every((n) => n.hidden || (n.width && n.height));
                 if (!ready) {
                     if (triesLeft > 0) requestAnimationFrame(() => runAutoFocus(triesLeft - 1));
                     return;
                 }
                 if (focusMode === 'reading') {
                     const zoom = focusZoom === undefined ? 1 : focusZoom;
-                    const bounds = getNodesBounds(nodes.filter((n) => n.type !== 'backdrop'));
+                    const bounds = getNodesBounds(nodes.filter((n) => !n.hidden && (n.type !== 'backdrop' || n.data.minimized)));
                     inst.setCenter(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, { zoom });
                 } else {
                     const maxZoom = focusZoom === undefined ? 1.2 : focusZoom;
@@ -844,7 +847,15 @@
                 </button>
             );
 
-            const rfNodes = React.useMemo(() => (bdNodes.length ? bdNodes.concat(flow.nodes) : flow.nodes), [bdNodes, flow.nodes]);
+            // Minimized boxes collapse here too, through the same pure helper the editor uses (backdrops.js).
+            const bdCollapse = React.useMemo(() => {
+                const bds = bdNodes.map((n) => ({ name: n.data.name, minimized: n.data.minimized, contains: n.data.members || [] }));
+                return bds.some((b) => b.minimized) ? backdropsCollapse(bds, flow.nodes.map((n) => n.id), flow.edges) : null;
+            }, [bdNodes, flow.nodes, flow.edges]);
+            const rfNodes = React.useMemo(() => {
+                const cards = bdCollapse ? flow.nodes.map((n) => (bdCollapse.hidden.has(n.id) ? { ...n, hidden: true } : n)) : flow.nodes;
+                return bdNodes.length ? bdNodes.concat(cards) : cards;
+            }, [bdNodes, flow.nodes, bdCollapse]);
             const graphBox = (
                 <div ref={graphBoxRef} className={classNames.join(' ')} style={boxStyle}
                     role="group" aria-label={interactive ? label : undefined}>
@@ -852,7 +863,7 @@
                         <ReactFlowComp
                             id={rfIdRef.current}
                             style={{ width: '100%', height: '100%' }}
-                            nodes={rfNodes} edges={flow.edges} nodeTypes={NODE_TYPES}
+                            nodes={rfNodes} edges={bdCollapse ? bdCollapse.edges : flow.edges} nodeTypes={NODE_TYPES}
                             onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
                             onNodeClick={onNodeClick}
                             onInit={(inst) => { rfInstRef.current = inst; }}

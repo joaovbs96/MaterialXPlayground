@@ -527,6 +527,47 @@
                 + 'bg-chip border-graph-node-line-iface text-fg-secondary hover:bg-hover-strong hover:text-fg disabled:opacity-50';
             const frame = hl === 'target' ? { borderColor: T.var('graph-node-selected') }
                 : hl === 'leaving' ? { borderStyle: 'dashed', borderColor: T.var('graph-node-line-iface') } : null;
+            if (data.minimized) {
+                const names = Array.isArray(data.members) ? data.members : [];
+                const tip = [data.doc, names.length ? 'Hidden: ' + names.join(', ') : ''].filter(Boolean).join('\n');
+                const hs = handleStyle(T.var('graph-node-line-iface'));
+                return (
+                    <div className={'mtlx-bd-header relative rounded-lg border font-mono text-[11px] select-none '
+                            + (selected ? 'border-graph-node-selected ring-1 ring-graph-node-selected/50' : 'border-graph-node-line')}
+                        title={tip || undefined}
+                        style={{ width: '100%', height: '100%', boxSizing: 'border-box', pointerEvents: 'auto', cursor: data.locked || ro ? 'default' : 'grab', background: T.rgba('graph-node', 0.9) }}
+                        onClick={ro ? undefined : (e) => act().select && act().select(e, data.name)}
+                        onDoubleClick={ro || data.locked ? undefined : (e) => { e.stopPropagation(); act().toggleMinimized(data.name); }}>
+                        <div className="px-2 py-1 border-b border-line bg-graph-node-header/70 rounded-t-lg leading-tight">
+                            <div className="flex items-center gap-1.5 min-w-0" style={{ height: 18 }}>
+                                <span className="w-2 h-2 rounded-full flex-none bg-fg-faint" />
+                                {data.editing ? (
+                                    <InlineRename data={renameData} isIface={false} />
+                                ) : (
+                                    <span className="font-semibold text-fg mtlx-node-name min-w-0 truncate" title={data.name}>{data.name}</span>
+                                )}
+                                <span className="flex-1" />
+                                {!ro && <button type="button" className={roundBtn} aria-label="Expand backdrop" title="Expand" disabled={data.locked}
+                                    onClick={(e) => { e.stopPropagation(); act().toggleMinimized(data.name); }}>
+                                    <MtlxIcon name="chevron-down" className="w-2.5 h-2.5" />
+                                </button>}
+                                {!ro && <button type="button" className={roundBtn} aria-label="Backdrop menu" title="Backdrop menu"
+                                    onClick={(e) => { e.stopPropagation(); act().openMenu(data.name, e.clientX, e.clientY); }}>
+                                    {'⋯'}
+                                </button>}
+                            </div>
+                            <div className="min-w-0 truncate pl-3.5 text-[10px] text-fg-subtle" style={{ height: 13 }}>
+                                {'backdrop : ' + data.count + (data.count === 1 ? ' node' : ' nodes') + ' hidden'}
+                            </div>
+                        </div>
+                        <div className="relative px-2 flex items-center text-[10px] text-fg-subtle" style={{ height: 22 }}>
+                            <span className="truncate">{data.doc || ''}</span>
+                            <Handle type="target" position={Position.Left} id="bd-in" isConnectable={false} style={hs} />
+                            <Handle type="source" position={Position.Right} id="bd-out" isConnectable={false} style={hs} />
+                        </div>
+                    </div>
+                );
+            }
             return (
                 <div className={'relative rounded-lg border font-mono text-[11px] '
                         + (selected ? 'border-graph-node-selected ring-1 ring-graph-node-selected/50' : 'border-graph-node-line')}
@@ -553,10 +594,10 @@
                                     <MtlxIcon name="pencil" className="w-2.5 h-2.5" />
                                 </button>
                             )}
-                            {!ro && <button type="button" className={roundBtn} aria-label={data.minimized ? 'Expand backdrop' : 'Minimize backdrop'}
-                                title={data.minimized ? 'Expand' : 'Minimize'} disabled={data.locked}
+                            {!ro && <button type="button" className={roundBtn} aria-label="Minimize backdrop"
+                                title="Minimize" disabled={data.locked}
                                 onClick={(e) => { e.stopPropagation(); act().toggleMinimized(data.name); }}>
-                                <MtlxIcon name={data.minimized ? 'chevron-down' : 'chevron-up'} className="w-2.5 h-2.5" />
+                                <MtlxIcon name="chevron-up" className="w-2.5 h-2.5" />
                             </button>}
                             {!ro && <button type="button" className={roundBtn} aria-label="Backdrop menu" title="Backdrop menu"
                                 onClick={(e) => { e.stopPropagation(); act().openMenu(data.name, e.clientX, e.clientY); }}>
@@ -571,9 +612,6 @@
                                 onClick={(e) => { e.stopPropagation(); act().selectContents(data.name); }}>
                                 {data.count + (data.count === 1 ? ' node' : ' nodes')}
                             </button>}
-                            {data.minimized && (
-                                <span className="ml-auto flex-none text-[9px] leading-[10px] text-fg-subtle border border-line-strong border-dashed rounded px-1">minimized</span>
-                            )}
                         </div>
                     </div>
                     {data.doc ? (

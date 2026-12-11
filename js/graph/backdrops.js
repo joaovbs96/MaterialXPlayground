@@ -173,20 +173,62 @@ const backdropsRead = (container) => backdropsOf(container).map((bd, i) => {
 // React Flow pixels per position unit.
 const BD_PX_UNIT = 240;
 
+// A minimized box draws as one node-sized card (a node's width, header height plus one row), at its xpos/ypos.
+const BD_COLLAPSED_W = 1;
+const BD_COLLAPSED_H = (40 + 22) / BD_PX_UNIT;
+const backdropsCollapsedRect = (rect) => ({ x: rect.x, y: rect.y, w: BD_COLLAPSED_W, h: BD_COLLAPSED_H });
+// The rect a box occupies on screen: the stored one, or the collapsed card when minimized.
+const backdropsShownRect = (b) => (b.minimized ? backdropsCollapsedRect(b.rect) : b.rect);
+
 // A backdropsRead() entry as a React Flow node. width/height mark it measured (React Flow 11 hides
 // nodes without them). Read-only by default; `extra` is merged over it (the editor adds api, hl, ...).
 const backdropFlowNode = (b, extra) => {
     const e = extra || {};
-    const w = b.rect.w * BD_PX_UNIT, h = b.rect.h * BD_PX_UNIT;
+    const r = backdropsShownRect(b);
+    const w = Math.round(r.w * BD_PX_UNIT * 100) / 100, h = Math.round(r.h * BD_PX_UNIT * 100) / 100;
     return Object.assign({
         id: 'b:' + b.name, type: 'backdrop', zIndex: -2000 + b.index,
         position: { x: b.rect.x * BD_PX_UNIT, y: b.rect.y * BD_PX_UNIT },
         width: w, height: h, style: { width: w, height: h },
         selectable: false, draggable: false, focusable: false, deletable: false, connectable: false,
     }, e, {
-        data: Object.assign({ name: b.name, doc: b.doc, minimized: b.minimized, count: b.contains.length }, e.data),
+        data: Object.assign({ name: b.name, doc: b.doc, minimized: b.minimized, count: b.contains.length, members: b.contains }, e.data),
     });
 };
+
+const BD_MEMBER_PREFIXES = ['n:', 'g:', 'i:', 'o:'];
+const BD_IN_HANDLE = 'bd-in';
+const BD_OUT_HANDLE = 'bd-out';
+
+// Collapsing the minimized boxes. bds: backdropsRead() entries; nodeIds: the card ids in scope; edges: flow edges.
+// Returns { hidden: Set of card ids, edges, rerouted: Set of edge ids }. An edge inside one box is hidden; one
+// crossing a box edge ends on the box's bd-in / bd-out handle instead, dashed and not deletable or reconnectable
+// (ids and data stay, so nothing in the document changes). With nested lists the box drawn on top owns a card.
+const backdropsCollapse = (bds, nodeIds, edges) => {
+    const owner = {};
+    for (const b of bds) if (b.minimized) for (const n of b.contains) owner[n] = b.name;
+    const ownerOf = (id) => (typeof id === 'string' && BD_MEMBER_PREFIXES.indexOf(id.slice(0, 2)) !== -1 ? owner[id.slice(2)] || null : null);
+    const hidden = new Set();
+    for (const id of nodeIds) if (ownerOf(id)) hidden.add(id);
+    const rerouted = new Set();
+    const out = [];
+    for (const e of edges) {
+        const so = ownerOf(e.source), to = ownerOf(e.target);
+        if (!so && !to) { out.push(e); continue; }
+        if (so && so === to) { out.push(Object.assign({}, e, { hidden: true })); continue; }
+        const patch = { deletable: false, updatable: false, data: Object.assign({}, e.data, { rerouted: true }),
+            style: Object.assign({}, e.style, { strokeDasharray: '5 4' }) };
+        if (so) { patch.source = 'b:' + so; patch.sourceHandle = BD_OUT_HANDLE; }
+        if (to) { patch.target = 'b:' + to; patch.targetHandle = BD_IN_HANDLE; }
+        rerouted.add(e.id);
+        out.push(Object.assign({}, e, patch));
+    }
+    return { hidden, edges: out, rerouted };
+};
+
+// The minimized boxes listing a card id (n:/g:/i:/o: + name), for reveal-on-select.
+const backdropsMinimizedFor = (bds, id) => (typeof id === 'string' && BD_MEMBER_PREFIXES.indexOf(id.slice(0, 2)) !== -1
+    ? bds.filter((b) => b.minimized && b.contains.indexOf(id.slice(2)) !== -1).map((b) => b.name) : []);
 
 const backdropsRectInside = (r, o) => r.x >= o.x - BD_EPS && r.y >= o.y - BD_EPS
     && r.x + r.w <= o.x + o.w + BD_EPS && r.y + r.h <= o.y + o.h + BD_EPS;
@@ -301,7 +343,7 @@ if (typeof window !== 'undefined') {
     Object.assign(window, {
         backdropsOf, backdropsRenameNode, backdropsRemoveNames, backdropsMoveToGraph,
         backdropsCopyMapped, backdropsFit,
-        backdropByName, backdropsRead, backdropFlowNode, BD_PX_UNIT, backdropsRectInside, backdropsRectsOverlap, backdropsPlanDrop, backdropsApplyPlan, backdropsHitTest,
+        backdropByName, backdropsRead, backdropFlowNode, BD_PX_UNIT, backdropsCollapse, backdropsCollapsedRect, backdropsShownRect, backdropsMinimizedFor, BD_IN_HANDLE, BD_OUT_HANDLE, backdropsRectInside, backdropsRectsOverlap, backdropsPlanDrop, backdropsApplyPlan, backdropsHitTest,
         backdropsDetach, backdropsBoundsOf, backdropsWrite, backdropsCreate, backdropsRemove, BD_HEADER_UNITS, BD_PAD_UNITS,
     });
 }

@@ -11,7 +11,7 @@ const file = path.join(root, 'js', 'graph', 'backdrops.js');
 const api = (() => {
   const ctx = {};
   vm.runInNewContext(fs.readFileSync(file, 'utf8')
-    + '\nthis.api = { backdropsOf, backdropsRenameNode, backdropsRemoveNames, backdropsMoveToGraph, backdropsCopyMapped, backdropsFit, backdropsRead, backdropsPlanDrop, backdropsApplyPlan, backdropsHitTest, backdropsDetach, backdropsBoundsOf, backdropsWrite, backdropsCreate, backdropsRemove, backdropByName };', ctx, { filename: file });
+    + '\nthis.api = { backdropsOf, backdropsRenameNode, backdropsRemoveNames, backdropsMoveToGraph, backdropsCopyMapped, backdropsFit, backdropsRead, backdropsPlanDrop, backdropsApplyPlan, backdropsHitTest, backdropsDetach, backdropsBoundsOf, backdropsWrite, backdropsCreate, backdropsRemove, backdropByName, backdropFlowNode, backdropsCollapse, backdropsCollapsedRect, backdropsShownRect, backdropsMinimizedFor };', ctx, { filename: file });
   return ctx.api;
 })();
 
@@ -146,4 +146,59 @@ test('backdropsHitTest picks the topmost box under the point', () => {
   assert.equal(api.backdropsHitTest(boxes, { x: 2, y: 2 }), 'C');
   assert.equal(api.backdropsHitTest(boxes, { x: 9, y: 9 }), null);
   assert.equal(api.backdropsHitTest([], { x: 0, y: 0 }), null);
+});
+
+const mini = (name, contains, minimized, rect) => ({ name, index: 0, contains, doc: '', minimized, rect: rect || { x: 1, y: 2, w: 4, h: 3 } });
+
+test('a minimized box draws node-sized at its position; the stored size stays', () => {
+  const b = mini('bd', ['a'], true);
+  const n = api.backdropFlowNode(b);
+  assert.equal(n.width, 240);
+  assert.equal(n.height, 62);
+  assert.equal(n.position.x, 240);
+  assert.equal(n.position.y, 480);
+  assert.equal(api.backdropsCollapsedRect(b.rect).h, 62 / 240);
+  assert.equal(api.backdropFlowNode(mini('bd', ['a'], false)).width, 960);
+  assert.equal(api.backdropFlowNode(b).data.members[0], 'a');
+});
+
+test('collapse hides members, drops inner edges and reroutes crossing ones to the box', () => {
+  const bds = [mini('bd', ['a', 'b'], true), mini('open', ['d'], false)];
+  const edges = [
+    { id: 'e1', source: 'n:a', target: 'n:b', sourceHandle: 'out:out', targetHandle: 'in:in', data: { type: 'float' }, style: { stroke: 'x' } },
+    { id: 'e2', source: 'n:x', target: 'n:a', sourceHandle: 'out:out', targetHandle: 'in:in' },
+    { id: 'e3', source: 'n:b', target: 'n:y', sourceHandle: 'out:out', targetHandle: 'in:in' },
+    { id: 'e4', source: 'n:x', target: 'n:d', sourceHandle: 'out:out', targetHandle: 'in:in' },
+  ];
+  const r = api.backdropsCollapse(bds, ['n:a', 'n:b', 'n:x', 'n:y', 'n:d'], edges);
+  assert.equal([...r.hidden].sort().join(), 'n:a,n:b');
+  assert.equal(r.edges[0].hidden, true);
+  assert.equal(r.edges[1].target, 'b:bd');
+  assert.equal(r.edges[1].targetHandle, 'bd-in');
+  assert.equal(r.edges[1].source, 'n:x');
+  assert.equal(r.edges[2].source, 'b:bd');
+  assert.equal(r.edges[2].sourceHandle, 'bd-out');
+  assert.equal(r.edges[1].deletable, false);
+  assert.equal(r.edges[1].updatable, false);
+  assert.equal(r.edges[1].style.strokeDasharray, '5 4');
+  assert.equal(r.edges[3], edges[3]);
+  assert.equal([...r.rerouted].sort().join(), 'e2,e3');
+  assert.equal(edges[1].target, 'n:a');
+});
+
+test('an edge between two minimized boxes is rerouted at both ends', () => {
+  const bds = [mini('p', ['a'], true), mini('q', ['b'], true)];
+  const r = api.backdropsCollapse(bds, ['n:a', 'n:b'], [{ id: 'e', source: 'n:a', target: 'n:b' }]);
+  assert.equal(r.edges[0].source, 'b:p');
+  assert.equal(r.edges[0].target, 'b:q');
+  assert.notEqual(r.edges[0].hidden, true);
+});
+
+test('nothing minimized leaves nodes and edges alone; minimizedFor finds the owners', () => {
+  const edges = [{ id: 'e', source: 'n:a', target: 'n:b' }];
+  const r = api.backdropsCollapse([mini('p', ['a'], false)], ['n:a', 'n:b'], edges);
+  assert.equal(r.hidden.size, 0);
+  assert.equal(r.edges[0], edges[0]);
+  assert.equal(api.backdropsMinimizedFor([mini('p', ['a'], true), mini('q', ['a'], false)], 'n:a').join(), 'p');
+  assert.equal(api.backdropsMinimizedFor([mini('p', ['a'], true)], 'n:z').length, 0);
 });
