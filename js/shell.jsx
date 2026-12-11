@@ -359,6 +359,17 @@ const VIEW_DEPS = {
         app: 'js/desktop-app.jsx',
         globalName: 'DesktopApp',
     },
+    // The desktop app's start screen: what Home shows inside Electron
+    // (parseShellHash below), in place of the website's landing page.
+    // Never reached on the web or in VS Code; its file lives under
+    // js/desktop/ so the vsix (.vscodeignore's js/* rule) doesn't ship it.
+    start: {
+        css: [],
+        scripts: [],
+        babelScripts: [],
+        app: 'js/desktop/start-app.jsx',
+        globalName: 'DesktopStartApp',
+    },
     // "The MaterialX Playground" page (#!about): product-page blocks plus a
     // live stage on the eagerly loaded engine (createMtlxRenderView).
     about: {
@@ -580,7 +591,10 @@ function parseShellHash() {
     if (EMBED) return 'docs';
     // js/site-header.js is the source of truth for hash->view routing;
     // this inline fallback is defensive-only and should never actually run.
-    return window.shellRouteFor ? window.shellRouteFor(window.location.hash || '') : 'home';
+    const route = window.shellRouteFor ? window.shellRouteFor(window.location.hash || '') : 'home';
+    // The desktop app's Home is its start screen (VIEW_DEPS.start); the
+    // hash stays '#!home', so links, the header and main.js are unchanged.
+    return IN_ELECTRON && route === 'home' ? 'start' : route;
 }
 
 // Styled stand-in for the native close-confirm dialog (main.js's
@@ -1302,6 +1316,7 @@ function Shell() {
         gallery: { mounted: false, status: 'idle' },
         roadmap: { mounted: false, status: 'idle' },
         about: { mounted: false, status: 'idle' },
+        start: { mounted: false, status: 'idle' },
     });
     // Dismissible amber WebGL2 warning banner shown above docs content
     // (docs itself works fine without WebGL2 — only its embedded 3D node
@@ -1423,6 +1438,7 @@ function Shell() {
             gallery: 'MaterialX Playground - Material Gallery',
             roadmap: 'MaterialX Playground - Roadmap',
             about: 'MaterialX Playground - The MaterialX Playground',
+            start: 'MaterialX Playground',
         };
         document.title = titles[activeView] || 'MaterialX Playground — Node Library, Material Viewer & Graph Editor';
     }, [activeView]);
@@ -1462,6 +1478,8 @@ function Shell() {
             roadmap: 'p-2 sm:p-6 flex-1 md:min-h-0 md:overflow-y-auto custom-scrollbar',
             // A full-viewport slide deck: no page padding, no page scroll.
             about: 'flex-1 min-h-0 relative overflow-hidden',
+            // The desktop start screen fills the window and scrolls itself.
+            start: 'flex-1 min-h-0 flex flex-col',
         }[view] + (isActive ? '' : ' hidden');
 
         let content = null;
@@ -1597,6 +1615,7 @@ function Shell() {
             {renderView('gallery')}
             {renderView('roadmap')}
             {renderView('about')}
+            {renderView('start')}
             <DesktopCloseConfirmDialog />
             <DesktopNoticeBar />
             <DesktopSettingsDialog />

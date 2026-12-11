@@ -10,6 +10,7 @@ const fsSync = require('node:fs');
 const docScanner = require('./doc-scanner');
 const sceneFileSet = require('./scene-file-set');
 const themePrefsLib = require('./theme-prefs');
+const { createRecentThumbs } = require('./recent-thumbs');
 
 // macOS diverges on window chrome and menu layout, both decided at
 // startup; the existing one-off process.platform checks stay as they are.
@@ -431,6 +432,7 @@ ipcMain.handle('mtlx-get-settings', () => ({
     openInNewWindow,
     showRecentInSystem,
     documentOpenView,
+    showStartScreen,
     safeMode,
     safeModeActive,
     windowBounds,
@@ -475,6 +477,91 @@ ipcMain.on('mtlx-relaunch', () => relaunchApp());
 // reads the same list the native Open Recent submenu is built from.
 ipcMain.handle('mtlx-get-recents', () => recentFiles.slice());
 
+// The desktop start screen (js/desktop/start-app.jsx): the recents list
+// with each file's thumbnail, last-opened time and whether it still exists.
+ipcMain.handle('mtlx-get-recent-details', () => getRecentThumbs().details(recentFiles));
+
+// The start screen's "Show this screen on startup" checkbox.
+ipcMain.on('mtlx-set-show-start-screen', (event, value) => setShowStartScreen(value));
+
+// The start screen's Open buttons: a native picker for a material
+// ('material', opened in `route`: 'viewer', 'graph' or 'compare', else
+// documentOpenView) or a scene ('scene'), routed like a dropped file.
+const START_OPEN_ROUTES = ['viewer', 'graph', 'compare'];
+ipcMain.handle('mtlx-open-dialog', async (event, kind, route) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const filters = kind === 'scene'
+        ? [{ name: 'Scenes (USD, glTF, OBJ, pbrt)', extensions: sceneFileSet.SCENE_ROOT_EXTS.slice() }]
+        : [
+            { name: 'MaterialX or ShadingLanguageX', extensions: ['mtlx', 'mxsl'] },
+            { name: 'MaterialX Document', extensions: ['mtlx'] },
+            { name: 'ShadingLanguageX Source', extensions: ['mxsl'] },
+        ];
+    const options = { filters, properties: ['openFile'] };
+    const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+    if (result.canceled || !result.filePaths[0]) return { ok: false, canceled: true };
+    const filePath = path.resolve(result.filePaths[0]);
+    if (kind === 'scene' ? !sceneFileSet.isSceneRootPath(filePath) : sceneFileSet.isSceneRootPath(filePath)) return { ok: false };
+    return openFromStart(filePath, win, START_OPEN_ROUTES.includes(route) ? route : undefined);
+});
+
+// The start screen's recent rows and drops: like mtlx-open-recent and
+// mtlx-open-path, but for a .mtlx document or a scene alike, and with
+// openDocumentIn's fromStart routing. A recent row may only name a path
+// in recentFiles; a missing one is dropped from the list.
+ipcMain.handle('mtlx-start-open', (event, payload) => {
+    const filePath = payload && typeof payload.path === 'string' ? payload.path : '';
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!filePath) return { ok: false };
+    if (payload.recent) {
+        if (!recentFiles.some((p) => path.normalize(p) === path.normalize(filePath))) return { ok: false };
+        if (!isExistingFile(filePath)) {
+            recentFiles = recentFiles.filter((p) => p !== filePath);
+            saveRecents(recentFiles);
+            getRecentThumbs().prune(recentFiles);
+            rebuildMenu();
+            buildJumpList();
+            return { ok: false, missing: true, path: filePath };
+        }
+    }
+    return openFromStart(path.resolve(filePath), win);
+});
+
+function openFromStart(filePath, win, route) {
+    if (!isExistingFile(filePath)) return { ok: false };
+    if (sceneFileSet.isSceneRootPath(filePath)) {
+        openDocumentInSafe({ filePath, kind: 'scene', sender: win, fromStart: true });
+        return { ok: true };
+    }
+    // openMtlxFromDisk takes a .mxsl too (it compiles in the page).
+    if (!DOC_PATH_RE.test(filePath)) return { ok: false };
+    openDocumentInSafe({ filePath, kind: 'mtlx', route, sender: win, fromStart: true });
+    return { ok: true };
+}
+
+// Thumbnail capture for the start screen, requested by glue.js once a
+// document opened from disk has rendered. The renderer only sends WHERE
+// to capture (its canvas, in page pixels); WHICH file the picture belongs
+// to is this window's own currentPath, and only a path in recentFiles.
+ipcMain.handle('mtlx-capture-thumbnail', async (event, rect) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || win.isDestroyed() || win.isMinimized() || !win.isVisible()) return { ok: false };
+    const filePath = getWindowState(win).currentPath;
+    if (!filePath || !recentFiles.includes(filePath)) return { ok: false };
+    const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : NaN);
+    const r = rect && { x: num(rect.x), y: num(rect.y), width: num(rect.width), height: num(rect.height) };
+    if (!r || [r.x, r.y, r.width, r.height].some((v) => Number.isNaN(v)) || r.width < 16 || r.height < 16 || r.x < 0 || r.y < 0) {
+        return { ok: false };
+    }
+    try {
+        const image = await win.webContents.capturePage(r);
+        return { ok: getRecentThumbs().save(filePath, image) };
+    } catch (e) {
+        console.error('[main] thumbnail capture failed: ' + errMsg(e));
+        return { ok: false };
+    }
+});
+
 // Opens a path chosen from the renderer's Open Recent dialog. Routed
 // through openDocumentIn so it honors the Open Files in New Window
 // preference, unlike the native Open Recent submenu which always
@@ -492,6 +579,7 @@ ipcMain.handle('mtlx-open-recent', (event, filePath) => {
     if (!fsSync.existsSync(filePath)) {
         recentFiles = recentFiles.filter((p) => p !== filePath);
         saveRecents(recentFiles);
+        getRecentThumbs().prune(recentFiles);
         rebuildMenu();
         buildJumpList();
         return { ok: false, missing: true, path: filePath };
@@ -1216,6 +1304,8 @@ function saveRecents(list) {
 function addRecent(filePath) {
     recentFiles = [filePath].concat(recentFiles.filter((p) => p !== filePath)).slice(0, 10);
     saveRecents(recentFiles);
+    getRecentThumbs().touch(filePath);
+    getRecentThumbs().prune(recentFiles);
     rebuildMenu();
     buildJumpList();
 }
@@ -1223,6 +1313,7 @@ function addRecent(filePath) {
 function clearRecents() {
     recentFiles = [];
     saveRecents(recentFiles);
+    getRecentThumbs().clear();
     app.clearRecentDocuments();
     rebuildMenu();
     buildJumpList();
@@ -1248,6 +1339,24 @@ let showRecentInSystem = true;
 // second-instance file launch, macOS open-file). A route always wins.
 let documentOpenView = 'graph';
 
+// Whether a bare launch (no file, no route) shows the start screen (the
+// shell's Home route, js/desktop/start-app.jsx) or goes straight to
+// documentOpenView. The start screen's own checkbox sets it.
+let showStartScreen = true;
+
+// Where a bare launch lands; see showStartScreen.
+function bareLaunchRoute() {
+    return showStartScreen ? 'home' : documentOpenView;
+}
+
+// Created on first use: app.getPath('userData') is only final once the
+// app is ready (main.js may redirect it for safe mode or a test profile).
+let recentThumbs = null;
+function getRecentThumbs() {
+    if (!recentThumbs) recentThumbs = createRecentThumbs(app.getPath('userData'));
+    return recentThumbs;
+}
+
 // Persisted preference; safeModeActive (decided pre-ready, above) is
 // this LAUNCH's actual state. Toggling this only takes effect after a
 // relaunch, which is what the settings dialog's "Relaunch now" offers.
@@ -1267,7 +1376,7 @@ function saveSettings() {
     try {
         fsSync.writeFileSync(
             getSettingsPath(),
-            JSON.stringify({ openInNewWindow, showRecentInSystem, documentOpenView, safeMode, windowBounds, theme: themePref, themeBase: customThemeBase, themeNative: reportedNative, themeNativePref: themePref, customThemes }),
+            JSON.stringify({ openInNewWindow, showRecentInSystem, documentOpenView, showStartScreen, safeMode, windowBounds, theme: themePref, themeBase: customThemeBase, themeNative: reportedNative, themeNativePref: themePref, customThemes }),
             'utf8'
         );
     } catch (e) {
@@ -1298,6 +1407,11 @@ function setShowRecentInSystem(value) {
 // explicit --mtlx-route; that always wins over this preference.
 function setDocumentOpenView(value) {
     documentOpenView = value === 'viewer' ? 'viewer' : 'graph';
+    saveSettings();
+}
+
+function setShowStartScreen(value) {
+    showStartScreen = !!value;
     saveSettings();
 }
 
@@ -1383,6 +1497,7 @@ function buildRecentSubmenu() {
                 console.warn('[main] recent file no longer exists: ' + filePath);
                 recentFiles = recentFiles.filter((p) => p !== filePath);
                 saveRecents(recentFiles);
+                getRecentThumbs().prune(recentFiles);
                 rebuildMenu();
                 buildJumpList();
                 return;
@@ -1721,9 +1836,11 @@ async function askOpenConflict(win, filePath) {
 // start, menu Open and Open Recent, renderer open-path, drops) ends here.
 // kind: 'mtlx' | 'scene' (inferred from the path); sender: the window the
 // request came from, preferred over the focus-based routing target.
-async function openDocumentIn({ filePath, kind, route, sender } = {}) {
+async function openDocumentIn({ filePath, kind, route, sender, fromStart } = {}) {
     if (!filePath) return;
     const isScene = (kind || (sceneFileSet.isSceneRootPath(filePath) ? 'scene' : 'mtlx')) === 'scene';
+    // Opens from the start screen always leave it for the document's tool.
+    if (fromStart && !isScene && !route) route = documentOpenView;
     const fresh = () => createWindow(isScene ? 'scene' : (route || documentOpenView));
     const load = (win, inPlace) => {
         if (isScene) {
@@ -1741,11 +1858,17 @@ async function openDocumentIn({ filePath, kind, route, sender } = {}) {
         }
         return openMtlxFromDisk(filePath, win, false);
     };
+    const usable = (w) => !!w && !w.isDestroyed();
+    // The start screen's own window, still without a document, is reused
+    // whatever Open Files in New Window says: that's what a start screen is for.
+    if (fromStart && usable(sender) && !getWindowState(sender).currentPath && !getWindowState(sender).dirty) {
+        await load(sender, true);
+        return;
+    }
     if (openInNewWindow) {
         await load(fresh(), false);
         return;
     }
-    const usable = (w) => !!w && !w.isDestroyed();
     const target = usable(sender) ? sender : getRoutingTargetWindow();
     if (!usable(target)) {
         await load(fresh(), false);
@@ -2356,7 +2479,7 @@ if (!gotLock) {
             return;
         }
         if (BrowserWindow.getAllWindows().length === 0) {
-            createWindow('home');
+            createWindow(bareLaunchRoute());
         } else {
             const win = BrowserWindow.getAllWindows()[0];
             if (win.isMinimized()) win.restore();
@@ -2449,10 +2572,12 @@ if (!gotLock) {
         });
 
         recentFiles = loadRecents();
+        getRecentThumbs().prune(recentFiles);
         const settings = loadSettings();
         openInNewWindow = settings.openInNewWindow !== false;
         showRecentInSystem = settings.showRecentInSystem !== false;
         documentOpenView = settings.documentOpenView === 'viewer' ? 'viewer' : 'graph';
+        showStartScreen = settings.showStartScreen !== false;
         safeMode = settings.safeMode === true;
         windowBounds = settings.windowBounds && typeof settings.windowBounds === 'object' ? settings.windowBounds : null;
         rebuildMenu();
@@ -2483,15 +2608,16 @@ if (!gotLock) {
         // Always honor an explicit route: it must not be dropped just
         // because a file argument is also present (see openDocumentIn
         // above). With no route: a file open lands in documentOpenView,
-        // and a bare launch lands on Home (the renderer itself hops to
+        // and a bare launch lands on Home, the start screen, unless it is
+        // turned off (bareLaunchRoute; the renderer itself hops to
         // the graph editor if a crash-recovery draft is waiting).
         // A scene file always lands in the Scene Viewer.
-        const launchRoute = argScene ? 'scene' : (argRoute || (argFile ? documentOpenView : 'home'));
+        const launchRoute = argScene ? 'scene' : (argRoute || (argFile ? documentOpenView : bareLaunchRoute()));
         if (argFile || argScene) openDocumentInSafe({ filePath: argFile || argScene, kind: argScene ? 'scene' : 'mtlx', route: argRoute });
         else createWindow(launchRoute);
 
         app.on('activate', () => {
-            if (BrowserWindow.getAllWindows().length === 0) createWindow('home');
+            if (BrowserWindow.getAllWindows().length === 0) createWindow(bareLaunchRoute());
         });
     });
 
