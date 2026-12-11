@@ -63,6 +63,28 @@ function isSceneRootPath(p) {
     return SCENE_ROOT_EXTS.includes(extOf(p));
 }
 
+// What the desktop app opens a path as: 'mtlx' (a document: a .mtlx, or a
+// .mxsl ShadingLanguageX source compiled to one; Graph Editor or Material
+// Viewer), 'scene' (a Scene Viewer root, read with its referenced files) or
+// null (neither). Every entry point that is handed a single path (File >
+// Open, Open Recent, argv, open-file, drops) must classify it the same way,
+// or a scene ends up parsed as MaterialX XML.
+function openKindOf(p) {
+    const ext = extOf(p);
+    if (ext === 'mtlx' || ext === 'mxsl') return 'mtlx';
+    return isSceneRootPath(p) ? 'scene' : null;
+}
+
+// File > Open's filters: everything openKindOf accepts first (the default
+// filter on every platform, and the only one macOS shows until the user
+// picks another), then each kind on its own.
+const OPEN_DIALOG_FILTERS = [
+    { name: 'MaterialX, ShadingLanguageX and Scenes', extensions: ['mtlx', 'mxsl'].concat(SCENE_ROOT_EXTS) },
+    { name: 'MaterialX Document', extensions: ['mtlx'] },
+    { name: 'ShadingLanguageX Source', extensions: ['mxsl'] },
+    { name: 'Scene', extensions: SCENE_ROOT_EXTS.slice() },
+];
+
 function escapeRe(text) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -733,10 +755,10 @@ async function handleSceneRequest(pathname, isHead) {
 }
 
 module.exports = {
-    createSession, disposeSession, filePathFor, handleSceneRequest, isSceneRootPath,
+    createSession, disposeSession, filePathFor, handleSceneRequest, isSceneRootPath, openKindOf,
     extractAssetRefs, extractMtlxRefs, extractGltfJsonRefs, extractGlbRefs, extractObjMtllibRefs,
     extractMtlTextureRefs, extractPbrtRefs, crateTokenRefs, readCrateTokens, cleanAssetPath,
     normalizeSetPath, refToPath, isAbsoluteFsRef, syntheticRel, syntheticToAbs, tileNameRegex,
-    SCENE_ROOT_EXTS, SCENE_FILE_EXTS, MAX_FILES, MAX_TOTAL_BYTES, MAX_MISSING_PER_REQUEST, MAX_MISSING_ROUNDS,
+    OPEN_DIALOG_FILTERS, SCENE_ROOT_EXTS, SCENE_FILE_EXTS, MAX_FILES, MAX_TOTAL_BYTES, MAX_MISSING_PER_REQUEST, MAX_MISSING_ROUNDS,
     _sessionCount: () => sessions.size,
 };

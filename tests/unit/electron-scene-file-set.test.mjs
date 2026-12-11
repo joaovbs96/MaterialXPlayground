@@ -174,3 +174,27 @@ test('scene root extensions exclude .xml and .mtlx', () => {
     assert.ok(!sceneFileSet.isSceneRootPath('scene.xml'));
     assert.ok(!sceneFileSet.isSceneRootPath('doc.mtlx'));
 });
+
+// The desktop app's single-path entry points (File > Open, Open Recent,
+// argv, open-file, drops) classify a path through openKindOf: a USD file
+// handed to the document path was parsed as MaterialX XML.
+test('openKindOf: .mtlx and .mxsl are documents, scene roots are scenes, the rest is neither', () => {
+    assert.equal(sceneFileSet.openKindOf('/a/doc.mtlx'), 'mtlx');
+    assert.equal(sceneFileSet.openKindOf('C:\\a\\DOC.MTLX'), 'mtlx');
+    assert.equal(sceneFileSet.openKindOf('/a/shader.mxsl'), 'mtlx');
+    for (const ext of ['usd', 'usda', 'usdc', 'usdz', 'USDA', 'gltf', 'glb', 'obj', 'mtl', 'pbrt']) {
+        assert.equal(sceneFileSet.openKindOf('/a/dir with space/scene.' + ext), 'scene', ext);
+    }
+    for (const p of ['/a/scene.xml', '/a/tex.png', '/a/notes.txt', '/a/usda', '']) assert.equal(sceneFileSet.openKindOf(p), null, p);
+});
+
+test('File > Open offers .mtlx, .mxsl and every scene root, all of them in the default filter', () => {
+    const filters = sceneFileSet.OPEN_DIALOG_FILTERS;
+    assert.ok(Array.isArray(filters) && filters.length > 0);
+    const first = filters[0].extensions;
+    assert.ok(first.includes('mtlx'));
+    assert.ok(first.includes('mxsl'));
+    for (const ext of sceneFileSet.SCENE_ROOT_EXTS) assert.ok(first.includes(ext), ext);
+    // Electron wants bare extensions, no dots or wildcards.
+    for (const f of filters) for (const ext of f.extensions) assert.match(ext, /^[a-z0-9]+$/);
+});
