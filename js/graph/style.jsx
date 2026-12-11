@@ -202,6 +202,8 @@
                     portMode: nodeMode,
                     onOpen: (d.kind === 'nodegraph' && o.onOpenScope)
                         ? () => o.onOpenScope(d.name) : undefined,
+                    // Previews and locked scopes: opening a nodegraph only views it.
+                    viewOnly: !!o.viewOnly,
                     // A data node whose nodedef is backed by a library
                     // nodegraph (e.g. standard_surface -> NG_standard_
                     // surface_surfaceshader) can jump straight to it, view only.

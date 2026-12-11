@@ -620,7 +620,7 @@
                     if (onError) onError(e instanceof Error ? e : new Error(String(e)));
                     return;
                 }
-                const opts = { portMode, backdrops };
+                const opts = { portMode, backdrops, viewOnly: true };
                 if (drill) opts.onOpenScope = openScope;
                 const built = toFlow(descs, edges, opts);
                 const edgesFixed = built.edges.map((e) => ({ ...e, ariaLabel: null }));

@@ -414,12 +414,12 @@
                                 <button
                                     onClick={openScope}
                                     onDoubleClick={openScope}
-                                    title="Open this nodegraph"
-                                    aria-label="Edit nodegraph"
+                                    title={data.viewOnly ? 'Open this nodegraph (view only)' : 'Open this nodegraph'}
+                                    aria-label={data.viewOnly ? 'Open nodegraph' : 'Edit nodegraph'}
                                     className={actionCls}
                                 >
-                                    <span className="mtlx-node-act-icon"><MtlxIcon name="pencil" className="w-2.5 h-2.5" /></span>
-                                    <span className="mtlx-node-act-label">Edit nodegraph</span>
+                                    <span className="mtlx-node-act-icon"><MtlxIcon name={data.viewOnly ? 'eye' : 'pencil'} className="w-2.5 h-2.5" /></span>
+                                    <span className="mtlx-node-act-label">{data.viewOnly ? 'Open nodegraph' : 'Edit nodegraph'}</span>
                                 </button>
                             )}
                             {showImpl && (

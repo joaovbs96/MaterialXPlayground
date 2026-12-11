@@ -4850,6 +4850,7 @@
                     portModes,
                     onOpenScope: changeScope,
                     onOpenImpl: openImplGraph,
+                    viewOnly: locked,
                     onTogglePorts: (id) => togglePortsRef.current(id),
                     // Ctrl/Cmd+click on a library call in a ShadingLanguageX node.
                     onOpenNodeDocs: (category) => openCategoryDocsRef.current(category),
