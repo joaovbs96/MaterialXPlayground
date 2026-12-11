@@ -173,6 +173,8 @@ Download the asset for your platform from the [latest release](https://github.co
 - **macOS:** the `.dmg` (or the `.zip` if you prefer to unpack it yourself).
 - **Linux:** the `.AppImage` (mark it executable and run it) or the `.deb`. AppImage needs `libfuse2` on recent distributions.
 
+To make it the default app for its file types (`.mtlx`, USD, glTF/GLB, OBJ/MTL, pbrt) on Windows, tick **Set as default app** on the installer's last page. Windows only lets you choose default apps yourself, so this opens **Settings > Default apps** on MaterialX Playground's page, where you confirm the types you want; you can also go there any time later. On macOS, use Finder's **Get Info > Open with > Change All...** on a file of that type.
+
 ### First launch on macOS
 
 The macOS builds are **not notarized** (that needs a paid Apple Developer account), so the first launch takes an extra step:

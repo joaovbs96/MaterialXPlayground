@@ -73,6 +73,7 @@
       {
         "ext": "mtlx",
         "name": "MaterialX Document",
+        "description": "MaterialX Document",
         "role": "Editor"
       },
       {
