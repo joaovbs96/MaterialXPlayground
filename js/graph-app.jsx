@@ -2857,11 +2857,11 @@
                 if (id && !m) return;
                 window.__mtlxNotifySelection(m ? (scopeRef.current ? scopeRef.current + '/' + m[1] : m[1]) : null);
             };
-            // A click on empty canvas selects the topmost backdrop under it (bodies are click-through); a
-            // pan or box-select that ends in a click does not.
+            // A click on empty canvas selects the topmost backdrop under it (bodies are click-through). Pointer
+            // travel tells a click from a pan or box-select; boxSelectingRef is already set on mousedown.
             const bdHitAtClick = (evt) => {
                 const inst = rfInstRef.current;
-                if (!evt || !inst || !bdStateRef.current.length || pointerTravel(evt) >= DRAG_SLOP_PX || boxSelectingRef.current) return null;
+                if (!evt || !inst || !bdStateRef.current.length || pointerTravel(evt) >= DRAG_SLOP_PX) return null;
                 const pt = typeof inst.screenToFlowPosition === 'function' ? inst.screenToFlowPosition({ x: evt.clientX, y: evt.clientY })
                     : typeof inst.project === 'function' && canvasHostRef.current
                         ? (() => { const r = canvasHostRef.current.getBoundingClientRect(); return inst.project({ x: evt.clientX - r.left, y: evt.clientY - r.top }); })()
