@@ -926,13 +926,16 @@
             const issue = title !== bd.name ? renameIssue(bd.name, title) : null;
             // A canvas click keeps focus here (React Flow prevents it) and then deselects, so blur never
             // fires: commit pending note and title edits when the panel closes or switches backdrop.
+            // Only text typed here counts (dirty flags): a rename from the canvas must not be undone.
             const latest = React.useRef(null);
+            const dirty = React.useRef({ note: false, title: false });
             latest.current = { bd, note, title, issue, locked, onEdit, onRename };
             React.useEffect(() => () => {
-                const L = latest.current;
+                const L = latest.current, D = dirty.current;
+                dirty.current = { note: false, title: false };
                 if (L.locked) return;
-                if (L.note !== L.bd.doc) L.onEdit(L.bd.name, { doc: L.note });
-                if (!L.issue && L.title.trim() && L.title !== L.bd.name) L.onRename(L.bd.name, L.title);
+                if (D.note && L.note !== L.bd.doc) L.onEdit(L.bd.name, { doc: L.note });
+                if (D.title && !L.issue && L.title.trim() && L.title !== L.bd.name) L.onRename(L.bd.name, L.title);
             }, [bd.name]);
             const field = 'w-full text-[12px] font-mono px-1 py-0.5 bg-surface-sunken border rounded text-fg focus:outline-none disabled:opacity-60 ';
             const label = 'text-[11px] text-fg-muted mb-0.5';
@@ -947,16 +950,16 @@
                         <div className={label}>Title</div>
                         <input value={title} spellCheck={false} disabled={locked} aria-label="Backdrop title"
                             title={issue || ''}
-                            onChange={(e) => setTitle(e.target.value)}
-                            onBlur={() => { if (!issue && title.trim() && title !== bd.name) onRename(bd.name, title); else setTitle(bd.name); }}
+                            onChange={(e) => { dirty.current.title = true; setTitle(e.target.value); }}
+                            onBlur={() => { dirty.current.title = false; if (!issue && title.trim() && title !== bd.name) onRename(bd.name, title); else setTitle(bd.name); }}
                             onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); else if (e.key === 'Escape') { setTitle(bd.name); e.target.blur(); } }}
                             className={field + (issue ? 'border-error-hue' : 'border-line-strong')} />
                     </div>
                     <div>
                         <div className={label}>Note</div>
                         <textarea ref={docRef} value={note} rows={3} disabled={locked} aria-label="Backdrop note"
-                            onChange={(e) => setNote(e.target.value)}
-                            onBlur={() => { if (note !== bd.doc) onEdit(bd.name, { doc: note }); }}
+                            onChange={(e) => { dirty.current.note = true; setNote(e.target.value); }}
+                            onBlur={() => { dirty.current.note = false; if (note !== bd.doc) onEdit(bd.name, { doc: note }); }}
                             className={field + 'border-line-strong resize-y'} />
                     </div>
                     <div>
