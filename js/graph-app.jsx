@@ -8010,7 +8010,7 @@
             };
 
             // ---- Backdrops: drawing, membership on drop, create/remove/rename ----------------------------
-            const BD_UNIT = 240;
+            const BD_UNIT = BD_PX_UNIT;
             const BD_NO_HL = { t: [], l: [] };
             const isBdMember = (n) => !!n && typeof n.id === 'string'
                 && (n.id.indexOf('n:') === 0 || (n.id.indexOf('g:') === 0 && !(n.data && n.data.functional)));
@@ -8337,16 +8337,11 @@
                 window.addEventListener('keydown', onKey);
                 return () => window.removeEventListener('keydown', onKey);
             }, []);
-            const bdNodes = React.useMemo(() => bdState.map((b) => ({
-                id: 'b:' + b.name, type: 'backdrop', zIndex: -2000 + b.index,
-                position: { x: b.rect.x * BD_UNIT, y: b.rect.y * BD_UNIT },
-                // width/height mark the node as measured; without them React Flow hides it
-                // (visibility hidden, no hits) after every rebuild until it measures again.
-                width: b.rect.w * BD_UNIT, height: b.rect.h * BD_UNIT,
-                style: { width: b.rect.w * BD_UNIT, height: b.rect.h * BD_UNIT },
-                selected: !!b.selected, dragHandle: '.mtlx-bd-header', draggable: !scopeLocked, deletable: false, connectable: false,
+            // Shared node geometry (backdrops.js) plus the editor's live state; data.api makes the box interactive.
+            const bdNodes = React.useMemo(() => bdState.map((b) => backdropFlowNode(b, {
+                selected: !!b.selected, selectable: true, focusable: undefined, dragHandle: '.mtlx-bd-header', draggable: !scopeLocked,
                 data: {
-                    name: b.name, doc: b.doc, minimized: b.minimized, count: b.contains.length, locked: scopeLocked,
+                    locked: scopeLocked,
                     editing: bdEditing === b.name, api: bdApiRef,
                     hl: bdHl.t.indexOf(b.name) !== -1 ? 'target' : (bdHl.l.indexOf(b.name) !== -1 ? 'leaving' : ''),
                 },

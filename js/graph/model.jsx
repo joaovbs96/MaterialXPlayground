@@ -555,7 +555,13 @@
                 console.log('[mtlx-perf] buildScope(' + (scope || '(root)') + '): '
                     + descs.length + ' nodes, ' + (performance.now() - __perfStart).toFixed(1) + 'ms');
             }
-            return { descs, edges };
+            // Boxes of this scope, drawn behind the cards (backdrops.js; absent where it is not loaded).
+            let backdrops = [];
+            if (typeof backdropsRead === 'function') {
+                const c = scope ? (docChild(doc, scope) || mxSafe(() => doc.getNodeGraph(scope), null)) : doc;
+                if (c) backdrops = backdropsRead(c);
+            }
+            return { descs, edges, backdrops };
         };
 
 Object.assign(window, {

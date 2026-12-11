@@ -508,10 +508,11 @@
         }
         // A <backdrop> box drawn as a sibling of the node cards. Only the header and the resize corner take
         // the pointer (see .react-flow__node-backdrop in graph-app.jsx); a click on the body selects it via
-        // the pane click. data.api is a ref to the editor's backdrop actions.
+        // the pane click. data.api is a ref to the editor's backdrop actions; without it the box is read-only.
         function BackdropNode({ data, selected }) {
             const T = window.MtlxTheme;
-            const act = () => data.api.current || {};
+            const ro = !data.api;
+            const act = () => (data.api && data.api.current) || {};
             const hl = data.hl;
             const renameData = {
                 name: data.name,
@@ -534,42 +535,42 @@
                         background: T.rgba('graph-node', hl === 'target' ? 0.4 : 0.22),
                     }, frame)}>
                     <div className="mtlx-bd-header px-2 py-1 border-b border-line bg-graph-node-header/70 rounded-t-lg leading-tight select-none"
-                        style={{ pointerEvents: 'auto', cursor: data.locked ? 'default' : 'grab' }}
-                        onClick={(e) => act().select && act().select(e, data.name)}>
+                        style={ro ? undefined : { pointerEvents: 'auto', cursor: data.locked ? 'default' : 'grab' }}
+                        onClick={ro ? undefined : (e) => act().select && act().select(e, data.name)}>
                         <div className="flex items-center gap-1.5 min-w-0" style={{ height: 18 }}>
                             <span className="w-2 h-2 rounded-full flex-none bg-fg-faint" />
                             {data.editing ? (
                                 <InlineRename data={renameData} isIface={false} />
                             ) : (
-                                <span className={'font-semibold text-fg mtlx-node-name min-w-0 truncate' + (data.locked ? '' : ' cursor-text')}
-                                    title={data.locked ? data.name : data.name + '. Double-click to rename'}
-                                    onDoubleClick={(e) => { e.stopPropagation(); if (!data.locked) act().startRename(data.name); }}>{data.name}</span>
+                                <span className={'font-semibold text-fg mtlx-node-name min-w-0 truncate' + (data.locked || ro ? '' : ' cursor-text')}
+                                    title={data.locked || ro ? data.name : data.name + '. Double-click to rename'}
+                                    onDoubleClick={(e) => { e.stopPropagation(); if (!ro && !data.locked) act().startRename(data.name); }}>{data.name}</span>
                             )}
                             <span className="flex-1" />
-                            {!data.editing && !data.locked && (
+                            {!ro && !data.editing && !data.locked && (
                                 <button type="button" className={roundBtn} aria-label="Rename backdrop" title="Rename"
                                     onClick={(e) => { e.stopPropagation(); act().startRename(data.name); }}>
                                     <MtlxIcon name="pencil" className="w-2.5 h-2.5" />
                                 </button>
                             )}
-                            <button type="button" className={roundBtn} aria-label={data.minimized ? 'Expand backdrop' : 'Minimize backdrop'}
+                            {!ro && <button type="button" className={roundBtn} aria-label={data.minimized ? 'Expand backdrop' : 'Minimize backdrop'}
                                 title={data.minimized ? 'Expand' : 'Minimize'} disabled={data.locked}
                                 onClick={(e) => { e.stopPropagation(); act().toggleMinimized(data.name); }}>
                                 <MtlxIcon name={data.minimized ? 'chevron-down' : 'chevron-up'} className="w-2.5 h-2.5" />
-                            </button>
-                            <button type="button" className={roundBtn} aria-label="Backdrop menu" title="Backdrop menu"
+                            </button>}
+                            {!ro && <button type="button" className={roundBtn} aria-label="Backdrop menu" title="Backdrop menu"
                                 onClick={(e) => { e.stopPropagation(); act().openMenu(data.name, e.clientX, e.clientY); }}>
                                 {'⋯'}
-                            </button>
+                            </button>}
                         </div>
                         <div className="flex items-center gap-1.5 min-w-0 pl-3.5" style={{ height: 13 }}>
-                            <span className="min-w-0 truncate text-[10px] text-fg-subtle">backdrop :</span>
-                            <button type="button" className="nodrag min-w-0 truncate text-[10px] text-fg-subtle hover:text-fg -ml-1"
+                            <span className="min-w-0 truncate text-[10px] text-fg-subtle">{ro ? 'backdrop : ' + data.count + (data.count === 1 ? ' node' : ' nodes') : 'backdrop :'}</span>
+                            {!ro && <button type="button" className="nodrag min-w-0 truncate text-[10px] text-fg-subtle hover:text-fg -ml-1"
                                 aria-label={'Select the ' + data.count + ' nodes in ' + data.name}
                                 title="Select the nodes in this backdrop"
                                 onClick={(e) => { e.stopPropagation(); act().selectContents(data.name); }}>
                                 {data.count + (data.count === 1 ? ' node' : ' nodes')}
-                            </button>
+                            </button>}
                             {data.minimized && (
                                 <span className="ml-auto flex-none text-[9px] leading-[10px] text-fg-subtle border border-line-strong border-dashed rounded px-1">minimized</span>
                             )}
@@ -579,7 +580,7 @@
                         <div className="px-2 pt-1 overflow-hidden text-[10px] text-fg-subtle"
                             style={{ whiteSpace: 'pre-wrap', maxHeight: 'calc(100% - 48px)' }}>{data.doc}</div>
                     ) : null}
-                    {!data.locked && NodeResizeControl && (
+                    {!ro && !data.locked && NodeResizeControl && (
                         <NodeResizeControl position="bottom-right" minWidth={120} minHeight={64}
                             className="mtlx-bd-resize nodrag nopan" style={{ width: 18, height: 18, background: 'transparent', border: 'none', transform: 'translate(-100%, -100%)', pointerEvents: 'auto' }}
                             onResizeEnd={(e, p) => act().resizeEnd(data.name, p)}>

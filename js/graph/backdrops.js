@@ -170,6 +170,24 @@ const backdropsRead = (container) => backdropsOf(container).map((bd, i) => {
     };
 });
 
+// React Flow pixels per position unit.
+const BD_PX_UNIT = 240;
+
+// A backdropsRead() entry as a React Flow node. width/height mark it measured (React Flow 11 hides
+// nodes without them). Read-only by default; `extra` is merged over it (the editor adds api, hl, ...).
+const backdropFlowNode = (b, extra) => {
+    const e = extra || {};
+    const w = b.rect.w * BD_PX_UNIT, h = b.rect.h * BD_PX_UNIT;
+    return Object.assign({
+        id: 'b:' + b.name, type: 'backdrop', zIndex: -2000 + b.index,
+        position: { x: b.rect.x * BD_PX_UNIT, y: b.rect.y * BD_PX_UNIT },
+        width: w, height: h, style: { width: w, height: h },
+        selectable: false, draggable: false, focusable: false, deletable: false, connectable: false,
+    }, e, {
+        data: Object.assign({ name: b.name, doc: b.doc, minimized: b.minimized, count: b.contains.length }, e.data),
+    });
+};
+
 const backdropsRectInside = (r, o) => r.x >= o.x - BD_EPS && r.y >= o.y - BD_EPS
     && r.x + r.w <= o.x + o.w + BD_EPS && r.y + r.h <= o.y + o.h + BD_EPS;
 const backdropsRectsOverlap = (a, b) => a.x < b.x + b.w - BD_EPS && b.x < a.x + a.w - BD_EPS
@@ -283,7 +301,7 @@ if (typeof window !== 'undefined') {
     Object.assign(window, {
         backdropsOf, backdropsRenameNode, backdropsRemoveNames, backdropsMoveToGraph,
         backdropsCopyMapped, backdropsFit,
-        backdropByName, backdropsRead, backdropsRectInside, backdropsRectsOverlap, backdropsPlanDrop, backdropsApplyPlan, backdropsHitTest,
+        backdropByName, backdropsRead, backdropFlowNode, BD_PX_UNIT, backdropsRectInside, backdropsRectsOverlap, backdropsPlanDrop, backdropsApplyPlan, backdropsHitTest,
         backdropsDetach, backdropsBoundsOf, backdropsWrite, backdropsCreate, backdropsRemove, BD_HEADER_UNITS, BD_PAD_UNITS,
     });
 }

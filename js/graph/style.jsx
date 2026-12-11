@@ -251,7 +251,9 @@
                 };
             });
             const rfEdges = edges.map(toRfEdge);
-            return { nodes, edges: rfEdges };
+            // Read-only backdrop nodes for o.backdrops (from buildScope); the editor layers its own state on top.
+            const backdrops = (o.backdrops && typeof backdropFlowNode === 'function') ? o.backdrops.map((b) => backdropFlowNode(b)) : [];
+            return { nodes, edges: rfEdges, backdrops };
         };
 
         // One flow edge, styled by its MaterialX type — used by toFlow AND by
