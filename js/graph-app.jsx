@@ -8810,7 +8810,10 @@
                     id: n.id, kind, name: n.id.slice(2), category: d.category || '',
                     type, outTypes, color, implGraph: d.implGraph || null,
                 };
-            }), [flow.nodes]);
+            }).concat(bdState.map((b) => ({
+                id: 'b:' + b.name, kind: 'backdrop', name: b.name, category: 'backdrop', type: '', outTypes: [],
+                color: '', implGraph: null, count: b.contains.length, minimized: b.minimized, selected: b.selected,
+            }))), [flow.nodes, bdState]);
             const functional = !!(parsed && parsed.functionalGraphs && parsed.functionalGraphs.indexOf(scope) !== -1);
             // This pin's position among its siblings of the same kind, in
             // document child order (== flow.nodes' array order): drives the
@@ -9718,7 +9721,10 @@
                                     setSortKey={setScopeListSort}
                                     sortDir={scopeListDir}
                                     setSortDir={setScopeListDir}
-                                    onSelect={(id) => { focusNode(id, true); notifyHostSelection(id); }}
+                                    onSelect={(id) => {
+                                        if (id.indexOf('b:') === 0) { bdSelectOnly(id.slice(2)); setParamsOpen(true); panIntoViewIfNeeded(id); return; }
+                                        focusNode(id, true); notifyHostSelection(id);
+                                    }}
                                     onOpen={(name) => changeScope(name)}
                                     onOpenImpl={(implGraph, id) => openImplGraph(implGraph, id)}
                                     onCollapse={() => setLeftOpen(false)}
