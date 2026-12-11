@@ -9936,7 +9936,825 @@
       "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx"
      }
     }
-   ]
+   ],
+   "homes": {
+    "pbrlib": {
+     "pbr": {
+      "sigGroups": [
+       {
+        "key": "BSDF|BSDF,BSDF,float",
+        "type": "BSDF",
+        "versions": [
+         {
+          "name": "ND_mix_bsdf",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "fg": "",
+           "bg": "",
+           "mix": "0.0"
+          },
+          "inputTypes": {
+           "fg": "BSDF",
+           "bg": "BSDF",
+           "mix": "float"
+          },
+          "outputTypes": {
+           "out": "BSDF"
+          }
+         }
+        ],
+        "ambiguous": false,
+        "inSummary": "BSDF, float"
+       },
+       {
+        "key": "EDF|EDF,EDF,float",
+        "type": "EDF",
+        "versions": [
+         {
+          "name": "ND_mix_edf",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "fg": "",
+           "bg": "",
+           "mix": "0.0"
+          },
+          "inputTypes": {
+           "fg": "EDF",
+           "bg": "EDF",
+           "mix": "float"
+          },
+          "outputTypes": {
+           "out": "EDF"
+          }
+         }
+        ],
+        "ambiguous": false,
+        "inSummary": "EDF, float"
+       },
+       {
+        "key": "VDF|VDF,VDF,float",
+        "type": "VDF",
+        "versions": [
+         {
+          "name": "ND_mix_vdf",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "fg": "",
+           "bg": "",
+           "mix": "0.0"
+          },
+          "inputTypes": {
+           "fg": "VDF",
+           "bg": "VDF",
+           "mix": "float"
+          },
+          "outputTypes": {
+           "out": "VDF"
+          }
+         }
+        ],
+        "ambiguous": false,
+        "inSummary": "VDF, float"
+       }
+      ],
+      "impl": [
+       {
+        "key": "BSDF|BSDF,BSDF,float",
+        "type": "BSDF",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/pbrlib/genglsl/mx_mix_bsdf.glsl",
+         "genglsl": "libraries/pbrlib/genglsl/mx_mix_bsdf.glsl",
+         "genmdl": "libraries/pbrlib/genmdl/pbrlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/pbrlib/genglsl/mx_mix_bsdf.glsl",
+         "genosl": "libraries/pbrlib/genosl/pbrlib_genosl_impl.mtlx",
+         "genslang": "libraries/pbrlib/genglsl/mx_mix_bsdf.glsl"
+        }
+       },
+       {
+        "key": "EDF|EDF,EDF,float",
+        "type": "EDF",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/pbrlib/genglsl/mx_mix_edf.glsl",
+         "genglsl": "libraries/pbrlib/genglsl/mx_mix_edf.glsl",
+         "genmdl": "libraries/pbrlib/genmdl/pbrlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/pbrlib/genglsl/mx_mix_edf.glsl",
+         "genosl": "libraries/pbrlib/genosl/pbrlib_genosl_impl.mtlx",
+         "genslang": "libraries/pbrlib/genglsl/mx_mix_edf.glsl"
+        }
+       },
+       {
+        "key": "VDF|VDF,VDF,float",
+        "type": "VDF",
+        "targets": [
+         "genmdl"
+        ],
+        "inherited": [],
+        "graph": false,
+        "files": {
+         "genmdl": "libraries/pbrlib/genmdl/pbrlib_genmdl_impl.mtlx"
+        }
+       }
+      ]
+     }
+    },
+    "stdlib": {
+     "compositing": {
+      "sigGroups": [
+       {
+        "key": "float|float,float,float",
+        "type": "float",
+        "versions": [
+         {
+          "name": "ND_mix_float",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "fg": "0.0",
+           "bg": "0.0",
+           "mix": "0.0"
+          },
+          "inputTypes": {
+           "fg": "float",
+           "bg": "float",
+           "mix": "float"
+          },
+          "outputTypes": {
+           "out": "float"
+          }
+         }
+        ],
+        "ambiguous": false,
+        "inSummary": "float"
+       },
+       {
+        "key": "color3|color3,color3,float",
+        "type": "color3",
+        "versions": [
+         {
+          "name": "ND_mix_color3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "fg": "0.0, 0.0, 0.0",
+           "bg": "0.0, 0.0, 0.0",
+           "mix": "0.0"
+          },
+          "inputTypes": {
+           "fg": "color3",
+           "bg": "color3",
+           "mix": "float"
+          },
+          "outputTypes": {
+           "out": "color3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color3, float"
+       },
+       {
+        "key": "color3|color3,color3,color3",
+        "type": "color3",
+        "versions": [
+         {
+          "name": "ND_mix_color3_color3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "fg": "0.0, 0.0, 0.0",
+           "bg": "0.0, 0.0, 0.0",
+           "mix": "0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "fg": "color3",
+           "bg": "color3",
+           "mix": "color3"
+          },
+          "outputTypes": {
+           "out": "color3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color3"
+       },
+       {
+        "key": "color4|color4,color4,float",
+        "type": "color4",
+        "versions": [
+         {
+          "name": "ND_mix_color4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "fg": "0.0, 0.0, 0.0, 0.0",
+           "bg": "0.0, 0.0, 0.0, 0.0",
+           "mix": "0.0"
+          },
+          "inputTypes": {
+           "fg": "color4",
+           "bg": "color4",
+           "mix": "float"
+          },
+          "outputTypes": {
+           "out": "color4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color4, float"
+       },
+       {
+        "key": "color4|color4,color4,color4",
+        "type": "color4",
+        "versions": [
+         {
+          "name": "ND_mix_color4_color4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "fg": "0.0, 0.0, 0.0, 0.0",
+           "bg": "0.0, 0.0, 0.0, 0.0",
+           "mix": "0.0, 0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "fg": "color4",
+           "bg": "color4",
+           "mix": "color4"
+          },
+          "outputTypes": {
+           "out": "color4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color4"
+       },
+       {
+        "key": "vector2|vector2,vector2,float",
+        "type": "vector2",
+        "versions": [
+         {
+          "name": "ND_mix_vector2",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "fg": "0.0, 0.0",
+           "bg": "0.0, 0.0",
+           "mix": "0.0"
+          },
+          "inputTypes": {
+           "fg": "vector2",
+           "bg": "vector2",
+           "mix": "float"
+          },
+          "outputTypes": {
+           "out": "vector2"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector2, float"
+       },
+       {
+        "key": "vector2|vector2,vector2,vector2",
+        "type": "vector2",
+        "versions": [
+         {
+          "name": "ND_mix_vector2_vector2",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "fg": "0.0, 0.0",
+           "bg": "0.0, 0.0",
+           "mix": "0.0, 0.0"
+          },
+          "inputTypes": {
+           "fg": "vector2",
+           "bg": "vector2",
+           "mix": "vector2"
+          },
+          "outputTypes": {
+           "out": "vector2"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector2"
+       },
+       {
+        "key": "vector3|vector3,vector3,float",
+        "type": "vector3",
+        "versions": [
+         {
+          "name": "ND_mix_vector3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "fg": "0.0, 0.0, 0.0",
+           "bg": "0.0, 0.0, 0.0",
+           "mix": "0.0"
+          },
+          "inputTypes": {
+           "fg": "vector3",
+           "bg": "vector3",
+           "mix": "float"
+          },
+          "outputTypes": {
+           "out": "vector3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector3, float"
+       },
+       {
+        "key": "vector3|vector3,vector3,vector3",
+        "type": "vector3",
+        "versions": [
+         {
+          "name": "ND_mix_vector3_vector3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "fg": "0.0, 0.0, 0.0",
+           "bg": "0.0, 0.0, 0.0",
+           "mix": "0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "fg": "vector3",
+           "bg": "vector3",
+           "mix": "vector3"
+          },
+          "outputTypes": {
+           "out": "vector3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector3"
+       },
+       {
+        "key": "vector4|vector4,vector4,float",
+        "type": "vector4",
+        "versions": [
+         {
+          "name": "ND_mix_vector4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "fg": "0.0, 0.0, 0.0, 0.0",
+           "bg": "0.0, 0.0, 0.0, 0.0",
+           "mix": "0.0"
+          },
+          "inputTypes": {
+           "fg": "vector4",
+           "bg": "vector4",
+           "mix": "float"
+          },
+          "outputTypes": {
+           "out": "vector4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector4, float"
+       },
+       {
+        "key": "vector4|vector4,vector4,vector4",
+        "type": "vector4",
+        "versions": [
+         {
+          "name": "ND_mix_vector4_vector4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "fg": "0.0, 0.0, 0.0, 0.0",
+           "bg": "0.0, 0.0, 0.0, 0.0",
+           "mix": "0.0, 0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "fg": "vector4",
+           "bg": "vector4",
+           "mix": "vector4"
+          },
+          "outputTypes": {
+           "out": "vector4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector4"
+       },
+       {
+        "key": "surfaceshader|surfaceshader,surfaceshader,float",
+        "type": "surfaceshader",
+        "versions": [
+         {
+          "name": "ND_mix_surfaceshader",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "fg": "",
+           "bg": "",
+           "mix": "0.0"
+          },
+          "inputTypes": {
+           "fg": "surfaceshader",
+           "bg": "surfaceshader",
+           "mix": "float"
+          },
+          "outputTypes": {
+           "out": "surfaceshader"
+          }
+         }
+        ],
+        "ambiguous": false,
+        "inSummary": "surfaceshader, float"
+       },
+       {
+        "key": "displacementshader|displacementshader,displacementshader,float",
+        "type": "displacementshader",
+        "versions": [
+         {
+          "name": "ND_mix_displacementshader",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "fg": "",
+           "bg": "",
+           "mix": "0.0"
+          },
+          "inputTypes": {
+           "fg": "displacementshader",
+           "bg": "displacementshader",
+           "mix": "float"
+          },
+          "outputTypes": {
+           "out": "displacementshader"
+          }
+         }
+        ],
+        "ambiguous": false,
+        "inSummary": "displacementshader, float"
+       },
+       {
+        "key": "volumeshader|volumeshader,volumeshader,float",
+        "type": "volumeshader",
+        "versions": [
+         {
+          "name": "ND_mix_volumeshader",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "fg": "",
+           "bg": "",
+           "mix": "0.0"
+          },
+          "inputTypes": {
+           "fg": "volumeshader",
+           "bg": "volumeshader",
+           "mix": "float"
+          },
+          "outputTypes": {
+           "out": "volumeshader"
+          }
+         }
+        ],
+        "ambiguous": false,
+        "inSummary": "volumeshader, float"
+       }
+      ],
+      "impl": [
+       {
+        "key": "float|float,float,float",
+        "type": "float",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "color3|color3,color3,float",
+        "type": "color3",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "color3|color3,color3,color3",
+        "type": "color3",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "color4|color4,color4,float",
+        "type": "color4",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "color4|color4,color4,color4",
+        "type": "color4",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "vector2|vector2,vector2,float",
+        "type": "vector2",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "vector2|vector2,vector2,vector2",
+        "type": "vector2",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "vector3|vector3,vector3,float",
+        "type": "vector3",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "vector3|vector3,vector3,vector3",
+        "type": "vector3",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "vector4|vector4,vector4,float",
+        "type": "vector4",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "vector4|vector4,vector4,vector4",
+        "type": "vector4",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "surfaceshader|surfaceshader,surfaceshader,float",
+        "type": "surfaceshader",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/mx_mix_surfaceshader.glsl",
+         "genglsl": "libraries/stdlib/genglsl/mx_mix_surfaceshader.glsl",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/mx_mix_surfaceshader.glsl",
+         "genosl": "libraries/stdlib/genosl/mx_mix_surfaceshader.osl",
+         "genslang": "libraries/stdlib/genglsl/mx_mix_surfaceshader.glsl"
+        }
+       },
+       {
+        "key": "displacementshader|displacementshader,displacementshader,float",
+        "type": "displacementshader",
+        "targets": [
+         "genmdl"
+        ],
+        "inherited": [],
+        "graph": false,
+        "files": {
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx"
+        }
+       },
+       {
+        "key": "volumeshader|volumeshader,volumeshader,float",
+        "type": "volumeshader",
+        "targets": [
+         "genmdl"
+        ],
+        "inherited": [],
+        "graph": false,
+        "files": {
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx"
+        }
+       }
+      ]
+     }
+    }
+   }
   },
   "add": {
    "sigGroups": [
@@ -10824,7 +11642,907 @@
       "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
      }
     }
-   ]
+   ],
+   "homes": {
+    "pbrlib": {
+     "pbr": {
+      "sigGroups": [
+       {
+        "key": "BSDF|BSDF,BSDF",
+        "type": "BSDF",
+        "versions": [
+         {
+          "name": "ND_add_bsdf",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "",
+           "in2": ""
+          },
+          "inputTypes": {
+           "in1": "BSDF",
+           "in2": "BSDF"
+          },
+          "outputTypes": {
+           "out": "BSDF"
+          }
+         }
+        ],
+        "ambiguous": false,
+        "inSummary": "BSDF"
+       },
+       {
+        "key": "EDF|EDF,EDF",
+        "type": "EDF",
+        "versions": [
+         {
+          "name": "ND_add_edf",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "",
+           "in2": ""
+          },
+          "inputTypes": {
+           "in1": "EDF",
+           "in2": "EDF"
+          },
+          "outputTypes": {
+           "out": "EDF"
+          }
+         }
+        ],
+        "ambiguous": false,
+        "inSummary": "EDF"
+       },
+       {
+        "key": "VDF|VDF,VDF",
+        "type": "VDF",
+        "versions": [
+         {
+          "name": "ND_add_vdf",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "",
+           "in2": ""
+          },
+          "inputTypes": {
+           "in1": "VDF",
+           "in2": "VDF"
+          },
+          "outputTypes": {
+           "out": "VDF"
+          }
+         }
+        ],
+        "ambiguous": false,
+        "inSummary": "VDF"
+       }
+      ],
+      "impl": [
+       {
+        "key": "BSDF|BSDF,BSDF",
+        "type": "BSDF",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/pbrlib/genglsl/mx_add_bsdf.glsl",
+         "genglsl": "libraries/pbrlib/genglsl/mx_add_bsdf.glsl",
+         "genmdl": "libraries/pbrlib/genmdl/pbrlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/pbrlib/genglsl/mx_add_bsdf.glsl",
+         "genosl": "libraries/pbrlib/genosl/pbrlib_genosl_impl.mtlx",
+         "genslang": "libraries/pbrlib/genglsl/mx_add_bsdf.glsl"
+        }
+       },
+       {
+        "key": "EDF|EDF,EDF",
+        "type": "EDF",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/pbrlib/genglsl/mx_add_edf.glsl",
+         "genglsl": "libraries/pbrlib/genglsl/mx_add_edf.glsl",
+         "genmdl": "libraries/pbrlib/genmdl/pbrlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/pbrlib/genglsl/mx_add_edf.glsl",
+         "genosl": "libraries/pbrlib/genosl/pbrlib_genosl_impl.mtlx",
+         "genslang": "libraries/pbrlib/genglsl/mx_add_edf.glsl"
+        }
+       },
+       {
+        "key": "VDF|VDF,VDF",
+        "type": "VDF",
+        "targets": [
+         "genmdl"
+        ],
+        "inherited": [],
+        "graph": false,
+        "files": {
+         "genmdl": "libraries/pbrlib/genmdl/pbrlib_genmdl_impl.mtlx"
+        }
+       }
+      ]
+     }
+    },
+    "stdlib": {
+     "math": {
+      "sigGroups": [
+       {
+        "key": "float|float,float",
+        "type": "float",
+        "versions": [
+         {
+          "name": "ND_add_float",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0",
+           "in2": "0.0"
+          },
+          "inputTypes": {
+           "in1": "float",
+           "in2": "float"
+          },
+          "outputTypes": {
+           "out": "float"
+          }
+         }
+        ],
+        "ambiguous": false,
+        "inSummary": "float"
+       },
+       {
+        "key": "integer|integer,integer",
+        "type": "integer",
+        "versions": [
+         {
+          "name": "ND_add_integer",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0",
+           "in2": "0"
+          },
+          "inputTypes": {
+           "in1": "integer",
+           "in2": "integer"
+          },
+          "outputTypes": {
+           "out": "integer"
+          }
+         }
+        ],
+        "ambiguous": false,
+        "inSummary": "integer"
+       },
+       {
+        "key": "color3|color3,color3",
+        "type": "color3",
+        "versions": [
+         {
+          "name": "ND_add_color3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0, 0.0",
+           "in2": "0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in1": "color3",
+           "in2": "color3"
+          },
+          "outputTypes": {
+           "out": "color3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color3"
+       },
+       {
+        "key": "color4|color4,color4",
+        "type": "color4",
+        "versions": [
+         {
+          "name": "ND_add_color4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0, 0.0, 0.0",
+           "in2": "0.0, 0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in1": "color4",
+           "in2": "color4"
+          },
+          "outputTypes": {
+           "out": "color4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color4"
+       },
+       {
+        "key": "vector2|vector2,vector2",
+        "type": "vector2",
+        "versions": [
+         {
+          "name": "ND_add_vector2",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0",
+           "in2": "0.0, 0.0"
+          },
+          "inputTypes": {
+           "in1": "vector2",
+           "in2": "vector2"
+          },
+          "outputTypes": {
+           "out": "vector2"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector2"
+       },
+       {
+        "key": "vector3|vector3,vector3",
+        "type": "vector3",
+        "versions": [
+         {
+          "name": "ND_add_vector3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0, 0.0",
+           "in2": "0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in1": "vector3",
+           "in2": "vector3"
+          },
+          "outputTypes": {
+           "out": "vector3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector3"
+       },
+       {
+        "key": "vector4|vector4,vector4",
+        "type": "vector4",
+        "versions": [
+         {
+          "name": "ND_add_vector4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0, 0.0, 0.0",
+           "in2": "0.0, 0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in1": "vector4",
+           "in2": "vector4"
+          },
+          "outputTypes": {
+           "out": "vector4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector4"
+       },
+       {
+        "key": "matrix33|matrix33,matrix33",
+        "type": "matrix33",
+        "versions": [
+         {
+          "name": "ND_add_matrix33",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "1.0,0.0,0.0, 0.0,1.0,0.0, 0.0,0.0,1.0",
+           "in2": "0.0,0.0,0.0, 0.0,0.0,0.0, 0.0,0.0,0.0"
+          },
+          "inputTypes": {
+           "in1": "matrix33",
+           "in2": "matrix33"
+          },
+          "outputTypes": {
+           "out": "matrix33"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "matrix33"
+       },
+       {
+        "key": "matrix44|matrix44,matrix44",
+        "type": "matrix44",
+        "versions": [
+         {
+          "name": "ND_add_matrix44",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "1.0,0.0,0.0,0.0, 0.0,1.0,0.0,0.0, 0.0,0.0,1.0,0.0, 0.0,0.0,0.0,1.0",
+           "in2": "0.0,0.0,0.0,0.0, 0.0,0.0,0.0,0.0, 0.0,0.0,0.0,0.0, 0.0,0.0,0.0,0.0"
+          },
+          "inputTypes": {
+           "in1": "matrix44",
+           "in2": "matrix44"
+          },
+          "outputTypes": {
+           "out": "matrix44"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "matrix44"
+       },
+       {
+        "key": "color3|color3,float",
+        "type": "color3",
+        "versions": [
+         {
+          "name": "ND_add_color3FA",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0, 0.0",
+           "in2": "0.0"
+          },
+          "inputTypes": {
+           "in1": "color3",
+           "in2": "float"
+          },
+          "outputTypes": {
+           "out": "color3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color3, float"
+       },
+       {
+        "key": "color4|color4,float",
+        "type": "color4",
+        "versions": [
+         {
+          "name": "ND_add_color4FA",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0, 0.0, 0.0",
+           "in2": "0.0"
+          },
+          "inputTypes": {
+           "in1": "color4",
+           "in2": "float"
+          },
+          "outputTypes": {
+           "out": "color4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color4, float"
+       },
+       {
+        "key": "vector2|vector2,float",
+        "type": "vector2",
+        "versions": [
+         {
+          "name": "ND_add_vector2FA",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0",
+           "in2": "0.0"
+          },
+          "inputTypes": {
+           "in1": "vector2",
+           "in2": "float"
+          },
+          "outputTypes": {
+           "out": "vector2"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector2, float"
+       },
+       {
+        "key": "vector3|vector3,float",
+        "type": "vector3",
+        "versions": [
+         {
+          "name": "ND_add_vector3FA",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0, 0.0",
+           "in2": "0.0"
+          },
+          "inputTypes": {
+           "in1": "vector3",
+           "in2": "float"
+          },
+          "outputTypes": {
+           "out": "vector3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector3, float"
+       },
+       {
+        "key": "vector4|vector4,float",
+        "type": "vector4",
+        "versions": [
+         {
+          "name": "ND_add_vector4FA",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0, 0.0, 0.0",
+           "in2": "0.0"
+          },
+          "inputTypes": {
+           "in1": "vector4",
+           "in2": "float"
+          },
+          "outputTypes": {
+           "out": "vector4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector4, float"
+       },
+       {
+        "key": "matrix33|matrix33,float",
+        "type": "matrix33",
+        "versions": [
+         {
+          "name": "ND_add_matrix33FA",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "1.0,0.0,0.0, 0.0,1.0,0.0, 0.0,0.0,1.0",
+           "in2": "0.0"
+          },
+          "inputTypes": {
+           "in1": "matrix33",
+           "in2": "float"
+          },
+          "outputTypes": {
+           "out": "matrix33"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "matrix33, float"
+       },
+       {
+        "key": "matrix44|matrix44,float",
+        "type": "matrix44",
+        "versions": [
+         {
+          "name": "ND_add_matrix44FA",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "1.0,0.0,0.0,0.0, 0.0,1.0,0.0,0.0, 0.0,0.0,1.0,0.0, 0.0,0.0,0.0,1.0",
+           "in2": "0.0"
+          },
+          "inputTypes": {
+           "in1": "matrix44",
+           "in2": "float"
+          },
+          "outputTypes": {
+           "out": "matrix44"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "matrix44, float"
+       }
+      ],
+      "impl": [
+       {
+        "key": "float|float,float",
+        "type": "float",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "integer|integer,integer",
+        "type": "integer",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "color3|color3,color3",
+        "type": "color3",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "color4|color4,color4",
+        "type": "color4",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "vector2|vector2,vector2",
+        "type": "vector2",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "vector3|vector3,vector3",
+        "type": "vector3",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "vector4|vector4,vector4",
+        "type": "vector4",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "matrix33|matrix33,matrix33",
+        "type": "matrix33",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "matrix44|matrix44,matrix44",
+        "type": "matrix44",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "color3|color3,float",
+        "type": "color3",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "color4|color4,float",
+        "type": "color4",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "vector2|vector2,float",
+        "type": "vector2",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "vector3|vector3,float",
+        "type": "vector3",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "vector4|vector4,float",
+        "type": "vector4",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "matrix33|matrix33,float",
+        "type": "matrix33",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "matrix44|matrix44,float",
+        "type": "matrix44",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       }
+      ]
+     }
+    }
+   }
   },
   "multiply": {
    "sigGroups": [
@@ -11701,7 +13419,896 @@
       "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
      }
     }
-   ]
+   ],
+   "homes": {
+    "pbrlib": {
+     "pbr": {
+      "sigGroups": [
+       {
+        "key": "BSDF|BSDF,color3",
+        "type": "BSDF",
+        "versions": [
+         {
+          "name": "ND_multiply_bsdfC",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "",
+           "in2": "1.0, 1.0, 1.0"
+          },
+          "inputTypes": {
+           "in1": "BSDF",
+           "in2": "color3"
+          },
+          "outputTypes": {
+           "out": "BSDF"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "BSDF, color3"
+       },
+       {
+        "key": "BSDF|BSDF,float",
+        "type": "BSDF",
+        "versions": [
+         {
+          "name": "ND_multiply_bsdfF",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "",
+           "in2": "1.0"
+          },
+          "inputTypes": {
+           "in1": "BSDF",
+           "in2": "float"
+          },
+          "outputTypes": {
+           "out": "BSDF"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "BSDF, float"
+       },
+       {
+        "key": "EDF|EDF,color3",
+        "type": "EDF",
+        "versions": [
+         {
+          "name": "ND_multiply_edfC",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "",
+           "in2": "1.0, 1.0, 1.0"
+          },
+          "inputTypes": {
+           "in1": "EDF",
+           "in2": "color3"
+          },
+          "outputTypes": {
+           "out": "EDF"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "EDF, color3"
+       },
+       {
+        "key": "EDF|EDF,float",
+        "type": "EDF",
+        "versions": [
+         {
+          "name": "ND_multiply_edfF",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "",
+           "in2": "1.0"
+          },
+          "inputTypes": {
+           "in1": "EDF",
+           "in2": "float"
+          },
+          "outputTypes": {
+           "out": "EDF"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "EDF, float"
+       },
+       {
+        "key": "VDF|VDF,color3",
+        "type": "VDF",
+        "versions": [
+         {
+          "name": "ND_multiply_vdfC",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "",
+           "in2": "1.0, 1.0, 1.0"
+          },
+          "inputTypes": {
+           "in1": "VDF",
+           "in2": "color3"
+          },
+          "outputTypes": {
+           "out": "VDF"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "VDF, color3"
+       },
+       {
+        "key": "VDF|VDF,float",
+        "type": "VDF",
+        "versions": [
+         {
+          "name": "ND_multiply_vdfF",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "",
+           "in2": "1.0"
+          },
+          "inputTypes": {
+           "in1": "VDF",
+           "in2": "float"
+          },
+          "outputTypes": {
+           "out": "VDF"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "VDF, float"
+       }
+      ],
+      "impl": [
+       {
+        "key": "BSDF|BSDF,color3",
+        "type": "BSDF",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/pbrlib/genglsl/mx_multiply_bsdf_color3.glsl",
+         "genglsl": "libraries/pbrlib/genglsl/mx_multiply_bsdf_color3.glsl",
+         "genmdl": "libraries/pbrlib/genmdl/pbrlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/pbrlib/genglsl/mx_multiply_bsdf_color3.glsl",
+         "genosl": "libraries/pbrlib/genosl/pbrlib_genosl_impl.mtlx",
+         "genslang": "libraries/pbrlib/genglsl/mx_multiply_bsdf_color3.glsl"
+        }
+       },
+       {
+        "key": "BSDF|BSDF,float",
+        "type": "BSDF",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/pbrlib/genglsl/mx_multiply_bsdf_float.glsl",
+         "genglsl": "libraries/pbrlib/genglsl/mx_multiply_bsdf_float.glsl",
+         "genmdl": "libraries/pbrlib/genmdl/pbrlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/pbrlib/genglsl/mx_multiply_bsdf_float.glsl",
+         "genosl": "libraries/pbrlib/genosl/pbrlib_genosl_impl.mtlx",
+         "genslang": "libraries/pbrlib/genglsl/mx_multiply_bsdf_float.glsl"
+        }
+       },
+       {
+        "key": "EDF|EDF,color3",
+        "type": "EDF",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/pbrlib/genglsl/mx_multiply_edf_color3.glsl",
+         "genglsl": "libraries/pbrlib/genglsl/mx_multiply_edf_color3.glsl",
+         "genmdl": "libraries/pbrlib/genmdl/pbrlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/pbrlib/genglsl/mx_multiply_edf_color3.glsl",
+         "genosl": "libraries/pbrlib/genosl/pbrlib_genosl_impl.mtlx",
+         "genslang": "libraries/pbrlib/genglsl/mx_multiply_edf_color3.glsl"
+        }
+       },
+       {
+        "key": "EDF|EDF,float",
+        "type": "EDF",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/pbrlib/genglsl/mx_multiply_edf_float.glsl",
+         "genglsl": "libraries/pbrlib/genglsl/mx_multiply_edf_float.glsl",
+         "genmdl": "libraries/pbrlib/genmdl/pbrlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/pbrlib/genglsl/mx_multiply_edf_float.glsl",
+         "genosl": "libraries/pbrlib/genosl/pbrlib_genosl_impl.mtlx",
+         "genslang": "libraries/pbrlib/genglsl/mx_multiply_edf_float.glsl"
+        }
+       },
+       {
+        "key": "VDF|VDF,color3",
+        "type": "VDF",
+        "targets": [
+         "genmdl"
+        ],
+        "inherited": [],
+        "graph": false,
+        "files": {
+         "genmdl": "libraries/pbrlib/genmdl/pbrlib_genmdl_impl.mtlx"
+        }
+       },
+       {
+        "key": "VDF|VDF,float",
+        "type": "VDF",
+        "targets": [
+         "genmdl"
+        ],
+        "inherited": [],
+        "graph": false,
+        "files": {
+         "genmdl": "libraries/pbrlib/genmdl/pbrlib_genmdl_impl.mtlx"
+        }
+       }
+      ]
+     }
+    },
+    "stdlib": {
+     "math": {
+      "sigGroups": [
+       {
+        "key": "float|float,float",
+        "type": "float",
+        "versions": [
+         {
+          "name": "ND_multiply_float",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0",
+           "in2": "1.0"
+          },
+          "inputTypes": {
+           "in1": "float",
+           "in2": "float"
+          },
+          "outputTypes": {
+           "out": "float"
+          }
+         }
+        ],
+        "ambiguous": false,
+        "inSummary": "float"
+       },
+       {
+        "key": "color3|color3,color3",
+        "type": "color3",
+        "versions": [
+         {
+          "name": "ND_multiply_color3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0, 0.0",
+           "in2": "1.0, 1.0, 1.0"
+          },
+          "inputTypes": {
+           "in1": "color3",
+           "in2": "color3"
+          },
+          "outputTypes": {
+           "out": "color3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color3"
+       },
+       {
+        "key": "color4|color4,color4",
+        "type": "color4",
+        "versions": [
+         {
+          "name": "ND_multiply_color4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0, 0.0, 0.0",
+           "in2": "1.0, 1.0, 1.0, 1.0"
+          },
+          "inputTypes": {
+           "in1": "color4",
+           "in2": "color4"
+          },
+          "outputTypes": {
+           "out": "color4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color4"
+       },
+       {
+        "key": "vector2|vector2,vector2",
+        "type": "vector2",
+        "versions": [
+         {
+          "name": "ND_multiply_vector2",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0",
+           "in2": "1.0, 1.0"
+          },
+          "inputTypes": {
+           "in1": "vector2",
+           "in2": "vector2"
+          },
+          "outputTypes": {
+           "out": "vector2"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector2"
+       },
+       {
+        "key": "vector3|vector3,vector3",
+        "type": "vector3",
+        "versions": [
+         {
+          "name": "ND_multiply_vector3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0, 0.0",
+           "in2": "1.0, 1.0, 1.0"
+          },
+          "inputTypes": {
+           "in1": "vector3",
+           "in2": "vector3"
+          },
+          "outputTypes": {
+           "out": "vector3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector3"
+       },
+       {
+        "key": "vector4|vector4,vector4",
+        "type": "vector4",
+        "versions": [
+         {
+          "name": "ND_multiply_vector4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0, 0.0, 0.0",
+           "in2": "1.0, 1.0, 1.0, 1.0"
+          },
+          "inputTypes": {
+           "in1": "vector4",
+           "in2": "vector4"
+          },
+          "outputTypes": {
+           "out": "vector4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector4"
+       },
+       {
+        "key": "matrix33|matrix33,matrix33",
+        "type": "matrix33",
+        "versions": [
+         {
+          "name": "ND_multiply_matrix33",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "1.0,0.0,0.0, 0.0,1.0,0.0, 0.0,0.0,1.0",
+           "in2": "1.0,0.0,0.0, 0.0,1.0,0.0, 0.0,0.0,1.0"
+          },
+          "inputTypes": {
+           "in1": "matrix33",
+           "in2": "matrix33"
+          },
+          "outputTypes": {
+           "out": "matrix33"
+          }
+         }
+        ],
+        "ambiguous": false,
+        "inSummary": "matrix33"
+       },
+       {
+        "key": "matrix44|matrix44,matrix44",
+        "type": "matrix44",
+        "versions": [
+         {
+          "name": "ND_multiply_matrix44",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "1.0,0.0,0.0,0.0, 0.0,1.0,0.0,0.0, 0.0,0.0,1.0,0.0, 0.0,0.0,0.0,1.0",
+           "in2": "1.0,0.0,0.0,0.0, 0.0,1.0,0.0,0.0, 0.0,0.0,1.0,0.0, 0.0,0.0,0.0,1.0"
+          },
+          "inputTypes": {
+           "in1": "matrix44",
+           "in2": "matrix44"
+          },
+          "outputTypes": {
+           "out": "matrix44"
+          }
+         }
+        ],
+        "ambiguous": false,
+        "inSummary": "matrix44"
+       },
+       {
+        "key": "color3|color3,float",
+        "type": "color3",
+        "versions": [
+         {
+          "name": "ND_multiply_color3FA",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0, 0.0",
+           "in2": "1.0"
+          },
+          "inputTypes": {
+           "in1": "color3",
+           "in2": "float"
+          },
+          "outputTypes": {
+           "out": "color3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color3, float"
+       },
+       {
+        "key": "color4|color4,float",
+        "type": "color4",
+        "versions": [
+         {
+          "name": "ND_multiply_color4FA",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0, 0.0, 0.0",
+           "in2": "1.0"
+          },
+          "inputTypes": {
+           "in1": "color4",
+           "in2": "float"
+          },
+          "outputTypes": {
+           "out": "color4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color4, float"
+       },
+       {
+        "key": "vector2|vector2,float",
+        "type": "vector2",
+        "versions": [
+         {
+          "name": "ND_multiply_vector2FA",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0",
+           "in2": "1.0"
+          },
+          "inputTypes": {
+           "in1": "vector2",
+           "in2": "float"
+          },
+          "outputTypes": {
+           "out": "vector2"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector2, float"
+       },
+       {
+        "key": "vector3|vector3,float",
+        "type": "vector3",
+        "versions": [
+         {
+          "name": "ND_multiply_vector3FA",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0, 0.0",
+           "in2": "1.0"
+          },
+          "inputTypes": {
+           "in1": "vector3",
+           "in2": "float"
+          },
+          "outputTypes": {
+           "out": "vector3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector3, float"
+       },
+       {
+        "key": "vector4|vector4,float",
+        "type": "vector4",
+        "versions": [
+         {
+          "name": "ND_multiply_vector4FA",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in1": "0.0, 0.0, 0.0, 0.0",
+           "in2": "1.0"
+          },
+          "inputTypes": {
+           "in1": "vector4",
+           "in2": "float"
+          },
+          "outputTypes": {
+           "out": "vector4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector4, float"
+       }
+      ],
+      "impl": [
+       {
+        "key": "float|float,float",
+        "type": "float",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "color3|color3,color3",
+        "type": "color3",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "color4|color4,color4",
+        "type": "color4",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "vector2|vector2,vector2",
+        "type": "vector2",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "vector3|vector3,vector3",
+        "type": "vector3",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "vector4|vector4,vector4",
+        "type": "vector4",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "matrix33|matrix33,matrix33",
+        "type": "matrix33",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "matrix44|matrix44,matrix44",
+        "type": "matrix44",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "color3|color3,float",
+        "type": "color3",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "color4|color4,float",
+        "type": "color4",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "vector2|vector2,float",
+        "type": "vector2",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "vector3|vector3,float",
+        "type": "vector3",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "vector4|vector4,float",
+        "type": "vector4",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       }
+      ]
+     }
+    }
+   }
   },
   "roughness_anisotropy": {
    "sigGroups": [
@@ -13766,7 +16373,1463 @@
      "graph": true,
      "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
     }
-   ]
+   ],
+   "homes": {
+    "stdlib": {
+     "shader": {
+      "sigGroups": [
+       {
+        "key": "surfaceshader|color3",
+        "type": "surfaceshader",
+        "versions": [
+         {
+          "name": "ND_convert_color3_surfaceshader",
+          "version": "1.0",
+          "isDefaultVersion": true,
+          "defaults": {
+           "in": "0, 0, 0"
+          },
+          "inputTypes": {
+           "in": "color3"
+          },
+          "outputTypes": {
+           "out": "surfaceshader"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color3"
+       },
+       {
+        "key": "surfaceshader|color4",
+        "type": "surfaceshader",
+        "versions": [
+         {
+          "name": "ND_convert_color4_surfaceshader",
+          "version": "1.0",
+          "isDefaultVersion": true,
+          "defaults": {
+           "in": "0, 0, 0, 0"
+          },
+          "inputTypes": {
+           "in": "color4"
+          },
+          "outputTypes": {
+           "out": "surfaceshader"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color4"
+       },
+       {
+        "key": "surfaceshader|float",
+        "type": "surfaceshader",
+        "versions": [
+         {
+          "name": "ND_convert_float_surfaceshader",
+          "version": "1.0",
+          "isDefaultVersion": true,
+          "defaults": {
+           "in": "0"
+          },
+          "inputTypes": {
+           "in": "float"
+          },
+          "outputTypes": {
+           "out": "surfaceshader"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "float"
+       },
+       {
+        "key": "surfaceshader|vector2",
+        "type": "surfaceshader",
+        "versions": [
+         {
+          "name": "ND_convert_vector2_surfaceshader",
+          "version": "1.0",
+          "isDefaultVersion": true,
+          "defaults": {
+           "in": "0, 0"
+          },
+          "inputTypes": {
+           "in": "vector2"
+          },
+          "outputTypes": {
+           "out": "surfaceshader"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector2"
+       },
+       {
+        "key": "surfaceshader|vector3",
+        "type": "surfaceshader",
+        "versions": [
+         {
+          "name": "ND_convert_vector3_surfaceshader",
+          "version": "1.0",
+          "isDefaultVersion": true,
+          "defaults": {
+           "in": "0, 0, 0"
+          },
+          "inputTypes": {
+           "in": "vector3"
+          },
+          "outputTypes": {
+           "out": "surfaceshader"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector3"
+       },
+       {
+        "key": "surfaceshader|vector4",
+        "type": "surfaceshader",
+        "versions": [
+         {
+          "name": "ND_convert_vector4_surfaceshader",
+          "version": "1.0",
+          "isDefaultVersion": true,
+          "defaults": {
+           "in": "0, 0, 0, 0"
+          },
+          "inputTypes": {
+           "in": "vector4"
+          },
+          "outputTypes": {
+           "out": "surfaceshader"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector4"
+       },
+       {
+        "key": "surfaceshader|integer",
+        "type": "surfaceshader",
+        "versions": [
+         {
+          "name": "ND_convert_integer_surfaceshader",
+          "version": "1.0",
+          "isDefaultVersion": true,
+          "defaults": {
+           "in": "0"
+          },
+          "inputTypes": {
+           "in": "integer"
+          },
+          "outputTypes": {
+           "out": "surfaceshader"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "integer"
+       },
+       {
+        "key": "surfaceshader|boolean",
+        "type": "surfaceshader",
+        "versions": [
+         {
+          "name": "ND_convert_boolean_surfaceshader",
+          "version": "1.0",
+          "isDefaultVersion": true,
+          "defaults": {
+           "in": "false"
+          },
+          "inputTypes": {
+           "in": "boolean"
+          },
+          "outputTypes": {
+           "out": "surfaceshader"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "boolean"
+       }
+      ],
+      "impl": [
+       {
+        "key": "surfaceshader|color3",
+        "type": "surfaceshader",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "surfaceshader|color4",
+        "type": "surfaceshader",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "surfaceshader|float",
+        "type": "surfaceshader",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "surfaceshader|vector2",
+        "type": "surfaceshader",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "surfaceshader|vector3",
+        "type": "surfaceshader",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "surfaceshader|vector4",
+        "type": "surfaceshader",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "surfaceshader|integer",
+        "type": "surfaceshader",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "surfaceshader|boolean",
+        "type": "surfaceshader",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       }
+      ]
+     },
+     "channel": {
+      "sigGroups": [
+       {
+        "key": "color3|float",
+        "type": "color3",
+        "versions": [
+         {
+          "name": "ND_convert_float_color3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0"
+          },
+          "inputTypes": {
+           "in": "float"
+          },
+          "outputTypes": {
+           "out": "color3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "float"
+       },
+       {
+        "key": "color4|float",
+        "type": "color4",
+        "versions": [
+         {
+          "name": "ND_convert_float_color4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0"
+          },
+          "inputTypes": {
+           "in": "float"
+          },
+          "outputTypes": {
+           "out": "color4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "float"
+       },
+       {
+        "key": "vector2|float",
+        "type": "vector2",
+        "versions": [
+         {
+          "name": "ND_convert_float_vector2",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0"
+          },
+          "inputTypes": {
+           "in": "float"
+          },
+          "outputTypes": {
+           "out": "vector2"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "float"
+       },
+       {
+        "key": "vector3|float",
+        "type": "vector3",
+        "versions": [
+         {
+          "name": "ND_convert_float_vector3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0"
+          },
+          "inputTypes": {
+           "in": "float"
+          },
+          "outputTypes": {
+           "out": "vector3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "float"
+       },
+       {
+        "key": "vector4|float",
+        "type": "vector4",
+        "versions": [
+         {
+          "name": "ND_convert_float_vector4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0"
+          },
+          "inputTypes": {
+           "in": "float"
+          },
+          "outputTypes": {
+           "out": "vector4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "float"
+       },
+       {
+        "key": "color4|color3",
+        "type": "color4",
+        "versions": [
+         {
+          "name": "ND_convert_color3_color4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "color3"
+          },
+          "outputTypes": {
+           "out": "color4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color3"
+       },
+       {
+        "key": "vector2|color3",
+        "type": "vector2",
+        "versions": [
+         {
+          "name": "ND_convert_color3_vector2",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "color3"
+          },
+          "outputTypes": {
+           "out": "vector2"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color3"
+       },
+       {
+        "key": "vector3|color3",
+        "type": "vector3",
+        "versions": [
+         {
+          "name": "ND_convert_color3_vector3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "color3"
+          },
+          "outputTypes": {
+           "out": "vector3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color3"
+       },
+       {
+        "key": "vector4|color3",
+        "type": "vector4",
+        "versions": [
+         {
+          "name": "ND_convert_color3_vector4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "color3"
+          },
+          "outputTypes": {
+           "out": "vector4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color3"
+       },
+       {
+        "key": "color3|color4",
+        "type": "color3",
+        "versions": [
+         {
+          "name": "ND_convert_color4_color3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "color4"
+          },
+          "outputTypes": {
+           "out": "color3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color4"
+       },
+       {
+        "key": "vector2|color4",
+        "type": "vector2",
+        "versions": [
+         {
+          "name": "ND_convert_color4_vector2",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "color4"
+          },
+          "outputTypes": {
+           "out": "vector2"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color4"
+       },
+       {
+        "key": "vector3|color4",
+        "type": "vector3",
+        "versions": [
+         {
+          "name": "ND_convert_color4_vector3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "color4"
+          },
+          "outputTypes": {
+           "out": "vector3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color4"
+       },
+       {
+        "key": "vector4|color4",
+        "type": "vector4",
+        "versions": [
+         {
+          "name": "ND_convert_color4_vector4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "color4"
+          },
+          "outputTypes": {
+           "out": "vector4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "color4"
+       },
+       {
+        "key": "color3|vector2",
+        "type": "color3",
+        "versions": [
+         {
+          "name": "ND_convert_vector2_color3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "vector2"
+          },
+          "outputTypes": {
+           "out": "color3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector2"
+       },
+       {
+        "key": "color4|vector2",
+        "type": "color4",
+        "versions": [
+         {
+          "name": "ND_convert_vector2_color4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "vector2"
+          },
+          "outputTypes": {
+           "out": "color4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector2"
+       },
+       {
+        "key": "vector3|vector2",
+        "type": "vector3",
+        "versions": [
+         {
+          "name": "ND_convert_vector2_vector3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "vector2"
+          },
+          "outputTypes": {
+           "out": "vector3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector2"
+       },
+       {
+        "key": "vector4|vector2",
+        "type": "vector4",
+        "versions": [
+         {
+          "name": "ND_convert_vector2_vector4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "vector2"
+          },
+          "outputTypes": {
+           "out": "vector4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector2"
+       },
+       {
+        "key": "color3|vector3",
+        "type": "color3",
+        "versions": [
+         {
+          "name": "ND_convert_vector3_color3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "vector3"
+          },
+          "outputTypes": {
+           "out": "color3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector3"
+       },
+       {
+        "key": "color4|vector3",
+        "type": "color4",
+        "versions": [
+         {
+          "name": "ND_convert_vector3_color4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "vector3"
+          },
+          "outputTypes": {
+           "out": "color4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector3"
+       },
+       {
+        "key": "vector2|vector3",
+        "type": "vector2",
+        "versions": [
+         {
+          "name": "ND_convert_vector3_vector2",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "vector3"
+          },
+          "outputTypes": {
+           "out": "vector2"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector3"
+       },
+       {
+        "key": "vector4|vector3",
+        "type": "vector4",
+        "versions": [
+         {
+          "name": "ND_convert_vector3_vector4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "vector3"
+          },
+          "outputTypes": {
+           "out": "vector4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector3"
+       },
+       {
+        "key": "color3|vector4",
+        "type": "color3",
+        "versions": [
+         {
+          "name": "ND_convert_vector4_color3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "vector4"
+          },
+          "outputTypes": {
+           "out": "color3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector4"
+       },
+       {
+        "key": "color4|vector4",
+        "type": "color4",
+        "versions": [
+         {
+          "name": "ND_convert_vector4_color4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "vector4"
+          },
+          "outputTypes": {
+           "out": "color4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector4"
+       },
+       {
+        "key": "vector2|vector4",
+        "type": "vector2",
+        "versions": [
+         {
+          "name": "ND_convert_vector4_vector2",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "vector4"
+          },
+          "outputTypes": {
+           "out": "vector2"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector4"
+       },
+       {
+        "key": "vector3|vector4",
+        "type": "vector3",
+        "versions": [
+         {
+          "name": "ND_convert_vector4_vector3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0.0, 0.0, 0.0, 0.0"
+          },
+          "inputTypes": {
+           "in": "vector4"
+          },
+          "outputTypes": {
+           "out": "vector3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "vector4"
+       },
+       {
+        "key": "float|boolean",
+        "type": "float",
+        "versions": [
+         {
+          "name": "ND_convert_boolean_float",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "false"
+          },
+          "inputTypes": {
+           "in": "boolean"
+          },
+          "outputTypes": {
+           "out": "float"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "boolean"
+       },
+       {
+        "key": "color3|boolean",
+        "type": "color3",
+        "versions": [
+         {
+          "name": "ND_convert_boolean_color3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "false"
+          },
+          "inputTypes": {
+           "in": "boolean"
+          },
+          "outputTypes": {
+           "out": "color3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "boolean"
+       },
+       {
+        "key": "color4|boolean",
+        "type": "color4",
+        "versions": [
+         {
+          "name": "ND_convert_boolean_color4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "false"
+          },
+          "inputTypes": {
+           "in": "boolean"
+          },
+          "outputTypes": {
+           "out": "color4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "boolean"
+       },
+       {
+        "key": "vector2|boolean",
+        "type": "vector2",
+        "versions": [
+         {
+          "name": "ND_convert_boolean_vector2",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "false"
+          },
+          "inputTypes": {
+           "in": "boolean"
+          },
+          "outputTypes": {
+           "out": "vector2"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "boolean"
+       },
+       {
+        "key": "vector3|boolean",
+        "type": "vector3",
+        "versions": [
+         {
+          "name": "ND_convert_boolean_vector3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "false"
+          },
+          "inputTypes": {
+           "in": "boolean"
+          },
+          "outputTypes": {
+           "out": "vector3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "boolean"
+       },
+       {
+        "key": "vector4|boolean",
+        "type": "vector4",
+        "versions": [
+         {
+          "name": "ND_convert_boolean_vector4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "false"
+          },
+          "inputTypes": {
+           "in": "boolean"
+          },
+          "outputTypes": {
+           "out": "vector4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "boolean"
+       },
+       {
+        "key": "integer|boolean",
+        "type": "integer",
+        "versions": [
+         {
+          "name": "ND_convert_boolean_integer",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "false"
+          },
+          "inputTypes": {
+           "in": "boolean"
+          },
+          "outputTypes": {
+           "out": "integer"
+          }
+         }
+        ],
+        "ambiguous": false,
+        "inSummary": "boolean"
+       },
+       {
+        "key": "float|integer",
+        "type": "float",
+        "versions": [
+         {
+          "name": "ND_convert_integer_float",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0"
+          },
+          "inputTypes": {
+           "in": "integer"
+          },
+          "outputTypes": {
+           "out": "float"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "integer"
+       },
+       {
+        "key": "color3|integer",
+        "type": "color3",
+        "versions": [
+         {
+          "name": "ND_convert_integer_color3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0"
+          },
+          "inputTypes": {
+           "in": "integer"
+          },
+          "outputTypes": {
+           "out": "color3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "integer"
+       },
+       {
+        "key": "color4|integer",
+        "type": "color4",
+        "versions": [
+         {
+          "name": "ND_convert_integer_color4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0"
+          },
+          "inputTypes": {
+           "in": "integer"
+          },
+          "outputTypes": {
+           "out": "color4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "integer"
+       },
+       {
+        "key": "vector2|integer",
+        "type": "vector2",
+        "versions": [
+         {
+          "name": "ND_convert_integer_vector2",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0"
+          },
+          "inputTypes": {
+           "in": "integer"
+          },
+          "outputTypes": {
+           "out": "vector2"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "integer"
+       },
+       {
+        "key": "vector3|integer",
+        "type": "vector3",
+        "versions": [
+         {
+          "name": "ND_convert_integer_vector3",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0"
+          },
+          "inputTypes": {
+           "in": "integer"
+          },
+          "outputTypes": {
+           "out": "vector3"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "integer"
+       },
+       {
+        "key": "vector4|integer",
+        "type": "vector4",
+        "versions": [
+         {
+          "name": "ND_convert_integer_vector4",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0"
+          },
+          "inputTypes": {
+           "in": "integer"
+          },
+          "outputTypes": {
+           "out": "vector4"
+          }
+         }
+        ],
+        "ambiguous": true,
+        "inSummary": "integer"
+       },
+       {
+        "key": "boolean|integer",
+        "type": "boolean",
+        "versions": [
+         {
+          "name": "ND_convert_integer_boolean",
+          "version": "",
+          "isDefaultVersion": false,
+          "defaults": {
+           "in": "0"
+          },
+          "inputTypes": {
+           "in": "integer"
+          },
+          "outputTypes": {
+           "out": "boolean"
+          }
+         }
+        ],
+        "ambiguous": false,
+        "inSummary": "integer"
+       }
+      ],
+      "impl": [
+       {
+        "key": "color3|float",
+        "type": "color3",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "color4|float",
+        "type": "color4",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector2|float",
+        "type": "vector2",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector3|float",
+        "type": "vector3",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector4|float",
+        "type": "vector4",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "color4|color3",
+        "type": "color4",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector2|color3",
+        "type": "vector2",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector3|color3",
+        "type": "vector3",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector4|color3",
+        "type": "vector4",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "color3|color4",
+        "type": "color3",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector2|color4",
+        "type": "vector2",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector3|color4",
+        "type": "vector3",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector4|color4",
+        "type": "vector4",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "color3|vector2",
+        "type": "color3",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "color4|vector2",
+        "type": "color4",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector3|vector2",
+        "type": "vector3",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector4|vector2",
+        "type": "vector4",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "color3|vector3",
+        "type": "color3",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "color4|vector3",
+        "type": "color4",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector2|vector3",
+        "type": "vector2",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector4|vector3",
+        "type": "vector4",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "color3|vector4",
+        "type": "color3",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "color4|vector4",
+        "type": "color4",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector2|vector4",
+        "type": "vector2",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector3|vector4",
+        "type": "vector3",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "float|boolean",
+        "type": "float",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "color3|boolean",
+        "type": "color3",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "color4|boolean",
+        "type": "color4",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector2|boolean",
+        "type": "vector2",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector3|boolean",
+        "type": "vector3",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector4|boolean",
+        "type": "vector4",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "integer|boolean",
+        "type": "integer",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "float|integer",
+        "type": "float",
+        "targets": [
+         "genglsl",
+         "genmdl",
+         "genosl"
+        ],
+        "inherited": [
+         "essl",
+         "genmsl",
+         "genslang"
+        ],
+        "graph": false,
+        "files": {
+         "essl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genglsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genmdl": "libraries/stdlib/genmdl/stdlib_genmdl_impl.mtlx",
+         "genmsl": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx",
+         "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
+         "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
+        }
+       },
+       {
+        "key": "color3|integer",
+        "type": "color3",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "color4|integer",
+        "type": "color4",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector2|integer",
+        "type": "vector2",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector3|integer",
+        "type": "vector3",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "vector4|integer",
+        "type": "vector4",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       },
+       {
+        "key": "boolean|integer",
+        "type": "boolean",
+        "targets": [],
+        "inherited": [],
+        "graph": true,
+        "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+       }
+      ]
+     }
+    }
+   }
   },
   "image": {
    "sigGroups": [

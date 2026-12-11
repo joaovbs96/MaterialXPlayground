@@ -122,34 +122,78 @@ async function build() {
   const nodes = {};
   const allTargetsSet = new Set();
 
+  // One index entry's payload (signature groups, auto tables or raw def
+  // ports for undocumented nodes, impl rows) from a set of nodedefs and
+  // the db entry they're documented under.
+  const buildEntry = (defs, info) => {
+    const entry = { sigGroups: groupDefVersions(defs) };
+
+    if (isUndocumented(info)) {
+      const autoTables = buildAutoTablesFromDefs(dedupeDefsBySignature(defs));
+      if (autoTables.length) {
+        entry.autoTables = autoTables;
+      } else {
+        const defPorts = buildDefPorts(defs);
+        if (defPorts.length) entry.defPorts = defPorts;
+      }
+    }
+
+    const impl = buildImplRows(implIndex, defs);
+    entry.impl = impl;
+    impl.forEach((row) => {
+      row.targets.forEach((t) => allTargetsSet.add(t));
+      row.inherited.forEach((t) => allTargetsSet.add(t));
+    });
+    return entry;
+  };
+
+  // How many db lib/group rows each category appears under (see the
+  // homes comment below).
+  const homeCount = {};
   for (const lib of Object.keys(db)) {
     for (const group of Object.keys(db[lib])) {
       for (const category of Object.keys(db[lib][group])) {
+        homeCount[category] = (homeCount[category] || 0) + 1;
+      }
+    }
+  }
+
+  for (const lib of Object.keys(db)) {
+    for (const group of Object.keys(db[lib])) {
+      for (const category of Object.keys(db[lib][group])) {
+        const info = db[lib][group][category];
         const defs = vecToArray(doc.getMatchingNodeDefs(category));
-        const sigGroups = groupDefVersions(defs);
-
-        const entry = { sigGroups };
-
-        if (isUndocumented(db[lib][group][category])) {
-          const autoTables = buildAutoTablesFromDefs(dedupeDefsBySignature(defs));
-          if (autoTables.length) {
-            entry.autoTables = autoTables;
-          } else {
-            const defPorts = buildDefPorts(defs);
-            if (defPorts.length) entry.defPorts = defPorts;
-          }
-        }
-
-        const impl = buildImplRows(implIndex, defs);
-        entry.impl = impl;
-        impl.forEach((row) => {
-          row.targets.forEach((t) => allTargetsSet.add(t));
-          row.inherited.forEach((t) => allTargetsSet.add(t));
-        });
 
         // Repeat category names (e.g. `mix`) overwrite in place; JS keeps
-        // first-insertion key order. sigGroups/impl are identical across
-        // duplicates (name-based lookup) — only undocumented-ness can differ.
+        // first-insertion key order. The top-level sigGroups/impl are the
+        // UNION of every nodedef of that name (name-based lookup, what the
+        // VS Code completions and hover links want); only undocumented-ness
+        // can differ between the duplicates.
+        const entry = buildEntry(defs, info);
+
+        // A category that db lists under more than one lib/group (pbrlib's
+        // BSDF/EDF/VDF `mix` vs. stdlib's compositing `mix`, `add`,
+        // `multiply`, stdlib's shader vs. channel `convert`) also gets
+        // entry.homes[lib][group]: the same payload built from ONLY the
+        // nodedefs that db files under that lib/group (same source-URI
+        // library + nodegroup rule as spec-parser.js's buildNodeDatabase).
+        // The Node Specs page reads its signatures from there, so the
+        // pbrlib `mix` page can't offer (or land on) a stdlib signature
+        // its own docs, preview and spec link know nothing about.
+        if (homeCount[category] > 1) {
+          const prev = nodes[category] && nodes[category].homes;
+          entry.homes = prev || {};
+          const ownDefs = defs.filter((def) => {
+            let uri = "";
+            try { uri = def.getSourceUri() || ""; } catch (e) { /* none */ }
+            let ng = "";
+            try { ng = def.getNodeGroup() || ""; } catch (e) { /* none */ }
+            return MtlxSpecParser.libraryFromSourceUri(uri) === lib && (ng || "uncategorized") === group;
+          });
+          if (!entry.homes[lib]) entry.homes[lib] = {};
+          entry.homes[lib][group] = buildEntry(ownDefs, info);
+        }
+
         nodes[category] = entry;
       }
     }

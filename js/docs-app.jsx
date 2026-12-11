@@ -86,7 +86,31 @@
             return candidates[0];
         };
 
-        // Given a node's sigGroups (genData.nodes[name].sigGroups) and the
+        // The pregenerated index entry (genData.nodes[name]: sigGroups,
+        // impl, autoTables/defPorts) for ONE sidebar entry ({lib, group,
+        // name}). A few names live under more than one lib/group (pbrlib's
+        // BSDF/EDF/VDF `mix`/`add`/`multiply` next to stdlib's
+        // compositing/math ones, stdlib's shader vs. channel `convert`);
+        // their top-level entry is the union of every nodedef of that
+        // name, and scripts/build-nodelib.mjs also writes
+        // entry.homes[lib][group], built from only the nodedefs filed
+        // there. Reading the union for the pbrlib `mix` page offered
+        // stdlib's surfaceshader signature on a page whose docs, preview
+        // and spec link all describe the BSDF one, so every per-entry
+        // read goes through here.
+        const genEntryFor = (genData, lib, group, name) => {
+            const entry = genData && genData.nodes[name];
+            if (!entry) return null;
+            const home = entry.homes && entry.homes[lib] && entry.homes[lib][group];
+            return home || entry;
+        };
+        // Identity of a sidebar entry, for "is this the same selection"
+        // checks: the name alone can't tell pbrlib's `mix` from stdlib's.
+        const selKey = (sel) => sel ? sel.lib + '/' + sel.group + '/' + sel.name : null;
+        // Whether a pending `?sig=`/`?ver=` hint ({keys, ...}) targets `sel`.
+        const pendingTargets = (pending, sel) => !!(pending && sel && pending.keys.includes(selKey(sel)));
+
+        // Given a node's sigGroups (genEntryFor(...).sigGroups) and the
         // active out:/in: type-filter tokens, returns the index of the
         // FIRST group satisfying both (same rule as categoryMatchesTypeFilters
         // below, but returning the winning index instead of a boolean), or
@@ -113,8 +137,8 @@
         };
 
         // Computes the next pendingSigRef value for a freshly resolved
-        // selection `sel` ({name, sigHint?}), given the CURRENT pending
-        // hint (or null). A hint-less sel for the SAME node the pending
+        // selection `sel` ({lib, group, name, sigHint?}), given the
+        // CURRENT pending hint (or null). A hint-less sel for the SAME node the pending
         // hint already targets is left alone instead of clearing it: the
         // URL-sync effect canonicalizes the hash (stripping `?sig=`),
         // which, via a VS Code webview's location.hash fallback, or an
@@ -122,10 +146,14 @@
         // on that canonical, hint-less hash before the match effect below
         // has had a chance to consume the pending hint. Any OTHER sel
         // (different node, or one that carries its own hint) still wins
-        // outright, same as before.
+        // outright, same as before. Keyed by selKey (lib/group/name), like
+        // every other per-selection check, since one name can be several
+        // sidebar entries: `keys` lists the entries the hint targets, the
+        // one the hash resolved to plus any it was moved to (see the
+        // hint-matching effect in App), so an echo of either hash keeps it.
         const nextPendingSig = (current, sel) => {
-            if (sel.sigHint) return { name: sel.name, hint: sel.sigHint };
-            if (current && current.name === sel.name) return current;
+            if (sel.sigHint) return { keys: [selKey(sel)], hint: sel.sigHint };
+            if (pendingTargets(current, sel)) return current;
             return null;
         };
 
@@ -197,8 +225,9 @@
             // load can race with the user switching shell views (which rewrites
             // location.hash to a '#!' route and would lose a docs deep link).
             const initialHashRef = React.useRef(window.location.hash);
-            // A pending sig hint (`{name, hint}`, from hashToSel's sel.sigHint),
-            // applied to the Signature dropdown once nodeVersionGroups loads.
+            // A pending sig hint (`{keys, hint}`, see nextPendingSig, from
+            // hashToSel's sel.sigHint), applied to the Signature dropdown
+            // once nodeVersionGroups loads.
             // A ref, not state: it must not itself trigger a render.
             const pendingSigRef = React.useRef(null);
             // Companion to pendingSigRef for `?ver=`: the nodedef version to
@@ -206,15 +235,19 @@
             // SET from a hash, never cleared there, selecting a node
             // rewrites the URL without the query, so a second pass over the
             // hash would wipe a hint it can no longer see. Consumption
-            // clears it, and matching is guarded by node name.
+            // clears it, and matching is guarded by selKey (lib/group/name).
             const pendingVerRef = React.useRef(null);
             // Set by selectNodeFromSidebar (below) when out:/in: type
-            // filters are active: {name, index} for the FIRST signature of
-            // that node matching them, consumed by the reset effect right
+            // filters are active: {key (selKey), index} for the FIRST
+            // signature of that node matching them, consumed by the reset effect right
             // below instead of the default sigIndex 0.
             const pendingSigIndexRef = React.useRef(null);
             const [jsonData, setJsonData] = React.useState(null);
             const [selectedNode, setSelectedNode] = React.useState(null);
+            // Latest selection, for the mtlx-open-node listener below
+            // (registered once per jsonData load, like activeRef).
+            const selectedNodeRef = React.useRef(null);
+            selectedNodeRef.current = selectedNode;
             // Which signature (port table) of the selected node is shown:
             // and previewed. Reset on every selection change.
             const [sigIndex, setSigIndex] = React.useState(0);
@@ -226,21 +259,23 @@
             // stripped) doesn't stomp a just-applied sigIndex back to 0.
             const prevSelNameRef = React.useRef(null);
             React.useEffect(() => {
-                const sameNode = selectedNode && prevSelNameRef.current === selectedNode.name;
-                prevSelNameRef.current = selectedNode && selectedNode.name;
+                // Compared by lib/group/name, not name: switching from
+                // pbrlib's `mix` to stdlib's is a new selection.
+                const sameNode = selectedNode && prevSelNameRef.current === selKey(selectedNode);
+                prevSelNameRef.current = selKey(selectedNode);
                 if (sameNode) return;
                 const pendingIdx = pendingSigIndexRef.current;
-                if (pendingIdx && selectedNode && pendingIdx.name === selectedNode.name) {
+                if (pendingIdx && selectedNode && pendingIdx.key === selKey(selectedNode)) {
                     pendingSigIndexRef.current = null;
                     setSigIndex(pendingIdx.index);
                 } else {
                     pendingSigIndexRef.current = null;
                     setSigIndex(0);
                 }
-                // A pending sig hint targets ONE specific node by name;
+                // A pending sig hint targets specific entries (selKey);
                 // if this selection is for a different node (e.g. a
                 // sidebar click raced the hint before consumption), drop it.
-                if (pendingSigRef.current && selectedNode && pendingSigRef.current.name !== selectedNode.name) {
+                if (pendingSigRef.current && selectedNode && !pendingTargets(pendingSigRef.current, selectedNode)) {
                     pendingSigRef.current = null;
                 }
             }, [selectedNode]);
@@ -251,11 +286,17 @@
             React.useEffect(() => {
                 if (!jsonData) return undefined;
                 const index = {};
+                // Every entry per squashed name, not just the first: a
+                // `mix` chip in pbrlib's spec text means pbrlib's `mix`,
+                // not stdlib's (see onOpen below).
+                const allByKey = {};
                 for (const lib of Object.keys(jsonData)) {
                     for (const group of Object.keys(jsonData[lib])) {
                         for (const name of Object.keys(jsonData[lib][group])) {
                             const key = name.replace(/[-_]/g, '').toLowerCase();
-                            if (!index[key]) index[key] = { lib, group, name, info: jsonData[lib][group][name] };
+                            const entry = { lib, group, name, info: jsonData[lib][group][name] };
+                            if (!index[key]) index[key] = entry;
+                            (allByKey[key] = allByKey[key] || []).push(entry);
                         }
                     }
                 }
@@ -267,7 +308,13 @@
                     // view and an inline dialog instance can both be
                     // mounted at once; only one should respond per click.
                     if (!activeRef.current) return;
-                    const hit = index[e.detail.key];
+                    // A name shared by several entries resolves to the one
+                    // in the current selection's library (and nodegroup,
+                    // when that matches too), else the first, as before.
+                    const cur = selectedNodeRef.current;
+                    const all = allByKey[e.detail.key] || [];
+                    const hit = (cur && (all.find((x) => x.lib === cur.lib && x.group === cur.group)
+                        || all.find((x) => x.lib === cur.lib))) || index[e.detail.key];
                     if (hit) {
                         setSelectedNode(hit);
                         // Inline: the dialog owns its own scroll container,
@@ -319,7 +366,7 @@
                     // doc-links.jsx's parseSigHint) is set right before
                     // setSelectedNode, so the sigIndex-reset effect above sees it.
                     pendingSigRef.current = nextPendingSig(pendingSigRef.current, fromHash);
-                    if (fromHash.verHint) pendingVerRef.current = { name: fromHash.name, version: fromHash.verHint };
+                    if (fromHash.verHint) pendingVerRef.current = { keys: [selKey(fromHash)], version: fromHash.verHint };
                     setSelectedNode(fromHash);
                     return;
                 }
@@ -388,7 +435,7 @@
                         // Same pending-hint queuing as applyData's
                         // fromHash branch above, see its comment.
                         pendingSigRef.current = nextPendingSig(pendingSigRef.current, sel);
-                        if (sel.verHint) pendingVerRef.current = { name: sel.name, version: sel.verHint };
+                        if (sel.verHint) pendingVerRef.current = { keys: [selKey(sel)], version: sel.verHint };
                         setSelectedNode(sel);
                     }
                 };
@@ -445,17 +492,18 @@
             const autoDoc = React.useMemo(() => {
                 if (!selectedNode || !genData) return null;
                 const name = selectedNode.name;
-                const entry = genData.nodes[name];
+                const entry = genEntryFor(genData, selectedNode.lib, selectedNode.group, name);
                 const tables = (entry && entry.autoTables) || [];
-                return { name, status: tables.length ? 'ready' : 'unavailable', tables };
+                return { key: selKey(selectedNode), status: tables.length ? 'ready' : 'unavailable', tables };
             }, [selectedNode, genData]);
 
             // VERSION metadata for EVERY selection, read off
-            // genData.nodes[name].sigGroups, intentionally UNFILTERED
-            // (e.g. 'multiply' lists every signature); previewer hides the rest.
+            // genData.nodes[name].sigGroups, intentionally UNFILTERED by
+            // type (e.g. 'multiply' lists every signature); previewer hides
+            // the rest. Scoped to the selected lib/group, see genEntryFor.
             const nodeVersionGroups = React.useMemo(() => {
                 if (!genData || !selectedNode) return null;
-                const entry = genData.nodes[selectedNode.name];
+                const entry = genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name);
                 return (entry && entry.sigGroups) || null;
             }, [selectedNode, genData]);
             // Consumes a pending sig hint once nodeVersionGroups has loaded
@@ -463,10 +511,35 @@
             // Cleared even on a no-match, so it applies at most once.
             React.useEffect(() => {
                 const pending = pendingSigRef.current;
-                if (!pending || !selectedNode || pending.name !== selectedNode.name) return;
+                if (!pendingTargets(pending, selectedNode)) return;
                 if (!nodeVersionGroups) return; // groups not loaded yet — wait for the next run
-                pendingSigRef.current = null;
                 const idx = matchSigHintToGroups(nodeVersionGroups, pending.hint);
+                // A name-only link (VS Code hover: `#/mix?sig=BSDF(...)`)
+                // resolves to the stdlib entry first; when the hinted
+                // signature lives under ANOTHER lib/group of the same name
+                // (pbrlib's BSDF `mix`), move the selection there and
+                // re-key the pending hints to it, so this effect matches the
+                // hint on the next run.
+                if (idx === -1 && jsonData) {
+                    const homes = (genData.nodes[selectedNode.name] || {}).homes || {};
+                    for (const lib of Object.keys(homes)) {
+                        for (const group of Object.keys(homes[lib])) {
+                            if (lib === selectedNode.lib && group === selectedNode.group) continue;
+                            const info = jsonData[lib] && jsonData[lib][group] && jsonData[lib][group][selectedNode.name];
+                            if (info && matchSigHintToGroups(homes[lib][group].sigGroups, pending.hint) !== -1) {
+                                const next = { lib, group, name: selectedNode.name, info };
+                                const ver = pendingVerRef.current;
+                                if (pendingTargets(ver, selectedNode)) pendingVerRef.current = { ...ver, keys: ver.keys.concat(selKey(next)) };
+                                pendingSigRef.current = { ...pending, keys: pending.keys.concat(selKey(next)) };
+                                setExpandedLibs((p) => Object.assign({}, p, { [lib]: true }));
+                                setExpandedGroups((p) => Object.assign({}, p, { [`${lib}-${group}`]: true }));
+                                setSelectedNode(next);
+                                return;
+                            }
+                        }
+                    }
+                }
+                pendingSigRef.current = null;
                 if (idx > 0) setSigIndex(idx);
             }, [nodeVersionGroups, selectedNode]);
             // Which VERSION is selected within the resolved signature
@@ -479,12 +552,16 @@
             // hint had been consumed.
             React.useEffect(() => {
                 const p = pendingVerRef.current;
-                if (p && selectedNode && p.name === selectedNode.name) return; // the hint owns this selection
+                if (pendingTargets(p, selectedNode)) return; // the hint owns this selection
                 setVersionIndex(0);
             }, [selectedNode, sigIndex]);
             React.useEffect(() => {
                 const pending = pendingVerRef.current;
-                if (!pending || !selectedNode || pending.name !== selectedNode.name) return;
+                if (!pendingTargets(pending, selectedNode)) return;
+                // A sig hint still pending here is about to move the
+                // selection to another entry of the same name (see the
+                // effect above); the version belongs to that entry.
+                if (pendingTargets(pendingSigRef.current, selectedNode)) return;
                 const groups = nodeVersionGroups;
                 if (!groups || !groups.length) return; // version list not loaded yet
                 const group = groups[Math.min(sigIndex, groups.length - 1)];
@@ -607,12 +684,14 @@
                 })));
                 return Array.from(s).sort();
             }, [genData]);
-            // A category (node name) matches active out:/in: filters when
-            // SOME signature group in genData satisfies both.
-            const categoryMatchesTypeFilters = React.useCallback((name) => {
+            // A sidebar entry (lib/group/name) matches active out:/in:
+            // filters when SOME of ITS OWN signature groups satisfies both
+            // (see genEntryFor): pbrlib's BSDF `mix` must not be listed
+            // under in:surfaceshader because stdlib's `mix` takes one.
+            const categoryMatchesTypeFilters = React.useCallback((lib, group, name) => {
                 const { outType, inType } = searchTokens;
                 if (!outType && !inType) return true;
-                const entry = genData && genData.nodes[name];
+                const entry = genEntryFor(genData, lib, group, name);
                 const sigGroups = entry && entry.sigGroups;
                 if (!sigGroups || !sigGroups.length) return false;
                 return sigGroups.some((sg) => {
@@ -638,9 +717,9 @@
             const selectNodeFromSidebar = React.useCallback((sel) => {
                 const { outType, inType } = searchTokens;
                 if (outType || inType) {
-                    const entry = genData && genData.nodes[sel.name];
+                    const entry = genEntryFor(genData, sel.lib, sel.group, sel.name);
                     const idx = findMatchingSigIndex(entry && entry.sigGroups, outType, inType);
-                    if (idx > 0) pendingSigIndexRef.current = { name: sel.name, index: idx };
+                    if (idx > 0) pendingSigIndexRef.current = { key: selKey(sel), index: idx };
                 }
                 setSelectedNode(sel);
             }, [genData, searchTokens]);
@@ -698,7 +777,7 @@
                             if (docFilter === 'undocumented' && !isUndocumented(info)) return;
                             if (docFilter === 'documented' && isUndocumented(info)) return;
                             if (query && !name.toLowerCase().includes(query)) return;
-                            if ((outType || inType) && !categoryMatchesTypeFilters(name)) return;
+                            if ((outType || inType) && !categoryMatchesTypeFilters(lib, group, name)) return;
                             if (fileCats && !fileCats.has(name)) return;
                             kept[name] = info;
                         });
@@ -792,7 +871,7 @@
                 [selectedNode]
             );
             // For undocumented nodes, fall back to the nodedef-generated tables.
-            const autoReady = autoDoc && selectedNode && autoDoc.name === selectedNode.name
+            const autoReady = autoDoc && selectedNode && autoDoc.key === selKey(selectedNode)
                 && autoDoc.status === 'ready';
             const isAutoTable = portTables.length === 0 && autoReady && autoDoc.tables.length > 0;
             const effectiveTables = portTables.length > 0 ? portTables
@@ -878,7 +957,8 @@
             // stays IN_VSCODE-gated, like the other editor handoffs above.
             const implRowForSig = React.useMemo(() => {
                 if (!genData || !selectedNode || !selectedGroup) return null;
-                const rows = (genData.nodes[selectedNode.name] && genData.nodes[selectedNode.name].impl) || [];
+                const entry = genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name);
+                const rows = (entry && entry.impl) || [];
                 return rows.find((r) => r.key === selectedGroup.key) || null;
             }, [genData, selectedNode, selectedGroup]);
             const canViewImpl = !!implRowForSig && !!implRowForSig.graph
@@ -889,7 +969,7 @@
             const [implPanelOpen, setImplPanelOpen] = React.useState(false);
             React.useEffect(() => {
                 setImplPanelOpen(false);
-            }, [selectedNode && selectedNode.name, selectedGroup && selectedGroup.key]);
+            }, [selKey(selectedNode), selectedGroup && selectedGroup.key]);
             const toggleImplPanel = () => {
                 if (!canViewImpl) return;
                 setImplPanelOpen((v) => !v);
@@ -1225,7 +1305,7 @@
                                             nodeName={selectedNode.name}
                                             signature={selectedGroup ? selectedGroup.key : null}
                                             implRows={genData && selectedNode
-                                                ? ((genData.nodes[selectedNode.name] && genData.nodes[selectedNode.name].impl) || [])
+                                                ? ((genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name) || {}).impl || [])
                                                 : null}
                                             allTargets={genData ? genData.allTargets : []}
                                         />
@@ -1263,7 +1343,7 @@
                                             </div>
                                         ) : (
                                             <NodeDefPortsTable
-                                                rows={(genData && selectedNode && genData.nodes[selectedNode.name] && genData.nodes[selectedNode.name].defPorts) || []}
+                                                rows={(genData && selectedNode && (genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name) || {}).defPorts) || []}
                                                 showNotice={!isUndocumented(selectedNode.info)}
                                             />
                                         )}
