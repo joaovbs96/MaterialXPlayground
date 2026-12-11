@@ -45,6 +45,14 @@
         window.__mtlxPendingViewerImport = loaded;
         window.dispatchEvent(new CustomEvent('mtlx-load-document', { detail: loaded }));
         window.dispatchEvent(new CustomEvent('mtlx-view-document', { detail: loaded }));
+        // Opened into Material Comparison (the start screen's Open material
+        // menu): the document goes to side A, through js/compare-app.jsx's
+        // two-document hand-off. A .mxsl arrives here already compiled.
+        if (/^#!compare/.test(window.location.hash || '')) {
+            window.__mtlxPendingCompareImport = { a: { xml: loaded.xml, name: loaded.name, files: loaded.files } };
+            window.dispatchEvent(new CustomEvent('mtlx-compare-documents'));
+        }
+        scheduleThumbnailCapture();
     }
 
     // A .mxsl main opened (main.js's openMxslFromDisk): compiled here with
@@ -111,6 +119,56 @@
                 },
             }));
         }
+    }
+
+    // Start-screen thumbnail (js/desktop/start-app.jsx, main.js's
+    // mtlx-capture-thumbnail). Once a document from disk has had time to
+    // compile and draw, main captures the active view's largest visible
+    // canvas: the Material Viewer's stage, or the graph editor's preview.
+    // Main decides which recent file it belongs to, so this only says
+    // where on the page to look. Best-effort: nothing visible, nothing saved.
+    var THUMB_FIRST_DELAY_MS = 2500;
+    var THUMB_RETRY_MS = 1000;
+    var THUMB_MAX_TRIES = 8;
+    var thumbTimer = null;
+    function largestVisibleCanvas() {
+        var best = null;
+        var bestArea = 0;
+        var canvases = document.querySelectorAll('[data-mtlx-view-wrap]:not(.hidden) canvas');
+        for (var i = 0; i < canvases.length; i++) {
+            var r = canvases[i].getBoundingClientRect();
+            var x = Math.max(0, r.left);
+            var y = Math.max(0, r.top);
+            var w = Math.min(window.innerWidth, r.right) - x;
+            var h = Math.min(window.innerHeight, r.bottom) - y;
+            if (w < 64 || h < 64) continue;
+            if (w * h > bestArea) { bestArea = w * h; best = { x: x, y: y, width: w, height: h }; }
+        }
+        return best;
+    }
+    // The shared loading overlay (mtlx-ui.jsx's LoadingOverlay) over the
+    // view means it hasn't drawn the document yet.
+    function viewBusy() {
+        return !!document.querySelector('[data-mtlx-view-wrap]:not(.hidden) .mtlx-loading-overlay');
+    }
+    function scheduleThumbnailCapture() {
+        if (typeof window.mtlxDesktop.captureThumbnail !== 'function') return;
+        if (thumbTimer) clearTimeout(thumbTimer);
+        var tries = 0;
+        var attempt = function () {
+            thumbTimer = null;
+            tries++;
+            // Only the Material Viewer and the Graph Editor show the one
+            // material on one canvas; Compare's split panes would not.
+            var oneMaterialView = /^#!(viewer|graph)/.test(window.location.hash || '');
+            var rect = oneMaterialView && document.visibilityState === 'visible' && !viewBusy() ? largestVisibleCanvas() : null;
+            if (!rect) {
+                if (tries < THUMB_MAX_TRIES) thumbTimer = setTimeout(attempt, THUMB_RETRY_MS);
+                return;
+            }
+            window.mtlxDesktop.captureThumbnail(rect).catch(function () { /* best-effort */ });
+        };
+        thumbTimer = setTimeout(attempt, THUMB_FIRST_DELAY_MS);
     }
 
     // Called by js/graph-app.jsx when a non-host handoff replaces the document, so Save cannot overwrite the old file.

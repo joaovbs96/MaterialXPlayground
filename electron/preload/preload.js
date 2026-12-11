@@ -175,6 +175,15 @@ const api = {
     relaunch: () => ipcRenderer.send('mtlx-relaunch'),
     getRecents: () => ipcRenderer.invoke('mtlx-get-recents'),
     openRecent: (filePath) => ipcRenderer.invoke('mtlx-open-recent', filePath),
+    // Desktop start screen (js/desktop/start-app.jsx) and its thumbnails.
+    getRecentDetails: () => ipcRenderer.invoke('mtlx-get-recent-details'),
+    setShowStartScreen: (value) => ipcRenderer.send('mtlx-set-show-start-screen', !!value),
+    openDialog: (kind, route) => ipcRenderer.invoke('mtlx-open-dialog', kind === 'scene' ? 'scene' : 'material', typeof route === 'string' ? route : ''),
+    startOpen: (filePath, recent) => ipcRenderer.invoke('mtlx-start-open', { path: String(filePath || ''), recent: !!recent }),
+    captureThumbnail: (rect) => ipcRenderer.invoke('mtlx-capture-thumbnail', {
+        x: Number(rect && rect.x), y: Number(rect && rect.y),
+        width: Number(rect && rect.width), height: Number(rect && rect.height),
+    }),
     // Resolves a dropped File to its real filesystem path (glue.js's
     // __mtlxDesktopPathDrop); '' when it throws or the File is not
     // backed by a real file (e.g. one constructed in JS).
