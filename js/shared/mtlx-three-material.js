@@ -192,9 +192,118 @@ const loadTgaTexture = async (blob, path) => {
         console.warn('mtlx-engine: .tga textures are not supported here (no TGALoader); ' + (path || 'the texture') + ' keeps the node default color.');
         return null;
     }
-    const d = new THREE.TGALoader().parse(await blob.arrayBuffer());
+    const buf = await blob.arrayBuffer();
+    const d = new THREE.TGALoader().parse(buf);
     if (!d || !d.data || !d.width || !d.height) throw new Error('TGA decode failed for ' + (path || '(unknown)'));
+    // A 16-bit grayscale TGA is gray+alpha: the loader gives (g, g, g, a), MaterialX reads (g, a, 0, 1).
+    const head = new Uint8Array(buf, 0, Math.min(18, buf.byteLength));
+    if ((head[2] === 3 || head[2] === 11) && head[16] === 16) grayAlphaToTwoChannel(d.data, d.data, 4, 0, 3);
     const tex = new THREE.DataTexture(d.data, d.width, d.height, THREE.RGBAFormat, THREE.UnsignedByteType);
+    tex.minFilter = tex.magFilter = THREE.LinearFilter;
+    return tex;
+};
+
+// Gray+alpha files reach the shader like MaterialX's 2-channel read, (gray, alpha, 0, 1),
+// not the (gray, gray, gray, alpha) browsers and loaders produce. Writes RGBA8 into `out`
+// from `src` pixels of `stride` bytes with gray at offset g and alpha at offset a.
+const grayAlphaToTwoChannel = (out, src, stride, g, a) => {
+    for (let i = 0, o = 0; o < out.length; i += stride, o += 4) {
+        const gray = src[i + g], alpha = src[i + a];
+        out[o] = gray; out[o + 1] = alpha; out[o + 2] = 0; out[o + 3] = 255;
+    }
+    return out;
+};
+
+// RGBA8 for a gray+alpha TIF (2 samples, BlackIsZero or WhiteIsZero, 8 or 16 bit), which
+// UTIF.toRGBA8 misreads as single-sample gray; null for every other layout.
+const tifGrayAlphaRGBA8 = (ifd) => {
+    const spp = ifd.t277 ? ifd.t277[0] : 1, photometric = ifd.t262 ? ifd.t262[0] : 2, bps = ifd.t258 ? ifd.t258[0] : 1;
+    if (spp !== 2 || (photometric !== 0 && photometric !== 1) || (bps !== 8 && bps !== 16) || !ifd.data) return null;
+    const w = ifd.width, h = ifd.height, px = bps / 4, hi = bps === 16 ? 1 : 0; // UTIF leaves 16-bit samples little-endian
+    const out = new Uint8Array(w * h * 4);
+    for (let y = 0; y < h; y += 1) {
+        const row = new Uint8Array(ifd.data.buffer, ifd.data.byteOffset + y * w * px, w * px);
+        grayAlphaToTwoChannel(out.subarray(y * w * 4, (y + 1) * w * 4), row, px, hi, px / 2 + hi);
+    }
+    if (photometric === 0) for (let o = 0; o < out.length; o += 4) out[o] = 255 - out[o];
+    return out;
+};
+
+// True when an encoded PNG's IHDR says gray+alpha (color type 4).
+const isGrayAlphaPngHeader = (b) => b.length >= 26 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 && b[25] === 4;
+
+// Decodes a gray+alpha PNG (8 or 16 bit, Adam7 too) straight to (gray, alpha, 0, 255)
+// RGBA8. Browsers only hand back (gray, gray, gray, alpha), so this unpacks the IDAT
+// stream itself with the native DecompressionStream; no third-party decoder.
+const decodeGrayAlphaPng = async (buffer) => {
+    const b = new Uint8Array(buffer), dv = new DataView(buffer);
+    let p = 8, w = 0, h = 0, depth = 0, interlace = 0;
+    const idat = [];
+    while (p + 12 <= b.length) {
+        const len = dv.getUint32(p), type = String.fromCharCode(b[p + 4], b[p + 5], b[p + 6], b[p + 7]);
+        if (type === 'IHDR') { w = dv.getUint32(p + 8); h = dv.getUint32(p + 12); depth = b[p + 16]; interlace = b[p + 20]; }
+        else if (type === 'IDAT') idat.push(b.subarray(p + 8, p + 8 + len));
+        else if (type === 'IEND') break;
+        p += 12 + len;
+    }
+    if (!w || !h || (depth !== 8 && depth !== 16) || !idat.length) throw new Error('unsupported gray+alpha PNG (bit depth ' + depth + ')');
+    const raw = new Uint8Array(await new Response(new Blob(idat).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+    const bpp = depth / 4, out = new Uint8Array(w * h * 4);
+    const passes = interlace
+        ? [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2, 4], [1, 0, 2, 2], [0, 1, 1, 2]]
+        : [[0, 0, 1, 1]];
+    let r = 0;
+    for (const [x0, y0, dx, dy] of passes) {
+        const pw = Math.ceil((w - x0) / dx), ph = Math.ceil((h - y0) / dy);
+        if (pw <= 0 || ph <= 0) continue;
+        const stride = pw * bpp;
+        let prev = new Uint8Array(stride);
+        for (let y = 0; y < ph; y += 1) {
+            if (r + 1 + stride > raw.length) throw new Error('truncated gray+alpha PNG');
+            const filter = raw[r], line = raw.slice(r + 1, r + 1 + stride);
+            r += 1 + stride;
+            for (let i = 0; i < stride; i += 1) {
+                const left = i >= bpp ? line[i - bpp] : 0, up = prev[i], upLeft = i >= bpp ? prev[i - bpp] : 0;
+                if (filter === 1) line[i] += left;
+                else if (filter === 2) line[i] += up;
+                else if (filter === 3) line[i] += (left + up) >> 1;
+                else if (filter === 4) {
+                    const pa = Math.abs(up - upLeft), pb = Math.abs(left - upLeft), pc = Math.abs(left + up - 2 * upLeft);
+                    line[i] += pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft;
+                }
+            }
+            for (let x = 0; x < pw; x += 1) {
+                const o = ((y0 + y * dy) * w + x0 + x * dx) * 4, s = x * bpp; // 16-bit keeps the high byte
+                out[o] = line[s]; out[o + 1] = line[s + bpp / 2]; out[o + 2] = 0; out[o + 3] = 255;
+            }
+            prev = line;
+        }
+    }
+    return { data: out, width: w, height: h };
+};
+
+// Texture for a gray+alpha PNG, sized to maxSize like the bounded bitmap path, or null
+// when the blob is any other kind of image (callers then take their usual path).
+const loadGrayAlphaPngTexture = async (blob, maxSize) => {
+    let head;
+    try { head = new Uint8Array(await blob.slice(0, 26).arrayBuffer()); } catch (e) { return null; }
+    if (!isGrayAlphaPngHeader(head)) return null;
+    const { data, width, height } = await decodeGrayAlphaPng(await blob.arrayBuffer());
+    const longest = Math.max(width, height);
+    const needsResize = Number.isFinite(maxSize) && maxSize > 0 && longest > maxSize;
+    if (typeof createImageBitmap === 'function' && typeof ImageData === 'function') {
+        const opts = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+        if (needsResize) Object.assign(opts, {
+            resizeWidth: Math.max(1, Math.round(width * maxSize / longest)),
+            resizeHeight: Math.max(1, Math.round(height * maxSize / longest)),
+            resizeQuality: 'high',
+        });
+        try {
+            const texture = new THREE.Texture(await createImageBitmap(new ImageData(new Uint8ClampedArray(data.buffer), width, height), opts));
+            return configureLoadedTexture(texture);
+        } catch (e) { /* fall back to the full-size DataTexture */ }
+    }
+    const tex = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.UnsignedByteType);
     tex.minFilter = tex.magFilter = THREE.LinearFilter;
     return tex;
 };
@@ -220,10 +329,10 @@ const loadTifTexture = async (blob, path) => {
     const compression = ifd.t259 && ifd.t259[0];
     if (compression === 32946) ifd.t259[0] = 8; // old Deflate: same zlib stream, UTIF applies the predictor itself
     UTIF.decodeImage(buf, ifd);
-    const rgba = UTIF.toRGBA8(ifd);
     if (!UTIF_SUPPORTED_COMPRESSION.has(compression) && compression !== 32946) {
         throw new Error('TIF decode unsupported (compression ' + compression + ') for ' + label);
     }
+    const rgba = tifGrayAlphaRGBA8(ifd) || UTIF.toRGBA8(ifd);
     let allZero = true;
     for (let i = 0; i < rgba.length - 2 && allZero; i += 97) {
         if (rgba[i] !== 0 || rgba[i + 1] !== 0 || rgba[i + 2] !== 0) allZero = false;
@@ -249,6 +358,10 @@ const loadTifTexture = async (blob, path) => {
 const loadBoundedBitmapTexture = async (blob, maxSize, samplerModes) => {
     if (typeof createImageBitmap !== 'function') throw new Error('createImageBitmap is unavailable for bounded scene texture preview');
     addTexturePerf('count', 1);
+    let grayAlpha = null;
+    try { grayAlpha = await loadGrayAlphaPngTexture(blob, maxSize); }
+    catch (e) { console.warn('mtlx-engine: gray+alpha PNG decode failed, using the browser decoder:', e); }
+    if (grayAlpha) return configureLoadedTexture(grayAlpha, samplerModes);
     const opts = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' };
     if (sceneTextureFastPathEnabled()) {
         let dims = null;
@@ -1173,6 +1286,7 @@ globalThis.MtlxThreeMaterial = {
     UTIF_SUPPORTED_COMPRESSION,
     loadTifTexture,
     loadTgaTexture,
+    loadGrayAlphaPngTexture,
     loadBoundedBitmapTexture,
     readImageDimensions,
     mxValueToThreeUniform,

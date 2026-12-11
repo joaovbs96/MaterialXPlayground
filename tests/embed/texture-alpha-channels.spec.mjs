@@ -20,7 +20,10 @@ function crc32(buf) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-function png() {
+// colorType 6 is RGBA, 4 gray+alpha (gray GRAY8). 16-bit samples repeat the byte;
+// Adam7 rows are written per pass; the filter type cycles so every unfilter runs.
+const GRAY8 = 200;
+function png(colorType = 6, depth = 8, interlace = 0) {
   const chunk = (type, data) => {
     const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
     const body = Buffer.concat([Buffer.from(type), data]);
@@ -28,38 +31,66 @@ function png() {
     return Buffer.concat([len, body, crc]);
   };
   const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(N, 0); ihdr.writeUInt32BE(N, 4); ihdr[8] = 8; ihdr[9] = 6;
+  ihdr.writeUInt32BE(N, 0); ihdr.writeUInt32BE(N, 4); ihdr[8] = depth; ihdr[9] = colorType; ihdr[12] = interlace;
+  const samples = (i) => (colorType === 6 ? [...RGB8, alphaAt(i)] : [GRAY8, alphaAt(i)]).flatMap((v) => (depth === 16 ? [v, v] : [v]));
+  const passes = interlace ? [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2, 4], [1, 0, 2, 2], [0, 1, 1, 2]] : [[0, 0, 1, 1]];
   const raw = [];
-  for (let y = 0; y < N; y++) { raw.push(0); for (let x = 0; x < N; x++) raw.push(...RGB8, alphaAt(y * N + x)); }
+  let row = 0;
+  for (const [x0, y0, dx, dy] of passes) {
+    const xs = [], ys = [];
+    for (let x = x0; x < N; x += dx) xs.push(x);
+    for (let y = y0; y < N; y += dy) ys.push(y);
+    if (!xs.length) continue;
+    const bpp = samples(0).length;
+    let prev = new Array(xs.length * bpp).fill(0);
+    for (const y of ys) {
+      const line = xs.flatMap((x) => samples(y * N + x));
+      const filter = row++ % 5;
+      const enc = line.map((v, i) => {
+        const a = i >= bpp ? line[i - bpp] : 0, b = prev[i], c = i >= bpp ? prev[i - bpp] : 0;
+        const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c);
+        const pred = [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][filter];
+        return (v - pred + 256) & 255;
+      });
+      raw.push(filter, ...enc);
+      prev = line;
+    }
+  }
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr),
     chunk('IDAT', zlib.deflateSync(Buffer.from(raw))), chunk('IEND', Buffer.alloc(0))]);
 }
 
-function tga() {
+// Uncompressed true-color RGBA TGA, or 16-bit grayscale (gray+alpha) with gray=true.
+function tga(gray = false) {
   const header = Buffer.alloc(18);
-  header[2] = 2; header.writeUInt16LE(N, 12); header.writeUInt16LE(N, 14); header[16] = 32; header[17] = 0x28;
+  header[2] = gray ? 3 : 2; header.writeUInt16LE(N, 12); header.writeUInt16LE(N, 14); header[16] = gray ? 16 : 32; header[17] = 0x28;
   const px = [];
-  for (let i = 0; i < N * N; i++) px.push(RGB8[2], RGB8[1], RGB8[0], alphaAt(i));
+  for (let i = 0; i < N * N; i++) px.push(...(gray ? [GRAY8, alphaAt(i)] : [RGB8[2], RGB8[1], RGB8[0], alphaAt(i)]));
   return Buffer.concat([header, Buffer.from(px)]);
 }
 
-// Uncompressed 8-bit RGBA TIFF with unassociated alpha (ExtraSamples = 2).
-function tif() {
+// Uncompressed little-endian TIFF with unassociated alpha (ExtraSamples = 2):
+// 8-bit RGBA by default, or gray+alpha (BlackIsZero) at 8 or 16 bits.
+function tif(gray = false, depth = 8) {
   const px = [];
-  for (let i = 0; i < N * N; i++) px.push(...RGB8, alphaAt(i));
+  for (let i = 0; i < N * N; i++) {
+    for (const v of gray ? [GRAY8, alphaAt(i)] : [...RGB8, alphaAt(i)]) { if (depth === 16) px.push(v, v); else px.push(v); }
+  }
   const data = Buffer.from(px);
-  const tags = [[256, 3, 1, N], [257, 3, 1, N], [258, 3, 4, 'bps'], [259, 3, 1, 1], [262, 3, 1, 2],
-    [273, 4, 1, 'data'], [277, 3, 1, 4], [278, 3, 1, N], [279, 4, 1, data.length], [338, 3, 1, 2]];
+  const spp = gray ? 2 : 4;
+  const tags = [[256, 3, 1, N], [257, 3, 1, N], [258, 3, spp, 'bps'], [259, 3, 1, 1], [262, 3, 1, gray ? 1 : 2],
+    [273, 4, 1, 'data'], [277, 3, 1, spp], [278, 3, 1, N], [279, 4, 1, data.length], [338, 3, 1, 2]];
   const ifd = 8, bps = ifd + 2 + tags.length * 12 + 4, dataOff = bps + 8;
   const b = Buffer.alloc(dataOff + data.length);
   b.write('II', 0); b.writeUInt16LE(42, 2); b.writeUInt32LE(ifd, 4); b.writeUInt16LE(tags.length, ifd);
   tags.forEach(([tag, type, count, v], i) => {
     const o = ifd + 2 + i * 12;
-    const value = v === 'bps' ? bps : v === 'data' ? dataOff : v;
     b.writeUInt16LE(tag, o); b.writeUInt16LE(type, o + 2); b.writeUInt32LE(count, o + 4);
+    if (v === 'bps' && spp === 2) { b.writeUInt16LE(depth, o + 8); b.writeUInt16LE(depth, o + 10); return; }
+    const value = v === 'bps' ? bps : v === 'data' ? dataOff : v;
     if (type === 3 && count === 1) b.writeUInt16LE(value, o + 8); else b.writeUInt32LE(value, o + 8);
   });
-  for (let i = 0; i < 4; i++) b.writeUInt16LE(8, bps + i * 2);
+  if (spp === 4) for (let i = 0; i < 4; i++) b.writeUInt16LE(8, bps + i * 2);
   data.copy(b, dataOff);
   return b;
 }
@@ -96,13 +127,28 @@ const FILES = {
   'rgba.exr': exr(['R', 'G', 'B', 'A'], (c, i) => (c === 'A' ? alphaAt(i) / 255 : RGBA_EXR[c])),
   'y.exr': exr(['Y'], () => 0.25),
   'rg.exr': exr(['R', 'G'], (c) => (c === 'R' ? 0.25 : 0.75)),
+  'ga.png': png(4),
+  'ga16.png': png(4, 16),
+  'ga-adam7.png': png(4, 8, 1),
+  'ga.tga': tga(true),
+  'ga.tif': tif(true),
+  'ga16.tif': tif(true, 16),
 };
 
-// Each case: in-page loader expression, then the RGB every texel must sample to.
+// Each case: in-page loader expression, then the RGB every texel must sample to;
+// 'A' stands for that texel's alpha (gray+alpha files read as (gray, alpha, 0)).
 const LDR = RGB8.map((v) => v / 255);
+const GA = [GRAY8 / 255, 'A', 0];
 const CASES = [
   ['PNG, scene bounded path', 'bounded("rgba.png")', LDR],
   ['PNG, viewer TextureLoader path', 'viaLoader("rgba.png")', LDR],
+  ['gray+alpha PNG, bounded path', 'bounded("ga.png")', GA],
+  ['gray+alpha PNG, viewer path', 'loadGrayAlphaPngTexture(blob("ga.png"), Infinity)', GA],
+  ['16-bit gray+alpha PNG', 'bounded("ga16.png")', GA],
+  ['interlaced gray+alpha PNG', 'bounded("ga-adam7.png")', GA],
+  ['gray+alpha TGA', 'bound(loadTgaTexture(blob("ga.tga"), "ga.tga"))', GA],
+  ['gray+alpha TIF', 'bound(loadTifTexture(blob("ga.tif"), "ga.tif"))', GA],
+  ['16-bit gray+alpha TIF', 'bound(loadTifTexture(blob("ga16.tif"), "ga16.tif"))', GA],
   ['TGA', 'loadTgaTexture(blob("rgba.tga"), "rgba.tga")', LDR],
   ['TGA, scene tier step', 'bound(loadTgaTexture(blob("rgba.tga"), "rgba.tga"))', LDR],
   ['TIF', 'loadTifTexture(blob("rgba.tif"), "rgba.tif")', LDR],
@@ -156,9 +202,45 @@ for (const tier of [4096, 2]) {
     }, { payload, tier, cases: CASES });
     for (const r of results) {
       expect(r.error, r.label).toBeUndefined();
+      const size = Math.sqrt(r.texels.length);
       for (const [i, texel] of r.texels.entries()) {
-        for (let c = 0; c < 3; c++) expect(Math.abs(texel[c] - r.want[c]), `${r.label} texel ${i} channel ${c}: ${texel}`).toBeLessThan(1.5 / 255);
+        // A 2x2 tier holds one texel per constant-alpha block; the browser's
+        // high-quality resize blends neighbouring blocks a little there.
+        const alpha = (size === N ? alphaAt(i) : ALPHA[i]) / 255;
+        for (let c = 0; c < 3; c++) {
+          const want = r.want[c] === 'A' ? alpha : r.want[c];
+          const tol = r.want[c] === 'A' && size < N ? 24 / 255 : 1.5 / 255;
+          expect(Math.abs(texel[c] - want), `${r.label} texel ${i} channel ${c}: ${texel}`).toBeLessThan(tol);
+        }
       }
     }
   });
 }
+
+// The graph's zip export "Texture format" conversion keeps stored RGB under any alpha.
+test('texture format conversion keeps channels raw', async ({ page, embedURL }) => {
+  test.setTimeout(180000);
+  await page.goto(embedURL + '/index.html#!graph');
+  await page.waitForFunction(() => typeof window.convertTextureBlob === 'function' && window.THREE && THREE.EXRLoader, null, { timeout: 120000 });
+  const result = await page.evaluate(async (bytes) => {
+    const src = new Blob([new Uint8Array(bytes)], { type: 'image/png' });
+    const toExr = await convertTextureBlob(src, 'png', 'exr');
+    const exr = new THREE.EXRLoader().setDataType(THREE.FloatType).parse(await toExr.blob.arrayBuffer());
+    const back = await convertTextureBlob(toExr.blob, 'exr', 'png');
+    const png = await decodeToRGBA8(back.blob);
+    const jpg = await convertTextureBlob(src, 'png', 'jpeg');
+    const jpgPx = await decodeToRGBA8(jpg.blob);
+    const stride = exr.data.length / (exr.width * exr.height);
+    const raw = await decodeToRGBA8(src);
+    const again = await decodeToRGBA8(await encodePng(raw.data, raw.width, raw.height));
+    return { exrOk: toExr.ok, exr: Array.from(exr.data.slice(0, stride)), png: Array.from(png.data.slice(0, 4)),
+      raw: Array.from(raw.data), again: Array.from(again.data), jpg: Array.from(jpgPx.data.slice(0, 4)) };
+  }, Array.from(FILES['rgba.png']));
+  expect(result.exrOk).toBe(true);
+  // Texel 0 has alpha 0: its RGB must survive every step.
+  expect(result.raw.slice(0, 4)).toEqual([...RGB8, 0]);
+  expect(result.again).toEqual(result.raw);
+  for (let c = 0; c < 3; c++) expect(Math.abs(result.exr[c] - RGB8[c] / 255), `exr channel ${c}`).toBeLessThan(1e-3);
+  expect(result.png.slice(0, 3)).toEqual(RGB8);
+  for (let c = 0; c < 3; c++) expect(Math.abs(result.jpg[c] - RGB8[c]), `jpeg channel ${c}`).toBeLessThan(8);
+});

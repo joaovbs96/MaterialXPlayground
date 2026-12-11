@@ -75,7 +75,7 @@ MtlxGenCore.setHost({
 // in js/shared/mtlx-three-material.js so the thumbnail worker can build it too.
 const {
     getDummyTex, shadowOffMatrix, getDummyTexWhite, getDummyTex3DWhite, loadExrTexture, loadHdrTexture,
-    UTIF_SUPPORTED_COMPRESSION, loadTifTexture, loadTgaTexture, loadBoundedBitmapTexture, readImageDimensions, mxValueToThreeUniform,
+    UTIF_SUPPORTED_COMPRESSION, loadTifTexture, loadTgaTexture, loadGrayAlphaPngTexture, loadBoundedBitmapTexture, readImageDimensions, mxValueToThreeUniform,
     linToSrgb, srgbToLin, rgbToHex, hexToRgb, DEFAULT_VALUE_TEXTURES, DEFAULT_VALUE_TEXTURE_SET, defaultValueToRgba,
     getFilenameDefaultTexture, defaultValueTexture, isFilenameDefaultTexture, samplerHoldsDefault,
     rebindFilenameDefault, configureLoadedTexture, UV_GEOMPROP_ALIASES, aliasUvGeomprops, prepGeometry,
@@ -961,11 +961,17 @@ const loadTextureForHit = async (hit, blob, view, samplerModes) => {
     if (view && view.maxTextureSize && typeof createImageBitmap === 'function') {
         return loadBoundedBitmapTexture(blob, Number(view.maxTextureSize), samplerModes);
     }
-    return new Promise((resolve) => {
+    return withGrayAlphaPng(blob, () => new Promise((resolve) => {
         const url = URL.createObjectURL(blob);
         new THREE.TextureLoader().load(url, (tex) => { URL.revokeObjectURL(url); resolve(tex); }, undefined, () => { URL.revokeObjectURL(url); resolve(null); });
-    });
+    }));
 };
+
+// Gray+alpha PNGs take the 2-channel decoder (MaterialX reads them as (g, a, 0, 1));
+// any other image, or a decode failure, falls through to `load`.
+const withGrayAlphaPng = (blob, load) => loadGrayAlphaPngTexture(blob, Infinity)
+    .catch((e) => { console.warn('mtlx-engine: gray+alpha PNG decode failed, using the browser decoder:', e); return null; })
+    .then((tex) => tex || load());
 
 // Perf-only decode/resize/upload split for the Scene texture phase, gated by
 // window.MTLX_PERF_LOG; zero cost when off. usd-scene-renderer.js resets this
@@ -1239,17 +1245,20 @@ const bindDroppedTextures = (view, fileMap, onBound) => {
                     if (onBound) onBound();
                 }, (error) => ({ error }));
             } else {
-                const url = URL.createObjectURL(blob);
-                return new Promise((resolve) => {
-                    new THREE.TextureLoader().load(url, (tex) => {
-                        configureLoadedTexture(tex, samplerModes);
-                        if (!isAlive()) { tex.dispose && tex.dispose(); URL.revokeObjectURL(url); resolve(); return; }
-                        cache.set(cacheKey, tex);
-                        if (view.uniforms[u.name]) view.uniforms[u.name].value = tex;
-                        URL.revokeObjectURL(url);
-                        if (onBound) onBound();
-                        resolve();
-                    }, undefined, (error) => { URL.revokeObjectURL(url); resolve({ error }); });
+                const bindLoaded = (tex) => {
+                    configureLoadedTexture(tex, samplerModes);
+                    if (!isAlive()) { tex.dispose && tex.dispose(); return; }
+                    cache.set(cacheKey, tex);
+                    if (view.uniforms[u.name]) view.uniforms[u.name].value = tex;
+                    if (onBound) onBound();
+                };
+                return withGrayAlphaPng(blob, () => new Promise((resolve) => {
+                    const url = URL.createObjectURL(blob);
+                    new THREE.TextureLoader().load(url, (tex) => { URL.revokeObjectURL(url); resolve(tex); },
+                        undefined, (error) => { URL.revokeObjectURL(url); resolve({ error }); });
+                })).then((tex) => {
+                    if (!tex || tex.error) return tex || undefined;
+                    bindLoaded(tex);
                 });
             }
         };
@@ -1350,14 +1359,16 @@ const decodeTextureSource = async (blob, ext, path, tier, renderer, bounded, bit
     if ((bounded || bitmapsOnly || Number.isFinite(tier)) && typeof createImageBitmap === 'function') {
         return loadBoundedBitmapTexture(blob, tier, null);
     }
-    const url = URL.createObjectURL(blob);
-    try {
-        return await new Promise((resolve, reject) => {
-            new THREE.TextureLoader().load(url, resolve, undefined, reject);
-        });
-    } finally {
-        URL.revokeObjectURL(url);
-    }
+    return withGrayAlphaPng(blob, async () => {
+        const url = URL.createObjectURL(blob);
+        try {
+            return await new Promise((resolve, reject) => {
+                new THREE.TextureLoader().load(url, resolve, undefined, reject);
+            });
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    });
 };
 
 // R:2384-2446's ladder/estimate math, generalized over a session's own
@@ -5795,7 +5806,7 @@ Object.assign(window, {
     TEXTURE_CACHE, TEXTURE_SOURCES, textureCacheKey, textureCacheKeyAsync, hasBlobIdentity, samplerCacheKey, normalizeSamplerAddressMode, collectImageSamplerModes, annotateFilenameSamplerModes, bindDroppedTextures, createTextureSession, createUdimVariantUniforms,
     loadExrTexture, loadHdrTexture, loadTifTexture, loadTgaTexture, loadKtx2Texture, capKtx2MipLevels,
     runHeavyTextureDecode,
-    loadBoundedBitmapTexture,
+    loadGrayAlphaPngTexture, loadBoundedBitmapTexture,
     resetTexturePerf, sceneTextureFastPathEnabled,
     readImageDimensions, boundDecodedTexture,
     collectMxUniforms, mxValueToThreeUniform,
