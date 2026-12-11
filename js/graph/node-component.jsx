@@ -7,7 +7,7 @@
 // VIEW_DEPS.graph. No top-level import/export — self-exports via
 // Object.assign(window, {}) at the bottom, like other lazy-loaded files.
 
-        const { Handle, Position, NodeResizeControl } = window.ReactFlow;
+        const { Handle, Position, NodeResizeControl, NodeToolbar, useStore } = window.ReactFlow;
 
         // Perf logging (MTLX_PERF_LOG global, defined in js/graph/model.jsx):
         // counts renders and logs a summary at most once/sec, piggybacked
@@ -543,23 +543,30 @@
                     <span className="mtlx-node-act-label">{label}</span>
                 </button>
             );
+            // A backdrop sits below the wire layer, so its chips live in a NodeToolbar (drawn above the
+            // whole viewport), scaled by the zoom to match the card chips, overlapping the corner by 8px.
+            const zoom = useStore((s) => s.transform[2]);
             const acts = ro ? null : (
-                <div className="mtlx-node-acts nodrag absolute -top-2 left-full -ml-2 z-10 flex flex-col items-start gap-1 w-max"
-                    style={{ pointerEvents: 'auto' }}>
-                    {!data.locked && chip(data.minimized ? 'Expand' : 'Minimize',
-                        <MtlxIcon name={data.minimized ? 'chevron-down' : 'chevron-up'} className="w-2.5 h-2.5" />,
-                        () => act().toggleMinimized(data.name))}
-                    {!data.locked && !data.editing && chip('Rename', <MtlxIcon name="pencil" className="w-2.5 h-2.5" />,
-                        () => act().startRename(data.name))}
-                    {chip('More actions', '⋯', (e) => act().openMenu(data.name, e.clientX, e.clientY))}
-                </div>
+                <NodeToolbar isVisible position={Position.Right} align="start" offset={-8 * zoom}
+                    style={{ zIndex: 1002 }}>
+                    <div className="mtlx-node-acts nodrag flex flex-col items-start gap-1 w-max"
+                        style={{ transform: 'translateY(' + (-8 * zoom) + 'px) scale(' + zoom + ')', transformOrigin: 'top left' }}>
+                        {!data.locked && chip(data.minimized ? 'Expand' : 'Minimize',
+                            <MtlxIcon name={data.minimized ? 'chevron-down' : 'chevron-up'} className="w-2.5 h-2.5" />,
+                            () => act().toggleMinimized(data.name))}
+                        {!data.locked && !data.editing && chip('Rename', <MtlxIcon name="pencil" className="w-2.5 h-2.5" />,
+                            () => act().startRename(data.name))}
+                        {chip('More actions', '⋯', (e) => act().openMenu(data.name, e.clientX, e.clientY))}
+                    </div>
+                </NodeToolbar>
             );
             const frame = hl === 'target' ? { borderColor: T.var('graph-node-selected') }
                 : hl === 'leaving' ? { borderStyle: 'dashed', borderColor: T.var('graph-node-line-iface') } : null;
             if (data.minimized) {
                 const names = Array.isArray(data.members) ? data.members : [];
                 const tip = [data.doc, names.length ? 'Hidden: ' + names.join(', ') : ''].filter(Boolean).join('\n');
-                const hs = handleStyle(T.var('graph-node-line-iface'));
+                // Anchors only: the dashed wires show where they attach, a dot on the edge read as a stray mark.
+                const hs = Object.assign({}, handleStyle(T.var('graph-node-line-iface')), { opacity: 0 });
                 return (
                     <div className={'mtlx-bd-header relative rounded-lg border font-mono text-[11px] select-none '
                             + (selected ? 'border-graph-node-selected ring-1 ring-graph-node-selected/50' : 'border-graph-node-line')}
