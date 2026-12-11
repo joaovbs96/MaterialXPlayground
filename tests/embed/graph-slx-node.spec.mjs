@@ -422,7 +422,7 @@ test('an interface input\'s value set inside a code node\'s graph becomes the co
   const gain = card(page, 'i:gain');
   await gain.waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
   await gain.click();
-  const value = page.locator('input[type="number"]').last();
+  const value = page.locator('input[inputmode="decimal"]').last();
   await expect(value).toHaveValue('2');
   await value.fill('4');
   await value.press('Enter');

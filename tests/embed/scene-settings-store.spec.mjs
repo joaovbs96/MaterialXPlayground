@@ -81,7 +81,7 @@ test('a Scene settings write does not change the Material Viewer values, and the
 
   // Camera exposure: live slider in the Display tab.
   await popover.getByRole('button', { name: 'Display', exact: true }).click();
-  const exposure = rowOf(popover, 'Camera exposure').locator('input[type=number]');
+  const exposure = rowOf(popover, 'Camera exposure').locator('input[inputmode=decimal]');
   await exposure.fill('2');
   await exposure.blur();
 

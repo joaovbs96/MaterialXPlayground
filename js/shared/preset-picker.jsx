@@ -29,7 +29,7 @@ const PRESET_PICKER_TAG_FILTERS = [
 const PRESET_PICKER_CHIP_ACTIVE = 'border-accent-base bg-selection/20 text-accent-fg-strong';
 const PRESET_PICKER_CHIP_IDLE = 'border-line-strong bg-control/80 text-fg-secondary hover:bg-hover hover:text-fg';
 const PRESET_PICKER_CHIP_BASE = 'h-6 px-2 rounded-full border text-[11px] font-medium transition-colors whitespace-nowrap';
-const PRESET_PICKER_TAG_CLASS = 'text-[9px] font-medium uppercase tracking-wide px-[6px] py-px rounded-full border border-line-strong text-fg-muted';
+const PRESET_PICKER_TAG_CLASS = 'text-[9px] font-medium px-[6px] py-px rounded-full border border-line-strong text-fg-muted';
 
 // Doc cache cap, same LRU idiom as gallery-app.jsx's GALLERY_DOC_CACHE_MAX
 // (duplicated here rather than shared: this file has no imports).

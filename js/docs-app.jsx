@@ -1118,10 +1118,10 @@
                                 {selectedNode ? (
                                     <div>
                                         <div className="mb-4">
-                                            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-fg-strong mb-1">
+                                            <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-fg-secondary mb-1">
                                                 {selectedNode.lib}<span className="text-fg-faint">/</span><span className="text-fg-muted">{selectedNode.group}</span>
                                             </div>
-                                            <h2 className="flex items-center gap-2 sm:gap-2.5 text-xl sm:text-3xl font-bold text-fg font-mono tracking-[-0.01em] min-w-0">
+                                            <h2 className="flex items-center gap-2 sm:gap-2.5 text-xl sm:text-3xl font-semibold text-fg font-mono tracking-[-0.01em] min-w-0">
                                                 <span
                                                     className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 rounded-full shrink-0"
                                                     style={{ backgroundColor: typeColor(previewType) }}
@@ -1154,7 +1154,7 @@
                                                         href={specUrlForNode(selectedNode)}
                                                         target="_blank" rel="noopener noreferrer"
                                                         title="Open this node in the official MaterialX specification on GitHub"
-                                                        className="inline-flex items-center gap-1 h-6 px-2 rounded-md border border-line-strong/50 bg-chrome/70 text-[11px] font-medium text-accent-fg-strong hover:text-accent-fg-bright hover:border-accent-base/60 transition-colors"
+                                                        className="inline-flex items-center gap-1 h-6 px-2 rounded-md border border-line-strong/50 bg-chrome/70 text-[11px] font-medium text-fg-secondary hover:text-accent-fg-bright hover:border-accent-base/60 transition-colors"
                                                     >
                                                         Official spec <MtlxIcon name="external-link" className="w-3.5 h-3.5" />
                                                     </a>
@@ -1215,7 +1215,7 @@
                                                     <div className="ml-auto flex items-center gap-2 flex-wrap justify-end">
                                                         {sigCount > 1 && (
                                                             <React.Fragment>
-                                                                <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+                                                                <label className="text-[11px] font-medium text-fg-subtle">
                                                                     Signature
                                                                 </label>
                                                                 <MtlxSelect
@@ -1235,7 +1235,7 @@
                                                         )}
                                                         {showVersionPicker && (
                                                             <React.Fragment>
-                                                                <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">
+                                                                <label className="text-[11px] font-medium text-fg-subtle">
                                                                     Version
                                                                 </label>
                                                                 <MtlxSelect
@@ -1360,7 +1360,7 @@
                                         {/* References: footnotes cited by this node */}
                                         {references.length > 0 && (
                                             <div className="mt-8 pt-6 border-t border-line">
-                                                <h4 className="text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle mb-3">References</h4>
+                                                <h4 className="text-[11px] font-medium text-fg-subtle mb-3">References</h4>
                                                 <ol className="space-y-2 text-sm text-fg-muted">
                                                     {references.map((r, i) => (
                                                         <li key={r.key} className="flex gap-2">

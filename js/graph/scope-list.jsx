@@ -40,7 +40,7 @@
                     }}
                 >
                     <span className={'flex-none w-2 h-2 ' + glyphShape} style={{ background: r.color }} />
-                    <span className="flex-none text-[8px] uppercase tracking-wider text-fg-subtle w-6">
+                    <span className="flex-none text-[9px] text-fg-subtle w-6">
                         {SCOPE_ROW_KIND_LABEL[r.kind] || ''}
                     </span>
                     <span className="truncate">{r.name}</span>
@@ -178,7 +178,7 @@
                     <div className="flex flex-col border-b border-line bg-chrome/70">
                         <div className="flex items-center gap-2 px-3 py-2 min-h-[45px] border-b border-line-subtle">
                             <MtlxIcon name="list-details" className="w-3.5 h-3.5 text-fg-subtle" />
-                            <span className="text-[13px] font-bold text-fg truncate font-mono flex-1 flex items-center gap-1.5">
+                            <span className="text-[13px] font-semibold text-fg truncate font-mono flex-1 flex items-center gap-1.5">
                                 {scope && <span className="w-2 h-2 rounded-full flex-none" style={{ background: typeColor('nodegraph') }} />}
                                 {scope || 'Nodes'}
                             </span>

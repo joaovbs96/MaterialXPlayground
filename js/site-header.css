@@ -328,20 +328,18 @@
 .mtlx-menu-label {
     flex: 1 1 auto;
 }
-/* Experimental/Coming-soon pills, shared shape (rounded, uppercase,
-   11-ish px), different color per meaning. */
+/* Experimental/Coming-soon pills, shared shape (rounded,
+   10px), different color per meaning. */
 .mtlx-menu-badge {
     display: inline-flex;
     align-items: center;
     font-size: 10px;
     line-height: 14px;
     font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.025em;
     padding: 1px 8px;
     border-radius: 9999px;
-    border: 1px solid rgb(var(--mtlx-experimental-hue) / calc(102 / 255));
-    background-color: rgb(var(--mtlx-experimental-hue) / calc(26 / 255));
+    border: 1px solid rgb(var(--mtlx-line-strong));
+    background-color: transparent;
     color: rgb(var(--mtlx-experimental));
     white-space: nowrap;
 }
@@ -351,8 +349,6 @@
     font-size: 10px;
     line-height: 14px;
     font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.025em;
     padding: 1px 8px;
     border-radius: 9999px;
     border: 1px solid rgb(var(--mtlx-line-strong) / calc(128 / 255));
@@ -658,9 +654,7 @@
     padding: 10px 16px 4px;
     font-size: 11px;
     line-height: 14px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-weight: 500;
     color: rgb(var(--mtlx-fg-subtle));
 }
 .mtlx-mobile-group-label svg {
@@ -1062,8 +1056,6 @@ button.mtlx-theme-item {
     font-size: 10px;
     line-height: 14px;
     font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
     color: rgb(var(--mtlx-fg-subtle));
 }
 .mtlx-theme-more {

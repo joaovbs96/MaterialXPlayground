@@ -4,9 +4,9 @@
 
 // Amber "Experimental" pill, byte-identical to home-app.jsx's
 // badgeClassFor('Experimental') string.
-const EXPERIMENTAL_BADGE_CLASS = 'text-[10px] font-medium uppercase tracking-wide px-2 py-0.5 rounded-full border border-experimental-hue/40 bg-experimental-hue/10 text-experimental';
+const EXPERIMENTAL_BADGE_CLASS = 'text-[10px] font-medium px-2 py-0.5 rounded-full border border-line-strong text-experimental';
 // Small uppercase pill used for feature/soon tags ("Read only", "Soon"...).
-const TAG_PILL_CLASS = 'text-[10px] font-medium uppercase tracking-wide px-[7px] py-px rounded-full border border-line-strong text-fg-muted';
+const TAG_PILL_CLASS = 'text-[10px] font-medium px-[7px] py-px rounded-full border border-line-strong text-fg-muted';
 const STRONG_CLASS = 'text-fg-soft font-medium';
 const CODE_BLOCK_CLASS = 'bg-code-block-bg border border-line rounded-[10px] px-3.5 py-3 font-mono text-[12.5px] leading-[18px] text-fg-soft';
 // Inline `<code>` styling: the site has no global rule for bare <code>.
@@ -58,7 +58,7 @@ function FeatureGroups({ groups }) {
         <div className="space-y-7">
             {groups.map((g) => (
                 <div key={g.title || 'all'} className="space-y-1">
-                    {g.title && <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-fg-strong pb-1.5">{g.title}</h3>}
+                    {g.title && <h3 className="text-[11px] font-medium text-fg-secondary pb-1.5">{g.title}</h3>}
                     <div className="grid grid-cols-1 [@media(min-width:720px)]:grid-cols-2 gap-x-6 gap-y-0">
                         {g.items.map((f) => <FeatureItem key={f.title} f={f} />)}
                     </div>
@@ -128,7 +128,7 @@ function FactsStrip({ facts, fadeRef }) {
         <div ref={fadeRef} aria-label="At a glance" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px bg-line border border-line-subtle rounded-xl overflow-hidden">
             {facts.map((f) => (
                 <div key={f.k} className="bg-surface-raised p-3.5 sm:p-4 flex flex-col gap-0.5 min-w-0">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-subtle">{f.k}</span>
+                    <span className="text-[11px] font-medium text-fg-subtle">{f.k}</span>
                     <span className="text-sm font-medium text-fg truncate">{f.v}</span>
                 </div>
             ))}
@@ -169,7 +169,7 @@ function AsideCards({ items }) {
 
 // Settings table: rows of { setting, values, desc }; `head` renames the first column.
 function SettingsTable({ rows, head }) {
-    const thClass = 'text-left text-[10px] uppercase tracking-wide text-fg-subtle font-semibold px-3.5 py-2.5 bg-surface-raised border-b border-line';
+    const thClass = 'text-left text-[10px] text-fg-subtle font-medium px-3.5 py-2.5 bg-surface-raised border-b border-line';
     return (
         <div className="overflow-x-auto border border-line-subtle rounded-xl">
             <table className="border-collapse w-full min-w-[640px] text-[13.5px] leading-[19px]">

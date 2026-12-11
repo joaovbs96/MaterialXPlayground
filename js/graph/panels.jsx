@@ -393,7 +393,7 @@
                                         <React.Fragment>
                                             <span className="w-2 h-2 rotate-45 flex-none border" style={{ background: 'transparent', borderColor: MtlxTheme.get('type-untyped') }} />
                                             <span className="truncate italic">{c.category}</span>
-                                            <span className="ml-auto flex-none text-[8px] uppercase tracking-wider text-fg-subtle border border-line-strong border-dashed rounded px-1">{c.synthetic === 'definition' ? 'new' : (c.synthetic === 'slx' ? 'code' : 'interface')}</span>
+                                            <span className="ml-auto flex-none text-[9px] text-fg-subtle border border-line-strong border-dashed rounded px-1">{c.synthetic === 'definition' ? 'new' : (c.synthetic === 'slx' ? 'code' : 'interface')}</span>
                                         </React.Fragment>
                                     ) : (
                                         <React.Fragment>
@@ -402,8 +402,8 @@
                                             {c.signatures.length > 1 && (
                                                 <span className="ml-auto flex-none text-[9px] text-fg-subtle" title="This category has several signatures — pick one in the properties panel after adding">{c.signatures.length} sigs</span>
                                             )}
-                                            {c.group && <span className={(c.signatures.length > 1 ? '' : 'ml-auto ') + 'flex-none text-[9px] text-fg-subtle uppercase tracking-wider'}>{c.group}</span>}
-                                            {c.local && <span className={(c.signatures.length > 1 || c.group ? '' : 'ml-auto ') + 'flex-none text-accent-fg-strong/90 border border-accent-wash/40 rounded px-1 text-[8px] uppercase tracking-wider'}>doc</span>}
+                                            {c.group && <span className={(c.signatures.length > 1 ? '' : 'ml-auto ') + 'flex-none text-[9px] text-fg-subtle'}>{c.group}</span>}
+                                            {c.local && <span className={(c.signatures.length > 1 || c.group ? '' : 'ml-auto ') + 'flex-none text-accent-fg-strong/90 border border-accent-wash/40 rounded px-1 text-[9px]'}>doc</span>}
                                         </React.Fragment>
                                     )}
                                 </button>
@@ -727,9 +727,8 @@
                                 )}
                                 {compText.map((s, i) => (
                                     <input
-                                        key={i} type="number"
-                                        min={isColor ? 0 : undefined} max={isColor ? 1 : undefined}
-                                        step={0.01}
+                                        key={i}
+                                        {...decimalFieldProps({ step: 0.01, min: isColor ? 0 : undefined, max: isColor ? 1 : undefined })}
                                         title={chan[i] + (isColor ? ' (linear, 0-1)' : '')}
                                         className={'w-full min-w-0 px-1 py-0.5 ' + boxCls}
                                         value={s}
@@ -793,9 +792,9 @@
                                 />
                             )}
                             <input
-                                type="number"
+                                {...decimalFieldProps({ step })}
                                 className={(hasRange ? 'w-16 flex-none' : 'w-full min-w-0') + ' px-1 py-0.5 ' + boxCls}
-                                step={step} value={draft}
+                                value={draft}
                                 onContextMenu={resetParam}
                                 onChange={(e) => {
                                     const raw = e.target.value;

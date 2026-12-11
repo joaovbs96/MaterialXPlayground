@@ -127,7 +127,7 @@ function RoadmapItemRow({ item }) {
     const meta = ROADMAP_STATUS_BY_ID[item.status];
     return (
         <div id={item.id} className="flex flex-col sm:flex-row sm:items-baseline gap-1.5 sm:gap-3 py-2 border-b border-line/50 last:border-b-0">
-            <span className={'shrink-0 self-start text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full border ' + meta.border + ' ' + meta.bg + ' ' + meta.text}>
+            <span className={'shrink-0 self-start text-[10px] font-medium px-2 py-0.5 rounded-full border ' + meta.border + ' ' + meta.bg + ' ' + meta.text}>
                 {meta.label}
             </span>
             <div className="min-w-0">
@@ -198,7 +198,7 @@ function MtlxRoadmapApp({ active } = {}) {
             </nav>
 
             <div ref={fadeRef} className="space-y-2">
-                <h1 className="text-[28px] sm:text-[34px] leading-[1.15] font-bold tracking-[-0.01em] text-fg text-balance">
+                <h1 className="text-[28px] sm:text-[34px] leading-[1.15] font-semibold tracking-[-0.01em] text-fg text-balance">
                     {parsed ? parsed.title : 'Roadmap'}
                 </h1>
                 {parsed && parsed.intro && (

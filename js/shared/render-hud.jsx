@@ -5,7 +5,7 @@
 // Popovers over the render: opacity is a theme param (0.95 dark, opaque light).
 const HUD_POPOVER_BG = 'rgb(var(--mtlx-surface-raised) / var(--mtlx-alpha-hud-popover))';
 const HUD_POPOVER_CLASS = 'absolute z-30 top-11 flex flex-col backdrop-blur border border-line-strong rounded-lg shadow-2xl overflow-hidden';
-const ROW_LABEL = 'text-[10px] leading-4 font-semibold uppercase tracking-[0.08em] text-fg-subtle';
+const ROW_LABEL = 'text-[11px] leading-4 font-medium text-fg-subtle';
 
 // One label/value pair, two cells of an info grid, in the Statistics micro-label idiom.
 const InfoRow = ({ label, testId, title, children }) => (
@@ -32,7 +32,7 @@ const popoverHeader = (icon, title, subtitle, onClose, tag, mono) => (
             <span className="text-[13px] font-semibold text-fg truncate">{title}</span>
             {subtitle ? <span className={'text-[11px] text-fg-subtle truncate' + (mono ? ' font-mono' : '')} title={subtitle}>{subtitle}</span> : null}
         </div>
-        {tag ? <span className="shrink-0 text-[9px] uppercase tracking-wide px-1 py-0.5 rounded border border-line-strong text-fg-muted">{tag}</span> : null}
+        {tag ? <span className="shrink-0 text-[9px] px-1 py-0.5 rounded border border-line-strong text-fg-muted">{tag}</span> : null}
         <button type="button" aria-label="Close" onClick={onClose} className="shrink-0 p-1 rounded text-fg-secondary hover:text-fg hover:bg-hover">
             <MtlxIcon name="x" className="w-3.5 h-3.5" />
         </button>

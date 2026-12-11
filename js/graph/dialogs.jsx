@@ -67,7 +67,7 @@
                 <DialogFrame
                     open={true}
                     title="Help & Keybinds"
-                    titleClassName="text-sm font-bold text-fg"
+                    titleClassName="text-sm font-semibold text-fg"
                     onClose={onClose}
                     panelClassName="bg-surface-raised border border-line-strong rounded-lg shadow-2xl w-[34rem] max-w-[90%] max-h-[80%] overflow-hidden flex flex-col"
                 >
@@ -98,11 +98,11 @@
                             </p>
                         </div>
                         <div className="border-t border-line my-3" />
-                        <div className="text-xs font-semibold text-fg-muted uppercase tracking-wider mb-1.5">Shortcuts & mouse</div>
+                        <div className="text-xs font-medium text-fg-muted mb-1.5">Shortcuts & mouse</div>
                         <table className="w-full text-[11px] font-mono">
                             <tbody>
                                 <tr>
-                                    <td colSpan={2} className="pt-1 pb-1.5 text-xs font-semibold text-fg-muted uppercase tracking-wider">Mouse & gestures</td>
+                                    <td colSpan={2} className="pt-1 pb-1.5 text-xs font-medium text-fg-muted">Mouse & gestures</td>
                                 </tr>
                                 {mouseKeybinds.map((k) => (
                                     <tr key={k.keys} className="align-top">
@@ -111,7 +111,7 @@
                                     </tr>
                                 ))}
                                 <tr>
-                                    <td colSpan={2} className="pt-3 pb-1.5 text-xs font-semibold text-fg-muted uppercase tracking-wider">Keyboard</td>
+                                    <td colSpan={2} className="pt-3 pb-1.5 text-xs font-medium text-fg-muted">Keyboard</td>
                                 </tr>
                                 {keyboardKeybinds.map((k) => (
                                     <tr key={k.keys} className="align-top">
@@ -121,7 +121,7 @@
                                 ))}
                                 {slxKeybinds.length > 0 && (
                                     <tr>
-                                        <td colSpan={2} className="pt-3 pb-1.5 text-xs font-semibold text-fg-muted uppercase tracking-wider">Shading Language X</td>
+                                        <td colSpan={2} className="pt-3 pb-1.5 text-xs font-medium text-fg-muted">ShadingLanguageX</td>
                                     </tr>
                                 )}
                                 {slxKeybinds.map((k) => (
@@ -288,13 +288,13 @@
                     <div className="overflow-y-auto custom-scrollbar px-4 py-3 text-[12px]">
                         {!status && <div className="text-fg-muted animate-pulse">Validating{'…'}</div>}
                         {status && status.kind === 'valid' && (
-                            <div className="flex items-center gap-1.5 text-success font-bold">
+                            <div className="flex items-center gap-1.5 text-success font-semibold">
                                 <MtlxIcon name="check" className="w-4 h-4" /><span>Document is valid</span>
                             </div>
                         )}
                         {status && status.kind === 'invalid' && (
                             <div>
-                                <div className="flex items-center gap-1.5 text-error font-bold mb-2">
+                                <div className="flex items-center gap-1.5 text-error font-semibold mb-2">
                                     <MtlxIcon name="x" className="w-4 h-4" /><span>Validation failed</span>
                                 </div>
                                 {status.issues && status.issues.length > 0 && (
@@ -405,7 +405,7 @@
                             {format === 'zip' && (
                                 <div className="flex items-center gap-1.5 pl-6">
                                     <span className="text-[10px] text-fg-subtle flex-none font-mono">Texture format</span>
-                                    <span className="text-[9px] uppercase tracking-wide px-1.5 py-0.5 rounded border border-warning-hue/40 bg-warning-hue/10 text-warning">Experimental</span>
+                                    <span className="text-[9px] px-1.5 py-0.5 rounded border border-line-strong text-experimental">Experimental</span>
                                     <MtlxSelect
                                         value={convertTo}
                                         options={['keep', 'png', 'jpeg', 'exr']}
@@ -432,7 +432,7 @@
                         )}
                         {unresolved.length > 0 && (
                             <div className="rounded border border-warning-hue/40 bg-warning-hue/10 px-2.5 py-2 space-y-1">
-                                <div className="text-warning-marker font-bold text-[11px]">
+                                <div className="text-warning-marker font-semibold text-[11px]">
                                     Not found in this session, will not be packaged:
                                 </div>
                                 <ul className="list-disc list-inside space-y-0.5 text-warning-text font-mono text-[11px]">

@@ -71,7 +71,7 @@
         // for this panel's p-3 container: -mx-3/w-[calc(100%+1.5rem)] replace
         // its -mx-2.5/w-[calc(100%+1.25rem)] so the bar still reaches the edge.
         const FOLDER_HEADER_CLASS = 'w-[calc(100%+1.5rem)] flex items-center gap-1.5 -mx-3 px-2.5 py-1.5 border-t border-b '
-            + 'border-line bg-chrome/40 text-[10px] font-semibold uppercase tracking-wider text-fg-muted '
+            + 'border-line bg-chrome/40 text-[10px] font-medium text-fg-muted '
             + 'hover:bg-chrome/70 hover:text-fg-soft transition-colors';
         const Node3DPreview = ({ nodeName, library, nodegroup, preferredType, preferredDef, disabledNotice, enabled, onEnable, active = true, embed = EMBED }) => {
             // Lets a future multi-view shell pause this preview's render loop
@@ -1597,7 +1597,7 @@
                 // Read-only input (e.g. a geometric default like Vworld) —
                 // shown so the input isn't "missing", but not editable.
                 if (p.readonly) {
-                    return <span className="text-[11px] text-fg-subtle italic font-mono">{String(cur)}</span>;
+                    return <span className="text-[11px] text-fg-subtle font-mono">{String(cur)}</span>;
                 }
                 // String with a fixed set of accepted values → dropdown. The
                 // value IS the selected string (unlike numeric enums below).
@@ -1721,19 +1721,16 @@
                                 onChange={(e) => onParamChange(p, parse(e.target.value))}
                                 onContextMenu={resetParam}
                             />
-                            <input
-                                type="number" className={numCls} step={step} value={Number(cur)}
+                            <DecimalInput
+                                step={step} min={p.min} max={p.max} parse={parse}
+                                className={numCls} value={Number(cur)}
                                 style={numberFieldStyle({
                                     min: p.min, max: p.max, value: cur,
                                     decimals: Math.min(decimalsFromStep(step), 4),
                                     paddingRem: 0.5, borderPx: 2,
                                 })}
-                                onChange={(e) => {
-                                    const n = parse(e.target.value);
-                                    if (!isNaN(n)) onParamChange(p, n);
-                                }}
+                                onValue={(n) => onParamChange(p, n)}
                                 onContextMenu={resetParam}
-                                onBlur={(e) => { e.target.value = String(Number(cur)); }}
                             />
                         </div>
                     );
@@ -1770,13 +1767,12 @@
                                     }}
                                 />
                                 {cur.map((c, i) => (
-                                    <input
-                                        key={i} type="number" min="0" max="1" step="0.01"
+                                    <DecimalInput
+                                        key={i} step={0.01} min={0} max={1}
                                         title={chan[i] + ' (linear, 0-1)'}
                                         className="w-full min-w-0 bg-control/80 border border-line-strong rounded px-1 py-0.5 text-[11px] font-mono text-fg-soft"
-                                        value={fmt(c)}
-                                        onChange={(e) => setComp(i, e.target.value)}
-                                        onBlur={(e) => { e.target.value = String(fmt(cur[i])); }}
+                                        value={c} display={String(fmt(c))}
+                                        onValue={(n) => setComp(i, String(n))}
                                     />
                                 ))}
                             </div>
@@ -1809,17 +1805,14 @@
                 return (
                     <div className="flex gap-1">
                         {cur.map((c, i) => (
-                            <input
-                                key={i} type="number" step="0.01"
+                            <DecimalInput
+                                key={i} step={0.01}
                                 className="w-full min-w-0 bg-control/80 border border-line-strong rounded px-1 py-0.5 text-[11px] font-mono text-fg-soft"
                                 value={c}
-                                onChange={(e) => {
-                                    const n = parseFloat(e.target.value);
-                                    if (isNaN(n)) return;
+                                onValue={(n) => {
                                     const nv = cur.slice(); nv[i] = n;
                                     onParamChange(p, nv);
                                 }}
-                                onBlur={(e) => { e.target.value = String(cur[i]); }}
                             />
                         ))}
                     </div>
