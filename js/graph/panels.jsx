@@ -922,7 +922,11 @@
             const [size, setSize] = React.useState({ w: String(bd.rect.w), h: String(bd.rect.h) });
             React.useEffect(() => { setTitle(bd.name); }, [bd.name]);
             React.useEffect(() => { setNote(bd.doc); }, [bd.doc, bd.name]);
-            React.useEffect(() => { setSize({ w: String(Math.round(bd.rect.w * 100) / 100), h: String(Math.round(bd.rect.h * 100) / 100) }); }, [bd.rect.w, bd.rect.h, bd.name]);
+            // Fields already holding the stored value keep their text, so live edits never rewrite what is typed.
+            React.useEffect(() => {
+                const fmt = (k, cur) => (parseFloat(cur[k]) === bd.rect[k] ? cur[k] : String(Math.round(bd.rect[k] * 100) / 100));
+                setSize((cur) => ({ w: fmt('w', cur), h: fmt('h', cur) }));
+            }, [bd.rect.w, bd.rect.h, bd.name]);
             const issue = title !== bd.name ? renameIssue(bd.name, title) : null;
             // A canvas click keeps focus here (React Flow prevents it) and then deselects, so blur never
             // fires: commit pending note and title edits when the panel closes or switches backdrop.
@@ -941,7 +945,7 @@
             const label = 'text-[11px] text-fg-muted mb-0.5';
             const commitSize = (k) => {
                 const v = parseFloat(size[k]);
-                if (isFinite(v) && v >= 0.5) onEdit(bd.name, { [k]: v });
+                if (isFinite(v) && v >= 0.5) { if (v !== bd.rect[k]) onEdit(bd.name, { [k]: v }); }
                 else setSize((cur) => Object.assign({}, cur, { [k]: String(Math.round(bd.rect[k] * 100) / 100) }));
             };
             return (
@@ -987,7 +991,12 @@
                             <div key={k} className="flex-1 min-w-0">
                                 <div className={label}>{lab}</div>
                                 <input type="number" step="0.25" min="0.5" value={size[k]} disabled={locked} aria-label={'Backdrop ' + lab.toLowerCase()}
-                                    onChange={(e) => setSize((cur) => Object.assign({}, cur, { [k]: e.target.value }))}
+                                    onChange={(e) => {
+                                        const s = e.target.value, v = parseFloat(s);
+                                        setSize((cur) => Object.assign({}, cur, { [k]: s }));
+                                        // Live: spinner steps and typed values apply at once, one undo step per run.
+                                        if (isFinite(v) && v >= 0.5 && v !== bd.rect[k]) onEdit(bd.name, { [k]: v }, 'bd-size:' + bd.name);
+                                    }}
                                     onBlur={() => commitSize(k)}
                                     onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }}
                                     className={field + 'border-line-strong'} />

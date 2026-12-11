@@ -8137,14 +8137,14 @@
                 writeLayoutToDoc(flowRef.current.nodes);
                 markDirty();
             };
-            const bdEdit = (name, attrs) => {
+            const bdEdit = (name, attrs, undoTag) => {
                 if (scopeLockedRef.current) return false;
                 const c = scopeContainer();
                 const el = c && backdropByName(c, name);
                 if (!el) return false;
                 backdropsWrite(el, attrs);
                 setBdRev((r) => r + 1);
-                markDirty();
+                markDirty(undoTag);
                 return true;
             };
             const bdResizeEnd = (name, p) => {
@@ -8265,14 +8265,19 @@
                 return bdRemove(names, false);
             };
             // Ctrl+B: a box around the selected nodes (they leave any other box), or an empty one at the cursor.
-            const bdAddAround = () => {
+            // `at` (client point, from the canvas menu): always an empty box with its corner there.
+            const bdAddAround = (at) => {
                 if (!parsed || guardLocked()) return false;
                 const c = scopeContainer();
                 if (!c) return false;
-                const sel = flowRef.current.nodes.filter((n) => n.selected && isBdMember(n) && !bdHiddenRef.current.has(n.id));
+                const sel = at ? [] : flowRef.current.nodes.filter((n) => n.selected && isBdMember(n) && !bdHiddenRef.current.has(n.id));
                 let rect;
                 if (sel.length) {
                     rect = backdropsBoundsOf(sel.map(nodeRectUnits), BD_PAD_UNITS, BD_HEADER_UNITS);
+                } else if (at) {
+                    const pt = viewportCenterFlow(rfInstRef.current, canvasHostRef.current, at);
+                    if (!pt) return false;
+                    rect = { x: pt.x / BD_UNIT, y: pt.y / BD_UNIT, w: 3, h: 2 };
                 } else {
                     const host = canvasHostRef.current;
                     const lp = lastPointerRef.current;
@@ -9451,6 +9456,8 @@
                         addAtPointRef.current = { x: ctxMenu.x, y: ctxMenu.y };
                         addSlxNode();
                     } },
+                { label: 'New Backdrop…', icon: 'layout-grid', disabled: !parsed || scopeLocked,
+                    onSelect: () => bdAddAround({ x: ctxMenu.x, y: ctxMenu.y }) },
                 { label: 'Paste', icon: 'clipboard', keys: 'Ctrl+V', disabled: !parsed || !clipboardFilled || scopeLocked,
                     onSelect: () => pasteClipboard() },
                 scope !== '' && {
