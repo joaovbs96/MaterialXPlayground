@@ -126,14 +126,18 @@
   ; early Windows 11 builds ignore the parameter and open the general Default
   ; apps page, which still lists the app. ExecShellAsUser, as StartApp uses,
   ; so a per-machine install running elevated opens Settings as the signed-in
-  ; user rather than as the elevated one.
+  ; user rather than as the elevated one. ExecShellAsUser can't take the
+  ; ms-settings: URI as its file (it answers "not_found" and nothing opens),
+  ; so it runs rundll32 with url.dll's FileProtocolHandler, which hands the URI
+  ; to its registered protocol handler. (explorer.exe with the URI as its
+  ; argument opens a Documents window instead unless the URI is quoted.)
   Function MxpOpenDefaultAppsSettings
     ${if} $installMode == "all"
       StrCpy $1 "ms-settings:defaultapps?registeredAppMachine=${MXP_REGISTERED_APP}"
     ${else}
       StrCpy $1 "ms-settings:defaultapps?registeredAppUser=${MXP_REGISTERED_APP}"
     ${endif}
-    ${StdUtils.ExecShellAsUser} $0 "$1" "open" ""
+    ${StdUtils.ExecShellAsUser} $0 "$SYSDIR\rundll32.exe" "open" "url.dll,FileProtocolHandler $1"
   FunctionEnd
 
   ; MUI's "show readme" checkbox, repurposed: with a _FUNCTION set, MUI calls
