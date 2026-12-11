@@ -546,7 +546,9 @@
             // A backdrop sits below the wire layer, so its chips live in a NodeToolbar (drawn above the
             // whole viewport), scaled by the zoom to match the card chips, overlapping the corner by 8px.
             const zoom = useStore((s) => s.transform[2]);
-            const acts = ro ? null : (
+            // Only Minimize/Expand, like the cards' single-purpose chips: rename is a double-click on the
+            // name and the other actions are on right-click.
+            const acts = (ro || data.locked) ? null : (
                 <NodeToolbar isVisible position={Position.Right} align="start" offset={-8 * zoom}
                     style={{ zIndex: 1002 }}>
                     <div className="mtlx-node-acts nodrag flex flex-col items-start gap-1 w-max"
@@ -554,9 +556,6 @@
                         {!data.locked && chip(data.minimized ? 'Expand' : 'Minimize',
                             <MtlxIcon name={data.minimized ? 'chevron-down' : 'chevron-up'} className="w-2.5 h-2.5" />,
                             () => act().toggleMinimized(data.name))}
-                        {!data.locked && !data.editing && chip('Rename', <MtlxIcon name="pencil" className="w-2.5 h-2.5" />,
-                            () => act().startRename(data.name))}
-                        {chip('More actions', '⋯', (e) => act().openMenu(data.name, e.clientX, e.clientY))}
                     </div>
                 </NodeToolbar>
             );
