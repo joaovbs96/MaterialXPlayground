@@ -5848,7 +5848,11 @@
                 const doc = parsed.doc;
                 const container = scope ? (docChild(doc, scope) || mxSafe(() => doc.getNodeGraph(scope), null)) : doc;
                 if (!container) { setError('Cannot add a node: scope "' + scope + '" was not found.'); return null; }
-                let def = (entry.defs && entry.defs[0]) || null;
+                // Library order lists add/mix/multiply's closure variants
+                // (BSDF/EDF/VDF) first, which is rarely the one wanted:
+                // default to the first data-typed one (float for those).
+                const defs = entry.defs || [];
+                let def = defs.find((d) => !['BSDF', 'EDF', 'VDF'].includes(d.type)) || defs[0] || null;
                 let pinNodedef = false;
                 if (typeHint) {
                     // A signature group's `versions` array is built from
@@ -9709,7 +9713,20 @@
                                                 : (displayNode ? displayNode.data.name : 'Preview')}
                                         </div>
                                     )}
-                                    {canOpenDocs && (
+                                    {selectedIds.length <= 1 && displayNode && displayNode.data.slx ? (
+                                        // SLX code nodes: the language's own docs take the About slot.
+                                        <a
+                                            href="https://github.com/jakethorn/ShadingLanguageX/blob/main/docs/UserGuide.md"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            data-testid="graph-slx-docs"
+                                            title="Open the ShadingLanguageX user guide"
+                                            className={BTN_TOOLBAR + ' ml-auto font-sans'}
+                                        >
+                                            <MtlxIcon name="help" className="w-3.5 h-3.5" />
+                                            <span>SLX Docs</span>
+                                        </a>
+                                    ) : canOpenDocs && (
                                         <button
                                             onClick={openNodeDocs}
                                             title={'Open the documentation for "' + displayNode.data.category + '"'}
