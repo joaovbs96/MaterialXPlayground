@@ -573,7 +573,7 @@
                         style={{ width: '100%', height: '100%', boxSizing: 'border-box', pointerEvents: 'auto', cursor: data.locked || ro ? 'default' : 'grab', background: T.rgba('graph-node', 0.9) }}
                         onClick={ro ? undefined : (e) => act().select && act().select(e, data.name)}
                         onDoubleClick={ro || data.locked ? undefined : (e) => { e.stopPropagation(); act().toggleMinimized(data.name); }}>
-                        <div className="px-2 py-1 border-b border-line bg-graph-node-header/70 rounded-t-lg leading-tight">
+                        <div className="h-full box-border overflow-hidden px-2 pt-1 bg-graph-node-header/70 rounded-[7px] leading-tight">
                             <div className="flex items-center gap-1.5 min-w-0" style={{ height: 18 }}>
                                 <span className="w-2 h-2 rounded-full flex-none bg-fg-faint" />
                                 {data.editing ? (
