@@ -952,8 +952,13 @@
                     <div>
                         <div className="flex items-center justify-between mb-0.5">
                             <span className="text-[11px] text-fg-muted">Contains ({bd.contains.length})</span>
-                            <button type="button" onClick={() => onSelectContents(bd.name)} disabled={!bd.contains.length}
-                                className="text-[11px] text-accent-fg-strong hover:text-accent-fg-bright disabled:opacity-50">Select</button>
+                            <span className="flex items-center gap-3">
+                                <button type="button" onClick={() => onSelectContents(bd.name)} disabled={!bd.contains.length}
+                                    className="text-[11px] text-accent-fg-strong hover:text-accent-fg-bright disabled:opacity-50">Select</button>
+                                <button type="button" onClick={() => onEdit(bd.name, { contains: [] })} disabled={locked || !bd.contains.length}
+                                    title="Remove every node from this backdrop, keeping the backdrop"
+                                    className="text-[11px] text-accent-fg-strong hover:text-accent-fg-bright disabled:opacity-50">Ungroup all</button>
+                            </span>
                         </div>
                         {bd.contains.length ? bd.contains.map((nm) => (
                             <div key={nm} className="flex items-center gap-1.5 py-0.5 font-mono text-[11px] text-fg-secondary">

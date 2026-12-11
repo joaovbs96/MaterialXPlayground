@@ -427,6 +427,7 @@
             const bdApiRef = React.useRef({});
             const bdDragRef = React.useRef(null);
             const bdPendingSelRef = React.useRef(null);
+            const bdFreshRef = React.useRef(null);
             const boxSelectingRef = React.useRef(false);
             const lastPointerRef = React.useRef(null);
             const bdDocFieldRef = React.useRef(null);
@@ -2856,9 +2857,22 @@
                 if (id && !m) return;
                 window.__mtlxNotifySelection(m ? (scopeRef.current ? scopeRef.current + '/' + m[1] : m[1]) : null);
             };
-            const onPaneClick = () => {
+            // A click on empty canvas selects the topmost backdrop under it (bodies are click-through); a
+            // pan or box-select that ends in a click does not.
+            const bdHitAtClick = (evt) => {
+                const inst = rfInstRef.current;
+                if (!evt || !inst || !bdStateRef.current.length || pointerTravel(evt) >= DRAG_SLOP_PX || boxSelectingRef.current) return null;
+                const pt = typeof inst.screenToFlowPosition === 'function' ? inst.screenToFlowPosition({ x: evt.clientX, y: evt.clientY })
+                    : typeof inst.project === 'function' && canvasHostRef.current
+                        ? (() => { const r = canvasHostRef.current.getBoundingClientRect(); return inst.project({ x: evt.clientX - r.left, y: evt.clientY - r.top }); })()
+                        : null;
+                return pt ? backdropsHitTest(bdBoxes(), { x: pt.x / BD_UNIT, y: pt.y / BD_UNIT }) : null;
+            };
+            const onPaneClick = (evt) => {
+                const hit = bdHitAtClick(evt);
                 clearSelection();
                 notifyHostSelection(null);
+                if (hit) { bdSelectOnly(hit); setParamsOpen(true); }
             };
             const selectedIdRef = React.useRef(selectedId);
             selectedIdRef.current = selectedId;
@@ -8182,6 +8196,8 @@
             const bdCommitRename = (oldName, newName, force) => {
                 if (!force && bdEditingRef.current !== oldName) return;
                 setBdEditing(null);
+                const fresh = bdFreshRef.current === oldName;
+                bdFreshRef.current = null;
                 const nm = String(newName == null ? '' : newName).trim();
                 if (!nm || nm === oldName || bdRenameIssue(oldName, nm) || scopeLockedRef.current) return;
                 const c = scopeContainer();
@@ -8189,7 +8205,8 @@
                 if (!el || !mxSafe(() => { el.setName(nm); return true; }, false)) return;
                 bdPendingSelRef.current = nm;
                 setBdRev((r) => r + 1);
-                markDirty();
+                // The rename right after Ctrl+B shares the creation's undo step.
+                markDirty(fresh ? 'bd-create:' + oldName : undefined);
             };
             const bdStartRename = (name) => {
                 if (scopeLockedRef.current) return;
@@ -8264,12 +8281,14 @@
                 setSelectedEdgeId(null);
                 setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
                 setBdEditing(made.name);
+                bdFreshRef.current = made.name;
                 setBdRev((r) => r + 1);
-                markDirty();
+                markDirty('bd-create:' + made.name);
                 return true;
             };
             bdApiRef.current = {
-                renameIssue: bdRenameIssue, commitRename: bdCommitRename, cancelRename: () => setBdEditing(null),
+                renameIssue: bdRenameIssue, commitRename: bdCommitRename, cancelRename: () => { bdFreshRef.current = null; setBdEditing(null); },
+                select: (evt, name) => bdClicked(evt, { id: 'b:' + name }),
                 startRename: bdStartRename, selectContents: bdSelectContents,
                 toggleMinimized: (name) => { const b = bdStateRef.current.find((q) => q.name === name); if (b) bdEdit(name, { minimized: !b.minimized }); },
                 openMenu: bdOpenMenu, resizeEnd: bdResizeEnd,
@@ -9000,7 +9019,7 @@
 
             // Header name editing — only real document elements (nodes,
             // nodegraphs, interface inputs, outputs) can be renamed.
-            const nameEditable = !scopeLocked && !!displayNode && ['n:', 'g:', 'i:', 'o:'].indexOf(displayNode.id.slice(0, 2)) !== -1;
+            const nameEditable = !scopeLocked && !selBd && !!displayNode && ['n:', 'g:', 'i:', 'o:'].indexOf(displayNode.id.slice(0, 2)) !== -1;
             const nameIssue = nameEditable ? renameIssue(displayNode.id, nameDraft) : null;
             const startNameEdit = () => {
                 if (!nameEditable) return;
@@ -9231,7 +9250,7 @@
             // A definition card (functional graph / bare nodedef) opens docs
             // too, but only when its category is a real stdlib node: a
             // custom-only definition has no docs page to show.
-            const canOpenDocs = selectedIds.length <= 1 && !!displayNode && !!displayNode.data.category
+            const canOpenDocs = selectedIds.length <= 1 && !selBd && !!displayNode && !!displayNode.data.category
                 && (['node', 'shader', 'material'].indexOf(displayNode.data.kind) !== -1
                     || ((displayNode.data.functional || displayNode.data.kind === 'nodedef')
                         && (catalog || []).some((c) => c.category === displayNode.data.category)));
@@ -10120,6 +10139,8 @@
                                     )}
                                     {selectedIds.length > 1 ? (
                                         <span className="w-2 h-2 rounded-full flex-none bg-accent-fg" />
+                                    ) : selBd ? (
+                                        <span className="w-2 h-2 rounded-full flex-none bg-fg-faint" />
                                     ) : displayNode ? (
                                         <span className="w-2 h-2 rounded-full flex-none"
                                             style={{ background: getNodeColor(displayNode.data) }} />
@@ -10163,7 +10184,7 @@
                                         >
                                             {selectedIds.length > 1
                                                 ? selectedIds.length + ' nodes selected'
-                                                : (displayNode ? displayNode.data.name : 'Preview')}
+                                                : (selBd ? selBd.name : displayNode ? displayNode.data.name : 'Preview')}
                                         </div>
                                     )}
                                     {canOpenDocs && (
@@ -10183,7 +10204,11 @@
                                 )}
 
                                 <div className={'overflow-hidden' + (isDefinitionCard ? '' : ' pb-1.5')}>
-                                    {selectedIds.length <= 1 && displayNode ? (
+                                    {selBd ? (
+                                        <div className="flex items-center gap-2 px-3 py-1">
+                                            <div className="text-[10px] text-fg-subtle truncate font-mono flex-1">backdrop</div>
+                                        </div>
+                                    ) : selectedIds.length <= 1 && displayNode ? (
                                         <div className="flex items-center gap-2 px-3 py-1">
                                             <div className="text-[10px] text-fg-subtle truncate font-mono flex-1">
                                                 {displayNode.data.category}{displayNode.data.type ? ' : ' + displayNode.data.type : ''}
@@ -10203,7 +10228,7 @@
                                     {/* Signature row: switch to a different
                                         TYPE signature, shown only when the
                                         category has more than one; swatch-led, with an input summary when types are ambiguous. */}
-                                    {selectedIds.length <= 1 && displayNode && showSigPicker ? (
+                                    {selectedIds.length <= 1 && !selBd && displayNode && showSigPicker ? (
                                         <div className="flex items-center gap-2 px-3 py-1">
                                             <span
                                                 className="flex-none text-[9px] text-fg-subtle"
@@ -10238,7 +10263,7 @@
                                     {/* Version row: switch to a different
                                         VERSION of the CURRENT signature (same
                                         ports, defaults may differ); shown only when more than one exists. */}
-                                    {selectedIds.length <= 1 && displayNode && showVersionPicker ? (
+                                    {selectedIds.length <= 1 && !selBd && displayNode && showVersionPicker ? (
                                         <div className="flex items-center gap-2 px-3 py-1">
                                             <span
                                                 className="flex-none text-[9px] text-fg-subtle"

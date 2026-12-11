@@ -153,8 +153,8 @@ const backdropsFit = (container, sizeOf) => {
 // A backdrop without geometry still draws, at this size in position units.
 const BD_DEFAULT_W = 3;
 const BD_DEFAULT_H = 2;
-// The 30px header strip in position units (240 px each).
-const BD_HEADER_UNITS = 30 / 240;
+// The 40px header strip (a node card's header height) in position units (240 px each).
+const BD_HEADER_UNITS = 40 / 240;
 const BD_PAD_UNITS = 0.25;
 const BD_EPS = 1e-6;
 
@@ -195,6 +195,17 @@ const backdropsPlanDrop = (boxes, items) => {
         if (join || leave.length) plan.push({ name: it.name, join, leave });
     }
     return plan;
+};
+
+// The topmost box containing the point (flow units), or null. Same z rule as backdropsPlanDrop.
+const backdropsHitTest = (boxes, pt) => {
+    let best = null;
+    for (const b of boxes) {
+        const r = b.rect;
+        if (pt.x < r.x || pt.y < r.y || pt.x > r.x + r.w || pt.y > r.y + r.h) continue;
+        if (!best || b.z > best.z) best = b;
+    }
+    return best ? best.name : null;
 };
 
 // Writes a plan into the container's `contains` lists; returns the number of backdrops touched.
@@ -272,7 +283,7 @@ if (typeof window !== 'undefined') {
     Object.assign(window, {
         backdropsOf, backdropsRenameNode, backdropsRemoveNames, backdropsMoveToGraph,
         backdropsCopyMapped, backdropsFit,
-        backdropByName, backdropsRead, backdropsRectInside, backdropsRectsOverlap, backdropsPlanDrop, backdropsApplyPlan,
+        backdropByName, backdropsRead, backdropsRectInside, backdropsRectsOverlap, backdropsPlanDrop, backdropsApplyPlan, backdropsHitTest,
         backdropsDetach, backdropsBoundsOf, backdropsWrite, backdropsCreate, backdropsRemove, BD_HEADER_UNITS, BD_PAD_UNITS,
     });
 }

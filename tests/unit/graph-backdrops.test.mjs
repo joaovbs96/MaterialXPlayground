@@ -11,7 +11,7 @@ const file = path.join(root, 'js', 'graph', 'backdrops.js');
 const api = (() => {
   const ctx = {};
   vm.runInNewContext(fs.readFileSync(file, 'utf8')
-    + '\nthis.api = { backdropsOf, backdropsRenameNode, backdropsRemoveNames, backdropsMoveToGraph, backdropsCopyMapped, backdropsFit, backdropsRead, backdropsPlanDrop, backdropsApplyPlan, backdropsDetach, backdropsBoundsOf, backdropsWrite, backdropsCreate, backdropsRemove, backdropByName };', ctx, { filename: file });
+    + '\nthis.api = { backdropsOf, backdropsRenameNode, backdropsRemoveNames, backdropsMoveToGraph, backdropsCopyMapped, backdropsFit, backdropsRead, backdropsPlanDrop, backdropsApplyPlan, backdropsHitTest, backdropsDetach, backdropsBoundsOf, backdropsWrite, backdropsCreate, backdropsRemove, backdropByName };', ctx, { filename: file });
   return ctx.api;
 })();
 
@@ -133,4 +133,17 @@ test('create fits the members with padding, detach pulls them out of other boxes
   assert.equal(made.bd.attrs.doc, undefined);
   assert.equal(api.backdropsRemove(c, made.name), true);
   assert.equal(api.backdropByName(c, made.name), null);
+});
+
+test('backdropsHitTest picks the topmost box under the point', () => {
+  const boxes = [
+    { name: 'A', rect: { x: 0, y: 0, w: 4, h: 4 }, contains: [], z: 0 },
+    { name: 'B', rect: { x: 1, y: 1, w: 2, h: 2 }, contains: [], z: 1 },
+    { name: 'C', rect: { x: 0, y: 0, w: 4, h: 4 }, contains: [], z: 1000 },
+  ];
+  assert.equal(api.backdropsHitTest(boxes.slice(0, 2), { x: 2, y: 2 }), 'B');
+  assert.equal(api.backdropsHitTest(boxes.slice(0, 2), { x: 0.5, y: 0.5 }), 'A');
+  assert.equal(api.backdropsHitTest(boxes, { x: 2, y: 2 }), 'C');
+  assert.equal(api.backdropsHitTest(boxes, { x: 9, y: 9 }), null);
+  assert.equal(api.backdropsHitTest([], { x: 0, y: 0 }), null);
 });
