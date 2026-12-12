@@ -8244,8 +8244,11 @@
                 if (b && !b.selected) bdSelectOnly(name);
                 setCtxMenu({ kind: 'backdrop', x, y, name });
             };
+            // Edits the note on the box itself; a minimized box has no body, so it uses the panel field.
             const bdFocusNote = (name) => {
                 bdSelectOnly(name);
+                const b = bdStateRef.current.find((q) => q.name === name);
+                if (b && !b.minimized) { setBdNoteEditing(name); return; }
                 setParamsOpen(true);
                 setTimeout(() => { if (bdDocFieldRef.current) bdDocFieldRef.current.focus(); }, 60);
             };
