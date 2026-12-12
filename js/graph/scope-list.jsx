@@ -39,7 +39,7 @@
                         else if (r.implGraph && onOpenImpl) onOpenImpl(r.implGraph, r.id);
                     }}
                 >
-                    <span className={'flex-none w-2 h-2 ' + glyphShape + (r.kind === 'backdrop' ? ' bg-fg-subtle' : '')} style={r.kind === 'backdrop' ? undefined : { background: r.color }} />
+                    <span className={'flex-none w-2 h-2 ' + glyphShape + (r.color ? '' : ' bg-fg-subtle')} style={r.color ? { background: r.color } : undefined} />
                     {/* One fixed width for every kind label (the longest is "backdrop") so names line up. */}
                     <span className="flex-none w-11 text-[9px] text-fg-subtle truncate">
                         {SCOPE_ROW_KIND_LABEL[r.kind] || ''}

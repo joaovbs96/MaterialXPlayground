@@ -66,7 +66,7 @@ const backdropsRemoveNames = (container, removed) => {
 };
 
 const bdCopyAttrs = (from, to) => {
-    for (const a of ['contains', 'minimized', 'width', 'height', 'xpos', 'ypos', 'doc']) {
+    for (const a of ['contains', 'minimized', 'width', 'height', 'xpos', 'ypos', 'doc', 'uicolor']) {
         const v = bdAttr(from, a);
         if (v !== '') bdSafe(() => { to.setAttribute(a, v); return true; }, false);
     }
@@ -160,12 +160,19 @@ const BD_EPS = 1e-6;
 
 const backdropByName = (container, name) => backdropsOf(container).find((bd) => bdSafe(() => bd.getName(), '') === name) || null;
 
+// `uicolor` (display-referred color3, 0-1) as [r, g, b], or null when unset or malformed.
+const backdropsParseColor = (raw) => {
+    const v = String(raw || '').split(',').map((s) => (s.trim() === '' ? NaN : Number(s)));
+    return v.length === 3 && v.every((n) => isFinite(n)) ? v.map((n) => Math.max(0, Math.min(1, n))) : null;
+};
+const backdropsCssColor = (rgb, alpha) => 'rgba(' + rgb.map((c) => Math.round(c * 255)).join(', ') + ', ' + (alpha === undefined ? 1 : alpha) + ')';
+
 // Every backdrop of the container as plain data, in document (= drawing) order, geometry in position units.
 const backdropsRead = (container) => backdropsOf(container).map((bd, i) => {
     const x = bdNum(bd, 'xpos'), y = bdNum(bd, 'ypos'), w = bdNum(bd, 'width'), h = bdNum(bd, 'height');
     return {
         name: bdSafe(() => bd.getName(), ''), index: i, contains: bdContainsOf(bd), doc: bdAttr(bd, 'doc'),
-        minimized: bdAttr(bd, 'minimized') === 'true',
+        minimized: bdAttr(bd, 'minimized') === 'true', color: backdropsParseColor(bdAttr(bd, 'uicolor')),
         rect: { x: x === null ? 0 : x, y: y === null ? 0 : y, w: w === null || w <= 0 ? BD_DEFAULT_W : w, h: h === null || h <= 0 ? BD_DEFAULT_H : h },
     };
 });
@@ -192,7 +199,7 @@ const backdropFlowNode = (b, extra) => {
         width: w, height: h, style: { width: w, height: h },
         selectable: false, draggable: false, focusable: false, deletable: false, connectable: false,
     }, e, {
-        data: Object.assign({ name: b.name, doc: b.doc, minimized: b.minimized, count: b.contains.length, members: b.contains }, e.data),
+        data: Object.assign({ name: b.name, doc: b.doc, minimized: b.minimized, color: b.color || null, count: b.contains.length, members: b.contains }, e.data),
     });
 };
 
@@ -311,7 +318,7 @@ const backdropsBoundsOf = (rects, pad, header) => {
     return { x: bdRound(x0 - pad), y: bdRound(y0 - pad - header), w: bdRound(x1 - x0 + 2 * pad), h: bdRound(y1 - y0 + 2 * pad + header) };
 };
 
-// Sets position/size (units) and optionally members, note and the minimized flag on a backdrop element.
+// Sets position/size (units) and optionally members, note, colour (null clears it) and the minimized flag.
 const backdropsWrite = (bd, a) => {
     for (const k of ['xpos', 'ypos', 'width', 'height']) {
         const key = k === 'xpos' ? 'x' : k === 'ypos' ? 'y' : k === 'width' ? 'w' : 'h';
@@ -321,6 +328,10 @@ const backdropsWrite = (bd, a) => {
     if (a.doc !== undefined) {
         if (a.doc) bdSafe(() => { bd.setAttribute('doc', a.doc); return true; }, false);
         else bdSafe(() => { bd.removeAttribute('doc'); return true; }, false);
+    }
+    if (a.color !== undefined) {
+        if (a.color) bdSafe(() => { bd.setAttribute('uicolor', a.color.map((c) => String(bdRound(c))).join(', ')); return true; }, false);
+        else bdSafe(() => { bd.removeAttribute('uicolor'); return true; }, false);
     }
     if (a.minimized !== undefined) {
         if (a.minimized) bdSafe(() => { bd.setAttribute('minimized', 'true'); return true; }, false);
@@ -343,7 +354,7 @@ if (typeof window !== 'undefined') {
     Object.assign(window, {
         backdropsOf, backdropsRenameNode, backdropsRemoveNames, backdropsMoveToGraph,
         backdropsCopyMapped, backdropsFit,
-        backdropByName, backdropsRead, backdropFlowNode, BD_PX_UNIT, backdropsCollapse, backdropsCollapsedRect, backdropsShownRect, backdropsMinimizedFor, BD_IN_HANDLE, BD_OUT_HANDLE, backdropsRectInside, backdropsRectsOverlap, backdropsPlanDrop, backdropsApplyPlan, backdropsHitTest,
+        backdropByName, backdropsRead, backdropsCssColor, backdropFlowNode, BD_PX_UNIT, backdropsCollapse, backdropsCollapsedRect, backdropsShownRect, backdropsMinimizedFor, BD_IN_HANDLE, BD_OUT_HANDLE, backdropsRectInside, backdropsRectsOverlap, backdropsPlanDrop, backdropsApplyPlan, backdropsHitTest,
         backdropsDetach, backdropsBoundsOf, backdropsWrite, backdropsCreate, backdropsRemove, BD_HEADER_UNITS, BD_PAD_UNITS,
     });
 }

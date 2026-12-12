@@ -8817,7 +8817,7 @@
                 };
             }).concat(bdState.map((b) => ({
                 id: 'b:' + b.name, kind: 'backdrop', name: b.name, category: 'backdrop', type: '', outTypes: [],
-                color: '', implGraph: null, count: b.contains.length, minimized: b.minimized, selected: b.selected,
+                color: b.color ? backdropsCssColor(b.color) : '', implGraph: null, count: b.contains.length, minimized: b.minimized, selected: b.selected,
             }))), [flow.nodes, bdState]);
             const functional = !!(parsed && parsed.functionalGraphs && parsed.functionalGraphs.indexOf(scope) !== -1);
             // This pin's position among its siblings of the same kind, in
@@ -9839,7 +9839,7 @@
                                         <MiniMap
                                             pannable zoomable
                                             position="bottom-right"
-                                            nodeColor={(n) => (n.type === 'backdrop' ? MtlxTheme.rgba('accent-fg', 0.3) : getNodeColor(n.data))}
+                                            nodeColor={(n) => (n.type === 'backdrop' ? (n.data.color ? backdropsCssColor(n.data.color, 0.45) : MtlxTheme.rgba('accent-fg', 0.3)) : getNodeColor(n.data))}
                                             nodeStrokeColor={MtlxTheme.get('graph-minimap-stroke')}
                                             maskColor={minimapMaskColor()}
                                             // Sits LEFT of the preview panel while
@@ -10178,7 +10178,7 @@
                                     {selectedIds.length > 1 ? (
                                         <span className="w-2 h-2 rounded-full flex-none bg-accent-fg" />
                                     ) : selBd ? (
-                                        <span className="w-2 h-2 rounded-full flex-none bg-fg-faint" />
+                                        <span className="w-2 h-2 rounded-full flex-none bg-fg-faint" style={selBd.color ? { background: backdropsCssColor(selBd.color) } : undefined} />
                                     ) : displayNode ? (
                                         <span className="w-2 h-2 rounded-full flex-none"
                                             style={{ background: getNodeColor(displayNode.data) }} />

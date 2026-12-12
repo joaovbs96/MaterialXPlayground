@@ -202,3 +202,18 @@ test('nothing minimized leaves nodes and edges alone; minimizedFor finds the own
   assert.equal(api.backdropsMinimizedFor([mini('p', ['a'], true), mini('q', ['a'], false)], 'n:a').join(), 'p');
   assert.equal(api.backdropsMinimizedFor([mini('p', ['a'], true)], 'n:z').length, 0);
 });
+
+test('uicolor reads, writes, clears, ignores bad values and follows encapsulate', () => {
+  const c = el('doc'), g = el('graph');
+  const a = backdrop(c, 'bd1', { contains: 'a', uicolor: '0.2, 0.6, 1.5' });
+  const b = backdrop(c, 'bd2', { uicolor: 'green' });
+  assert.equal(JSON.stringify(api.backdropsRead(c).map((x) => x.color)), '[[0.2,0.6,1],null]');
+  api.backdropsWrite(b, { w: 2 });
+  assert.equal(b.attrs.uicolor, 'green');
+  api.backdropsWrite(b, { color: [1 / 3, 0, 1] });
+  assert.equal(b.attrs.uicolor, '0.3333, 0, 1');
+  api.backdropsWrite(b, { color: null });
+  assert.ok(!('uicolor' in b.attrs));
+  api.backdropsMoveToGraph(c, g, ['a']);
+  assert.equal(g.getBackdrops()[0].attrs.uicolor, a.attrs.uicolor);
+});

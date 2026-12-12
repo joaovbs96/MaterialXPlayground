@@ -915,7 +915,9 @@
             );
         }
 
-        // Side panel for a selected <backdrop>: title, note, member list, size in position units, minimized flag.
+        // The swatch of a backdrop without a colour, and where its picker starts.
+        const BD_NO_COLOR = [0.5, 0.5, 0.5];
+        // Side panel for a selected <backdrop>: title, note, member list, size in position units, colour, minimized flag.
         function BackdropPanel({ bd, locked, renameIssue, onRename, onEdit, docRef, onSelectContents }) {
             const [title, setTitle] = React.useState(bd.name);
             const [note, setNote] = React.useState(bd.doc);
@@ -1002,6 +1004,23 @@
                                     className={field + 'border-line-strong'} />
                             </div>
                         ))}
+                    </div>
+                    <div>
+                        <div className={label}>Color</div>
+                        <div className="flex items-center gap-2">
+                            {locked ? (
+                                <span className="flex-none w-6 h-6 border border-line-strong rounded" style={{ background: backdropsCssColor(bd.color || BD_NO_COLOR) }} />
+                            ) : (
+                                <ColorSwatch key={bd.name} rgb={bd.color || BD_NO_COLOR} title="Backdrop color"
+                                    className="flex-none w-6 h-6 p-0 bg-transparent border border-line-strong rounded cursor-pointer"
+                                    onChange={(c) => onEdit(bd.name, { color: c }, 'bd-color:' + bd.name)} />
+                            )}
+                            <span className="flex-1 min-w-0 font-mono text-fg-secondary">{bd.color ? rgbToHex(bd.color) : 'Default'}</span>
+                            {bd.color && (
+                                <button type="button" disabled={locked} onClick={() => onEdit(bd.name, { color: null })} title="Back to the default gray"
+                                    className="text-[11px] text-accent-fg-strong hover:text-accent-fg-bright disabled:opacity-50">Reset</button>
+                            )}
+                        </div>
                     </div>
                     <label className="flex items-center gap-2 text-fg-secondary">
                         <input type="checkbox" checked={bd.minimized} disabled={locked} onChange={(e) => onEdit(bd.name, { minimized: e.target.checked })} />

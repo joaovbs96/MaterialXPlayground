@@ -514,6 +514,11 @@
             const ro = !data.api;
             const act = () => (data.api && data.api.current) || {};
             const hl = data.hl;
+            // `uicolor` tints over the theme surfaces, so the text keeps its contrast in every theme.
+            const tint = (a) => (data.color ? { backgroundImage: 'linear-gradient(' + backdropsCssColor(data.color, a) + ', ' + backdropsCssColor(data.color, a) + ')' } : null);
+            const dotEl = <span className={'w-2 h-2 rounded-full flex-none' + (data.color ? '' : ' bg-fg-faint')}
+                style={data.color ? { background: backdropsCssColor(data.color) } : undefined} />;
+            const edge = data.color && !selected ? { borderColor: backdropsCssColor(data.color, 0.7) } : null;
             const renameData = {
                 name: data.name,
                 renameIssueFor: (d) => (d !== data.name && act().renameIssue ? act().renameIssue(data.name, d) : null),
@@ -570,12 +575,12 @@
                     <div className={'mtlx-bd-header relative rounded-lg border font-mono text-[11px] select-none '
                             + (selected ? 'border-graph-node-selected ring-1 ring-graph-node-selected/50' : 'border-graph-node-line')}
                         title={tip || undefined}
-                        style={{ width: '100%', height: '100%', boxSizing: 'border-box', pointerEvents: 'auto', cursor: data.locked || ro ? 'default' : 'grab', background: T.rgba('graph-node', 0.9) }}
+                        style={Object.assign({ width: '100%', height: '100%', boxSizing: 'border-box', pointerEvents: 'auto', cursor: data.locked || ro ? 'default' : 'grab', background: T.rgba('graph-node', 0.9) }, edge)}
                         onClick={ro ? undefined : (e) => act().select && act().select(e, data.name)}
                         onDoubleClick={ro || data.locked ? undefined : (e) => { e.stopPropagation(); act().toggleMinimized(data.name); }}>
-                        <div className="h-full box-border overflow-hidden px-2 pt-1 bg-graph-node-header/70 rounded-[7px] leading-tight">
+                        <div className="h-full box-border overflow-hidden px-2 pt-1 bg-graph-node-header/70 rounded-[7px] leading-tight" style={tint(0.28) || undefined}>
                             <div className="flex items-center gap-1.5 min-w-0" style={{ height: 18 }}>
-                                <span className="w-2 h-2 rounded-full flex-none bg-fg-faint" />
+                                {dotEl}
                                 {data.editing ? (
                                     <InlineRename data={renameData} isIface={false} />
                                 ) : (
@@ -599,12 +604,12 @@
                     style={Object.assign({
                         width: '100%', height: '100%', boxSizing: 'border-box', pointerEvents: 'none',
                         background: T.rgba('graph-node', hl === 'target' ? 0.4 : 0.22),
-                    }, frame)}>
+                    }, tint(0.1), edge, frame)}>
                     <div className="mtlx-bd-header px-2 py-1 border-b border-line bg-graph-node-header/70 rounded-t-lg leading-tight select-none"
-                        style={ro ? undefined : { pointerEvents: 'auto', cursor: data.locked ? 'default' : 'grab' }}
+                        style={Object.assign(ro ? {} : { pointerEvents: 'auto', cursor: data.locked ? 'default' : 'grab' }, tint(0.28))}
                         onClick={ro ? undefined : (e) => act().select && act().select(e, data.name)}>
                         <div className="flex items-center gap-1.5 min-w-0" style={{ height: 18 }}>
-                            <span className="w-2 h-2 rounded-full flex-none bg-fg-faint" />
+                            {dotEl}
                             {data.editing ? (
                                 <InlineRename data={renameData} isIface={false} />
                             ) : (

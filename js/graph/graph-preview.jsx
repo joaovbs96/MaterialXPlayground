@@ -907,7 +907,7 @@
                             {!isTransparent && <Background color={MtlxTheme.get('graph-grid')} gap={18} size={1.5} />}
                             {controlsSet.has('minimap') && (
                                 <MiniMap pannable={interactive} zoomable={interactive}
-                                    nodeColor={(n) => getNodeColor(n.data)} nodeStrokeColor={MtlxTheme.get('graph-minimap-stroke')}
+                                    nodeColor={(n) => (n.type === 'backdrop' ? (n.data.color ? backdropsCssColor(n.data.color, 0.45) : MtlxTheme.rgba('accent-fg', 0.3)) : getNodeColor(n.data))} nodeStrokeColor={MtlxTheme.get('graph-minimap-stroke')}
                                     maskColor={minimapMaskColor()}
                                     style={{ background: MtlxTheme.var('graph-minimap-bg'), marginBottom: 22 }}
                                     position="bottom-right" />
