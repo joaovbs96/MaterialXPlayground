@@ -1,7 +1,7 @@
 // js/graph/texture-convert.jsx: texture format conversion for the graph
-// view's zip export (Experimental "Texture format" option): decode/encode
-// LDR raster via canvas, decode EXR/HDR via vendored THREE loaders, encode
-// EXR via a minimal hand-written writer, and rewrite exported filename refs.
+// view's zip export (Experimental "Texture format" option): decode LDR raster
+// raw through WebGL2, encode PNG/EXR with minimal hand-written writers (JPEG
+// through a canvas), decode EXR/HDR via vendored THREE loaders, rewrite refs.
 // No top-level import/export: self-exports via Object.assign(window, {}).
 // No transfer curve either direction: LDR bytes <-> float is a plain
 // /255 or *255 scale; an EXR opened in an external viewer expecting
@@ -22,40 +22,93 @@
             return sign | (exp << 10) | ((x & 0x7FFFFF) >> 13);
         };
 
-        // Decodes any browser-supported raster Blob to a canvas sized to
-        // its natural dimensions. createImageBitmap is the fast path; the
-        // Image+object-URL fallback covers browsers/blob types it rejects.
-        const decodeToCanvas = async (blob) => {
-            let src = null;
-            if (typeof createImageBitmap === 'function') {
-                try { src = await createImageBitmap(blob); } catch (e) { src = null; }
+        // Pixels stay raw both ways, like the viewers read them: no premultiply
+        // and no color management. A 2D canvas stores premultiplied pixels (RGB
+        // under alpha 0 is lost), so decode reads back through WebGL2 instead.
+        let rawGl = null;
+        const rawContext = () => {
+            if (!rawGl || rawGl.isContextLost()) rawGl = document.createElement('canvas').getContext('webgl2');
+            return rawGl;
+        };
+
+        // Decodes any browser-supported raster Blob to raw RGBA8, top row first.
+        // Returns null when it cannot be decoded raw (no WebGL2, or a failure).
+        const decodeToRGBA8 = async (blob) => {
+            if (typeof createImageBitmap !== 'function') return null;
+            const bmp = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+            const gl = rawContext();
+            if (!gl) { bmp.close(); console.warn('texture-convert: WebGL2 unavailable; cannot read raw texture pixels.'); return null; }
+            const w = bmp.width, h = bmp.height;
+            const tex = gl.createTexture(), fb = gl.createFramebuffer();
+            try {
+                gl.bindTexture(gl.TEXTURE_2D, tex);
+                gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+                gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+                gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
+                gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+                gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+                if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return null;
+                const data = new Uint8Array(w * h * 4);
+                gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data);
+                return gl.getError() === gl.NO_ERROR ? { data, width: w, height: h } : null;
+            } finally {
+                gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+                gl.deleteFramebuffer(fb);
+                gl.deleteTexture(tex);
+                bmp.close();
             }
-            if (!src) {
-                src = await new Promise((resolve, reject) => {
-                    const url = URL.createObjectURL(blob);
-                    const img = new Image();
-                    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
-                    img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
-                    img.src = url;
-                });
-            }
-            const w = src.width || src.naturalWidth;
-            const h = src.height || src.naturalHeight;
+        };
+
+        const CRC_TABLE = (() => {
+            const t = new Uint32Array(256);
+            for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+            return t;
+        })();
+        const crc32 = (bytes) => {
+            let c = 0xffffffff;
+            for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+            return (c ^ 0xffffffff) >>> 0;
+        };
+
+        // Encodes raw RGBA8 as an 8-bit RGBA PNG (no filtering) with the native
+        // CompressionStream, so stored RGB survives under any alpha.
+        const encodePng = async (rgba, w, h) => {
+            const rows = new Uint8Array(h * (w * 4 + 1));
+            for (let y = 0; y < h; y++) rows.set(rgba.subarray(y * w * 4, (y + 1) * w * 4), y * (w * 4 + 1) + 1);
+            const idat = new Uint8Array(await new Response(new Blob([rows]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+            const chunk = (type, data) => {
+                const out = new Uint8Array(12 + data.length), dv = new DataView(out.buffer);
+                dv.setUint32(0, data.length);
+                for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+                out.set(data, 8);
+                dv.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
+                return out;
+            };
+            const ihdr = new Uint8Array(13), hv = new DataView(ihdr.buffer);
+            hv.setUint32(0, w); hv.setUint32(4, h); ihdr[8] = 8; ihdr[9] = 6;
+            const sig = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+            return new Blob([sig, chunk('IHDR', ihdr), chunk('IDAT', idat), chunk('IEND', new Uint8Array(0))], { type: 'image/png' });
+        };
+
+        // Encodes raw RGBA8 as JPEG. JPEG has no alpha, so the stored RGB is
+        // written as is (opaque) rather than composited by its alpha.
+        const encodeJpeg = (rgba, w, h) => new Promise((resolve) => {
             const canvas = document.createElement('canvas');
             canvas.width = w;
             canvas.height = h;
-            canvas.getContext('2d').drawImage(src, 0, 0);
-            return canvas;
-        };
-
-        // Promisified canvas.toBlob. Resolves { ok:false } (never rejects)
-        // when the browser hands back null, e.g. tainted or zero-size
-        // canvas, so callers treat it like any other unconvertible source.
-        const encodeCanvas = (canvas, fmt) => new Promise((resolve) => {
-            const mime = fmt === 'jpeg' ? 'image/jpeg' : 'image/png';
-            const quality = fmt === 'jpeg' ? 0.92 : undefined;
-            canvas.toBlob((blob) => resolve(blob ? { ok: true, blob } : { ok: false }), mime, quality);
+            const ctx = canvas.getContext('2d');
+            const img = ctx.createImageData(w, h);
+            img.data.set(rgba);
+            for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255;
+            ctx.putImageData(img, 0, 0);
+            canvas.toBlob((blob) => resolve(blob || null), 'image/jpeg', 0.92);
         });
+
+        const encodeRGBA8 = async (rgba, w, h, target) => {
+            const blob = target === 'jpeg' ? await encodeJpeg(rgba, w, h) : await encodePng(rgba, w, h);
+            return blob ? { ok: true, blob, ext: target === 'jpeg' ? 'jpg' : 'png' } : { ok: false };
+        };
 
         // Decodes an .exr/.hdr Blob to a flat Float32Array RGBA buffer.
         // Mirrors js/mtlx-engine.js's loadExrTexture/loadHdrTexture (same
@@ -98,27 +151,18 @@
             }
         };
 
-        // Float RGBA -> LDR canvas: clamp(v,0,1)*255 per channel, no curve.
-        const floatRGBAToCanvas = (data, w, h) => {
-            const canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext('2d');
-            const imgData = ctx.createImageData(w, h);
-            for (let i = 0; i < w * h * 4; i++) {
-                imgData.data[i] = Math.max(0, Math.min(1, data[i])) * 255;
-            }
-            ctx.putImageData(imgData, 0, 0);
-            return canvas;
+        // Float RGBA -> RGBA8: round(clamp(v,0,1)*255) per channel, no curve.
+        const floatToRGBA8 = (data) => {
+            const out = new Uint8Array(data.length);
+            for (let i = 0; i < data.length; i++) out[i] = Math.round(Math.max(0, Math.min(1, data[i])) * 255);
+            return out;
         };
 
-        // LDR canvas -> float RGBA: v/255 per channel, no curve.
-        const canvasToFloatRGBA = (canvas) => {
-            const w = canvas.width, h = canvas.height;
-            const imgData = canvas.getContext('2d').getImageData(0, 0, w, h);
-            const data = new Float32Array(w * h * 4);
-            for (let i = 0; i < data.length; i++) data[i] = imgData.data[i] / 255;
-            return { data, width: w, height: h };
+        // RGBA8 -> float RGBA: v/255 per channel, no curve.
+        const rgba8ToFloat = (rgba) => {
+            const data = new Float32Array(rgba.length);
+            for (let i = 0; i < data.length; i++) data[i] = rgba[i] / 255;
+            return data;
         };
 
         // Minimal single-part scanline EXR writer: HALF pixel type,
@@ -270,24 +314,17 @@
                     return { keep: true };
                 }
                 const isLdr = ext === 'png' || ext === 'jpg' || ext === 'jpeg' || ext === 'webp' || ext === 'gif' || ext === 'bmp';
-                if (isLdr && (target === 'png' || target === 'jpeg')) {
-                    const canvas = await decodeToCanvas(blob);
-                    const result = await encodeCanvas(canvas, target);
-                    if (!result.ok) return { ok: false };
-                    return { ok: true, blob: result.blob, ext: target === 'jpeg' ? 'jpg' : 'png' };
-                }
-                if (isLdr && target === 'exr') {
-                    const canvas = await decodeToCanvas(blob);
-                    const { data, width, height } = canvasToFloatRGBA(canvas);
-                    return { ok: true, blob: encodeExr(width, height, data), ext: 'exr' };
+                if (isLdr && (target === 'png' || target === 'jpeg' || target === 'exr')) {
+                    const decoded = await decodeToRGBA8(blob);
+                    if (!decoded) return { ok: false };
+                    const { data, width, height } = decoded;
+                    if (target === 'exr') return { ok: true, blob: encodeExr(width, height, rgba8ToFloat(data)), ext: 'exr' };
+                    return encodeRGBA8(data, width, height, target);
                 }
                 if ((ext === 'exr' || ext === 'hdr') && (target === 'png' || target === 'jpeg')) {
                     const decoded = await decodeToFloatRGBA(blob, ext);
                     if (!decoded) return { ok: false };
-                    const canvas = floatRGBAToCanvas(decoded.data, decoded.width, decoded.height);
-                    const result = await encodeCanvas(canvas, target);
-                    if (!result.ok) return { ok: false };
-                    return { ok: true, blob: result.blob, ext: target === 'jpeg' ? 'jpg' : 'png' };
+                    return encodeRGBA8(floatToRGBA8(decoded.data), decoded.width, decoded.height, target);
                 }
                 if (ext === 'hdr' && target === 'exr') {
                     const decoded = await decodeToFloatRGBA(blob, 'hdr');
@@ -300,4 +337,4 @@
             }
         };
 
-Object.assign(window, { floatToHalf, decodeToCanvas, encodeCanvas, decodeToFloatRGBA, floatRGBAToCanvas, canvasToFloatRGBA, encodeExr, rewriteFilenameRefs, convertTextureBlob });
+Object.assign(window, { floatToHalf, decodeToRGBA8, encodePng, encodeJpeg, decodeToFloatRGBA, floatToRGBA8, rgba8ToFloat, encodeExr, rewriteFilenameRefs, convertTextureBlob });

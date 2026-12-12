@@ -75,7 +75,7 @@ MtlxGenCore.setHost({
 // in js/shared/mtlx-three-material.js so the thumbnail worker can build it too.
 const {
     getDummyTex, shadowOffMatrix, getDummyTexWhite, getDummyTex3DWhite, loadExrTexture, loadHdrTexture,
-    UTIF_SUPPORTED_COMPRESSION, loadTifTexture, loadTgaTexture, loadBoundedBitmapTexture, readImageDimensions, mxValueToThreeUniform,
+    UTIF_SUPPORTED_COMPRESSION, loadTifTexture, loadTgaTexture, loadGrayAlphaPngTexture, loadBoundedBitmapTexture, readImageDimensions, mxValueToThreeUniform,
     linToSrgb, srgbToLin, rgbToHex, hexToRgb, DEFAULT_VALUE_TEXTURES, DEFAULT_VALUE_TEXTURE_SET, defaultValueToRgba,
     getFilenameDefaultTexture, defaultValueTexture, isFilenameDefaultTexture, samplerHoldsDefault,
     rebindFilenameDefault, configureLoadedTexture, UV_GEOMPROP_ALIASES, aliasUvGeomprops, prepGeometry,
@@ -961,11 +961,17 @@ const loadTextureForHit = async (hit, blob, view, samplerModes) => {
     if (view && view.maxTextureSize && typeof createImageBitmap === 'function') {
         return loadBoundedBitmapTexture(blob, Number(view.maxTextureSize), samplerModes);
     }
-    return new Promise((resolve) => {
+    return withGrayAlphaPng(blob, () => new Promise((resolve) => {
         const url = URL.createObjectURL(blob);
         new THREE.TextureLoader().load(url, (tex) => { URL.revokeObjectURL(url); resolve(tex); }, undefined, () => { URL.revokeObjectURL(url); resolve(null); });
-    });
+    }));
 };
+
+// Gray+alpha PNGs take the 2-channel decoder (MaterialX reads them as (g, a, 0, 1));
+// any other image, or a decode failure, falls through to `load`.
+const withGrayAlphaPng = (blob, load) => loadGrayAlphaPngTexture(blob, Infinity)
+    .catch((e) => { console.warn('mtlx-engine: gray+alpha PNG decode failed, using the browser decoder:', e); return null; })
+    .then((tex) => tex || load());
 
 // Perf-only decode/resize/upload split for the Scene texture phase, gated by
 // window.MTLX_PERF_LOG; zero cost when off. usd-scene-renderer.js resets this
@@ -1006,10 +1012,11 @@ const runHeavyTextureDecode = (startDecode) => {
 // Resizes a decoded scene texture that came from an unbounded format loader
 // (TIF/EXR/HDR: never resized by createImageBitmap the way PNG/JPEG are) so
 // it fits the planner's chosen tier. Returns the same texture unchanged when
-// it is already at or below maxSize. TIF (UnsignedByteType RGBA DataTexture)
+// it is already at or below maxSize. TIF/TGA (UnsignedByteType RGBA DataTexture)
 // is rebuilt through createImageBitmap for real mipmapped trilinear
 // filtering, matching PNG/JPEG; EXR/HDR (FloatType) get an integer-factor
 // box filter into a new DataTexture, keeping LinearFilter (no mips).
+// Channels stay raw: an RGBA image node reads its stored RGB whatever the alpha.
 const boundDecodedTexture = async (tex, maxSize) => {
     if (!tex || !tex.image) return tex;
     const w = tex.image.width || 0, h = tex.image.height || 0;
@@ -1021,14 +1028,12 @@ const boundDecodedTexture = async (tex, maxSize) => {
         const scale = needsResize ? maxSize / longest : 1;
         const outW = needsResize ? Math.max(1, Math.round(w * scale)) : w;
         const outH = needsResize ? Math.max(1, Math.round(h * scale)) : h;
+        // The ImageBitmap default premultiplies, which zeroes RGB under alpha 0.
+        const raw = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
         try {
             const imageData = new ImageData(new Uint8ClampedArray(tex.image.data.buffer.slice(0)), w, h);
-            let bitmap;
-            if (needsResize) {
-                bitmap = await createImageBitmap(imageData, { resizeWidth: outW, resizeHeight: outH, resizeQuality: 'high' });
-            } else {
-                bitmap = await createImageBitmap(imageData);
-            }
+            const bitmap = await createImageBitmap(imageData, needsResize
+                ? Object.assign({ resizeWidth: outW, resizeHeight: outH, resizeQuality: 'high' }, raw) : raw);
             const next = new THREE.Texture(bitmap);
             configureLoadedTexture(next);
             next.generateMipmaps = true;
@@ -1037,38 +1042,33 @@ const boundDecodedTexture = async (tex, maxSize) => {
             tex.dispose && tex.dispose();
             return next;
         } catch (e) {
-            // Fallback: canvas drawImage resize, or keep the DataTexture
-            // with mipmaps if even that fails.
-            try {
-                const src = document.createElement('canvas');
-                src.width = w; src.height = h;
-                src.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(tex.image.data.buffer.slice(0)), w, h), 0, 0);
-                const dst = document.createElement('canvas');
-                dst.width = outW; dst.height = outH;
-                dst.getContext('2d').drawImage(src, 0, 0, outW, outH);
-                const next = new THREE.Texture(dst);
-                configureLoadedTexture(next);
-                next.generateMipmaps = true;
-                next.minFilter = THREE.LinearMipmapLinearFilter;
-                next.magFilter = THREE.LinearFilter;
-                tex.dispose && tex.dispose();
-                return next;
-            } catch (e2) {
-                tex.generateMipmaps = true;
-                tex.minFilter = THREE.LinearMipmapLinearFilter;
-                tex.magFilter = THREE.LinearFilter;
-                return tex;
-            }
+            // Fallback without a canvas (2D canvases store premultiplied pixels):
+            // box filter the bytes when the tier needs it, mipmaps either way.
+            const next = needsResize ? boxDownsampleTexture(tex, maxSize) : tex;
+            next.generateMipmaps = true;
+            next.minFilter = THREE.LinearMipmapLinearFilter;
+            next.magFilter = THREE.LinearFilter;
+            if (next !== tex) configureLoadedTexture(next);
+            return next;
         }
     }
     if (!needsResize) return tex;
-    // Float data (EXR/HDR): integer-factor box filter into a new DataTexture.
-    const factor = Math.max(1, Math.round(longest / maxSize));
+    const next = boxDownsampleTexture(tex, maxSize);
+    next.minFilter = next.magFilter = THREE.LinearFilter;
+    return next;
+};
+
+// Integer-factor box filter of an RGBA DataTexture (bytes or floats) into a new
+// DataTexture of the same format and type; the source texture is disposed.
+const boxDownsampleTexture = (tex, maxSize) => {
+    const w = tex.image.width, h = tex.image.height;
+    const factor = Math.max(1, Math.round(Math.max(w, h) / maxSize));
     const outW = Math.max(1, Math.floor(w / factor));
     const outH = Math.max(1, Math.floor(h / factor));
     const src = tex.image.data;
     const channels = 4;
-    const out = new Float32Array(outW * outH * channels);
+    const out = new src.constructor(outW * outH * channels);
+    const isFloat = src instanceof Float32Array || src instanceof Float64Array;
     for (let oy = 0; oy < outH; oy += 1) {
         for (let ox = 0; ox < outW; ox += 1) {
             const acc = [0, 0, 0, 0];
@@ -1085,7 +1085,7 @@ const boundDecodedTexture = async (tex, maxSize) => {
                 }
             }
             const di = (oy * outW + ox) * channels;
-            out[di] = acc[0] / n; out[di + 1] = acc[1] / n; out[di + 2] = acc[2] / n; out[di + 3] = acc[3] / n;
+            for (let c = 0; c < channels; c += 1) out[di + c] = isFloat ? acc[c] / n : Math.round(acc[c] / n);
         }
     }
     const next = new THREE.DataTexture(out, outW, outH, tex.format, tex.type);
@@ -1245,17 +1245,20 @@ const bindDroppedTextures = (view, fileMap, onBound) => {
                     if (onBound) onBound();
                 }, (error) => ({ error }));
             } else {
-                const url = URL.createObjectURL(blob);
-                return new Promise((resolve) => {
-                    new THREE.TextureLoader().load(url, (tex) => {
-                        configureLoadedTexture(tex, samplerModes);
-                        if (!isAlive()) { tex.dispose && tex.dispose(); URL.revokeObjectURL(url); resolve(); return; }
-                        cache.set(cacheKey, tex);
-                        if (view.uniforms[u.name]) view.uniforms[u.name].value = tex;
-                        URL.revokeObjectURL(url);
-                        if (onBound) onBound();
-                        resolve();
-                    }, undefined, (error) => { URL.revokeObjectURL(url); resolve({ error }); });
+                const bindLoaded = (tex) => {
+                    configureLoadedTexture(tex, samplerModes);
+                    if (!isAlive()) { tex.dispose && tex.dispose(); return; }
+                    cache.set(cacheKey, tex);
+                    if (view.uniforms[u.name]) view.uniforms[u.name].value = tex;
+                    if (onBound) onBound();
+                };
+                return withGrayAlphaPng(blob, () => new Promise((resolve) => {
+                    const url = URL.createObjectURL(blob);
+                    new THREE.TextureLoader().load(url, (tex) => { URL.revokeObjectURL(url); resolve(tex); },
+                        undefined, (error) => { URL.revokeObjectURL(url); resolve({ error }); });
+                })).then((tex) => {
+                    if (!tex || tex.error) return tex || undefined;
+                    bindLoaded(tex);
                 });
             }
         };
@@ -1356,14 +1359,16 @@ const decodeTextureSource = async (blob, ext, path, tier, renderer, bounded, bit
     if ((bounded || bitmapsOnly || Number.isFinite(tier)) && typeof createImageBitmap === 'function') {
         return loadBoundedBitmapTexture(blob, tier, null);
     }
-    const url = URL.createObjectURL(blob);
-    try {
-        return await new Promise((resolve, reject) => {
-            new THREE.TextureLoader().load(url, resolve, undefined, reject);
-        });
-    } finally {
-        URL.revokeObjectURL(url);
-    }
+    return withGrayAlphaPng(blob, async () => {
+        const url = URL.createObjectURL(blob);
+        try {
+            return await new Promise((resolve, reject) => {
+                new THREE.TextureLoader().load(url, resolve, undefined, reject);
+            });
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    });
 };
 
 // R:2384-2446's ladder/estimate math, generalized over a session's own
@@ -5801,7 +5806,7 @@ Object.assign(window, {
     TEXTURE_CACHE, TEXTURE_SOURCES, textureCacheKey, textureCacheKeyAsync, hasBlobIdentity, samplerCacheKey, normalizeSamplerAddressMode, collectImageSamplerModes, annotateFilenameSamplerModes, bindDroppedTextures, createTextureSession, createUdimVariantUniforms,
     loadExrTexture, loadHdrTexture, loadTifTexture, loadTgaTexture, loadKtx2Texture, capKtx2MipLevels,
     runHeavyTextureDecode,
-    loadBoundedBitmapTexture,
+    loadGrayAlphaPngTexture, loadBoundedBitmapTexture,
     resetTexturePerf, sceneTextureFastPathEnabled,
     readImageDimensions, boundDecodedTexture,
     collectMxUniforms, mxValueToThreeUniform,

@@ -405,11 +405,15 @@
                 } else if (ext === 'tga') {
                     loadTgaTexture(file).then(applyTex, () => {});
                 } else {
-                    const url = URL.createObjectURL(file);
-                    new THREE.TextureLoader().load(url, (tex) => {
-                        applyTex(tex);
-                        URL.revokeObjectURL(url);
-                    }, undefined, () => URL.revokeObjectURL(url));
+                    // Gray+alpha PNGs take the engine's 2-channel decoder; null means any other image.
+                    loadGrayAlphaPngTexture(file, Infinity).catch(() => null).then((ga) => {
+                        if (ga) { applyTex(ga); return; }
+                        const url = URL.createObjectURL(file);
+                        new THREE.TextureLoader().load(url, (tex) => {
+                            applyTex(tex);
+                            URL.revokeObjectURL(url);
+                        }, undefined, () => URL.revokeObjectURL(url));
+                    });
                 }
                 valuesRef.current = Object.assign({}, valuesRef.current, { [p.uniform]: file.name });
                 setValues((prev) => Object.assign({}, prev, { [p.uniform]: file.name }));
