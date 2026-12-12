@@ -642,6 +642,7 @@ const RENDERER_CREATION_ALLOW = [
   { file: "js/graph/thumb-worker.js", pattern: "new THREE.WebGLRenderer(", reason: "thumbnail worker renderer, released after an idle timeout (10 s, 30 s with the scene resident)" },
   { file: "js/shell.jsx", pattern: "getContext('webgl2'", reason: "startup WebGL2-availability probe" },
   { file: "js/compare-app.jsx", pattern: "getContext('webgl2'", reason: "GPU diff readback context" },
+  { file: "js/graph/texture-convert.jsx", pattern: "getContext('webgl2'", reason: "raw texel readback for the zip export's texture conversion, one lazy context, no renderer" },
   { file: "js/compare-app.jsx", pattern: "new THREE.WebGLRenderer(", reason: "GPU diff readback renderer, verified compare-app.jsx:402/407" },
 ];
 
