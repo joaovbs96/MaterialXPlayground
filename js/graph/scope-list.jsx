@@ -12,13 +12,13 @@
             try {
                 const raw = window.localStorage.getItem(SCOPE_LIST_GROUPS_KEY);
                 const parsed = raw ? JSON.parse(raw) : null;
-                return Object.assign({ inputs: true, nodes: true, outputs: true }, parsed || {});
-            } catch (e) { return { inputs: true, nodes: true, outputs: true }; }
+                return Object.assign({ inputs: true, nodes: true, outputs: true, backdrops: true }, parsed || {});
+            } catch (e) { return { inputs: true, nodes: true, outputs: true, backdrops: true }; }
         };
 
         // A glyph shape per row kind: node/graph/def read as a filled dot,
         // an input as a diamond, an output as a small square.
-        const SCOPE_ROW_KIND_LABEL = { input: 'in', output: 'out', graph: 'graph', def: 'def', node: '' };
+        const SCOPE_ROW_KIND_LABEL = { input: 'in', output: 'out', graph: 'graph', def: 'def', backdrop: 'backdrop', node: '' };
 
         // Labels for the sort MtlxSelect's title, keyed by sortKey value.
         const SCOPE_LIST_SORT_LABELS = { graph: 'graph order', name: 'name', type: 'type', category: 'category' };
@@ -32,21 +32,26 @@
                     data-row-id={r.id}
                     className={'w-full flex items-center gap-2 px-2 py-1 rounded text-[12px] font-mono text-left transition-colors '
                         + (selected ? 'bg-selection/20 text-fg' : (hi ? 'bg-hover/60 text-fg-soft' : 'text-fg-secondary hover:bg-hover/60'))}
-                    title={r.category + (r.type ? ' : ' + r.type : '')}
+                    title={r.kind === 'backdrop' ? 'backdrop' : r.category + (r.type ? ' : ' + r.type : '')}
                     onClick={() => onSelect(r.id)}
                     onDoubleClick={() => {
                         if (r.id.indexOf('g:') === 0) onOpen(r.name);
                         else if (r.implGraph && onOpenImpl) onOpenImpl(r.implGraph, r.id);
                     }}
                 >
-                    <span className={'flex-none w-2 h-2 ' + glyphShape} style={{ background: r.color }} />
-                    <span className="flex-none text-[9px] text-fg-subtle w-6">
+                    <span className={'flex-none w-2 h-2 ' + glyphShape + (r.kind === 'backdrop' ? ' bg-fg-subtle' : '')} style={r.kind === 'backdrop' ? undefined : { background: r.color }} />
+                    {/* One fixed width for every kind label (the longest is "backdrop") so names line up. */}
+                    <span className="flex-none w-11 text-[9px] text-fg-subtle truncate">
                         {SCOPE_ROW_KIND_LABEL[r.kind] || ''}
                     </span>
                     <span className="truncate">{r.name}</span>
-                    <span className="ml-auto flex-none text-[9px]" style={{ color: typeColor(r.type) }}>
-                        {r.kind === 'node' ? r.category : r.type}
-                    </span>
+                    {r.kind === 'backdrop' ? (
+                        r.minimized ? <span className="ml-auto flex-none text-[9px] text-fg-subtle">minimized</span> : null
+                    ) : (
+                        <span className="ml-auto flex-none text-[9px]" style={{ color: typeColor(r.type) }}>
+                            {r.kind === 'node' ? r.category : r.type}
+                        </span>
+                    )}
                 </button>
             );
         }
@@ -100,6 +105,7 @@
 
             const inputRows = React.useMemo(() => sorted.filter((r) => r.kind === 'input'), [sorted]);
             const nodeRows = React.useMemo(() => sorted.filter((r) => r.kind === 'node' || r.kind === 'graph' || r.kind === 'def'), [sorted]);
+            const backdropRows = React.useMemo(() => sorted.filter((r) => r.kind === 'backdrop'), [sorted]);
             const outputRows = React.useMemo(() => sorted.filter((r) => r.kind === 'output'), [sorted]);
 
             // Flattened, in visual order, respecting collapsed groups: the
@@ -110,8 +116,9 @@
                 if (groupsOpen.inputs) out.push(...inputRows);
                 if (groupsOpen.nodes) out.push(...nodeRows);
                 if (groupsOpen.outputs) out.push(...outputRows);
+                if (groupsOpen.backdrops) out.push(...backdropRows);
                 return out;
-            }, [scope, sorted, groupsOpen, inputRows, nodeRows, outputRows]);
+            }, [scope, sorted, groupsOpen, inputRows, nodeRows, outputRows, backdropRows]);
 
             const flatIndexById = React.useMemo(() => {
                 const m = {};
@@ -152,7 +159,7 @@
                     key={r.id}
                     r={r}
                     hi={hi === flatIndexById[r.id]}
-                    selected={selectedIds.indexOf(r.id) !== -1}
+                    selected={!!r.selected || selectedIds.indexOf(r.id) !== -1}
                     onSelect={onSelect}
                     onOpen={onOpen}
                     onOpenImpl={onOpenImpl}
@@ -167,8 +174,9 @@
                 </button>
             );
 
-            const total = rows.length;
-            const visibleCount = sorted.length;
+            // The header count stays nodes only; backdrop rows are extra.
+            const total = rows.filter((r) => r.kind !== 'backdrop').length;
+            const visibleCount = sorted.length - backdropRows.length;
 
             return (
                 // flex-1 min-h-0 (not h-full): the sidebar now stacks this
@@ -268,6 +276,8 @@
                                 {groupsOpen.nodes && <div className="px-2.5">{nodeRows.map((r) => renderRow(r))}</div>}
                                 {groupHeader('outputs', 'Outputs', outputRows.length)}
                                 {groupsOpen.outputs && <div className="px-2.5">{outputRows.map((r) => renderRow(r))}</div>}
+                                {backdropRows.length > 0 && groupHeader('backdrops', 'Backdrops', backdropRows.length)}
+                                {backdropRows.length > 0 && groupsOpen.backdrops && <div className="px-2.5">{backdropRows.map((r) => renderRow(r))}</div>}
                             </React.Fragment>
                         )}
                     </div>

@@ -415,6 +415,7 @@
             const [errorMsg, setErrorMsg] = React.useState(null);
             const [scopeStack, setScopeStack] = React.useState([initialScope]);
             const [flow, setFlow] = React.useState({ nodes: [], edges: [] });
+            const [bdNodes, setBdNodes] = React.useState([]);
             // Bumped only by a real rebuild (new scope, new document), never by a
             // selection-only flow update, so the focus effect below can key on
             // this instead of `flow` and ignore selection changes entirely.
@@ -566,6 +567,7 @@
                 graphAspectSetRef.current = false;
                 setStatus('loading');
                 setErrorMsg(null);
+                setBdNodes([]);
                 setFlow({ nodes: [], edges: [] }); // don't flash the previous document's graph
                 (async () => {
                     try {
@@ -604,10 +606,10 @@
             React.useEffect(() => {
                 if (status !== 'ready') return;
                 const currentScope = scopeStack[scopeStack.length - 1];
-                let descs, edges;
+                let descs, edges, backdrops = [];
                 try {
                     if (parsedRef.current) {
-                        ({ descs, edges } = buildScope(parsedRef.current, currentScope));
+                        ({ descs, edges, backdrops } = buildScope(parsedRef.current, currentScope));
                     } else if (graphDataRef.current) {
                         ({ descs, edges } = graphDataRef.current);
                     } else {
@@ -618,14 +620,25 @@
                     if (onError) onError(e instanceof Error ? e : new Error(String(e)));
                     return;
                 }
-                const opts = { portMode };
+                const opts = { portMode, backdrops, viewOnly: true };
                 if (drill) opts.onOpenScope = openScope;
                 const built = toFlow(descs, edges, opts);
                 const edgesFixed = built.edges.map((e) => ({ ...e, ariaLabel: null }));
+                setBdNodes(built.backdrops);
                 setFlow({ nodes: built.nodes, edges: edgesFixed });
                 setGraphVersion((v) => v + 1);
                 if (!graphAspectSetRef.current) {
-                    graphAspectRef.current = boundsAspect(computeGraphBounds(built.nodes));
+                    // Members of minimized boxes are hidden; the collapsed box counts instead.
+                    const hid = backdrops.length ? backdropsCollapse(backdrops, built.nodes.map((n) => n.id), []).hidden : new Set();
+                    let gb = computeGraphBounds(built.nodes.filter((n) => !hid.has(n.id)));
+                    if (!gb && built.backdrops.length) gb = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity, width: 0, height: 0 };
+                    for (const b of built.backdrops) {
+                        if (!gb) break;
+                        gb.minX = Math.min(gb.minX, b.position.x); gb.minY = Math.min(gb.minY, b.position.y);
+                        gb.maxX = Math.max(gb.maxX, b.position.x + b.width); gb.maxY = Math.max(gb.maxY, b.position.y + b.height);
+                        gb.width = gb.maxX - gb.minX; gb.height = gb.maxY - gb.minY;
+                    }
+                    graphAspectRef.current = boundsAspect(gb);
                     graphAspectSetRef.current = true;
                 }
             }, [status, scopeStack, drill, portMode]);
@@ -663,14 +676,14 @@
                 const rect = graphBoxRef.current ? graphBoxRef.current.getBoundingClientRect() : null;
                 const nodes = inst ? inst.getNodes() : [];
                 const ready = inst && rect && rect.width > 0 && rect.height > 0
-                    && nodes.length > 0 && nodes.every((n) => n.width && n.height);
+                    && nodes.length > 0 && nodes.every((n) => n.hidden || (n.width && n.height));
                 if (!ready) {
                     if (triesLeft > 0) requestAnimationFrame(() => runAutoFocus(triesLeft - 1));
                     return;
                 }
                 if (focusMode === 'reading') {
                     const zoom = focusZoom === undefined ? 1 : focusZoom;
-                    const bounds = getNodesBounds(nodes);
+                    const bounds = getNodesBounds(nodes.filter((n) => !n.hidden && (n.type !== 'backdrop' || n.data.minimized)));
                     inst.setCenter(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, { zoom });
                 } else {
                     const maxZoom = focusZoom === undefined ? 1.2 : focusZoom;
@@ -834,6 +847,15 @@
                 </button>
             );
 
+            // Minimized boxes collapse here too, through the same pure helper the editor uses (backdrops.js).
+            const bdCollapse = React.useMemo(() => {
+                const bds = bdNodes.map((n) => ({ name: n.data.name, minimized: n.data.minimized, contains: n.data.members || [] }));
+                return bds.some((b) => b.minimized) ? backdropsCollapse(bds, flow.nodes.map((n) => n.id), flow.edges) : null;
+            }, [bdNodes, flow.nodes, flow.edges]);
+            const rfNodes = React.useMemo(() => {
+                const cards = bdCollapse ? flow.nodes.map((n) => (bdCollapse.hidden.has(n.id) ? { ...n, hidden: true } : n)) : flow.nodes;
+                return bdNodes.length ? bdNodes.concat(cards) : cards;
+            }, [bdNodes, flow.nodes, bdCollapse]);
             const graphBox = (
                 <div ref={graphBoxRef} className={classNames.join(' ')} style={boxStyle}
                     role="group" aria-label={interactive ? label : undefined}>
@@ -841,7 +863,7 @@
                         <ReactFlowComp
                             id={rfIdRef.current}
                             style={{ width: '100%', height: '100%' }}
-                            nodes={flow.nodes} edges={flow.edges} nodeTypes={NODE_TYPES}
+                            nodes={rfNodes} edges={bdCollapse ? bdCollapse.edges : flow.edges} nodeTypes={NODE_TYPES}
                             onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
                             onNodeClick={onNodeClick}
                             onInit={(inst) => { rfInstRef.current = inst; }}
@@ -885,7 +907,7 @@
                             {!isTransparent && <Background color={MtlxTheme.get('graph-grid')} gap={18} size={1.5} />}
                             {controlsSet.has('minimap') && (
                                 <MiniMap pannable={interactive} zoomable={interactive}
-                                    nodeColor={(n) => getNodeColor(n.data)} nodeStrokeColor={MtlxTheme.get('graph-minimap-stroke')}
+                                    nodeColor={(n) => (n.type === 'backdrop' ? (n.data.color ? backdropsCssColor(n.data.color, 0.45) : MtlxTheme.rgba('accent-fg', 0.3)) : getNodeColor(n.data))} nodeStrokeColor={MtlxTheme.get('graph-minimap-stroke')}
                                     maskColor={minimapMaskColor()}
                                     style={{ background: MtlxTheme.var('graph-minimap-bg'), marginBottom: 22 }}
                                     position="bottom-right" />

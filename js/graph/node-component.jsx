@@ -7,7 +7,7 @@
 // VIEW_DEPS.graph. No top-level import/export — self-exports via
 // Object.assign(window, {}) at the bottom, like other lazy-loaded files.
 
-        const { Handle, Position } = window.ReactFlow;
+        const { Handle, Position, NodeResizeControl, NodeToolbar, useStore } = window.ReactFlow;
 
         // Perf logging (MTLX_PERF_LOG global, defined in js/graph/model.jsx):
         // counts renders and logs a summary at most once/sec, piggybacked
@@ -414,12 +414,12 @@
                                 <button
                                     onClick={openScope}
                                     onDoubleClick={openScope}
-                                    title="Open this nodegraph"
-                                    aria-label="Edit nodegraph"
+                                    title={data.viewOnly ? 'Open this nodegraph (view only)' : 'Open this nodegraph'}
+                                    aria-label={data.viewOnly ? 'Open nodegraph' : 'Edit nodegraph'}
                                     className={actionCls}
                                 >
-                                    <span className="mtlx-node-act-icon"><MtlxIcon name="pencil" className="w-2.5 h-2.5" /></span>
-                                    <span className="mtlx-node-act-label">Edit nodegraph</span>
+                                    <span className="mtlx-node-act-icon"><MtlxIcon name={data.viewOnly ? 'eye' : 'pencil'} className="w-2.5 h-2.5" /></span>
+                                    <span className="mtlx-node-act-label">{data.viewOnly ? 'Open nodegraph' : 'Edit nodegraph'}</span>
                                 </button>
                             )}
                             {showImpl && (
@@ -506,8 +506,193 @@
                 </div>
             );
         }
+        // In-place note editor of a backdrop (double-click on its body). Drawn in a NodeToolbar so cards never
+        // cover it. Commits on a press outside (the canvas keeps focus, so blur alone is not enough),
+        // Ctrl+Enter or blur; Escape cancels, Enter is a new line.
+        function BackdropNoteEditor({ id, doc, onDone }) {
+            const [draft, setDraft] = React.useState(doc || '');
+            const ref = React.useRef(null);
+            const done = React.useRef(false);
+            const zoom = useStore((s) => s.transform[2]);
+            const w = useStore((s) => { const n = s.nodeInternals.get(id); return (n && n.width) || 240; });
+            const h = useStore((s) => { const n = s.nodeInternals.get(id); return (n && n.height) || 160; });
+            const finish = (text) => { if (done.current) return; done.current = true; onDone(text); };
+            const commitRef = React.useRef(null);
+            commitRef.current = () => finish(draft);
+            React.useEffect(() => {
+                const onDown = (e) => { if (ref.current && !ref.current.contains(e.target)) commitRef.current(); };
+                window.addEventListener('pointerdown', onDown, true);
+                return () => window.removeEventListener('pointerdown', onDown, true);
+            }, []);
+            React.useLayoutEffect(() => {
+                const el = ref.current;
+                if (!el) return;
+                el.style.height = 'auto';
+                el.style.height = Math.min(Math.max(el.scrollHeight + 2, 48), Math.max(h - 52, 48)) + 'px';
+            }, [draft, h]);
+            const stop = (e) => e.stopPropagation();
+            return (
+                <NodeToolbar isVisible position={Position.Top} align="start" offset={0} style={{ zIndex: 1003 }}>
+                    <div style={{ position: 'relative', width: 0, height: 0 }}>
+                        <div style={{ position: 'absolute', left: 0, top: 0, transform: 'scale(' + zoom + ')', transformOrigin: 'top left' }}>
+                            <textarea ref={ref} autoFocus value={draft} spellCheck={false} placeholder="Note" aria-label="Edit backdrop note"
+                                onFocus={(e) => { const n = e.target.value.length; e.target.setSelectionRange(n, n); }}
+                                onChange={(e) => setDraft(e.target.value)}
+                                onBlur={() => finish(draft)}
+                                onMouseDown={stop} onClick={stop} onDoubleClick={stop}
+                                onKeyDown={(e) => {
+                                    e.stopPropagation();
+                                    if (e.key === 'Escape') finish(null);
+                                    else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) finish(draft);
+                                }}
+                                className="nodrag nopan nowheel block font-mono text-[10px] text-fg bg-surface-sunken border border-line-strong rounded px-1 py-0.5 resize-none focus:outline-none"
+                                style={{ position: 'absolute', left: 4, top: 43, width: Math.max(w - 8, 80), boxSizing: 'border-box' }} />
+                        </div>
+                    </div>
+                </NodeToolbar>
+            );
+        }
+        // A <backdrop> box drawn as a sibling of the node cards. Only the header and the resize corner take
+        // the pointer (see .react-flow__node-backdrop in graph-app.jsx); a click on the body selects it via
+        // the pane click. data.api is a ref to the editor's backdrop actions; without it the box is read-only.
+        function BackdropNode({ id, data, selected }) {
+            const T = window.MtlxTheme;
+            const ro = !data.api;
+            const act = () => (data.api && data.api.current) || {};
+            const hl = data.hl;
+            // `uicolor` tints over the theme surfaces, so the text keeps its contrast in every theme.
+            const tint = (a) => (data.color ? { backgroundImage: 'linear-gradient(' + backdropsCssColor(data.color, a) + ', ' + backdropsCssColor(data.color, a) + ')' } : null);
+            // The dot is the type marker, like every card's: it never takes the backdrop's own colour.
+            const dotEl = <span className="w-2 h-2 rounded-full flex-none bg-fg-faint" />;
+            const edge = data.color && !selected ? { borderColor: backdropsCssColor(data.color, 0.7) } : null;
+            const renameData = {
+                name: data.name,
+                renameIssueFor: (d) => (d !== data.name && act().renameIssue ? act().renameIssue(data.name, d) : null),
+                onRenameCommit: (d) => {
+                    const bad = d !== data.name && act().renameIssue && act().renameIssue(data.name, d);
+                    if (bad) act().cancelRename(); else act().commitRename(data.name, d);
+                },
+                onRenameCancel: () => act().cancelRename(),
+            };
+            // Member count, always at the right end of the header row (a button that selects them when editable).
+            const countText = data.count + (data.count === 1 ? ' node' : ' nodes');
+            const countEl = ro ? (
+                <span className="flex-none text-[10px] text-fg-subtle">{countText}</span>
+            ) : (
+                <button type="button" className="nodrag flex-none text-[10px] text-fg-subtle hover:text-fg"
+                    aria-label={'Select the ' + countText + ' in ' + data.name} title="Select the nodes in this backdrop"
+                    onClick={(e) => { e.stopPropagation(); act().selectContents(data.name); }}
+                    onDoubleClick={(e) => e.stopPropagation()}>{countText}</button>
+            );
+            // Same corner chips as the node cards: stacked at the top-right corner, each widening into a
+            // labelled pill on hover (graph-preview.css).
+            const chipCls = 'mtlx-node-act border text-[10px] leading-none bg-chip border-graph-node-line-iface text-fg-secondary hover:bg-hover-strong hover:text-fg';
+            const chip = (label, icon, onClick) => (
+                <button type="button" className={chipCls} title={label} aria-label={label}
+                    onClick={(e) => { e.stopPropagation(); onClick(e); }} onDoubleClick={(e) => e.stopPropagation()}>
+                    <span className="mtlx-node-act-icon">{icon}</span>
+                    <span className="mtlx-node-act-label">{label}</span>
+                </button>
+            );
+            // A backdrop sits below the wire layer, so its chips live in a NodeToolbar (drawn above the
+            // whole viewport), scaled by the zoom to match the card chips, overlapping the corner by 8px.
+            const zoom = useStore((s) => s.transform[2]);
+            // Only Minimize/Expand, like the cards' single-purpose chips: rename is a double-click on the
+            // name and the other actions are on right-click.
+            const acts = (ro || data.locked) ? null : (
+                <NodeToolbar isVisible position={Position.Right} align="start" offset={-8 * zoom}
+                    style={{ zIndex: 1002 }}>
+                    <div className="mtlx-node-acts nodrag flex flex-col items-start gap-1 w-max"
+                        style={{ transform: 'translateY(' + (-8 * zoom) + 'px) scale(' + zoom + ')', transformOrigin: 'top left' }}>
+                        {!data.locked && chip(data.minimized ? 'Expand' : 'Minimize',
+                            <MtlxIcon name={data.minimized ? 'chevron-down' : 'chevron-up'} className="w-2.5 h-2.5" />,
+                            () => act().toggleMinimized(data.name))}
+                    </div>
+                </NodeToolbar>
+            );
+            const frame = hl === 'target' ? { borderColor: T.var('graph-node-selected') }
+                : hl === 'leaving' ? { borderStyle: 'dashed', borderColor: T.var('graph-node-line-iface') } : null;
+            if (data.minimized) {
+                const names = Array.isArray(data.members) ? data.members : [];
+                const tip = [data.doc, names.length ? 'Hidden: ' + names.join(', ') : ''].filter(Boolean).join('\n');
+                // Anchors only: the dashed wires show where they attach, a dot on the edge read as a stray mark.
+                const hs = Object.assign({}, handleStyle(T.var('graph-node-line-iface')), { opacity: 0 });
+                return (
+                    <div className={'mtlx-bd-header relative rounded-lg border font-mono text-[11px] select-none '
+                            + (selected ? 'border-graph-node-selected ring-1 ring-graph-node-selected/50' : 'border-graph-node-line')}
+                        title={tip || undefined}
+                        style={Object.assign({ width: '100%', height: '100%', boxSizing: 'border-box', pointerEvents: 'auto', cursor: data.locked || ro ? 'default' : 'grab', background: T.rgba('graph-node', 0.9) }, edge)}
+                        onClick={ro ? undefined : (e) => act().select && act().select(e, data.name)}
+                        onDoubleClick={ro || data.locked ? undefined : (e) => { e.stopPropagation(); act().toggleMinimized(data.name); }}>
+                        <div className="h-full box-border overflow-hidden px-2 pt-1 bg-graph-node-header/70 rounded-[7px] leading-tight" style={tint(0.28) || undefined}>
+                            <div className="flex items-center gap-1.5 min-w-0" style={{ height: 18 }}>
+                                {dotEl}
+                                {data.editing ? (
+                                    <InlineRename data={renameData} isIface={false} />
+                                ) : (
+                                    <span className="font-semibold text-fg mtlx-node-name min-w-0 truncate" title={data.name}>{data.name}</span>
+                                )}
+                                <span className="flex-1" />
+                                {countEl}
+                            </div>
+                            <div className="min-w-0 truncate pl-3.5 text-[10px] text-fg-subtle" style={{ height: 13 }}>backdrop</div>
+                        </div>
+                        {/* Minimized = the header alone; crossing wires attach to its edges, the note is in the tooltip. */}
+                        <Handle type="target" position={Position.Left} id="bd-in" isConnectable={false} style={hs} />
+                        <Handle type="source" position={Position.Right} id="bd-out" isConnectable={false} style={hs} />
+                        {acts}
+                    </div>
+                );
+            }
+            return (
+                <div className={'relative rounded-lg border font-mono text-[11px] '
+                        + (selected ? 'border-graph-node-selected ring-1 ring-graph-node-selected/50' : 'border-graph-node-line')}
+                    style={Object.assign({
+                        width: '100%', height: '100%', boxSizing: 'border-box', pointerEvents: 'none',
+                        background: T.rgba('graph-node', hl === 'target' ? 0.4 : 0.22),
+                    }, tint(0.1), edge, frame)}>
+                    <div className="mtlx-bd-header px-2 py-1 border-b border-line bg-graph-node-header/70 rounded-t-lg leading-tight select-none"
+                        style={Object.assign(ro ? {} : { pointerEvents: 'auto', cursor: data.locked ? 'default' : 'grab' }, tint(0.28))}
+                        onClick={ro ? undefined : (e) => act().select && act().select(e, data.name)}>
+                        <div className="flex items-center gap-1.5 min-w-0" style={{ height: 18 }}>
+                            {dotEl}
+                            {data.editing ? (
+                                <InlineRename data={renameData} isIface={false} />
+                            ) : (
+                                <span className={'font-semibold text-fg mtlx-node-name min-w-0 truncate' + (data.locked || ro ? '' : ' cursor-text')}
+                                    title={data.locked || ro ? data.name : data.name + '. Double-click to rename'}
+                                    onDoubleClick={(e) => { e.stopPropagation(); if (!ro && !data.locked) act().startRename(data.name); }}>{data.name}</span>
+                            )}
+                            <span className="flex-1" />
+                            {countEl}
+                        </div>
+                        <div className="flex items-center gap-1.5 min-w-0 pl-3.5" style={{ height: 13 }}>
+                            <span className="min-w-0 truncate text-[10px] text-fg-subtle">backdrop</span>
+                        </div>
+                    </div>
+                    {acts}
+                    {data.noteEditing && !ro && !data.locked && (
+                        <BackdropNoteEditor id={id} doc={data.doc} onDone={(text) => act().finishNote(data.name, text)} />
+                    )}
+                    {data.doc ? (
+                        <div className="px-2 pt-1 overflow-hidden text-[10px] text-fg-subtle"
+                            style={{ whiteSpace: 'pre-wrap', maxHeight: 'calc(100% - 48px)' }}>{data.doc}</div>
+                    ) : null}
+                    {!ro && !data.locked && NodeResizeControl && (
+                        <NodeResizeControl position="bottom-right" minWidth={120} minHeight={64}
+                            className="mtlx-bd-resize nodrag nopan" style={{ width: 18, height: 18, background: 'transparent', border: 'none', transform: 'translate(-100%, -100%)', pointerEvents: 'auto' }}
+                            onResizeEnd={(e, p) => act().resizeEnd(data.name, p)}>
+                            <svg width="14" height="14" viewBox="0 0 14 14" style={{ position: 'absolute', right: 3, bottom: 3, cursor: 'nwse-resize' }} aria-label="Resize backdrop">
+                                <path d="M12 4L4 12M12 8L8 12" stroke={T.var('graph-node-line-iface')} strokeWidth="1.5" strokeLinecap="round" fill="none" />
+                            </svg>
+                        </NodeResizeControl>
+                    )}
+                </div>
+            );
+        }
+
         // Defined ONCE at module scope — React Flow warns (and thrashes) when
         // the nodeTypes object identity changes between renders.
-        const NODE_TYPES = { mtlx: MtlxGraphNode };
+        const NODE_TYPES = { mtlx: MtlxGraphNode, backdrop: BackdropNode };
 
-Object.assign(window, { MtlxGraphNode, NODE_TYPES });
+Object.assign(window, { MtlxGraphNode, BackdropNode, NODE_TYPES });

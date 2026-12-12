@@ -21,7 +21,7 @@
         // an INPUT that can consume it; null/'' is the normal flow.
         // slxMode/onAddSlx offer a synthetic "ShadingLanguageX node" row
         // (document root only, where a nodegraph can live).
-        function AddNodeSearch({ catalog, docCatalog = [], ifaceMode, onAddInterface, defMode, onCreateDefinition, slxMode = false, onAddSlx, initialMode = null, onPick, onClose, filterMode = null, filterType = '' }) {
+        function AddNodeSearch({ catalog, docCatalog = [], ifaceMode, onAddInterface, defMode, onCreateDefinition, slxMode = false, onAddSlx, backdropMode = false, onAddBackdrop, initialMode = null, onPick, onClose, filterMode = null, filterType = '' }) {
             const [q, setQ] = React.useState('');
             const [typeFilter, setTypeFilter] = React.useState(filterType || '');
             const [hi, setHi] = React.useState(0);
@@ -85,6 +85,9 @@
                         synth.push({ synthetic: 'slx', category: 'ShadingLanguageX node' });
                     }
                 }
+                if (backdropMode && (!s || ['backdrop', 'group', 'comment', 'frame', 'note'].some((k) => k.indexOf(s) !== -1))) {
+                    synth.push({ synthetic: 'backdrop', category: 'backdrop' });
+                }
                 if (!catalog) return synth;
                 // Rank on category first, group second (see catalog.jsx's
                 // searchFilter comment): a group-only match still shows,
@@ -117,7 +120,11 @@
                 if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
             }, [hi, items]);
             const pick = (c) => {
-                if (c.synthetic === 'slx') {
+                if (c.synthetic === 'backdrop') {
+                    onAddBackdrop();
+                    onClose();
+                }
+                else if (c.synthetic === 'slx') {
                     onAddSlx();
                     onClose();
                 }
@@ -393,7 +400,7 @@
                                         <React.Fragment>
                                             <span className="w-2 h-2 rotate-45 flex-none border" style={{ background: 'transparent', borderColor: MtlxTheme.get('type-untyped') }} />
                                             <span className="truncate italic">{c.category}</span>
-                                            <span className="ml-auto flex-none text-[9px] text-fg-subtle border border-line-strong border-dashed rounded px-1">{c.synthetic === 'definition' ? 'new' : (c.synthetic === 'slx' ? 'code' : 'interface')}</span>
+                                            <span className="ml-auto flex-none text-[9px] text-fg-subtle border border-line-strong border-dashed rounded px-1">{c.synthetic === 'definition' ? 'new' : (c.synthetic === 'slx' ? 'code' : (c.synthetic === 'backdrop' ? 'group' : 'interface'))}</span>
                                         </React.Fragment>
                                     ) : (
                                         <React.Fragment>
@@ -908,4 +915,119 @@
             );
         }
 
-Object.assign(window, { AddNodeSearch, ParamRow, VEC_SIZE, IfaceMetaField, IFACE_VALUE_TYPES, TypeSelect });
+        // The swatch of a backdrop without a colour, and where its picker starts.
+        const BD_NO_COLOR = [0.5, 0.5, 0.5];
+        // Side panel for a selected <backdrop>: title, note, member list, size in position units, colour, minimized flag.
+        function BackdropPanel({ bd, locked, renameIssue, onRename, onEdit, docRef, onSelectContents }) {
+            const [title, setTitle] = React.useState(bd.name);
+            const [note, setNote] = React.useState(bd.doc);
+            const [size, setSize] = React.useState({ w: String(bd.rect.w), h: String(bd.rect.h) });
+            React.useEffect(() => { setTitle(bd.name); }, [bd.name]);
+            React.useEffect(() => { setNote(bd.doc); }, [bd.doc, bd.name]);
+            // Fields already holding the stored value keep their text, so live edits never rewrite what is typed.
+            React.useEffect(() => {
+                const fmt = (k, cur) => (parseFloat(cur[k]) === bd.rect[k] ? cur[k] : String(Math.round(bd.rect[k] * 100) / 100));
+                setSize((cur) => ({ w: fmt('w', cur), h: fmt('h', cur) }));
+            }, [bd.rect.w, bd.rect.h, bd.name]);
+            const issue = title !== bd.name ? renameIssue(bd.name, title) : null;
+            // A canvas click keeps focus here (React Flow prevents it) and then deselects, so blur never
+            // fires: commit pending note and title edits when the panel closes or switches backdrop.
+            // Only text typed here counts (dirty flags): a rename from the canvas must not be undone.
+            const latest = React.useRef(null);
+            const dirty = React.useRef({ note: false, title: false });
+            latest.current = { bd, note, title, issue, locked, onEdit, onRename };
+            React.useEffect(() => () => {
+                const L = latest.current, D = dirty.current;
+                dirty.current = { note: false, title: false };
+                if (L.locked) return;
+                if (D.note && L.note !== L.bd.doc) L.onEdit(L.bd.name, { doc: L.note });
+                if (D.title && !L.issue && L.title.trim() && L.title !== L.bd.name) L.onRename(L.bd.name, L.title);
+            }, [bd.name]);
+            const field = 'w-full text-[12px] font-mono px-1 py-0.5 bg-surface-sunken border rounded text-fg focus:outline-none disabled:opacity-60 ';
+            const label = 'text-[11px] text-fg-muted mb-0.5';
+            const commitSize = (k) => {
+                const v = parseFloat(size[k]);
+                if (isFinite(v) && v >= 0.5) { if (v !== bd.rect[k]) onEdit(bd.name, { [k]: v }); }
+                else setSize((cur) => Object.assign({}, cur, { [k]: String(Math.round(bd.rect[k] * 100) / 100) }));
+            };
+            return (
+                <div className="py-2 space-y-2.5 text-[11px]">
+                    <div>
+                        <div className={label}>Title</div>
+                        <input value={title} spellCheck={false} disabled={locked} aria-label="Backdrop title"
+                            title={issue || ''}
+                            onChange={(e) => { dirty.current.title = true; setTitle(e.target.value); }}
+                            onBlur={() => { dirty.current.title = false; if (!issue && title.trim() && title !== bd.name) onRename(bd.name, title); else setTitle(bd.name); }}
+                            onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); else if (e.key === 'Escape') { setTitle(bd.name); e.target.blur(); } }}
+                            className={field + (issue ? 'border-error-hue' : 'border-line-strong')} />
+                    </div>
+                    <div>
+                        <div className={label}>Note</div>
+                        <textarea ref={docRef} value={note} rows={3} disabled={locked} aria-label="Backdrop note"
+                            onChange={(e) => { dirty.current.note = true; setNote(e.target.value); }}
+                            onBlur={() => { dirty.current.note = false; if (note !== bd.doc) onEdit(bd.name, { doc: note }); }}
+                            className={field + 'border-line-strong resize-y'} />
+                    </div>
+                    <div>
+                        <div className="flex items-center justify-between mb-0.5">
+                            <span className="text-[11px] text-fg-muted">Contains ({bd.contains.length})</span>
+                            <span className="flex items-center gap-3">
+                                <button type="button" onClick={() => onSelectContents(bd.name)} disabled={!bd.contains.length}
+                                    className="text-[11px] text-accent-fg-strong hover:text-accent-fg-bright disabled:opacity-50">Select</button>
+                                <button type="button" onClick={() => onEdit(bd.name, { contains: [] })} disabled={locked || !bd.contains.length}
+                                    title="Remove every node from this backdrop, keeping the backdrop"
+                                    className="text-[11px] text-accent-fg-strong hover:text-accent-fg-bright disabled:opacity-50">Ungroup all</button>
+                            </span>
+                        </div>
+                        {bd.contains.length ? bd.contains.map((nm) => (
+                            <div key={nm} className="flex items-center gap-1.5 py-0.5 font-mono text-[11px] text-fg-secondary">
+                                <span className="truncate flex-1" title={nm}>{nm}</span>
+                                <button type="button" disabled={locked} aria-label={'Remove ' + nm + ' from the backdrop'} title="Remove from this backdrop"
+                                    onClick={() => onEdit(bd.name, { contains: bd.contains.filter((q) => q !== nm) })}
+                                    className="flex-none w-5 h-5 rounded text-fg-muted hover:text-fg hover:bg-hover/60 disabled:opacity-50">{'×'}</button>
+                            </div>
+                        )) : <div className="text-fg-subtle">No nodes.</div>}
+                    </div>
+                    <div className="flex gap-2">
+                        {[['w', 'Width'], ['h', 'Height']].map(([k, lab]) => (
+                            <div key={k} className="flex-1 min-w-0">
+                                <div className={label}>{lab}</div>
+                                <input type="number" step="0.25" min="0.5" value={size[k]} disabled={locked} aria-label={'Backdrop ' + lab.toLowerCase()}
+                                    onChange={(e) => {
+                                        const s = e.target.value, v = parseFloat(s);
+                                        setSize((cur) => Object.assign({}, cur, { [k]: s }));
+                                        // Live: spinner steps and typed values apply at once, one undo step per run.
+                                        if (isFinite(v) && v >= 0.5 && v !== bd.rect[k]) onEdit(bd.name, { [k]: v }, 'bd-size:' + bd.name);
+                                    }}
+                                    onBlur={() => commitSize(k)}
+                                    onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }}
+                                    className={field + 'border-line-strong'} />
+                            </div>
+                        ))}
+                    </div>
+                    <div>
+                        <div className={label}>Color</div>
+                        <div className="flex items-center gap-2">
+                            {locked ? (
+                                <span className="flex-none w-6 h-6 border border-line-strong rounded" style={{ background: backdropsCssColor(bd.color || BD_NO_COLOR) }} />
+                            ) : (
+                                <ColorSwatch key={bd.name} rgb={bd.color || BD_NO_COLOR} title="Backdrop color"
+                                    className="flex-none w-6 h-6 p-0 bg-transparent border border-line-strong rounded cursor-pointer"
+                                    onChange={(c) => onEdit(bd.name, { color: c }, 'bd-color:' + bd.name)} />
+                            )}
+                            <span className="flex-1 min-w-0 font-mono text-fg-secondary">{bd.color ? rgbToHex(bd.color) : 'Default'}</span>
+                            {bd.color && (
+                                <button type="button" disabled={locked} onClick={() => onEdit(bd.name, { color: null })} title="Back to the default gray"
+                                    className="text-[11px] text-accent-fg-strong hover:text-accent-fg-bright disabled:opacity-50">Reset</button>
+                            )}
+                        </div>
+                    </div>
+                    <label className="flex items-center gap-2 text-fg-secondary">
+                        <input type="checkbox" checked={bd.minimized} disabled={locked} onChange={(e) => onEdit(bd.name, { minimized: e.target.checked })} />
+                        <span>Minimized</span>
+                    </label>
+                </div>
+            );
+        }
+
+Object.assign(window, { BackdropPanel, AddNodeSearch, ParamRow, VEC_SIZE, IfaceMetaField, IFACE_VALUE_TYPES, TypeSelect });

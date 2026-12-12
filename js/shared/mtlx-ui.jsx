@@ -3184,7 +3184,8 @@ const measureLabelWidth = (text, font) => {
     const ctx = __mtlxSelectMeasureCanvas.getContext('2d');
     if (!ctx) return 0;
     ctx.font = font || '11px sans-serif';
-    return ctx.measureText(String(text)).width;
+    // Canvas and DOM text widths differ by subpixels; round up so a fit-to-text box never clips.
+    return Math.ceil(ctx.measureText(String(text)).width) + 1;
 };
 
 // Approximate chrome (padding, gaps, chevron, optional icon/dot) added
@@ -3200,7 +3201,7 @@ const selectTriggerChromePx = (size, hasIcon, hasDot) => {
 // Same idea for a popover row: check gutter, padding, gaps, optional
 // icon/badge.
 const selectRowChromePx = (hasIcon, hasDot, hasBadge) => {
-    let px = 20 /* padding */ + 14 /* check gutter */ + 8 /* gap */ + 8 /* rounding slack */;
+    let px = 20 /* padding */ + 14 /* check gutter */ + 8 /* gap */ + 2 /* popover border */ + 8 /* rounding slack */;
     if (hasIcon) px += 14 + 8;
     if (hasDot) px += 8 + 8;
     if (hasBadge) px += 40 + 8;
