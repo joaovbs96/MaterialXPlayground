@@ -426,6 +426,9 @@
             const [bdRev, setBdRev] = React.useState(0);
             const [bdEditing, setBdEditing] = React.useState(null);
             const bdEditingRef = React.useRef(null);
+            // The backdrop whose note is being edited in place.
+            const [bdNoteEditing, setBdNoteEditing] = React.useState(null);
+            const bdBodyDblRef = React.useRef(null);
             bdEditingRef.current = bdEditing;
             const [bdHl, setBdHl] = React.useState({ t: [], l: [] });
             const bdApiRef = React.useRef({});
@@ -1629,6 +1632,8 @@
                     // instead of opening the nodegraph. .mtlx-slx-editor: a
                     // code node's editor keeps double-clicks for its text.
                     if (t.closest('button, a, input, select, textarea, .react-flow__handle, .mtlx-node-name, .mtlx-slx-editor')) return;
+                    // Backdrop bodies are click-through, so their double-click lands on the pane.
+                    if (t.closest('.react-flow__pane')) { if (bdBodyDblRef.current) bdBodyDblRef.current(e); return; }
                     const nodeEl = t.closest('.react-flow__node');
                     if (!nodeEl) return;
                     const id = nodeEl.getAttribute('data-id') || '';
@@ -2881,6 +2886,13 @@
                 clearSelection();
                 notifyHostSelection(null);
                 if (hit) { bdSelectOnly(hit); setParamsOpen(true); }
+            };
+            bdBodyDblRef.current = (evt) => {
+                const hit = scopeLockedRef.current ? null : bdHitAtClick(evt);
+                const b = hit && bdStateRef.current.find((x) => x.name === hit);
+                if (!b || b.minimized) return;
+                bdSelectOnly(hit);
+                setBdNoteEditing(hit);
             };
             const selectedIdRef = React.useRef(selectedId);
             selectedIdRef.current = selectedId;
@@ -8321,6 +8333,12 @@
                 startRename: bdStartRename, selectContents: bdSelectContents,
                 toggleMinimized: (name) => bdToggleMinimized(name),
                 openMenu: bdOpenMenu, resizeEnd: bdResizeEnd,
+                // text null = cancelled.
+                finishNote: (name, text) => {
+                    setBdNoteEditing(null);
+                    const b = bdStateRef.current.find((q) => q.name === name);
+                    if (text !== null && b && text !== b.doc) bdEdit(name, { doc: text });
+                },
             };
             const bdAddAroundRef = React.useRef(bdAddAround);
             bdAddAroundRef.current = bdAddAround;
@@ -8371,10 +8389,10 @@
                 selected: !!b.selected, selectable: true, focusable: undefined, dragHandle: '.mtlx-bd-header', draggable: !scopeLocked,
                 data: {
                     locked: scopeLocked,
-                    editing: bdEditing === b.name, api: bdApiRef,
+                    editing: bdEditing === b.name, noteEditing: bdNoteEditing === b.name, api: bdApiRef,
                     hl: bdHl.t.indexOf(b.name) !== -1 ? 'target' : (bdHl.l.indexOf(b.name) !== -1 ? 'leaving' : ''),
                 },
-            })), [bdState, bdHl, bdEditing, scopeLocked]);
+            })), [bdState, bdHl, bdEditing, bdNoteEditing, scopeLocked]);
             const rfNodes = React.useMemo(() => {
                 const cards = bdCollapse ? flow.nodes.map((n) => (bdCollapse.hidden.has(n.id) ? Object.assign({}, n, { hidden: true }) : n)) : flow.nodes;
                 return bdNodes.length ? bdNodes.concat(cards) : cards;
@@ -8817,7 +8835,7 @@
                 };
             }).concat(bdState.map((b) => ({
                 id: 'b:' + b.name, kind: 'backdrop', name: b.name, category: 'backdrop', type: '', outTypes: [],
-                color: b.color ? backdropsCssColor(b.color) : '', implGraph: null, count: b.contains.length, minimized: b.minimized, selected: b.selected,
+                color: '', implGraph: null, count: b.contains.length, minimized: b.minimized, selected: b.selected,
             }))), [flow.nodes, bdState]);
             const functional = !!(parsed && parsed.functionalGraphs && parsed.functionalGraphs.indexOf(scope) !== -1);
             // This pin's position among its siblings of the same kind, in
@@ -10178,7 +10196,7 @@
                                     {selectedIds.length > 1 ? (
                                         <span className="w-2 h-2 rounded-full flex-none bg-accent-fg" />
                                     ) : selBd ? (
-                                        <span className="w-2 h-2 rounded-full flex-none bg-fg-faint" style={selBd.color ? { background: backdropsCssColor(selBd.color) } : undefined} />
+                                        <span className="w-2 h-2 rounded-full flex-none bg-fg-faint" />
                                     ) : displayNode ? (
                                         <span className="w-2 h-2 rounded-full flex-none"
                                             style={{ background: getNodeColor(displayNode.data) }} />

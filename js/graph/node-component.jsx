@@ -506,18 +506,64 @@
                 </div>
             );
         }
+        // In-place note editor of a backdrop (double-click on its body). Drawn in a NodeToolbar so cards never
+        // cover it. Commits on a press outside (the canvas keeps focus, so blur alone is not enough),
+        // Ctrl+Enter or blur; Escape cancels, Enter is a new line.
+        function BackdropNoteEditor({ id, doc, onDone }) {
+            const [draft, setDraft] = React.useState(doc || '');
+            const ref = React.useRef(null);
+            const done = React.useRef(false);
+            const zoom = useStore((s) => s.transform[2]);
+            const w = useStore((s) => { const n = s.nodeInternals.get(id); return (n && n.width) || 240; });
+            const h = useStore((s) => { const n = s.nodeInternals.get(id); return (n && n.height) || 160; });
+            const finish = (text) => { if (done.current) return; done.current = true; onDone(text); };
+            const commitRef = React.useRef(null);
+            commitRef.current = () => finish(draft);
+            React.useEffect(() => {
+                const onDown = (e) => { if (ref.current && !ref.current.contains(e.target)) commitRef.current(); };
+                window.addEventListener('pointerdown', onDown, true);
+                return () => window.removeEventListener('pointerdown', onDown, true);
+            }, []);
+            React.useLayoutEffect(() => {
+                const el = ref.current;
+                if (!el) return;
+                el.style.height = 'auto';
+                el.style.height = Math.min(Math.max(el.scrollHeight + 2, 48), Math.max(h - 52, 48)) + 'px';
+            }, [draft, h]);
+            const stop = (e) => e.stopPropagation();
+            return (
+                <NodeToolbar isVisible position={Position.Top} align="start" offset={0} style={{ zIndex: 1003 }}>
+                    <div style={{ position: 'relative', width: 0, height: 0 }}>
+                        <div style={{ position: 'absolute', left: 0, top: 0, transform: 'scale(' + zoom + ')', transformOrigin: 'top left' }}>
+                            <textarea ref={ref} autoFocus value={draft} spellCheck={false} placeholder="Note" aria-label="Edit backdrop note"
+                                onFocus={(e) => { const n = e.target.value.length; e.target.setSelectionRange(n, n); }}
+                                onChange={(e) => setDraft(e.target.value)}
+                                onBlur={() => finish(draft)}
+                                onMouseDown={stop} onClick={stop} onDoubleClick={stop}
+                                onKeyDown={(e) => {
+                                    e.stopPropagation();
+                                    if (e.key === 'Escape') finish(null);
+                                    else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) finish(draft);
+                                }}
+                                className="nodrag nopan nowheel block font-mono text-[10px] text-fg bg-surface-sunken border border-line-strong rounded px-1 py-0.5 resize-none focus:outline-none"
+                                style={{ position: 'absolute', left: 4, top: 43, width: Math.max(w - 8, 80), boxSizing: 'border-box' }} />
+                        </div>
+                    </div>
+                </NodeToolbar>
+            );
+        }
         // A <backdrop> box drawn as a sibling of the node cards. Only the header and the resize corner take
         // the pointer (see .react-flow__node-backdrop in graph-app.jsx); a click on the body selects it via
         // the pane click. data.api is a ref to the editor's backdrop actions; without it the box is read-only.
-        function BackdropNode({ data, selected }) {
+        function BackdropNode({ id, data, selected }) {
             const T = window.MtlxTheme;
             const ro = !data.api;
             const act = () => (data.api && data.api.current) || {};
             const hl = data.hl;
             // `uicolor` tints over the theme surfaces, so the text keeps its contrast in every theme.
             const tint = (a) => (data.color ? { backgroundImage: 'linear-gradient(' + backdropsCssColor(data.color, a) + ', ' + backdropsCssColor(data.color, a) + ')' } : null);
-            const dotEl = <span className={'w-2 h-2 rounded-full flex-none' + (data.color ? '' : ' bg-fg-faint')}
-                style={data.color ? { background: backdropsCssColor(data.color) } : undefined} />;
+            // The dot is the type marker, like every card's: it never takes the backdrop's own colour.
+            const dotEl = <span className="w-2 h-2 rounded-full flex-none bg-fg-faint" />;
             const edge = data.color && !selected ? { borderColor: backdropsCssColor(data.color, 0.7) } : null;
             const renameData = {
                 name: data.name,
@@ -625,6 +671,9 @@
                         </div>
                     </div>
                     {acts}
+                    {data.noteEditing && !ro && !data.locked && (
+                        <BackdropNoteEditor id={id} doc={data.doc} onDone={(text) => act().finishNote(data.name, text)} />
+                    )}
                     {data.doc ? (
                         <div className="px-2 pt-1 overflow-hidden text-[10px] text-fg-subtle"
                             style={{ whiteSpace: 'pre-wrap', maxHeight: 'calc(100% - 48px)' }}>{data.doc}</div>
