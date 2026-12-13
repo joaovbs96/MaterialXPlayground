@@ -18,7 +18,7 @@ on:
       - 'scripts/check-vsix-files.mjs'
       - 'scripts/vendor-deps.mjs'
       - 'scripts/lib/vendor/**'
-      - '.github/vsce/**'
+      - 'packaging/vsce/**'
       - 'scripts/lib/vsce.mjs'
       - 'tests/unit/vscode-*.test.mjs'
       - 'tests/vscode/**'
@@ -37,7 +37,7 @@ on:
       - 'scripts/check-vsix-files.mjs'
       - 'scripts/vendor-deps.mjs'
       - 'scripts/lib/vendor/**'
-      - '.github/vsce/**'
+      - 'packaging/vsce/**'
       - 'scripts/lib/vsce.mjs'
       - 'tests/unit/vscode-*.test.mjs'
       - 'tests/vscode/**'
@@ -121,7 +121,7 @@ jobs:
       - name: Install vsce (locked)
         run: |
           mkdir -p "$RUNNER_TEMP/vsce"
-          cp .github/vsce/package.json .github/vsce/package-lock.json "$RUNNER_TEMP/vsce/"
+          cp packaging/vsce/package.json packaging/vsce/package-lock.json "$RUNNER_TEMP/vsce/"
           cd "$RUNNER_TEMP/vsce" && npm ci --ignore-scripts --no-audit --no-fund
 
       # Same packaging args release.yml's package job uses (--no-dependencies,

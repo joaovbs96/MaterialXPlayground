@@ -7,7 +7,7 @@
 # regenerated files) — an automated version-only PR would always fail
 # CI's stale-artifact gate.
 #
-# .github/vsce and blog-src are the npm exceptions: each is a private
+# packaging/vsce and blog-src are the npm exceptions: each is a private
 # lockfile with no committed artifacts to go stale (vsce is a CI tool, the
 # blog is built only at deploy time into the gitignored blog/).
 version: 2
@@ -17,7 +17,7 @@ updates:
     schedule:
       interval: weekly
   - package-ecosystem: npm
-    directory: /.github/vsce
+    directory: /packaging/vsce
     schedule:
       interval: weekly
   - package-ecosystem: npm

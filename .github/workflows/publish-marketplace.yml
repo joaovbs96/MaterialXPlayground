@@ -51,7 +51,7 @@ jobs:
             /js/gen/mtlx-version.json
             /vscode_extension/src/
             /vscode_extension/MARKETPLACE.md
-            /.github/vsce/
+            /packaging/vsce/
             /tests/vscode-host/
 
       - name: Set up Node
@@ -60,7 +60,7 @@ jobs:
           node-version: 24
 
       - name: Audit the pinned vsce
-        working-directory: .github/vsce
+        working-directory: packaging/vsce
         run: npm audit --package-lock-only --audit-level=high
 
       - name: Check the GitHub release
@@ -186,7 +186,7 @@ jobs:
       name: github-marketplace
       url: https://marketplace.visualstudio.com/items?itemName=MaterialXPlayground.materialx-playground
     permissions:
-      contents: read # sparse checkout of .github/vsce/ only
+      contents: read # sparse checkout of packaging/vsce/ only
       id-token: write # GitHub OIDC token for the Entra ID federated login
     steps:
       - name: Checkout the vsce lockfile only
@@ -195,7 +195,7 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /.github/vsce/
+            /packaging/vsce/
 
       # No npm cache on purpose: nothing restored from a cache that other jobs can write.
       - name: Set up Node
@@ -219,7 +219,7 @@ jobs:
 
       # Installed before the login, from the lockfile, with install scripts off.
       - name: Install vsce from the lockfile
-        working-directory: .github/vsce
+        working-directory: packaging/vsce
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           ./node_modules/.bin/vsce --version
@@ -248,7 +248,7 @@ jobs:
         run: |
           ARGS=(publish --packagePath "$RUNNER_TEMP/vsix/$NAME" --azure-credential)
           if [ "$PRERELEASE" = "true" ]; then ARGS+=(--pre-release); fi
-          .github/vsce/node_modules/.bin/vsce "${ARGS[@]}"
+          packaging/vsce/node_modules/.bin/vsce "${ARGS[@]}"
           echo "Published \`$NAME\` to the $([ "$PRERELEASE" = true ] && echo pre-release || echo release) channel." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Azure logout
@@ -263,7 +263,7 @@ jobs:
       name: open-vsx
       url: https://open-vsx.org/extension/MaterialXPlayground/materialx-playground
     permissions:
-      contents: read # sparse checkout of .github/vsce/ only
+      contents: read # sparse checkout of packaging/vsce/ only
     steps:
       - name: Checkout the vsce lockfile only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -271,7 +271,7 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /.github/vsce/
+            /packaging/vsce/
 
       # No npm cache on purpose: nothing restored from a cache that other jobs can write.
       - name: Set up Node
@@ -311,7 +311,7 @@ jobs:
       # Installed from the lockfile, with install scripts off, same as the Marketplace job's vsce.
       - name: Install ovsx from the lockfile
         if: steps.token.outputs.present == 'true'
-        working-directory: .github/vsce
+        working-directory: packaging/vsce
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           ./node_modules/.bin/ovsx --version
@@ -325,5 +325,5 @@ jobs:
         run: |
           ARGS=(publish "$RUNNER_TEMP/vsix/$NAME")
           if [ "$PRERELEASE" = "true" ]; then ARGS+=(--pre-release); fi
-          .github/vsce/node_modules/.bin/ovsx "${ARGS[@]}"
+          packaging/vsce/node_modules/.bin/ovsx "${ARGS[@]}"
           echo "Published \`$NAME\` to Open VSX ($([ "$PRERELEASE" = true ] && echo pre-release || echo release) channel)." >> "$GITHUB_STEP_SUMMARY"

@@ -352,7 +352,7 @@ jobs:
       - name: Copy the locked vsce manifest
         run: |
           mkdir -p "$RUNNER_TEMP/vsce"
-          cp .github/vsce/package.json .github/vsce/package-lock.json "$RUNNER_TEMP/vsce/"
+          cp packaging/vsce/package.json packaging/vsce/package-lock.json "$RUNNER_TEMP/vsce/"
 
       - name: Install vsce (locked)
         working-directory: ${{ runner.temp }}/vsce
