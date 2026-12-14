@@ -625,7 +625,7 @@ function MtlxGalleryApp({ active } = {}) {
 
     const materials = manifest && manifest.materials ? manifest.materials : null;
     const tag = (manifest && manifest.source && manifest.source.tag)
-        || (window.MtlxAssets ? window.MtlxAssets.MTLX_TAG : 'v1.39.5');
+        || (window.MtlxAssets ? window.MtlxAssets.MTLX_TAG : 'v1.39.6');
 
     const chips = React.useMemo(() => {
         if (!materials) return [{ id: 'all', label: 'All' }];

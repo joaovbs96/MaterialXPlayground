@@ -14,7 +14,8 @@ const sceneSource = fs.readFileSync(path.join(root, 'tests/unit/fixtures/scene-l
 const budgetStart = engineSource.indexOf('// Highest triangle count a preview mesh may reach');
 const budgetEnd = engineSource.indexOf('\n// Loop-subdivides `source`', budgetStart);
 assert.ok(budgetStart >= 0 && budgetEnd > budgetStart, 'could not slice createTriangleBudget from js/mtlx-engine.js');
-const engineCtx = { createShaderPrewarmer: () => ({ prewarm: async () => 'skipped', clearWarmed: () => {} }) };
+// The slice also holds the colorspace list, which reads the stamped default version.
+const engineCtx = { MTLX_DEFAULT_VERSION: JSON.parse(fs.readFileSync(path.join(root, 'js/gen/mtlx-version.json'), 'utf8')).version, createShaderPrewarmer: () => ({ prewarm: async () => 'skipped', clearWarmed: () => {} }) };
 vm.createContext(engineCtx);
 vm.runInContext(
   engineSource.slice(budgetStart, budgetEnd)

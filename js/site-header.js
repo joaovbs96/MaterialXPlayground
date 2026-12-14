@@ -27,7 +27,7 @@
     // Falls back to js/mtlx-assets.js's MTLX_TAG (loads before this file)
     // for contexts where that script hasn't run yet. scripts/vendor.mjs's
     // --check guards this literal fallback against drift.
-    var MTLX_TAG = (window.MtlxAssets && window.MtlxAssets.MTLX_TAG) || 'v1.39.5';
+    var MTLX_TAG = (window.MtlxAssets && window.MtlxAssets.MTLX_TAG) || 'v1.39.6';
 
     // SINGLE SOURCE OF TRUTH for repo/spec URLs, exposed as window.SITE_LINKS
     // below. Add new external links here, never hardcode them in app files.

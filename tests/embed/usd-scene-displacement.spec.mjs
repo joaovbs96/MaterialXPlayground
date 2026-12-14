@@ -136,7 +136,7 @@ async function loadStage(page, { grid, displacementSubdivision } = {}) {
       warnings: [],
     };
     const files = [{ path: 'grid.mtlx', data: new Blob([dispXml + '\n' + plainXml], { type: 'application/xml' }) }];
-    const options = { container: holder, stage, files, version: '1.39.5' };
+    const options = { container: holder, stage, files, version: window.MtlxAssets.MTLX_DEFAULT_VERSION };
     if (displacementSubdivision !== undefined) options.displacementSubdivision = displacementSubdivision;
     const h = await window.createMtlxSceneView(options);
     window.__sceneDisp = h;
@@ -360,7 +360,7 @@ test.describe('@scene displacement', () => {
         warnings: [],
       };
       const files = [{ path: 'shared.mtlx', data: new Blob([xml], { type: 'application/xml' }) }];
-      const h = await window.createMtlxSceneView({ container: holder, stage, files, version: '1.39.5' });
+      const h = await window.createMtlxSceneView({ container: holder, stage, files, version: window.MtlxAssets.MTLX_DEFAULT_VERSION });
       const readOffset = (primPath) => {
         let mesh = null;
         h.scene.traverse((o) => { if (o.isMesh && o.userData.primPath === primPath) mesh = o; });

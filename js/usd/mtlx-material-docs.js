@@ -1505,6 +1505,8 @@ export function openPbrDielectricAlbedo(eta, alpha) {
 }
 
 // The same albedo for one view cosine x (the layer throughput is 1 minus this).
+// Ports 1.39.5's compensation tint F(x); 1.39.6 uses the Fresnel average
+// F0 + (1 - F0) / 21 instead, under 0.0015 albedo apart, so the importer goldens stay.
 export function openPbrDielectricDirAlbedo(x, eta, alpha) {
   const y = Math.min(1, Math.max(alpha, 1e-8)), y2 = y * y, x2 = x * x;
   const f0 = ((eta - 1) / (eta + 1)) ** 2;
@@ -1594,7 +1596,7 @@ export function pbrtCoatedDiffuseAlbedo(R, eta, alpha, thickness, maxDepth = 10)
 
 const pbrtCoatBounces = (maxDepth) => Math.min(1000, Math.max(1, Math.ceil(maxDepth / 2)));
 
-// OpenPBR's head-on diffuse albedo under coat_weight 1 (open_pbr_surface.mtlx, 1.39.5):
+// OpenPBR's head-on diffuse albedo under coat_weight 1 (open_pbr_surface.mtlx, 1.39.5 and 1.39.6):
 // b (1 - Kcoat) / (1 - b Kcoat) times the coat layer throughput 1 - E_coat(1).
 export function openPbrCoatTerms(eta, alpha) {
   const kc = 1 - (1 - ((eta - 1) / (eta + 1)) ** 2) / (eta * eta);

@@ -1,4 +1,4 @@
-// classifyTransparentGraph (js/shared/mtlx-gen-core.js) against the shipped 1.39.5 WASM:
+// classifyTransparentGraph (js/shared/mtlx-gen-core.js) against the shipped default WASM:
 // transmission the WASM verdict (mx.isTransparentSurface) misses, inside nodedef graphs
 // (disney_principled) and hand-built BSDF networks, plus the alpha fold it feeds.
 import assert from 'node:assert/strict';
@@ -15,7 +15,8 @@ vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(root, 'js/shared/mtlx-gen-core.js'), 'utf8'), context);
 const { classifyTransparentGraph, transmissionWeightExpr, patchTransmissionAlpha } = context.MtlxGenCore;
 
-const versionDir = path.join(root, 'js/materialx/1.39.5');
+const defaultVersion = JSON.parse(fs.readFileSync(path.join(root, 'js/gen/mtlx-version.json'), 'utf8')).version;
+const versionDir = path.join(root, 'js/materialx', defaultVersion);
 const mod = await import(pathToFileURL(path.join(versionDir, 'JsMaterialXGenShader.js')).href);
 const mx = await mod.default({ locateFile: (p) => path.join(versionDir, p) });
 const gen = mx.EsslShaderGenerator.create();

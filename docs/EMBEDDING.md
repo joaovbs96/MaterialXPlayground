@@ -21,7 +21,7 @@ and its assets can be deployed on any static host or your own site. See
 
 ```html
 <iframe
-  src="https://joaovbs96.github.io/MaterialXPlayground/embed/viewer.html?src=https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.5/resources/Materials/Examples/StandardSurface/standard_surface_greysphere_calibration.mtlx&geometry=sphere&controls=geometry,env,fullscreen"
+  src="https://joaovbs96.github.io/MaterialXPlayground/embed/viewer.html?src=https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.6/resources/Materials/Examples/StandardSurface/standard_surface_greysphere_calibration.mtlx&geometry=sphere&controls=geometry,env,fullscreen"
   width="640" height="480" style="border:0"
   loading="lazy" allow="fullscreen" allowfullscreen
   title="MaterialX material preview">
@@ -47,7 +47,7 @@ in-page, for reference while you work.
 | Param | Type / values | Default | Description |
 | --- | --- | --- | --- |
 | `src` | URL | *(the built-in default material)* | The `.mtlx` document to load. A relative URL resolves against your page, like an `<img>` src. Fetched by the iframe itself, so it must be reachable cross-origin (same-origin, or served with CORS headers, see [Loading a document without CORS](#loading-a-document-without-cors) if it isn't). The iframe also crawls the document for the textures and `xi:include` files it references, fetching each one resolved against the document's own URL and restricted to http(s) URLs on the same origin as the document, under the same CORS requirement. A reference that is cross-origin, fails to fetch, or is otherwise blocked falls back to the image node's default color and is reported through `mtlx-error`. |
-| `version` | one of the versions in `js/gen/mtlx-versions.json` (currently `1.39.5`, `1.39.4`) | `1.39.5` | Which MaterialX engine build parses and renders the document. Validated against that version list; an unrecognized value falls back to the default and is reported through `mtlx-error`. See [Self-hosting](#self-hosting) for where non-default builds come from on a self-hosted deploy. |
+| `version` | one of the versions in `js/gen/mtlx-versions.json` (currently `1.39.6`, `1.39.5`, `1.39.4`) | `1.39.6` | Which MaterialX engine build parses and renders the document. Validated against that version list; an unrecognized value falls back to the default and is reported through `mtlx-error`. See [Self-hosting](#self-hosting) for where non-default builds come from on a self-hosted deploy. |
 | `geometry` | `shaderball`, `shaderball-scene`, `shaderball-mtlx`, `sphere`, `cube`, `cloth`, `buffer2d` | `shaderball-scene` | Preview geometry. `shaderball-scene` includes its own authored backdrop room baked into the model itself and is the heaviest option (1.86 MB GLB); it ignores the `backdrop` param entirely, see the row below. Every other geometry instead gets whichever backdrop `backdrop` selects. `sphere` and `cube` need no model download at all. An unrecognized value falls back to the default and is also reported through the `mtlx-error` event (see [Events](#events)), so a typo doesn't fail silently. |
 | `geometryUrl` | URL to a `.obj`, `.glb`, or `.gltf` model | *(none; uses the `geometry` param above)* | Custom preview model. Fetched by the iframe itself, under the same CORS requirement as `src`. A `.gltf` may reference a sibling `.bin`, fetched relative to the model URL under that same CORS requirement; texture references in the file are always ignored, since previews use geometry only (any KTX2/Basis-compressed texture is stripped right along with the rest, before it's ever decoded). `KHR_draco_mesh_compression` meshes are decoded locally via the vendored Draco WASM decoder. On success the preview switches to the custom model, and the `geometry` HUD control (when shown) gains a "Custom Model" entry so a visitor can switch back to a built-in geometry. A fetch or parse failure keeps the configured geometry and is reported through `mtlx-error`. If you're embedding under a strict host-page CSP, Draco decoding needs `worker-src blob:` allowed. |
 | `material` | string: a renderable name, or an index | *(the first renderable)* | Which renderable to display in a multi-material document. Resolved in order: an exact name match, then a case-insensitive name match, then a non-negative integer index (`"0"`, `"1"`, …). An unresolved value falls back to the first renderable and is reported through `mtlx-error`. Re-resolved every time a new document loads. |
@@ -178,7 +178,7 @@ matters.
 <script src="https://joaovbs96.github.io/MaterialXPlayground/embed/mtlx-viewer.js"></script>
 
 <materialx-viewer
-  src="https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.5/resources/Materials/Examples/StandardSurface/standard_surface_greysphere_calibration.mtlx"
+  src="https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.6/resources/Materials/Examples/StandardSurface/standard_surface_greysphere_calibration.mtlx"
   geometry="sphere"
   controls="geometry,env,fullscreen"
   style="width: 640px; height: 480px;">
@@ -199,7 +199,7 @@ reloads the iframe (a real navigation, with a fresh `ready` handshake).
 | Attribute | Property | Type | Default | Live-updates? |
 | --- | --- | --- | --- | --- |
 | `src` | `.src` | URL string | (none) | No (reload) |
-| `version` | `.version` | see the `version` query param above | `1.39.5` | No (reload) |
+| `version` | `.version` | see the `version` query param above | `1.39.6` | No (reload) |
 | `geometry` | `.geometry` | see table above | `shaderball-scene` | Yes |
 | `material` | `.material` | string: a renderable name, or an index | (first renderable) | Yes |
 | `env` | `.env` | number (degrees) | (none) | Yes |
@@ -398,7 +398,7 @@ That same fetch also covers any textures or `xi:include` files the document itse
 references, but only when they resolve to an http(s) URL on the document's own origin, not
 just anywhere CORS happens to allow; a document and its textures need to live together on
 one host for `src=` alone to render it with textures intact. The
-[wood-tiled MaterialX example](https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.5/resources/Materials/Examples/StandardSurface/standard_surface_wood_tiled.mtlx)
+[wood-tiled MaterialX example](https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.6/resources/Materials/Examples/StandardSurface/standard_surface_wood_tiled.mtlx)
 is a working case for this: `raw.githubusercontent.com` hosts both the document and its
 texture images on one origin, so `src=` renders it fully textured with no extra work. When
 your textures live somewhere else, `el.load()` with an explicit `opts.textures` map (below)
@@ -506,9 +506,9 @@ serve the folder as-is with any static file server.
 
 ### Non-default MaterialX engine versions
 
-Only the default engine build, `js/materialx/1.39.5/`, is committed to the repo, so it's
-always present. Every other version in `js/gen/mtlx-versions.json` (currently just
-`1.39.4`) is fetched from upstream at build time instead and isn't committed: a plain
+Only the default engine build, `js/materialx/1.39.6/`, is committed to the repo, so it's
+always present. Every other version in `js/gen/mtlx-versions.json` is fetched from
+upstream at build time instead and isn't committed: a plain
 `git clone` doesn't have it on disk. The offline release zip already has that fetch baked
 into its build, so it bundles every supported version; the hosted site's own deploy runs
 the same step before publishing. If you're self-hosting from a fresh clone rather than the

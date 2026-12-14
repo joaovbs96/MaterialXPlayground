@@ -8,7 +8,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { DEFAULT_MTLX_VERSION } from "./mtlx-versions.mjs";
+import { DEFAULT_MTLX_VERSION, MTLX_VERSIONS } from "./mtlx-versions.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -49,7 +49,7 @@ export async function extractVersionFromWasm() {
       ].join("\n")
     );
   }
-  // The 1.39.5 glue is an ES module (export default) inside a plain .js
+  // The 1.39.5+ glue is an ES module (export default) inside a plain .js
   // file with no type: module, so it needs Node's syntax detection (22.12+).
   const mod = await import(pathToFileURL(jsPath));
   const mx = await mod.default({
@@ -147,7 +147,99 @@ export const STAMP_TABLE = [
     replacement: (meta) => `<materialx version=\\"${meta.version.split(".").slice(0, 2).join(".")}\\"`,
     expect: (meta) => meta.version.split(".").slice(0, 2).join("."),
   },
+  {
+    path: "vscode_extension/src/mtlxNode.js",
+    describe: "FALLBACK_MTLX_VERSION literal",
+    re: /const FALLBACK_MTLX_VERSION = '(\d[\d.]*)';/,
+    replacement: (meta) => `const FALLBACK_MTLX_VERSION = '${meta.version}';`,
+    expect: (meta) => meta.version,
+  },
+  {
+    path: "vscode_extension/src/mtlxNode.js",
+    describe: "EXPECTED_DATA_SIZE (the default version's .data byte size from MTLX_VERSIONS)",
+    re: /const EXPECTED_DATA_SIZE = (\d+);/,
+    replacement: (meta) => `const EXPECTED_DATA_SIZE = ${defaultDataSize(meta)};`,
+    expect: (meta) => String(defaultDataSize(meta)),
+  },
+  {
+    path: "js/desktop-app.jsx",
+    describe: "bundled MaterialX build tag in the limitation card",
+    re: /bundles only the default MaterialX build \((v[\d.]+)\)/,
+    replacement: (meta) => `bundles only the default MaterialX build (${meta.tag})`,
+  },
+  {
+    path: "js/vscode-app.jsx",
+    describe: "bundled MaterialX build tag in the limitation card",
+    re: /bundles only the default MaterialX build \((v[\d.]+)\)/,
+    replacement: (meta) => `bundles only the default MaterialX build (${meta.tag})`,
+  },
+  {
+    path: "docs/EMBEDDING.md",
+    describe: "version query param's list of versions",
+    re: /one of the versions in `js\/gen\/mtlx-versions\.json` \(currently ([^)]*)\)/,
+    replacement: (meta) => `one of the versions in \`js/gen/mtlx-versions.json\` (currently ${versionListMd()})`,
+    expect: () => versionListMd(),
+  },
+  {
+    path: "docs/EMBEDDING.md",
+    describe: "version query param's default",
+    re: /\(currently [^)]*\) \| `(\d[\d.]*)` \|/,
+    replacement: (meta) => `(currently ${versionListMd()}) | \`${meta.version}\` |`,
+    expect: (meta) => meta.version,
+  },
+  {
+    path: "docs/EMBEDDING.md",
+    describe: "version attribute's default",
+    re: /\| `version` \| `\.version` \| see the `version` query param above \| `(\d[\d.]*)` \|/,
+    replacement: (meta) => `| \`version\` | \`.version\` | see the \`version\` query param above | \`${meta.version}\` |`,
+    expect: (meta) => meta.version,
+  },
+  {
+    path: "docs/EMBEDDING.md",
+    describe: "committed default engine build path",
+    re: /Only the default engine build, `js\/materialx\/(\d[\d.]*)\/`/,
+    replacement: (meta) => `Only the default engine build, \`js/materialx/${meta.version}/\``,
+    expect: (meta) => meta.version,
+  },
+  {
+    path: "docs/EMBEDDING.md",
+    describe: "embed iframe example document URL",
+    re: /viewer\.html\?src=https:\/\/raw\.githubusercontent\.com\/AcademySoftwareFoundation\/MaterialX\/(v[\d.]+)\//,
+    replacement: (meta) => `viewer.html?src=https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/${meta.tag}/`,
+  },
+  {
+    path: "docs/EMBEDDING.md",
+    describe: "custom element example document URL",
+    re: /  src="https:\/\/raw\.githubusercontent\.com\/AcademySoftwareFoundation\/MaterialX\/(v[\d.]+)\//,
+    replacement: (meta) => `  src="https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/${meta.tag}/`,
+  },
+  {
+    path: "docs/EMBEDDING.md",
+    describe: "wood-tiled example link",
+    re: /\[wood-tiled MaterialX example\]\(https:\/\/raw\.githubusercontent\.com\/AcademySoftwareFoundation\/MaterialX\/(v[\d.]+)\//,
+    replacement: (meta) => `[wood-tiled MaterialX example](https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/${meta.tag}/`,
+  },
+  {
+    path: "js/gallery-app.jsx",
+    describe: "MTLX_TAG fallback literal",
+    re: /window\.MtlxAssets\.MTLX_TAG : '(v[\d.]+)'\)/,
+    replacement: (meta) => `window.MtlxAssets.MTLX_TAG : '${meta.tag}')`,
+  },
 ];
+
+/** Every registered version, newest first, as markdown code spans. */
+function versionListMd() {
+  return [...MTLX_VERSIONS].sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }))
+    .map((e) => "`" + e.version + "`").join(", ");
+}
+
+/** The default version's JsMaterialXGenShader.data size, pinned in MTLX_VERSIONS. */
+function defaultDataSize(meta) {
+  const entry = MTLX_VERSIONS.find((e) => e.version === meta.version);
+  const size = entry && entry.files && entry.files["JsMaterialXGenShader.data"];
+  if (!size) throw new Error(`MTLX_VERSIONS has no JsMaterialXGenShader.data size for ${meta.version}`);
+  return size;
+}
 
 /** Applies every STAMP_TABLE replacement in place; errors (rather than
  * skipping) if a pattern doesn't match exactly once, meaning the file's

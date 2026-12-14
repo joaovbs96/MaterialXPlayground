@@ -160,7 +160,7 @@ test('@scene diffuse bounce ON: a real Scene load renders instead of throwing on
     };
     let handle = null, thrown = null;
     try {
-      handle = await window.createMtlxSceneView({ container: holder, stage, version: '1.39.5' });
+      handle = await window.createMtlxSceneView({ container: holder, stage, version: window.MtlxAssets.MTLX_DEFAULT_VERSION });
     } catch (e) { thrown = String(e && e.message || e); }
     if (thrown) { holder.remove(); doc.delete(); return { thrown }; }
     const renderer = handle.renderer; renderer.setPixelRatio(1); renderer.setSize(320, 240, false);

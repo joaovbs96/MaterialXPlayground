@@ -1,7 +1,7 @@
 {
  "meta": {
-  "tag": "v1.39.5",
-  "version": "1.39.5"
+  "tag": "v1.39.6",
+  "version": "1.39.6"
  },
  "allTargets": [
   "essl",
@@ -425,7 +425,7 @@
      "versions": [
       {
        "name": "ND_open_pbr_surface_surfaceshader",
-       "version": "1.1.1",
+       "version": "1.1.2",
        "isDefaultVersion": true,
        "defaults": {
         "base_weight": "1.0",
@@ -7439,6 +7439,438 @@
     }
    ]
   },
+  "lin_ap0_scene_to_lin_rec709": {
+   "sigGroups": [
+    {
+     "key": "color3|color3",
+     "type": "color3",
+     "versions": [
+      {
+       "name": "ND_lin_ap0_scene_to_lin_rec709_color3",
+       "version": "",
+       "isDefaultVersion": false,
+       "defaults": {
+        "in": "0.0, 0.0, 0.0"
+       },
+       "inputTypes": {
+        "in": "color3"
+       },
+       "outputTypes": {
+        "out": "color3"
+       }
+      }
+     ],
+     "ambiguous": false,
+     "inSummary": "color3"
+    },
+    {
+     "key": "color4|color4",
+     "type": "color4",
+     "versions": [
+      {
+       "name": "ND_lin_ap0_scene_to_lin_rec709_color4",
+       "version": "",
+       "isDefaultVersion": false,
+       "defaults": {
+        "in": "0.0, 0.0, 0.0, 1.0"
+       },
+       "inputTypes": {
+        "in": "color4"
+       },
+       "outputTypes": {
+        "out": "color4"
+       }
+      }
+     ],
+     "ambiguous": false,
+     "inSummary": "color4"
+    }
+   ],
+   "autoTables": [
+    {
+     "headers": [
+      "port",
+      "description",
+      "type",
+      "default"
+     ],
+     "ports": {
+      "in": {
+       "description": "",
+       "type": "color3",
+       "default": "0.0, 0.0, 0.0"
+      },
+      "out": {
+       "description": "Output",
+       "type": "color3",
+       "default": ""
+      }
+     }
+    },
+    {
+     "headers": [
+      "port",
+      "description",
+      "type",
+      "default"
+     ],
+     "ports": {
+      "in": {
+       "description": "",
+       "type": "color4",
+       "default": "0.0, 0.0, 0.0, 1.0"
+      },
+      "out": {
+       "description": "Output",
+       "type": "color4",
+       "default": ""
+      }
+     }
+    }
+   ],
+   "impl": [
+    {
+     "key": "color3|color3",
+     "type": "color3",
+     "targets": [],
+     "inherited": [],
+     "graph": true,
+     "graphFile": "libraries/cmlib/cmlib_ng.mtlx"
+    },
+    {
+     "key": "color4|color4",
+     "type": "color4",
+     "targets": [],
+     "inherited": [],
+     "graph": true,
+     "graphFile": "libraries/cmlib/cmlib_ng.mtlx"
+    }
+   ]
+  },
+  "lin_rec2020_scene_to_lin_rec709": {
+   "sigGroups": [
+    {
+     "key": "color3|color3",
+     "type": "color3",
+     "versions": [
+      {
+       "name": "ND_lin_rec2020_scene_to_lin_rec709_color3",
+       "version": "",
+       "isDefaultVersion": false,
+       "defaults": {
+        "in": "0.0, 0.0, 0.0"
+       },
+       "inputTypes": {
+        "in": "color3"
+       },
+       "outputTypes": {
+        "out": "color3"
+       }
+      }
+     ],
+     "ambiguous": false,
+     "inSummary": "color3"
+    },
+    {
+     "key": "color4|color4",
+     "type": "color4",
+     "versions": [
+      {
+       "name": "ND_lin_rec2020_scene_to_lin_rec709_color4",
+       "version": "",
+       "isDefaultVersion": false,
+       "defaults": {
+        "in": "0.0, 0.0, 0.0, 1.0"
+       },
+       "inputTypes": {
+        "in": "color4"
+       },
+       "outputTypes": {
+        "out": "color4"
+       }
+      }
+     ],
+     "ambiguous": false,
+     "inSummary": "color4"
+    }
+   ],
+   "autoTables": [
+    {
+     "headers": [
+      "port",
+      "description",
+      "type",
+      "default"
+     ],
+     "ports": {
+      "in": {
+       "description": "",
+       "type": "color3",
+       "default": "0.0, 0.0, 0.0"
+      },
+      "out": {
+       "description": "Output",
+       "type": "color3",
+       "default": ""
+      }
+     }
+    },
+    {
+     "headers": [
+      "port",
+      "description",
+      "type",
+      "default"
+     ],
+     "ports": {
+      "in": {
+       "description": "",
+       "type": "color4",
+       "default": "0.0, 0.0, 0.0, 1.0"
+      },
+      "out": {
+       "description": "Output",
+       "type": "color4",
+       "default": ""
+      }
+     }
+    }
+   ],
+   "impl": [
+    {
+     "key": "color3|color3",
+     "type": "color3",
+     "targets": [],
+     "inherited": [],
+     "graph": true,
+     "graphFile": "libraries/cmlib/cmlib_ng.mtlx"
+    },
+    {
+     "key": "color4|color4",
+     "type": "color4",
+     "targets": [],
+     "inherited": [],
+     "graph": true,
+     "graphFile": "libraries/cmlib/cmlib_ng.mtlx"
+    }
+   ]
+  },
+  "lin_ciexyzd65_scene_to_lin_rec709": {
+   "sigGroups": [
+    {
+     "key": "color3|color3",
+     "type": "color3",
+     "versions": [
+      {
+       "name": "ND_lin_ciexyzd65_scene_to_lin_rec709_color3",
+       "version": "",
+       "isDefaultVersion": false,
+       "defaults": {
+        "in": "0.0, 0.0, 0.0"
+       },
+       "inputTypes": {
+        "in": "color3"
+       },
+       "outputTypes": {
+        "out": "color3"
+       }
+      }
+     ],
+     "ambiguous": false,
+     "inSummary": "color3"
+    },
+    {
+     "key": "color4|color4",
+     "type": "color4",
+     "versions": [
+      {
+       "name": "ND_lin_ciexyzd65_scene_to_lin_rec709_color4",
+       "version": "",
+       "isDefaultVersion": false,
+       "defaults": {
+        "in": "0.0, 0.0, 0.0, 1.0"
+       },
+       "inputTypes": {
+        "in": "color4"
+       },
+       "outputTypes": {
+        "out": "color4"
+       }
+      }
+     ],
+     "ambiguous": false,
+     "inSummary": "color4"
+    }
+   ],
+   "autoTables": [
+    {
+     "headers": [
+      "port",
+      "description",
+      "type",
+      "default"
+     ],
+     "ports": {
+      "in": {
+       "description": "",
+       "type": "color3",
+       "default": "0.0, 0.0, 0.0"
+      },
+      "out": {
+       "description": "Output",
+       "type": "color3",
+       "default": ""
+      }
+     }
+    },
+    {
+     "headers": [
+      "port",
+      "description",
+      "type",
+      "default"
+     ],
+     "ports": {
+      "in": {
+       "description": "",
+       "type": "color4",
+       "default": "0.0, 0.0, 0.0, 1.0"
+      },
+      "out": {
+       "description": "Output",
+       "type": "color4",
+       "default": ""
+      }
+     }
+    }
+   ],
+   "impl": [
+    {
+     "key": "color3|color3",
+     "type": "color3",
+     "targets": [],
+     "inherited": [],
+     "graph": true,
+     "graphFile": "libraries/cmlib/cmlib_ng.mtlx"
+    },
+    {
+     "key": "color4|color4",
+     "type": "color4",
+     "targets": [],
+     "inherited": [],
+     "graph": true,
+     "graphFile": "libraries/cmlib/cmlib_ng.mtlx"
+    }
+   ]
+  },
+  "srgb_ap1_scene_to_lin_rec709": {
+   "sigGroups": [
+    {
+     "key": "color3|color3",
+     "type": "color3",
+     "versions": [
+      {
+       "name": "ND_srgb_ap1_scene_to_lin_rec709_color3",
+       "version": "",
+       "isDefaultVersion": false,
+       "defaults": {
+        "in": "0.0, 0.0, 0.0"
+       },
+       "inputTypes": {
+        "in": "color3"
+       },
+       "outputTypes": {
+        "out": "color3"
+       }
+      }
+     ],
+     "ambiguous": false,
+     "inSummary": "color3"
+    },
+    {
+     "key": "color4|color4",
+     "type": "color4",
+     "versions": [
+      {
+       "name": "ND_srgb_ap1_scene_to_lin_rec709_color4",
+       "version": "",
+       "isDefaultVersion": false,
+       "defaults": {
+        "in": "0.0, 0.0, 0.0, 1.0"
+       },
+       "inputTypes": {
+        "in": "color4"
+       },
+       "outputTypes": {
+        "out": "color4"
+       }
+      }
+     ],
+     "ambiguous": false,
+     "inSummary": "color4"
+    }
+   ],
+   "autoTables": [
+    {
+     "headers": [
+      "port",
+      "description",
+      "type",
+      "default"
+     ],
+     "ports": {
+      "in": {
+       "description": "",
+       "type": "color3",
+       "default": "0.0, 0.0, 0.0"
+      },
+      "out": {
+       "description": "Output",
+       "type": "color3",
+       "default": ""
+      }
+     }
+    },
+    {
+     "headers": [
+      "port",
+      "description",
+      "type",
+      "default"
+     ],
+     "ports": {
+      "in": {
+       "description": "",
+       "type": "color4",
+       "default": "0.0, 0.0, 0.0, 1.0"
+      },
+      "out": {
+       "description": "Output",
+       "type": "color4",
+       "default": ""
+      }
+     }
+    }
+   ],
+   "impl": [
+    {
+     "key": "color3|color3",
+     "type": "color3",
+     "targets": [],
+     "inherited": [],
+     "graph": true,
+     "graphFile": "libraries/cmlib/cmlib_ng.mtlx"
+    },
+    {
+     "key": "color4|color4",
+     "type": "color4",
+     "targets": [],
+     "inherited": [],
+     "graph": true,
+     "graphFile": "libraries/cmlib/cmlib_ng.mtlx"
+    }
+   ]
+  },
   "point_light": {
    "sigGroups": [
     {
@@ -8358,7 +8790,7 @@
       "genglsl": "libraries/pbrlib/genglsl/mx_sheen_bsdf.glsl",
       "genmdl": "libraries/pbrlib/genmdl/pbrlib_genmdl_impl.mtlx",
       "genmsl": "libraries/pbrlib/genglsl/mx_sheen_bsdf.glsl",
-      "genosl": "libraries/pbrlib/genosl/pbrlib_genosl_impl.mtlx",
+      "genosl": "libraries/pbrlib/genosl/mx_sheen_bsdf.osl",
       "genslang": "libraries/pbrlib/genglsl/mx_sheen_bsdf.glsl"
      }
     }
@@ -33939,6 +34371,318 @@
       "genosl": "libraries/stdlib/genosl/stdlib_genosl_impl.mtlx",
       "genslang": "libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx"
      }
+    }
+   ]
+  },
+  "mincomponent": {
+   "sigGroups": [
+    {
+     "key": "float|color3",
+     "type": "float",
+     "versions": [
+      {
+       "name": "ND_mincomponent_color3",
+       "version": "",
+       "isDefaultVersion": false,
+       "defaults": {
+        "in": "0.0, 0.0, 0.0"
+       },
+       "inputTypes": {
+        "in": "color3"
+       },
+       "outputTypes": {
+        "out": "float"
+       }
+      }
+     ],
+     "ambiguous": true,
+     "inSummary": "color3"
+    },
+    {
+     "key": "float|color4",
+     "type": "float",
+     "versions": [
+      {
+       "name": "ND_mincomponent_color4",
+       "version": "",
+       "isDefaultVersion": false,
+       "defaults": {
+        "in": "0.0, 0.0, 0.0, 0.0"
+       },
+       "inputTypes": {
+        "in": "color4"
+       },
+       "outputTypes": {
+        "out": "float"
+       }
+      }
+     ],
+     "ambiguous": true,
+     "inSummary": "color4"
+    },
+    {
+     "key": "float|vector2",
+     "type": "float",
+     "versions": [
+      {
+       "name": "ND_mincomponent_vector2",
+       "version": "",
+       "isDefaultVersion": false,
+       "defaults": {
+        "in": "0.0, 0.0"
+       },
+       "inputTypes": {
+        "in": "vector2"
+       },
+       "outputTypes": {
+        "out": "float"
+       }
+      }
+     ],
+     "ambiguous": true,
+     "inSummary": "vector2"
+    },
+    {
+     "key": "float|vector3",
+     "type": "float",
+     "versions": [
+      {
+       "name": "ND_mincomponent_vector3",
+       "version": "",
+       "isDefaultVersion": false,
+       "defaults": {
+        "in": "0.0, 0.0, 0.0"
+       },
+       "inputTypes": {
+        "in": "vector3"
+       },
+       "outputTypes": {
+        "out": "float"
+       }
+      }
+     ],
+     "ambiguous": true,
+     "inSummary": "vector3"
+    },
+    {
+     "key": "float|vector4",
+     "type": "float",
+     "versions": [
+      {
+       "name": "ND_mincomponent_vector4",
+       "version": "",
+       "isDefaultVersion": false,
+       "defaults": {
+        "in": "0.0, 0.0, 0.0, 0.0"
+       },
+       "inputTypes": {
+        "in": "vector4"
+       },
+       "outputTypes": {
+        "out": "float"
+       }
+      }
+     ],
+     "ambiguous": true,
+     "inSummary": "vector4"
+    }
+   ],
+   "impl": [
+    {
+     "key": "float|color3",
+     "type": "float",
+     "targets": [],
+     "inherited": [],
+     "graph": true,
+     "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+    },
+    {
+     "key": "float|color4",
+     "type": "float",
+     "targets": [],
+     "inherited": [],
+     "graph": true,
+     "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+    },
+    {
+     "key": "float|vector2",
+     "type": "float",
+     "targets": [],
+     "inherited": [],
+     "graph": true,
+     "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+    },
+    {
+     "key": "float|vector3",
+     "type": "float",
+     "targets": [],
+     "inherited": [],
+     "graph": true,
+     "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+    },
+    {
+     "key": "float|vector4",
+     "type": "float",
+     "targets": [],
+     "inherited": [],
+     "graph": true,
+     "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+    }
+   ]
+  },
+  "maxcomponent": {
+   "sigGroups": [
+    {
+     "key": "float|color3",
+     "type": "float",
+     "versions": [
+      {
+       "name": "ND_maxcomponent_color3",
+       "version": "",
+       "isDefaultVersion": false,
+       "defaults": {
+        "in": "0.0, 0.0, 0.0"
+       },
+       "inputTypes": {
+        "in": "color3"
+       },
+       "outputTypes": {
+        "out": "float"
+       }
+      }
+     ],
+     "ambiguous": true,
+     "inSummary": "color3"
+    },
+    {
+     "key": "float|color4",
+     "type": "float",
+     "versions": [
+      {
+       "name": "ND_maxcomponent_color4",
+       "version": "",
+       "isDefaultVersion": false,
+       "defaults": {
+        "in": "0.0, 0.0, 0.0, 0.0"
+       },
+       "inputTypes": {
+        "in": "color4"
+       },
+       "outputTypes": {
+        "out": "float"
+       }
+      }
+     ],
+     "ambiguous": true,
+     "inSummary": "color4"
+    },
+    {
+     "key": "float|vector2",
+     "type": "float",
+     "versions": [
+      {
+       "name": "ND_maxcomponent_vector2",
+       "version": "",
+       "isDefaultVersion": false,
+       "defaults": {
+        "in": "0.0, 0.0"
+       },
+       "inputTypes": {
+        "in": "vector2"
+       },
+       "outputTypes": {
+        "out": "float"
+       }
+      }
+     ],
+     "ambiguous": true,
+     "inSummary": "vector2"
+    },
+    {
+     "key": "float|vector3",
+     "type": "float",
+     "versions": [
+      {
+       "name": "ND_maxcomponent_vector3",
+       "version": "",
+       "isDefaultVersion": false,
+       "defaults": {
+        "in": "0.0, 0.0, 0.0"
+       },
+       "inputTypes": {
+        "in": "vector3"
+       },
+       "outputTypes": {
+        "out": "float"
+       }
+      }
+     ],
+     "ambiguous": true,
+     "inSummary": "vector3"
+    },
+    {
+     "key": "float|vector4",
+     "type": "float",
+     "versions": [
+      {
+       "name": "ND_maxcomponent_vector4",
+       "version": "",
+       "isDefaultVersion": false,
+       "defaults": {
+        "in": "0.0, 0.0, 0.0, 0.0"
+       },
+       "inputTypes": {
+        "in": "vector4"
+       },
+       "outputTypes": {
+        "out": "float"
+       }
+      }
+     ],
+     "ambiguous": true,
+     "inSummary": "vector4"
+    }
+   ],
+   "impl": [
+    {
+     "key": "float|color3",
+     "type": "float",
+     "targets": [],
+     "inherited": [],
+     "graph": true,
+     "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+    },
+    {
+     "key": "float|color4",
+     "type": "float",
+     "targets": [],
+     "inherited": [],
+     "graph": true,
+     "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+    },
+    {
+     "key": "float|vector2",
+     "type": "float",
+     "targets": [],
+     "inherited": [],
+     "graph": true,
+     "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+    },
+    {
+     "key": "float|vector3",
+     "type": "float",
+     "targets": [],
+     "inherited": [],
+     "graph": true,
+     "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
+    },
+    {
+     "key": "float|vector4",
+     "type": "float",
+     "targets": [],
+     "inherited": [],
+     "graph": true,
+     "graphFile": "libraries/stdlib/stdlib_ng.mtlx"
     }
    ]
   },

@@ -7,7 +7,8 @@ import { pathToFileURL, fileURLToPath } from "node:url";
 import { materialDocCases, usdShadeCases } from "../tests/unit/fixtures/material-doc-cases.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const version = fs.readdirSync(path.join(root, "js", "materialx")).find((n) => /^\d/.test(n));
+// The committed default; a fetched non-default UMD build (1.39.4) cannot boot in Node.
+const version = process.argv[2] || JSON.parse(fs.readFileSync(path.join(root, "js", "gen", "mtlx-version.json"), "utf8")).version;
 const dir = path.join(root, "js", "materialx", version);
 const mod = await import(pathToFileURL(path.join(dir, "JsMaterialXGenShader.js")));
 const mx = await mod.default({ locateFile: (p) => path.join(dir, p) });

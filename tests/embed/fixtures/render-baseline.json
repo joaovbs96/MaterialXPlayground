@@ -1,15 +1,15 @@
 {
   "/tests/embed/fixtures/multi-material.mtlx": {
-    "vs": "3f33f1fde1fbfdf81c1bae68274e462397f82e57e44203f36d74868ff62f88a1",
-    "fs": "e90c1bdead660d0fdf187fa2b85952ee35d0819890b17f9114ae1fbe537f0265"
+    "vs": "5f74c14d4ff9b151beba22b82238c6fdff9dfc9a653dd0c3931567c3b062a14c",
+    "fs": "a77cefdab5998cd5a2675b52fb565f1b382f3025e7ea8f10a9fdf46a92491ff4"
   },
   "/tests/embed/fixtures/textured.mtlx": {
-    "vs": "d11b9613d769977816cf85d299c87973ab0fc8d3bb4fb2831f459fdd158888b3",
-    "fs": "80dd85a590fb194477c13b660d8c218a5638ff69ca44398aa287023bab531648"
+    "vs": "60fd734b9c9ce46bcac0479d55e916bfabf05cbeb7834f64b89319954e48f99e",
+    "fs": "8d4f5eafd3f2c87c8dd2d533f63ed0db5939a12d0311cbcfb24771e961fe600b"
   },
   "/tests/embed/fixtures/glass.mtlx": {
-    "vs": "3f33f1fde1fbfdf81c1bae68274e462397f82e57e44203f36d74868ff62f88a1",
-    "fs": "42e011ac40d68187e4215e0251480659a62340b3fe9701aa4977ef1c68eef425"
+    "vs": "5f74c14d4ff9b151beba22b82238c6fdff9dfc9a653dd0c3931567c3b062a14c",
+    "fs": "a21f91fd1bd41c8a2f6444c8fb5eea91adcbf00b9b7bd2d4a29037fe07088b1f"
   },
   "fingerprint": {
     "renderer": {

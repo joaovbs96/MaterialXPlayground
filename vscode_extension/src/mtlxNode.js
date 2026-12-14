@@ -28,7 +28,7 @@ const { errMsg } = require('./util');
 // carrying the MaterialX standard library. See the KNOWN HAZARD comment
 // in attemptLoad() below. Still describes the default version — only its
 // path changed when js/ was reorganized into per-version directories.
-const EXPECTED_DATA_SIZE = 1481718;
+const EXPECTED_DATA_SIZE = 1506099;
 
 // Default MaterialX version directory name under js/materialx/. Read
 // from js/gen/mtlx-version.json (committed, and not excluded by
@@ -39,7 +39,7 @@ const EXPECTED_DATA_SIZE = 1481718;
 // WASM). Falls back to a local literal only if that file is somehow
 // unreadable, so a load attempt still has a version to try instead of
 // failing before it names one.
-const FALLBACK_MTLX_VERSION = '1.39.5';
+const FALLBACK_MTLX_VERSION = '1.39.6';
 function getDefaultMtlxVersion(repoRoot) {
     try {
         const raw = fs.readFileSync(path.join(repoRoot, 'js', 'gen', 'mtlx-version.json'), 'utf8');
@@ -221,8 +221,8 @@ function safeDelete(o) {
 }
 
 // Best-effort readXIncludes=false, or null if XmlReadOptions is unbound.
-// The shipped 1.39.5 build's readXIncludes property is INVERTED (false
-// reads back true); stripXiIncludes below is the real enforcement.
+// 1.39.5's binding reads this flag back INVERTED (fixed in 1.39.6), so
+// stripXiIncludes below stays the real enforcement.
 function createReadOptions(mx) {
     try {
         if (typeof mx.XmlReadOptions !== 'function') return null;

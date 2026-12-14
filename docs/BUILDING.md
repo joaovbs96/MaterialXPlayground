@@ -122,7 +122,7 @@ The diff after `npm run build` touches `scripts/vendor-deps.mjs`, `vendor/vendor
 ## MaterialX WASM modules
 
 - `js/materialx/<version>/` holds the MaterialX WebAssembly modules. Only the default version is committed; others are fetched on demand via `npm run vendor:versions`, for Material Compare's per-pane version picker only.
-- `JsMaterialXGenShader*` (`.js`/`.wasm`/`.data`, v1.39.5) is the only module anything loads. The `.data` is the packed standard library.
+- `JsMaterialXGenShader*` (`.js`/`.wasm`/`.data`, v1.39.6) is the only module anything loads. The `.data` is the packed standard library.
 - `JsMaterialXCore.{js,wasm}` is unused (GenShader is a strict superset), and ships no `.data`.
 - `JsMaterialX{Core,GenShader}-<version>.js` are byte-identical duplicates kept only to mirror the upstream zip.
 - `libraries/` vendors the MaterialX standard library (stdlib, pbrlib, bxdf, cmlib, lights, nprlib, targets) the WASM resolves node definitions against.

@@ -86,10 +86,13 @@ const LEAF_TAGS = new Set(['input', 'output', 'token', 'member', 'unit', 'geompr
     'propertyassign', 'propertysetassign', 'variantassign', 'backdrop', 'uifolder', 'xi:include']);
 const STRUCTURAL_TAGS = new Set(STRUCTURAL_ELEMENTS.map((s) => s.name));
 
-// "Color Spaces and Color Management Systems": the spec's ACES 1.2 list
-// plus the reserved "none".
-const COLORSPACES = ['srgb_texture', 'lin_rec709', 'g22_rec709', 'g18_rec709', 'acescg', 'lin_ap1',
-    'g22_ap1', 'g18_ap1', 'lin_srgb', 'adobergb', 'lin_adobergb', 'srgb_displayp3', 'lin_displayp3', 'none'];
+// Names MaterialX 1.39.6's default color management system converts: the
+// ACES 1.2 list, the Color Interop Forum names, and the reserved data/none.
+const COLORSPACES = ['srgb_texture', 'lin_rec709', 'g22_rec709', 'g18_rec709', 'rec709_display', 'acescg', 'lin_ap1',
+    'g22_ap1', 'adobergb', 'lin_adobergb', 'srgb_displayp3', 'lin_displayp3',
+    'lin_rec709_scene', 'srgb_rec709_scene', 'g22_rec709_scene', 'g18_rec709_scene', 'g24_rec709_scene',
+    'lin_ap1_scene', 'g22_ap1_scene', 'lin_p3d65_scene', 'srgb_p3d65_scene', 'lin_adobergb_scene', 'g22_adobergb_scene',
+    'lin_ap0_scene', 'lin_rec2020_scene', 'lin_ciexyzd65_scene', 'srgb_ap1_scene', 'data', 'none'];
 
 // Mirrors js/graph/panels.jsx's IFACE_VALUE_TYPES: every scalar/aggregate
 // MaterialX data type plus the shader-ish ones a `type="..."` attribute can

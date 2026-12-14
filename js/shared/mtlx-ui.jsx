@@ -1062,6 +1062,7 @@ function ShaderExportDialog({ open, onClose, renderables, initialIndex = 0, gene
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState(null);
     const [stages, setStages] = React.useState(null);
+    const [notices, setNotices] = React.useState([]);
     const [stageIdx, setStageIdx] = React.useState(0);
     const [copied, setCopied] = React.useState(false);
     const copyTimerRef = React.useRef(null);
@@ -1161,10 +1162,12 @@ function ShaderExportDialog({ open, onClose, renderables, initialIndex = 0, gene
         const id = ++runRef.current;
         setBusy(true);
         setError(null);
+        setNotices([]);
         generate({ renderable: r.node, label: r.name, targetKey })
             .then((result) => {
                 if (runRef.current !== id) return;
                 setStages(result.stages);
+                setNotices(Array.isArray(result.notices) ? result.notices : []);
                 setStageIdx(0);
                 setBusy(false);
             })
@@ -1307,6 +1310,12 @@ function ShaderExportDialog({ open, onClose, renderables, initialIndex = 0, gene
                             </span>
                         )}
                     </div>
+                    {!error && notices.length > 0 && (
+                        <div className="mx-4 mb-2 flex items-start gap-2 rounded border border-line-strong/60 bg-surface-sunken/40 px-3 py-2 text-[11px] text-fg-muted">
+                            <MtlxIcon name="alert-triangle" className="w-3.5 h-3.5 mt-px flex-shrink-0 text-fg-subtle" />
+                            <div>{notices.map((n, i) => <p key={i}>{n}</p>)}</div>
+                        </div>
+                    )}
                     {targetKey === 'slx' && (
                         <div className="mx-4 mb-2 flex items-center gap-2 rounded border border-line-strong/60 bg-surface-sunken/40 px-3 py-2 text-[11px] text-fg-muted">
                             <MtlxIcon name="info-circle" className="w-3.5 h-3.5 flex-shrink-0 text-fg-subtle" />

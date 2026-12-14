@@ -122,10 +122,11 @@ async function scenarioS1S2(ctx) {
         localResourceRoots: [vscode.Uri.file(fx.wsDir), ctx.extensionUri],
     });
     try {
-        const dataUri = vscode.Uri.joinPath(ctx.extensionUri, 'js', 'materialx', '1.39.5', 'JsMaterialXGenShader.data');
-        const wasmUri = vscode.Uri.joinPath(ctx.extensionUri, 'js', 'materialx', '1.39.5', 'JsMaterialXGenShader.wasm');
-        const dataPath = path.join(ctx.extensionRoot, 'js', 'materialx', '1.39.5', 'JsMaterialXGenShader.data');
-        const wasmPath = path.join(ctx.extensionRoot, 'js', 'materialx', '1.39.5', 'JsMaterialXGenShader.wasm');
+        const mtlxVersion = JSON.parse(fs.readFileSync(path.join(ctx.extensionRoot, 'js', 'gen', 'mtlx-version.json'), 'utf8')).version;
+        const dataUri = vscode.Uri.joinPath(ctx.extensionUri, 'js', 'materialx', mtlxVersion, 'JsMaterialXGenShader.data');
+        const wasmUri = vscode.Uri.joinPath(ctx.extensionUri, 'js', 'materialx', mtlxVersion, 'JsMaterialXGenShader.wasm');
+        const dataPath = path.join(ctx.extensionRoot, 'js', 'materialx', mtlxVersion, 'JsMaterialXGenShader.data');
+        const wasmPath = path.join(ctx.extensionRoot, 'js', 'materialx', mtlxVersion, 'JsMaterialXGenShader.wasm');
         const [dataHash, wasmHash] = await Promise.all([sha256File(dataPath), sha256File(wasmPath)]);
 
         const items = [
