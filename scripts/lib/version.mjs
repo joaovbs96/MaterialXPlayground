@@ -174,12 +174,46 @@ export const STAMP_TABLE = [
     replacement: (meta) => `bundles only the default MaterialX build (${meta.tag})`,
   },
   {
+    path: "docs/EMBEDDING.md",
+    describe: "version query param's list of versions",
+    re: /one of the versions in `js\/gen\/mtlx-versions\.json` \(currently ([^)]*)\)/,
+    replacement: (meta) => `one of the versions in \`js/gen/mtlx-versions.json\` (currently ${versionListMd()})`,
+    expect: () => versionListMd(),
+  },
+  {
+    path: "docs/EMBEDDING.md",
+    describe: "version query param's default",
+    re: /\(currently [^)]*\) \| `(\d[\d.]*)` \|/,
+    replacement: (meta) => `(currently ${versionListMd()}) | \`${meta.version}\` |`,
+    expect: (meta) => meta.version,
+  },
+  {
+    path: "docs/EMBEDDING.md",
+    describe: "version attribute's default",
+    re: /\| `version` \| `\.version` \| see the `version` query param above \| `(\d[\d.]*)` \|/,
+    replacement: (meta) => `| \`version\` | \`.version\` | see the \`version\` query param above | \`${meta.version}\` |`,
+    expect: (meta) => meta.version,
+  },
+  {
+    path: "docs/EMBEDDING.md",
+    describe: "committed default engine build path",
+    re: /Only the default engine build, `js\/materialx\/(\d[\d.]*)\/`/,
+    replacement: (meta) => `Only the default engine build, \`js/materialx/${meta.version}/\``,
+    expect: (meta) => meta.version,
+  },
+  {
     path: "js/gallery-app.jsx",
     describe: "MTLX_TAG fallback literal",
     re: /window\.MtlxAssets\.MTLX_TAG : '(v[\d.]+)'\)/,
     replacement: (meta) => `window.MtlxAssets.MTLX_TAG : '${meta.tag}')`,
   },
 ];
+
+/** Every registered version, newest first, as markdown code spans. */
+function versionListMd() {
+  return [...MTLX_VERSIONS].sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }))
+    .map((e) => "`" + e.version + "`").join(", ");
+}
 
 /** The default version's JsMaterialXGenShader.data size, pinned in MTLX_VERSIONS. */
 function defaultDataSize(meta) {

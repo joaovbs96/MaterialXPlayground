@@ -21,7 +21,7 @@ and its assets can be deployed on any static host or your own site. See
 
 ```html
 <iframe
-  src="https://joaovbs96.github.io/MaterialXPlayground/embed/viewer.html?src=https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.5/resources/Materials/Examples/StandardSurface/standard_surface_greysphere_calibration.mtlx&geometry=sphere&controls=geometry,env,fullscreen"
+  src="https://joaovbs96.github.io/MaterialXPlayground/embed/viewer.html?src=https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.6/resources/Materials/Examples/StandardSurface/standard_surface_greysphere_calibration.mtlx&geometry=sphere&controls=geometry,env,fullscreen"
   width="640" height="480" style="border:0"
   loading="lazy" allow="fullscreen" allowfullscreen
   title="MaterialX material preview">
@@ -178,7 +178,7 @@ matters.
 <script src="https://joaovbs96.github.io/MaterialXPlayground/embed/mtlx-viewer.js"></script>
 
 <materialx-viewer
-  src="https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.5/resources/Materials/Examples/StandardSurface/standard_surface_greysphere_calibration.mtlx"
+  src="https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.6/resources/Materials/Examples/StandardSurface/standard_surface_greysphere_calibration.mtlx"
   geometry="sphere"
   controls="geometry,env,fullscreen"
   style="width: 640px; height: 480px;">
@@ -398,7 +398,7 @@ That same fetch also covers any textures or `xi:include` files the document itse
 references, but only when they resolve to an http(s) URL on the document's own origin, not
 just anywhere CORS happens to allow; a document and its textures need to live together on
 one host for `src=` alone to render it with textures intact. The
-[wood-tiled MaterialX example](https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.5/resources/Materials/Examples/StandardSurface/standard_surface_wood_tiled.mtlx)
+[wood-tiled MaterialX example](https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.6/resources/Materials/Examples/StandardSurface/standard_surface_wood_tiled.mtlx)
 is a working case for this: `raw.githubusercontent.com` hosts both the document and its
 texture images on one origin, so `src=` renders it fully textured with no extra work. When
 your textures live somewhere else, `el.load()` with an explicit `opts.textures` map (below)
@@ -507,8 +507,8 @@ serve the folder as-is with any static file server.
 ### Non-default MaterialX engine versions
 
 Only the default engine build, `js/materialx/1.39.6/`, is committed to the repo, so it's
-always present. Every other version in `js/gen/mtlx-versions.json` (currently
-`1.39.5` and `1.39.4`) is fetched from upstream at build time instead and isn't committed: a plain
+always present. Every other version in `js/gen/mtlx-versions.json` is fetched from
+upstream at build time instead and isn't committed: a plain
 `git clone` doesn't have it on disk. The offline release zip already has that fetch baked
 into its build, so it bundles every supported version; the hosted site's own deploy runs
 the same step before publishing. If you're self-hosting from a fresh clone rather than the

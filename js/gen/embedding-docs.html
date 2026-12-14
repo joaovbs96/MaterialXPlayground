@@ -17,7 +17,7 @@ Tailwind, no in-browser Babel, no hash router, just the 3D viewport and (optiona
 and its assets can be deployed on any static host or your own site. See
 <a href="#self-hosting">Self-hosting</a> for what to copy.</p>
 <pre><code class="hljs language-html"><span class="hljs-tag">&lt;<span class="hljs-name">iframe</span>
-  <span class="hljs-attr">src</span>=<span class="hljs-string">&quot;https://joaovbs96.github.io/MaterialXPlayground/embed/viewer.html?src=https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.5/resources/Materials/Examples/StandardSurface/standard_surface_greysphere_calibration.mtlx&amp;geometry=sphere&amp;controls=geometry,env,fullscreen&quot;</span>
+  <span class="hljs-attr">src</span>=<span class="hljs-string">&quot;https://joaovbs96.github.io/MaterialXPlayground/embed/viewer.html?src=https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.6/resources/Materials/Examples/StandardSurface/standard_surface_greysphere_calibration.mtlx&amp;geometry=sphere&amp;controls=geometry,env,fullscreen&quot;</span>
   <span class="hljs-attr">width</span>=<span class="hljs-string">&quot;640&quot;</span> <span class="hljs-attr">height</span>=<span class="hljs-string">&quot;480&quot;</span> <span class="hljs-attr">style</span>=<span class="hljs-string">&quot;border:0&quot;</span>
   <span class="hljs-attr">loading</span>=<span class="hljs-string">&quot;lazy&quot;</span> <span class="hljs-attr">allow</span>=<span class="hljs-string">&quot;fullscreen&quot;</span> <span class="hljs-attr">allowfullscreen</span>
   <span class="hljs-attr">title</span>=<span class="hljs-string">&quot;MaterialX material preview&quot;</span>&gt;</span>
@@ -349,7 +349,7 @@ matters.</p>
 <pre><code class="hljs language-html"><span class="hljs-tag">&lt;<span class="hljs-name">script</span> <span class="hljs-attr">src</span>=<span class="hljs-string">&quot;https://joaovbs96.github.io/MaterialXPlayground/embed/mtlx-viewer.js&quot;</span>&gt;</span><span class="hljs-tag">&lt;/<span class="hljs-name">script</span>&gt;</span>
 
 <span class="hljs-tag">&lt;<span class="hljs-name">materialx-viewer</span>
-  <span class="hljs-attr">src</span>=<span class="hljs-string">&quot;https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.5/resources/Materials/Examples/StandardSurface/standard_surface_greysphere_calibration.mtlx&quot;</span>
+  <span class="hljs-attr">src</span>=<span class="hljs-string">&quot;https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.6/resources/Materials/Examples/StandardSurface/standard_surface_greysphere_calibration.mtlx&quot;</span>
   <span class="hljs-attr">geometry</span>=<span class="hljs-string">&quot;sphere&quot;</span>
   <span class="hljs-attr">controls</span>=<span class="hljs-string">&quot;geometry,env,fullscreen&quot;</span>
   <span class="hljs-attr">style</span>=<span class="hljs-string">&quot;width: 640px; height: 480px;&quot;</span>&gt;</span>
@@ -785,7 +785,7 @@ does; a plain S3 bucket or internal file server often doesn&#39;t).</p>
 references, but only when they resolve to an http(s) URL on the document&#39;s own origin, not
 just anywhere CORS happens to allow; a document and its textures need to live together on
 one host for <code>src=</code> alone to render it with textures intact. The
-<a href="https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.5/resources/Materials/Examples/StandardSurface/standard_surface_wood_tiled.mtlx" target="_blank" rel="noopener">wood-tiled MaterialX example</a>
+<a href="https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.6/resources/Materials/Examples/StandardSurface/standard_surface_wood_tiled.mtlx" target="_blank" rel="noopener">wood-tiled MaterialX example</a>
 is a working case for this: <code>raw.githubusercontent.com</code> hosts both the document and its
 texture images on one origin, so <code>src=</code> renders it fully textured with no extra work. When
 your textures live somewhere else, <code>el.load()</code> with an explicit <code>opts.textures</code> map (below)
@@ -886,8 +886,8 @@ attached to every GitHub release already contains the full tree in this shape; u
 serve the folder as-is with any static file server.</p>
 <h3 id="non-default-materialx-engine-versions">Non-default MaterialX engine versions</h3>
 <p>Only the default engine build, <code>js/materialx/1.39.6/</code>, is committed to the repo, so it&#39;s
-always present. Every other version in <code>js/gen/mtlx-versions.json</code> (currently
-<code>1.39.5</code> and <code>1.39.4</code>) is fetched from upstream at build time instead and isn&#39;t committed: a plain
+always present. Every other version in <code>js/gen/mtlx-versions.json</code> is fetched from
+upstream at build time instead and isn&#39;t committed: a plain
 <code>git clone</code> doesn&#39;t have it on disk. The offline release zip already has that fetch baked
 into its build, so it bundles every supported version; the hosted site&#39;s own deploy runs
 the same step before publishing. If you&#39;re self-hosting from a fresh clone rather than the
