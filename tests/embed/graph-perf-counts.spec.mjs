@@ -7,17 +7,22 @@ import { makeTreeDoc } from './lib/graph-fixtures.mjs';
 // Full suite only, not @smoke.
 
 const N = 500;
-const EDGES = N + 1; // N - 1 tree wires, multiply to shader, shader to material
 
-// Ceilings only ever tighten. Provisional until the first measured run replaces them;
-// every test prints its measured value as a 'count' annotation for that.
+// Ceilings only ever tighten. Every test prints its measured value as a 'count' annotation.
+// Before A1 (first GPU run, 2026-12-14): box 20105 per frame both ways, serialize 1,
+// commits per drag move 3.05, card renders per undo 6 per card (3012 for 502 cards).
 const BUDGETS = {
-  // Today every rendered edge is sampled (at most ~203 points each); A1 brings this to 0.
-  boxEmptySamplesPerFrame: EDGES * 203,
-  boxClusterSamplesPerFrame: EDGES * 203,
-  serializeCallsPerSettledEdit: 4,
+  // A1: edges whose bounds miss the box are never sampled, so an empty box samples nothing.
+  boxEmptySamplesPerFrame: 0,
+  // A1: only wires whose bounds straddle the box are sampled, once per drag (at most 203
+  // points each): n0's two outputs and two long wires into row 1, about 500 in total.
+  boxClusterSamplesPerFrame: 1000,
+  // Measured 1 before A1: one serialize per settled edit.
+  serializeCallsPerSettledEdit: 1,
+  // Measured 3.05 before A1, rounded up.
   reactCommitsPerDragMove: 4,
-  cardRendersPerUndoPerCard: 3,
+  // Measured 6 before A1; a later change makes undo cheaper and tightens this.
+  cardRendersPerUndoPerCard: 6,
 };
 
 const report = (name, value) => {

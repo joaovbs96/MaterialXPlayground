@@ -7665,6 +7665,7 @@
             // fully contains at least one node, edges must be FULLY
             // inside to count; a box containing no node (an edge-only
             // sweep, however thin) selects on any intersection.
+            const boxSelCacheRef = React.useRef(null);
             const edgesInRect = (rect) => {
                 const nodeInBox = [...document.querySelectorAll('.react-flow__node:not(.react-flow__node-backdrop)')].some((el) => {
                     const r = el.getBoundingClientRect();
@@ -7672,33 +7673,32 @@
                 });
                 const hits = [];
                 let samples = 0;
+                // Bounds skip edges fully outside or inside the box; straddlers test samples
+                // cached in path coordinates for the drag (box-select.js), so zoom stays exact.
+                const cache = boxSelCacheRef.current || boxSelCache();
                 for (const g of document.querySelectorAll('.react-flow__edge')) {
+                    // React Flow stamps the edge id on data-testid="rf__edge-<id>".
+                    const tid = g.getAttribute('data-testid') || '';
+                    if (tid.indexOf('rf__edge-') !== 0) continue;
                     const path = g.querySelector('path');
                     if (!path || !path.getTotalLength) continue;
                     let m = null;
                     try { m = path.getScreenCTM(); } catch (e) { m = null; }
                     if (!m) continue;
-                    const len = path.getTotalLength();
-                    if (!isFinite(len) || len <= 0) continue;
-                    // ~6px sampling, capped so huge zoomed-out paths stay
-                    // cheap; the exact endpoint is always sampled so the
-                    // full-containment test can't miss a protruding tip.
-                    const step = Math.max(6, len / 200);
-                    let anyIn = false, allIn = true;
-                    for (let d = 0; d <= len + step; d += step) {
-                        samples++;
-                        const p = path.getPointAtLength(Math.min(d, len));
-                        const sxp = m.a * p.x + m.c * p.y + m.e;
-                        const syp = m.b * p.x + m.d * p.y + m.f;
-                        const inside = sxp >= rect.left && sxp <= rect.right && syp >= rect.top && syp <= rect.bottom;
-                        anyIn = anyIn || inside;
-                        allIn = allIn && inside;
-                        if (anyIn && !allIn && !nodeInBox) break; // any-mode already decided
+                    const id = tid.slice('rf__edge-'.length);
+                    const ent = boxSelEntry(cache, id, path.getAttribute('d') || '');
+                    if (ent.bounds) {
+                        const k = boxSelClassify(boxSelMapBounds(ent.bounds, m), rect);
+                        if (k === 'out') continue;
+                        if (k === 'in') { hits.push(id); continue; }
                     }
-                    if (!(nodeInBox ? allIn : anyIn)) continue;
-                    // React Flow stamps the edge id on data-testid="rf__edge-<id>".
-                    const tid = g.getAttribute('data-testid') || '';
-                    if (tid.indexOf('rf__edge-') === 0) hits.push(tid.slice('rf__edge-'.length));
+                    if (!ent.pts) {
+                        ent.pts = boxSelSamplePath(path.getTotalLength(), (d) => path.getPointAtLength(d));
+                        samples += ent.pts.length / 2;
+                    }
+                    if (!ent.pts.length) continue;
+                    const r = boxSelTestPoints(ent.pts, m, rect, nodeInBox);
+                    if (nodeInBox ? r.allIn : r.anyIn) hits.push(id);
                 }
                 graphCount('boxSelect.frames');
                 graphCount('boxSelect.pointSamples', samples);
@@ -7713,6 +7713,7 @@
             const onSelectionStart = (evt) => {
                 boxSelectingRef.current = true;
                 selStartRef.current = { x: evt.clientX, y: evt.clientY };
+                boxSelCacheRef.current = boxSelCache();
                 // A fresh box supersedes a click-selected edge.
                 setSelectedEdgeId(null);
                 // LIVE preview while the box is being dragged: nodes
@@ -7746,7 +7747,7 @@
                 if (selMoveCleanupRef.current) selMoveCleanupRef.current();
                 const start = selStartRef.current;
                 selStartRef.current = null;
-                if (!start) return;
+                if (!start) { boxSelCacheRef.current = null; return; }
                 const rect = {
                     left: Math.min(start.x, evt.clientX), right: Math.max(start.x, evt.clientX),
                     top: Math.min(start.y, evt.clientY), bottom: Math.max(start.y, evt.clientY),
@@ -7754,9 +7755,11 @@
                 // Degenerate drag (a plain click) — clears, selects nothing.
                 if (rect.right - rect.left < 4 && rect.bottom - rect.top < 4) {
                     setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
+                    boxSelCacheRef.current = null;
                     return;
                 }
                 applyEdgeHits(edgesInRect(rect));
+                boxSelCacheRef.current = null;
             };
 
             // Controlled React Flow needs position changes applied by us

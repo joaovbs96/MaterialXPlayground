@@ -203,6 +203,8 @@ const VIEW_DEPS = {
             'js/graph/keymap.js',
             // Test-only work counters (graphCount), off unless a spec enables them.
             'js/graph/graph-counters.js',
+            // Edge box-select bounds and sample cache, also unit-tested in Node.
+            'js/graph/box-select.js',
             // Document model + preview builder, shared with the thumbnail worker.
             'js/graph/mtlx-preview-build.js',
             // Node thumbnail controller and its queue logic (the worker loads on demand).
