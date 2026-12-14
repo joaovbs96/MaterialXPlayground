@@ -2800,10 +2800,9 @@ const applyColorspaceAliases = (doc, maxDepth) => {
             const cs = mxElAttr(el, 'colorspace');
             if (Object.prototype.hasOwnProperty.call(COLORSPACE_ALIASES, cs)) {
                 const to = COLORSPACE_ALIASES[cs];
-                const ok = to ? mxSetAttr(el, 'colorspace', to) : mxRemoveAttr(el, 'colorspace');
-                if (ok) {
+                if (mxSetAttr(el, 'colorspace', to)) {
                     restores.push(() => mxSetAttr(el, 'colorspace', cs));
-                    const key = cs + ' -> ' + (to || '(removed)');
+                    const key = cs + ' -> ' + to;
                     rewrites.set(key, (rewrites.get(key) || 0) + 1);
                 }
             }
@@ -2902,8 +2901,7 @@ const colorspacePrepNotices = (prep) => {
     if (!prep) return out;
     for (const [key, count] of prep.aliases.rewrites) {
         const [from, to] = key.split(' -> ');
-        out.push(`Colorspace "${from}" is not a MaterialX 1.39 name; ${count} inputs treated as `
-            + (to === '(removed)' ? 'no conversion' : to));
+        out.push(`Colorspace "${from}" is not a MaterialX 1.39 name; ${count} inputs treated as ${to}`);
     }
     for (const [cs, count] of prep.strip.stripped) {
         out.push(`Colorspace "${cs}" has no conversion available; ${count} tag(s) ignored, so those values and textures are used unconverted`);
@@ -2912,8 +2910,8 @@ const colorspacePrepNotices = (prep) => {
 };
 
 // Puts a cmlib conversion node between a tagged color image and its consumers and
-// drops the tag. MaterialX's default CMS would insert the same node; doing it here
-// reports it as a notice. Runs on the LIVE document; restore() in a finally.
+// retags the file "none". MaterialX's default CMS would insert the same node; doing it
+// here reports it as a notice. Runs on the LIVE document; restore() in a finally.
 const applyColorspaceTransforms = (doc, maxDepth) => {
     mxWarnIfLocked('applyColorspaceTransforms'); // exported doc-mutating helper, see mxWarnIfLocked's header comment
     const cap = (typeof maxDepth === 'number') ? maxDepth : 10;
@@ -2935,7 +2933,7 @@ const applyColorspaceTransforms = (doc, maxDepth) => {
             const cs = mxElAttr(fileInput, 'colorspace');
             const type = String(mxSafe(() => node.getType(), ''));
             if (type !== 'color3' && type !== 'color4') continue; // float/vector images carry data, never color
-            // Untagged, so MaterialX 1.39.6 (which throws on an unknown space) samples it raw like 1.39.5 did.
+            // Retagged "none", so MaterialX 1.39.6 (which throws on an unknown space) samples it raw like 1.39.5 did.
             const dropTag = () => { if (mxSetAttr(fileInput, 'colorspace', 'none')) restores.push(() => mxSetAttr(fileInput, 'colorspace', cs)); };
             if (COLORSPACE_NO_OP.has(cs)) continue;
             const category = colorspaceWorkingNode(doc, cs);
@@ -2998,9 +2996,10 @@ const applyMaterialWorkspaceTransforms = (doc, maxDepth) => {
     const cap = (typeof maxDepth === 'number') ? maxDepth : 10;
     const restores = [];
     let converted = 0;
-    // Same working-space guard as applyColorspaceTransforms: cmlib's
-    // acescg_to_lin_rec709 node converts INTO lin_rec709 only.
-    if (!isLinRec709DocSpace(mxElAttr(doc, 'colorspace'))) return { restore: () => {}, converted: 0 };
+    // Stricter than applyColorspaceTransforms: a none, data or stripped (now none) root
+    // means the authored values are used unconverted, so only a linear Rec.709 root applies.
+    const docSpace = mxElAttr(doc, 'colorspace');
+    if (docSpace && docSpace !== 'lin_rec709' && docSpace !== 'lin_rec709_scene') return { restore: () => {}, converted: 0 };
     let serial = 0;
     // Wraps `nodeName`'s output (already a color3/color4 node in `parent`)
     // in an acescg_to_lin_rec709 node and redirects every other reference

@@ -167,3 +167,15 @@ test('a material with displacement reports each strip notice once', async () => 
   const hits = srcs.notices.filter((n) => n.includes('"' + U + '" has no conversion available'));
   assert.equal(hits.length, 1, JSON.stringify(srcs.notices));
 });
+
+// The Scene's ACEScg working space converts untagged literals only under a linear Rec.709
+// (or no) root; a none, data or stripped root leaves them unconverted, as the notice says.
+const LITERAL = SURF('<input name="base_color" type="color3" value="0.5, 0.2, 0.1"/>');
+for (const [rootCs, expected] of [['none', false], ['data', false], ['Linear', false], ['lin_rec709', true], ['lin_rec709_scene', true], [null, true]]) {
+  test('ACEScg working space under root ' + (rootCs || '(untagged)') + (expected ? ' converts' : ' leaves') + ' untagged literals', async () => {
+    const { srcs, before, after } = await preview(rootCs ? ' colorspace="' + rootCs + '"' : '', LITERAL, { materialWorkspace: 'acescg' });
+    assert.equal(conversions(srcs.fs).some((c) => c.includes('acescg_to_lin_rec709')), expected, conversions(srcs.fs).join(', '));
+    if (rootCs === 'Linear') assert.ok(srcs.notices.some((n) => n.includes('"Linear" has no conversion available')), JSON.stringify(srcs.notices));
+    assert.equal(after, before);
+  });
+}
