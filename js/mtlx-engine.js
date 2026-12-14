@@ -45,6 +45,7 @@ const {
     USAGE_IDENT_RE, addIdents, addComparisonIdents, balancedSpan, ternaryCondition, selectDynamicIndexUniforms,
     SELECTOR_CONST_INPUTS, constifyInputUniforms, stripValuesFromConnectedInputs, COLORSPACE_ALIASES,
     applyColorspaceAliases, COLORSPACE_TO_WORKING_NODE, applyColorspaceTransforms, applyMaterialWorkspaceTransforms,
+    prepareColorspaces, colorspacePrepNotices,
     normPath, joinRefPath, findFileForRef, findFilesForRef, preferKtx2Sibling, readMtlxXml, isExportAttribution,
     splitXmlEnvelope, withXmlEnvelope, escapeXmlAttrSpecials, XML_ENTITIES, xmlDecode, xmlTagParts, xmlTokenKey, xmlTokenize, xmlPatchTag,
     xmlTokenMatches, preserveSourceFormatting, hasBlobIdentity, textureCacheKey, fnv1aBytesHex, BLOB_FINGERPRINT,
@@ -2682,8 +2683,12 @@ const setKeyLightEnabled = (on) => {
 // Standard MaterialX color spaces accepted on filename inputs. Changing
 // one is a CODEGEN decision (the CMS inserts the shader transform), so
 // the picker goes through the regen override path, not a uniform.
-const COLORSPACES = ['srgb_texture', 'lin_rec709', 'g22_rec709', 'g18_rec709',
-    'acescg', 'lin_ap1', 'srgb_displayp3', 'lin_displayp3', 'adobergb', 'lin_adobergb', 'none'];
+// The four 1.39.6-only spaces (lin_ap0_scene and on) are dropped with a notice under older versions.
+const COLORSPACES = ['srgb_texture', 'lin_rec709', 'g22_rec709', 'g18_rec709', 'rec709_display',
+    'acescg', 'lin_ap1', 'srgb_displayp3', 'lin_displayp3', 'adobergb', 'lin_adobergb',
+    'lin_rec709_scene', 'srgb_rec709_scene', 'g22_rec709_scene', 'g18_rec709_scene', 'g24_rec709_scene',
+    'lin_ap1_scene', 'g22_ap1_scene', 'lin_p3d65_scene', 'srgb_p3d65_scene', 'lin_adobergb_scene', 'g22_adobergb_scene',
+    'lin_ap0_scene', 'lin_rec2020_scene', 'lin_ciexyzd65_scene', 'srgb_ap1_scene', 'data', 'none'];
 
 // One persistent hidden WebGL2 context, created lazily and never
 // disposed, used ONLY to pre-warm driver shader compiles, a compile
@@ -2898,6 +2903,7 @@ const createLightTransportUniforms = ({ compiled, displayUniforms }) => {
     uniforms.u_viewProjectionMatrix = { value: new THREE.Matrix4() };
     uniforms.u_worldInverseTransposeMatrix = { value: new THREE.Matrix4() };
     uniforms.u_worldInverseMatrix = { value: new THREE.Matrix4() };
+    uniforms.u_worldTransposeMatrix = { value: new THREE.Matrix4() };
     uniforms.u_viewPosition = { value: new THREE.Vector3() };
     return uniforms;
 };
@@ -2987,12 +2993,20 @@ const generateTargetSourcesUnlocked = ({ mx, renderable, label, targetKey }) => 
         } catch (e) { /* keep previous value */ }
     }
 
+    // Same alias and strip pass as the preview, so an unconvertible colorspace
+    // exports unconverted with a notice instead of failing under 1.39.6.
     let mxShader;
+    let colorspacePrep = null;
+    const doc = mxSafe(() => renderable.getDocument(), null);
     try {
+        if (doc) colorspacePrep = prepareColorspaces(doc);
         mxShader = gen.generate('Shader', renderable, ctx);
     } catch (genErr) {
         throw new Error('Shader generation (' + target.label + ') failed for "' + label + '": ' + mxErr(mx, genErr));
+    } finally {
+        if (colorspacePrep) colorspacePrep.restore();
     }
+    const notices = colorspacePrepNotices(colorspacePrep);
 
     // No stage-enumeration API exists; same fallback as the preview
     // path: some JS builds don't expose mx.Stage, but getSourceCode
@@ -3019,7 +3033,7 @@ const generateTargetSourcesUnlocked = ({ mx, renderable, label, targetKey }) => 
     if (!stages.length) {
         throw new Error(target.label + ' generation produced no source code for "' + label + '".');
     }
-    return { stages };
+    return { stages, notices };
 };
 
 // Public entry point for shader EXPORT: serializes
@@ -3080,6 +3094,7 @@ const evaluateDisplacement = async ({ renderer, displacement, geometry, worldMat
         const wm = worldMatrix || new THREE.Matrix4();
         if (has('u_worldMatrix')) uniforms.u_worldMatrix = { value: wm };
         if (has('u_worldInverseMatrix')) uniforms.u_worldInverseMatrix = { value: wm.clone().invert() };
+        if (has('u_worldTransposeMatrix')) uniforms.u_worldTransposeMatrix = { value: wm.clone().transpose() };
         const normalMatName = has('u_worldInverseTransposeMatrix') ? 'u_worldInverseTransposeMatrix'
             : (declared.find((d) => /normal.*matrix|matrix.*normal|inversetranspose/i.test(d.name)) || {}).name;
         if (normalMatName) uniforms[normalMatName] = { value: new THREE.Matrix3().getNormalMatrix(wm) };

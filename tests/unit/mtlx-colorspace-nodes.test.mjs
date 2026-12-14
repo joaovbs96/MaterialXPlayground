@@ -48,3 +48,54 @@ test('interop and no-op names convert or pass through', async () => {
   assert.equal((await generate('data')).srcs.notices.length, 0);
   assert.equal((await generate('lin_rec709_scene')).srcs.notices.length, 0);
 });
+
+// Every position where MaterialX 1.39.6 throws on an unconvertible colorspace; 1.39.5 only warned.
+const SURF = (input) => '<standard_surface name="surf" type="surfaceshader">' + input + '</standard_surface>';
+const POSITIONS = {
+  usd_uv_texture_file: ['', '<UsdUVTexture name="tx" type="multioutput" nodedef="ND_UsdUVTexture_23"><input name="file" type="filename" value="a.png" colorspace="auto"/></UsdUVTexture>'
+    + '<UsdPreviewSurface name="surf" type="surfaceshader"><input name="diffuseColor" type="color3" nodename="tx" output="rgb"/></UsdPreviewSurface>', 'auto'],
+  gltf_colorimage_file: ['', '<gltf_colorimage name="g" type="multioutput"><input name="file" type="filename" value="a.png" colorspace="foo_space"/></gltf_colorimage>'
+    + SURF('<input name="base_color" type="color3" nodename="g" output="outcolor"/>'), 'foo_space'],
+  color_value_input: ['', SURF('<input name="base_color" type="color3" value="0.5, 0.2, 0.1" colorspace="lin_srgb"/>'), 'lin_srgb'],
+  node_element: ['', '<image name="im" type="color3" colorspace="foo_space"><input name="file" type="filename" value="a.png"/></image>'
+    + SURF('<input name="base_color" type="color3" nodename="im"/>'), 'foo_space'],
+  nodegraph_element: ['', '<nodegraph name="NG" colorspace="foo_space"><constant name="c" type="color3"><input name="value" type="color3" value="0.5, 0.2, 0.1"/></constant>'
+    + '<output name="out" type="color3" nodename="c"/></nodegraph>' + SURF('<input name="base_color" type="color3" nodegraph="NG" output="out"/>'), 'foo_space'],
+  image_default_input: ['', '<image name="im" type="color3"><input name="file" type="filename" value="a.png"/><input name="default" type="color3" value="1, 0, 0" colorspace="foo_space"/></image>'
+    + SURF('<input name="base_color" type="color3" nodename="im"/>'), 'foo_space'],
+  acescg_root_unknown_file: [' colorspace="acescg"', '<image name="im" type="color3"><input name="file" type="filename" value="a.png" colorspace="foo_space"/></image>'
+    + SURF('<input name="base_color" type="color3" nodename="im"/>'), 'foo_space'],
+  unknown_root: [' colorspace="Linear"', SURF('<input name="base_color" type="color3" value="0.5, 0.2, 0.1"/>'), 'Linear'],
+};
+
+for (const [name, [rootAttr, body, space]] of Object.entries(POSITIONS)) {
+  test('unconvertible colorspace (' + name + ') generates with a notice and leaves the document unchanged', async () => {
+    const doc = mx.createDocument();
+    await mx.readFromXmlString(doc, '<materialx version="1.39"' + rootAttr + '>' + body + '</materialx>');
+    doc.setDataLibrary(env.stdlib);
+    const before = mx.writeToXmlString(doc);
+    const srcs = C.generatePreviewSourcesUnlocked({ mx, gen: env.gen, genContext: env.genContext, renderable: doc.getNode('surf'), label: name, document: doc });
+    assert.ok(srcs.notices.some((n) => n.includes('"' + space + '" has no conversion available')), srcs.notices.join(' | '));
+    assert.equal(mx.writeToXmlString(doc), before);
+  });
+}
+
+test('a failing generation (type mismatch) still restores the document byte for byte', async () => {
+  const doc = mx.createDocument();
+  await mx.readFromXmlString(doc, '<materialx version="1.39"><image name="im" type="color3"><input name="file" type="filename" value="a.png" colorspace="srgb_texture"/></image>'
+    + '<image name="bad" type="color3"><input name="file" type="filename" value="b.png" colorspace="foo_space"/></image>'
+    + '<standard_surface name="surf" type="surfaceshader"><input name="base_color" type="color3" nodename="im"/><input name="base" type="float" nodename="bad"/></standard_surface></materialx>');
+  doc.setDataLibrary(env.stdlib);
+  const before = mx.writeToXmlString(doc);
+  assert.throws(() => C.generatePreviewSourcesUnlocked({ mx, gen: env.gen, genContext: env.genContext, renderable: doc.getNode('surf'), label: 'mismatch', document: doc }),
+    /MaterialX requires matching types/);
+  assert.equal(mx.writeToXmlString(doc), before);
+});
+
+test('stripUnconvertibleColorspaces leaves every tag alone when the document has no library', async () => {
+  const doc = mx.createDocument();
+  await mx.readFromXmlString(doc, '<materialx version="1.39"><image name="im" type="color3"><input name="file" type="filename" value="a.png" colorspace="srgb_texture"/></image></materialx>');
+  const result = C.stripUnconvertibleColorspaces(doc);
+  assert.equal(result.stripped.size, 0);
+  assert.equal(doc.getNode('im').getInput('file').getAttribute('colorspace'), 'srgb_texture');
+});

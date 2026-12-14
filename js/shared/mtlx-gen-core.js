@@ -2768,15 +2768,14 @@ const stripValuesFromConnectedInputs = (doc, maxDepth) => {
 };
 
 // MaterialX 1.39 colorspace names an author may still write from older
-// docs or other DCCs; not-a-color aliases map to null and are removed
-// (the element then inherits the document colorspace, i.e. no conversion).
+// docs or other DCCs. Not-a-color spellings become the reserved "none", never
+// a removal, which would inherit an ancestor's colorspace instead.
 const COLORSPACE_ALIASES = {
     srgb_tx: 'srgb_texture',
     sRGB: 'srgb_texture',
     srgb: 'srgb_texture',
-    Raw: null,
-    raw: null,
-    none: null,
+    Raw: 'none',
+    raw: 'none',
 };
 
 // Depth-capped walk (stripValuesFromConnectedInputs idiom) rewriting any
@@ -2839,29 +2838,73 @@ const COLORSPACE_TO_WORKING_NODE = {
     g22_ap1_scene: 'g22_ap1_to_lin_rec709',
     srgb_p3d65_scene: 'srgb_displayp3_to_lin_rec709',
     g22_adobergb_scene: 'adobergb_to_lin_rec709',
-    // Spaces added in MaterialX 1.39.6; older libraries lack these nodes (checked per document).
-    lin_ap0_scene: 'lin_ap0_scene_to_lin_rec709',
-    lin_rec2020_scene: 'lin_rec2020_scene_to_lin_rec709',
-    lin_ciexyzd65_scene: 'lin_ciexyzd65_scene_to_lin_rec709',
-    srgb_ap1_scene: 'srgb_ap1_scene_to_lin_rec709',
+    // Spaces added in MaterialX 1.39.6 (lin_ap0_scene and friends) need no entry: the
+    // fallback below is <space>_to_lin_rec709, checked against the loaded library.
 };
-const COLORSPACE_NODES_1396 = new Set(['lin_ap0_scene_to_lin_rec709', 'lin_rec2020_scene_to_lin_rec709',
-    'lin_ciexyzd65_scene_to_lin_rec709', 'srgb_ap1_scene_to_lin_rec709']);
 // Already the lin_rec709 working space, or tagged as data: nothing to insert.
-const COLORSPACE_NO_OP = new Set(['lin_rec709', 'lin_rec709_scene', 'data']);
+const COLORSPACE_NO_OP = new Set(['lin_rec709', 'lin_rec709_scene', 'data', 'none']);
 
-// Inserts the colorspace transform MaterialX's own color management system
-// would have inserted, because this WASM build does not expose one: neither
-// mx.DefaultColorManagementSystem nor generator.setColorManagementSystem is
-// bound to JS, so a `colorspace` attribute on a filename input generates
-// NOTHING and every sRGB texture is sampled as if it were already linear
-// (measurably too bright and washed out). Verified by generating ESSL for a
-// tagged image and finding zero conversion nodes in the output.
-//
-// The rewrite is the CMS's own: put a cmlib conversion node between the
-// image and its consumers, and drop the attribute so a future build that
-// does bind a CMS cannot apply it twice. Runs on the LIVE document, so the
-// caller MUST call restore() in a finally.
+// The cmlib category converting `cs` to lin_rec709, or null when the document's
+// library (stdlib via setDataLibrary or importLibrary) has no such node.
+const colorspaceWorkingNode = (doc, cs) => {
+    const category = COLORSPACE_TO_WORKING_NODE[cs] || (String(cs) + '_to_lin_rec709');
+    return vecToArray(mxSafe(() => doc.getMatchingNodeDefs(category), [])).length ? category : null;
+};
+const colorspaceConvertible = (doc, cs) => COLORSPACE_NO_OP.has(cs) || !!colorspaceWorkingNode(doc, cs);
+
+// MaterialX 1.39.6 throws on any colorspace its CMS cannot convert, wherever it
+// sits (root, nodegraph, node, value or file input); 1.39.5 only warned. Drops
+// those tags on the LIVE document; the caller MUST call restore() in a finally.
+const stripUnconvertibleColorspaces = (doc, maxDepth) => {
+    mxWarnIfLocked('stripUnconvertibleColorspaces'); // exported doc-mutating helper, see mxWarnIfLocked's header comment
+    const cap = (typeof maxDepth === 'number') ? maxDepth : 64;
+    const restores = [];
+    const stripped = new Map();
+    // No library on the document means nothing is decidable: leave every tag alone.
+    if (!colorspaceWorkingNode(doc, 'srgb_texture')) return { restore: () => {}, stripped };
+    const visit = (el, depth) => {
+        if (!el || depth > cap) return;
+        if (mxElHasAttr(el, 'colorspace')) {
+            const cs = mxElAttr(el, 'colorspace');
+            if (cs && !colorspaceConvertible(doc, cs) && mxRemoveAttr(el, 'colorspace')) {
+                restores.push(() => mxSetAttr(el, 'colorspace', cs));
+                stripped.set(cs, (stripped.get(cs) || 0) + 1);
+            }
+        }
+        for (const child of vecToArray(mxSafe(() => el.getChildren(), []))) visit(child, depth + 1);
+    };
+    visit(doc, 0);
+    const restore = () => { for (let i = restores.length - 1; i >= 0; i--) restores[i](); };
+    return { restore, stripped };
+};
+
+// Aliases, then the strip pass: the shared colorspace preparation of preview,
+// displacement and shader export. Mutates the LIVE document; restore() in a finally.
+const prepareColorspaces = (doc) => {
+    const aliases = applyColorspaceAliases(doc);
+    let strip = null;
+    try { strip = stripUnconvertibleColorspaces(doc); } catch (e) { aliases.restore(); throw e; }
+    return { aliases, strip, restore: () => { strip.restore(); aliases.restore(); } };
+};
+
+// Notices for prepareColorspaces' result, shared by preview and displacement.
+const colorspacePrepNotices = (prep) => {
+    const out = [];
+    if (!prep) return out;
+    for (const [key, count] of prep.aliases.rewrites) {
+        const [from, to] = key.split(' -> ');
+        out.push(`Colorspace "${from}" is not a MaterialX 1.39 name; ${count} inputs treated as `
+            + (to === '(removed)' ? 'no conversion' : to));
+    }
+    for (const [cs, count] of prep.strip.stripped) {
+        out.push(`Colorspace "${cs}" has no conversion available; ${count} tag(s) ignored, so those values and textures are used unconverted`);
+    }
+    return out;
+};
+
+// Puts a cmlib conversion node between a tagged color image and its consumers and
+// drops the tag. MaterialX's default CMS would insert the same node; doing it here
+// reports it as a notice. Runs on the LIVE document; restore() in a finally.
 const applyColorspaceTransforms = (doc, maxDepth) => {
     mxWarnIfLocked('applyColorspaceTransforms'); // exported doc-mutating helper, see mxWarnIfLocked's header comment
     const cap = (typeof maxDepth === 'number') ? maxDepth : 10;
@@ -2874,8 +2917,6 @@ const applyColorspaceTransforms = (doc, maxDepth) => {
     if (docSpace && docSpace !== 'lin_rec709' && docSpace !== 'lin_rec709_scene') {
         return { restore: () => {}, converted, unsupported: new Set(['(document works in "' + docSpace + '", not lin_rec709)']) };
     }
-    const hasNodeDef = (category) => !COLORSPACE_NODES_1396.has(category)
-        || vecToArray(mxSafe(() => doc.getMatchingNodeDefs(category), [])).length > 0;
     let serial = 0;
     const visit = (parent, depth) => {
         if (!parent || depth > cap) return;
@@ -2890,9 +2931,9 @@ const applyColorspaceTransforms = (doc, maxDepth) => {
             if (type !== 'color3' && type !== 'color4') continue; // float/vector images carry data, never color
             // Untagged, so MaterialX 1.39.6 (which throws on an unknown space) samples it raw like 1.39.5 did.
             const dropTag = () => { if (mxRemoveAttr(fileInput, 'colorspace')) restores.push(() => mxSetAttr(fileInput, 'colorspace', cs)); };
-            if (COLORSPACE_NO_OP.has(cs)) { dropTag(); continue; }
-            const category = COLORSPACE_TO_WORKING_NODE[cs];
-            if (!category || !hasNodeDef(category)) { unsupported.add(cs); dropTag(); continue; }
+            if (COLORSPACE_NO_OP.has(cs)) continue;
+            const category = colorspaceWorkingNode(doc, cs);
+            if (!category) { unsupported.add(cs); dropTag(); continue; }
             const nodeName = mxSafe(() => node.getName(), null);
             if (!nodeName) continue;
             const cmName = '__mtlx_cm_' + (serial++) + '_' + nodeName;
@@ -3973,11 +4014,9 @@ const generatePreviewSourcesUnlocked = ({ mx, gen, genContext, renderable, label
                 mx.ShaderInterfaceType.SHADER_INTERFACE_COMPLETE;
         }
     } catch (e) { /* default interface */ }
-    // MaterialX's premultiplied BSDF-add mode combines a diffuse closure's
-    // initial throughput 0 with a zero-weight dielectric dummy's throughput 1
-    // as max(0 + 1 - 1, 0), erasing the substrate of layered materials (for
-    // example the supplied ceramic/Lion graphs). Preview and scene renders
-    // need ordinary throughput propagation semantics.
+    // Premultiplied BSDF-add sums throughputs as t1 + t2 - 1, which under 1.39.5
+    // (opaque throughput 0) erased the substrate of layered materials such as the
+    // ceramic/Lion graphs; 1.39.6 opaque throughput is 1 - weight. Kept off for both.
     try { genContext.getOptions().premultipliedBsdfAdd = false; } catch (e) { /* option absent in older bindings */ }
     // Specular environment method. The setter takes the EMBIND ENUM VALUE,
     // not an integer: assigning 0/1/2 is silently ignored, which is what
@@ -4006,53 +4045,53 @@ const generatePreviewSourcesUnlocked = ({ mx, gen, genContext, renderable, label
     // build was superseded (mounted flipped while awaiting above),
     // nothing GL-side exists yet, so there's nothing to dispose.
     if (!isMounted()) return null;
-    // Colorspace aliases are normalized on the LIVE document for the
-    // duration of gen.generate only; restore in finally so the authored
-    // document (and any export of it) never actually changes.
+    // Every colorspace rewrite below runs on the LIVE document and is undone in
+    // the finally, which starts before the first mutation, so the authored
+    // document (and any export of it) never changes, even when a check throws.
     const colorspaceDoc = mxSafe(() => renderable.getDocument(), null) || documentArg;
-    let colorspaceAliasResult = null;
+    let colorspacePrep = null;
     let colorspaceTransformResult = null;
     let materialWorkspaceResult = null;
     let imageMergeResult = null;
-    if (colorspaceDoc) {
-        colorspaceAliasResult = applyColorspaceAliases(colorspaceDoc);
-        // After the aliases (so two spellings of one colorspace still match)
-        // and before the transforms, which would otherwise insert one
-        // conversion chain per duplicate image.
-        imageMergeResult = mergeDuplicateImageNodes(colorspaceDoc);
-        if (host.debugShaders() && imageMergeResult.merged) {
-            console.log('[mtlx] merged ' + imageMergeResult.merged + ' duplicate image node(s) for "' + label + '":', imageMergeResult.groups);
-        }
-        // Must follow the aliases: an authored "srgb_tx" only becomes a
-        // name cmlib knows once applyColorspaceAliases has normalized it.
-        colorspaceTransformResult = applyColorspaceTransforms(colorspaceDoc);
-        // Scene-only "Material working space" setting: never set outside the
-        // Scene's own compile path (see compileMtlxSceneMaterial), so the
-        // Viewer/Compare/Builder/Graph previews and every embed are unaffected.
-        if (sceneFeatureOptions && sceneFeatureOptions.materialWorkspace === 'acescg') {
-            try {
-                materialWorkspaceResult = applyMaterialWorkspaceTransforms(colorspaceDoc);
-            } catch (e) {
-                // Safe-fail: leave the material in Rec.709 rather than throw.
-                mtlxWarn('Material working space (ACEScg) conversion failed, staying in Rec.709: ' + ((e && e.message) || e));
-                materialWorkspaceResult = null;
-            }
-        }
-    }
-    // Catches a MaterialX type mismatch (no implicit coercion) BEFORE
-    // generation, which otherwise fails deep inside an opaque nodegraph
-    // call with a GLSL line number instead of naming the real culprit.
-    const powerNodeNames = materialPowerNodeNames(colorspaceDoc);
-    const mismatch = findTypeMismatches(renderable, mx);
-    if (mismatch) {
-        throw new Error(`Material "${label}": input "${mismatch.inputName}" on "${mismatch.nodeName}" `
-            + `(${mismatch.inputType}) is connected to "${mismatch.sourceName}" (${mismatch.sourceType}); `
-            + 'MaterialX requires matching types');
-    }
-
+    let powerNodeNames = null;
     let mxShader;
     const __genPerfStart = host.perfLog() ? performance.now() : 0;
     try {
+        // Catches a MaterialX type mismatch (no implicit coercion) BEFORE
+        // generation, which otherwise fails deep inside an opaque nodegraph
+        // call with a GLSL line number instead of naming the real culprit.
+        const mismatch = findTypeMismatches(renderable, mx);
+        if (mismatch) {
+            throw new Error(`Material "${label}": input "${mismatch.inputName}" on "${mismatch.nodeName}" `
+                + `(${mismatch.inputType}) is connected to "${mismatch.sourceName}" (${mismatch.sourceType}); `
+                + 'MaterialX requires matching types');
+        }
+        if (colorspaceDoc) {
+            colorspacePrep = prepareColorspaces(colorspaceDoc);
+            // After the aliases (so two spellings of one colorspace still match)
+            // and before the transforms, which would otherwise insert one
+            // conversion chain per duplicate image.
+            imageMergeResult = mergeDuplicateImageNodes(colorspaceDoc);
+            if (host.debugShaders() && imageMergeResult.merged) {
+                console.log('[mtlx] merged ' + imageMergeResult.merged + ' duplicate image node(s) for "' + label + '":', imageMergeResult.groups);
+            }
+            // Must follow the aliases: an authored "srgb_tx" only becomes a
+            // name cmlib knows once applyColorspaceAliases has normalized it.
+            colorspaceTransformResult = applyColorspaceTransforms(colorspaceDoc);
+            // Scene-only "Material working space" setting: never set outside the
+            // Scene's own compile path (see compileMtlxSceneMaterial), so the
+            // Viewer/Compare/Builder/Graph previews and every embed are unaffected.
+            if (sceneFeatureOptions && sceneFeatureOptions.materialWorkspace === 'acescg') {
+                try {
+                    materialWorkspaceResult = applyMaterialWorkspaceTransforms(colorspaceDoc);
+                } catch (e) {
+                    // Safe-fail: leave the material in Rec.709 rather than throw.
+                    mtlxWarn('Material working space (ACEScg) conversion failed, staying in Rec.709: ' + ((e && e.message) || e));
+                    materialWorkspaceResult = null;
+                }
+            }
+        }
+        powerNodeNames = materialPowerNodeNames(colorspaceDoc);
         try {
             mxShader = gen.generate('PreviewShader', renderable, genContext);
         } catch (genErr) {
@@ -4068,7 +4107,7 @@ const generatePreviewSourcesUnlocked = ({ mx, gen, genContext, renderable, label
         if (materialWorkspaceResult) materialWorkspaceResult.restore();
         if (colorspaceTransformResult) colorspaceTransformResult.restore();
         if (imageMergeResult) imageMergeResult.restore();
-        if (colorspaceAliasResult) colorspaceAliasResult.restore();
+        if (colorspacePrep) colorspacePrep.restore();
     }
     if (host.perfLog()) {
         console.log('[mtlx-perf] gen.generate: '
@@ -4100,13 +4139,7 @@ const generatePreviewSourcesUnlocked = ({ mx, gen, genContext, renderable, label
             return defaultValue ? { name, type: v.type, defaultValue } : { name, type: v.type };
         });
     const notices = [];
-    if (colorspaceAliasResult) {
-        for (const [key, count] of colorspaceAliasResult.rewrites) {
-            const [from, to] = key.split(' -> ');
-            notices.push(`Colorspace "${from}" is not a MaterialX 1.39 name; ${count} inputs treated as `
-                + (to === '(removed)' ? 'no conversion' : to));
-        }
-    }
+    notices.push(...colorspacePrepNotices(colorspacePrep));
     if (colorspaceTransformResult) {
         for (const [cs, count] of colorspaceTransformResult.converted) {
             notices.push(`Colorspace "${cs}": ${count} texture(s) converted to lin_rec709 in the shader`);
@@ -4329,18 +4362,19 @@ const generateDisplacementSourcesUnlocked = ({ mx, gen, genContext, renderable, 
     if (!source) return null;
     const mode = detectDisplacementMode(source);
     const document = mxSafe(() => source.getDocument(), null);
-    let colorspaceAliasResult = null;
+    let colorspacePrep = null;
     let colorspaceTransformResult = null;
-    if (document) {
-        colorspaceAliasResult = applyColorspaceAliases(document);
-        colorspaceTransformResult = applyColorspaceTransforms(document);
-    }
-    const powerNodeNames = materialPowerNodeNames(document);
     let prevHwTransparency;
     let hadHwTransparency = true;
     try { prevHwTransparency = genContext.getOptions().hwTransparency; } catch (e) { hadHwTransparency = false; }
     let shader = null;
     try {
+        if (document) {
+            colorspacePrep = prepareColorspaces(document);
+            notices.push(...colorspacePrepNotices(colorspacePrep));
+            colorspaceTransformResult = applyColorspaceTransforms(document);
+        }
+        const powerNodeNames = materialPowerNodeNames(document);
         try { genContext.getOptions().hwTransparency = false; } catch (e) { /* option absent */ }
         try {
             shader = gen.generate('mtlx_displacement', source, genContext);
@@ -4423,7 +4457,7 @@ const generateDisplacementSourcesUnlocked = ({ mx, gen, genContext, renderable, 
         return { vs, fs, introspected, geomprops, mode, key, notices, constInputs };
     } finally {
         if (colorspaceTransformResult) colorspaceTransformResult.restore();
-        if (colorspaceAliasResult) colorspaceAliasResult.restore();
+        if (colorspacePrep) colorspacePrep.restore();
         if (hadHwTransparency) { try { genContext.getOptions().hwTransparency = prevHwTransparency; } catch (e) { /* option absent */ } }
         try { shader && shader.delete && shader.delete(); } catch (e) { /* already deleted */ }
     }
@@ -4803,6 +4837,10 @@ const MtlxGenCoreApi = {
     COLORSPACE_ALIASES,
     applyColorspaceAliases,
     COLORSPACE_TO_WORKING_NODE,
+    colorspaceConvertible,
+    stripUnconvertibleColorspaces,
+    prepareColorspaces,
+    colorspacePrepNotices,
     applyColorspaceTransforms,
     applyMaterialWorkspaceTransforms,
     normPath,
