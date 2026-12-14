@@ -2937,16 +2937,18 @@ const EXPORT_TARGETS = [
     { key: 'slx',    label: 'ShadingLanguageX',                                                            ext: { original: '.mxsl', decompiled: '.decompiled.mxsl' } },
 ];
 
-// Per-target { gen, ctx } cache, building a GenContext + loading
-// stdlib isn't free, so each target pays once, lazily. Failed targets
-// are deliberately left OUT of the cache so a missing target can retry.
-const EXPORT_GEN_CACHE = new Map();
+// { gen, ctx } per WASM instance, then per target, built lazily once each, so a
+// version switch never reuses another version's generator. Failed targets stay
+// OUT of the cache so a missing target can retry.
+const EXPORT_GEN_CACHE = new WeakMap();
 
 // Resolves (lazily create + cache) the { gen, ctx } pair for one export
 // target. Deliberately binds no light rig and starts from MaterialX's
 // own defaults, not the preview genContext, exported code is canonical.
 const getExportGen = (mx, target) => {
-    const cached = EXPORT_GEN_CACHE.get(target.key);
+    let perMx = EXPORT_GEN_CACHE.get(mx);
+    if (!perMx) { perMx = new Map(); EXPORT_GEN_CACHE.set(mx, perMx); }
+    const cached = perMx.get(target.key);
     if (cached) return cached;
 
     const Cls = mx[target.className];
@@ -2967,7 +2969,7 @@ const getExportGen = (mx, target) => {
     // throws (missing class, libraries fail to load) stays retryable on
     // the next call instead of being permanently marked unavailable.
     const entry = { gen, ctx };
-    EXPORT_GEN_CACHE.set(target.key, entry);
+    perMx.set(target.key, entry);
     return entry;
 };
 
