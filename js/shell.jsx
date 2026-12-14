@@ -1527,10 +1527,9 @@ function Shell() {
                 </ViewErrorBoundary>
             );
             if (view === 'home') {
-                // Mirrors the viewer wrapper contract: HomeApp handles its
-                // own inner max-width/centering, this just matches the
-                // other views' wrapper contract.
-                content = <div className="max-w-[1600px] mx-auto">{rendered}</div>;
+                // No width cap: HomeApp centers itself and scales up past
+                // Full HD, which a 1600px cap here would squeeze.
+                content = <div>{rendered}</div>;
             } else if (view === 'docs') {
                 // Gives App the wrapper its root markup expects so its
                 // own `md:h-full` resolves. Docs works without WebGL2

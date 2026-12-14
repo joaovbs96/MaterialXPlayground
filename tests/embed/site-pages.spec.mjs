@@ -1,5 +1,5 @@
 // tests/embed/site-pages.spec.mjs: the Desktop app, VS Code and About pages, the
-// header's Blog link, and the home page's Latest posts strip, which reads
+// header's Blog link, and the home page's Latest posts (sidebar and strip), which read
 // blog/posts.json (built only at deploy, so it is mocked here).
 import { test, expect } from './lib/test-base.mjs';
 
@@ -32,20 +32,29 @@ test('@smoke Desktop and VS Code pages render and the header links to the blog',
   expect(errors).toEqual([]);
 });
 
-test('Home Latest posts strip validates entries and hides without posts', async ({ page, embedURL }) => {
+test('Home Latest posts validate entries and hide without posts', async ({ page, embedURL }) => {
   await page.route('**/blog/posts.json', (route) => route.fulfill({ status: 404, body: '' }));
   await page.goto(embedURL + '/index.html#!home');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.locator('#home-posts-h')).toHaveCount(0);
+  await expect(page.locator('#home-side-posts-h')).toHaveCount(0);
 
+  // Desktop width: the sidebar lists every valid post.
   await page.unroute('**/blog/posts.json');
   await page.route('**/blog/posts.json', (route) => route.fulfill({ json: POSTS }));
   await page.reload();
-  await expect(page.locator('#home-posts-h')).toBeVisible();
-  await expect(page.getByText('First post')).toBeVisible();
-  await expect(page.getByText('Third post')).toBeVisible();
+  const side = page.locator('aside');
+  await expect(page.locator('#home-side-posts-h')).toBeVisible();
+  await expect(side.getByText('First post')).toBeVisible();
+  await expect(side.getByText('Fourth post')).toBeVisible();
   await expect(page.getByText('Bad url')).toHaveCount(0);
-  await expect(page.getByText('Fourth post')).toHaveCount(0);
+
+  // Narrow width: the sidebar hides and the strip shows the first three.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('#home-posts-h')).toBeVisible();
+  const strip = page.locator('section[aria-labelledby="home-posts-h"]');
+  await expect(strip.getByText('Third post')).toBeVisible();
+  await expect(strip.getByText('Fourth post')).toHaveCount(0);
 });
 
 test('@smoke About page renders and the header groups highlight their active page', async ({ page, embedURL }) => {
