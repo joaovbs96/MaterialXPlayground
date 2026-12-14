@@ -309,6 +309,7 @@
         }
 
         function MtlxGraphNode({ data, selected }) {
+            if (window.graphCount) window.graphCount('card.render');
             if (MTLX_PERF_LOG) {
                 const now = performance.now();
                 if (!__mtlxRenderWindowStart) __mtlxRenderWindowStart = now;

@@ -448,6 +448,7 @@
                                     // H1 guard); a pure uniform refresh needs neither.
                                     live.__outdated = false;
                                     setUpdating(false);
+                                    if (window.graphMark) window.graphMark('preview.ready');
                                     return;
                                 }
     
@@ -498,6 +499,7 @@
                                     mtlxWarn('node-graph preview texture file(s) not found among dropped files:', rep.missing);
                                 }
                                 setUpdating(false);
+                                if (window.graphMark) window.graphMark('preview.ready');
                                 return;
                             }
     
@@ -570,6 +572,7 @@
                             }
                             setLoading(false);
                             setUpdating(false);
+                            if (window.graphMark) window.graphMark('preview.ready');
                         } finally {
                             releaseCtx();
                         }

@@ -1115,6 +1115,7 @@
             const flushUndoSnapshot = (tag) => {
                 if (restoringRef.current) return;
                 if (!parsedRef.current) return;
+                graphCount('undo.flush');
                 syncSlxCode(slxNodeEntryRef.current && slxNodeEntryRef.current.name);
                 noteSlxNodeViewStale();
                 let xml;
@@ -1185,6 +1186,7 @@
 
             const restoreSnapshot = async (entry) => {
                 if (restoringRef.current) return;
+                graphCount('undo.restore');
                 restoringRef.current = true;
                 try {
                     const p = await parseMtlxDocument(entry.xml);
@@ -1644,6 +1646,7 @@
                     // matching what VS Code's own tier-2 validator checks.
                     noteDocXml(raw);
                     const p = await parseMtlxDocument(resolved);
+                    graphMark('doc.parsed');
                     // A document compiled from .mxsl is labelled with its
                     // original .mxsl name.
                     const mxslOrigin = mxslOriginFor(path);
@@ -2965,6 +2968,7 @@
                         u.value.set.apply(u.value, plain);
                     } else u.value = plain;
                 }
+                graphMark('preview.uniform');
                 return true; // continuous rAF shows it next frame
             };
 
@@ -3103,6 +3107,30 @@
                     }),
                 }));
             };
+
+            // Test-only hooks (counts spec, tests/perf/graph-baseline.mjs), installed
+            // only when a test created window.__mtlxGraphCounters before load.
+            const applyParamEditRef = React.useRef(applyParamEdit);
+            applyParamEditRef.current = applyParamEdit;
+            React.useEffect(() => {
+                if (!window.__mtlxGraphCounters) return undefined;
+                window.__mtlxGraphTest = {
+                    applyParamEdit: (id, input, value) => applyParamEditRef.current(id, input, value),
+                    // Unconnected float inputs of the current scope's nodes, in card order.
+                    paramCandidates: () => {
+                        const out = [];
+                        for (const n of flowRef.current.nodes) {
+                            if (typeof n.id !== 'string' || n.id.indexOf('n:') !== 0 || !n.data) continue;
+                            for (const i of (n.data.allInputs || n.data.inputs || [])) {
+                                if (i.type !== 'float' || i.connected || i.nodename || i.nodegraph || i.interfacename) continue;
+                                out.push({ id: n.id, input: i.name, value: i.value != null ? i.value : i.defValue });
+                            }
+                        }
+                        return out;
+                    },
+                };
+                return () => { delete window.__mtlxGraphTest; };
+            }, []);
 
             // Names added via registerPickedFile never round-trip through
             // disk, so externalReload's host-resent map can't include them —
@@ -7643,6 +7671,7 @@
                     return r.left >= rect.left && r.right <= rect.right && r.top >= rect.top && r.bottom <= rect.bottom;
                 });
                 const hits = [];
+                let samples = 0;
                 for (const g of document.querySelectorAll('.react-flow__edge')) {
                     const path = g.querySelector('path');
                     if (!path || !path.getTotalLength) continue;
@@ -7657,6 +7686,7 @@
                     const step = Math.max(6, len / 200);
                     let anyIn = false, allIn = true;
                     for (let d = 0; d <= len + step; d += step) {
+                        samples++;
                         const p = path.getPointAtLength(Math.min(d, len));
                         const sxp = m.a * p.x + m.c * p.y + m.e;
                         const syp = m.b * p.x + m.d * p.y + m.f;
@@ -7670,6 +7700,8 @@
                     const tid = g.getAttribute('data-testid') || '';
                     if (tid.indexOf('rf__edge-') === 0) hits.push(tid.slice('rf__edge-'.length));
                 }
+                graphCount('boxSelect.frames');
+                graphCount('boxSelect.pointSamples', samples);
                 return hits;
             };
             // Replace-only-if-changed so the per-frame live preview below
@@ -7737,6 +7769,7 @@
                 const relevant = changes.filter((c) =>
                     c.type === 'position' || c.type === 'dimensions' || c.type === 'select');
                 if (!relevant.length) return;
+                if (relevant.some((c) => c.type === 'position' && c.dragging)) graphCount('drag.moves');
                 setFlow((prev) => ({
                     edges: prev.edges,
                     nodes: RF.applyNodeChanges(relevant, prev.nodes),
