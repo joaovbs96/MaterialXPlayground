@@ -2683,12 +2683,19 @@ const setKeyLightEnabled = (on) => {
 // Standard MaterialX color spaces accepted on filename inputs. Changing
 // one is a CODEGEN decision (the CMS inserts the shader transform), so
 // the picker goes through the regen override path, not a uniform.
-// The four 1.39.6-only spaces (lin_ap0_scene and on) are dropped with a notice under older versions.
-const COLORSPACES = ['srgb_texture', 'lin_rec709', 'g22_rec709', 'g18_rec709', 'rec709_display',
-    'acescg', 'lin_ap1', 'srgb_displayp3', 'lin_displayp3', 'adobergb', 'lin_adobergb',
+const ALL_COLORSPACES = ['srgb_texture', 'lin_rec709', 'g22_rec709', 'g18_rec709', 'rec709_display',
+    'acescg', 'lin_ap1', 'g22_ap1', 'srgb_displayp3', 'lin_displayp3', 'adobergb', 'lin_adobergb',
     'lin_rec709_scene', 'srgb_rec709_scene', 'g22_rec709_scene', 'g18_rec709_scene', 'g24_rec709_scene',
     'lin_ap1_scene', 'g22_ap1_scene', 'lin_p3d65_scene', 'srgb_p3d65_scene', 'lin_adobergb_scene', 'g22_adobergb_scene',
     'lin_ap0_scene', 'lin_rec2020_scene', 'lin_ciexyzd65_scene', 'srgb_ap1_scene', 'data', 'none'];
+const COLORSPACES_SINCE_1396 = new Set(['lin_ap0_scene', 'lin_rec2020_scene', 'lin_ciexyzd65_scene', 'srgb_ap1_scene']);
+// The names a given MaterialX version can convert; every picker today runs on the default runtime.
+const colorspacesForVersion = (version) => {
+    const [a, b, c] = String(version || MTLX_DEFAULT_VERSION).split('.').map(Number);
+    const has1396 = a > 1 || (a === 1 && (b > 39 || (b === 39 && c >= 6)));
+    return ALL_COLORSPACES.filter((cs) => has1396 || !COLORSPACES_SINCE_1396.has(cs));
+};
+const COLORSPACES = colorspacesForVersion(MTLX_DEFAULT_VERSION);
 
 // One persistent hidden WebGL2 context, created lazily and never
 // disposed, used ONLY to pre-warm driver shader compiles, a compile
@@ -5838,7 +5845,7 @@ Object.assign(window, {
     getDisplayTransformValues, displayTransformId,
     sceneDisplayTransformGLSL: DISPLAY_TRANSFORM_SWITCH_GLSL,
     COLOR_VIEWABLE, resolveNodeKind,
-    makeEnvTexture, getEnvironment, COLORSPACES,
+    makeEnvTexture, getEnvironment, COLORSPACES, colorspacesForVersion,
     loadEnvironmentFromFile, loadEnvironmentFromBuffer, makeFlatEnvironment,
     setEnvOverride, getEnvOverride, getEnvironmentSource,
     getKeyLightEnabled, setKeyLightEnabled, envWithKeyLight, prewarmShaderCompile,
