@@ -25,9 +25,11 @@ const GRAPH_KEYMAP = [
     { id: 'boxSelect', group: 'select', gesture: 'Drag on empty canvas', desc: 'Box-select every node inside the marquee' },
     { id: 'clickEdge', group: 'select', gesture: 'Click a wire', desc: 'Select it (Delete then disconnects it)' },
     { id: 'clickEmpty', group: 'select', gesture: 'Click empty canvas', desc: 'Clear the selection' },
+    { id: 'selectChain', group: 'select', gesture: 'Right-click a node', desc: 'Select upstream or Select downstream: the whole chain of nodes feeding, or fed by, the node in this graph (hold Shift to add to the selection; the sidebar has the same two buttons)' },
 
     // Canvas and view
-    { id: 'fitAll', group: 'view', keys: [{ key: 'f' }], cmd: 'fitAll', prevent: 'ready', desc: 'Fit the whole graph in view' },
+    { id: 'frameSel', group: 'view', keys: [{ key: 'f' }], cmd: 'frameSel', prevent: 'ready', desc: 'Frame the selected nodes or backdrops in view (the whole graph when nothing is selected)' },
+    { id: 'fitAll', group: 'view', keys: [{ key: 'f', shift: true }], cmd: 'fitAll', prevent: 'ready', desc: 'Fit the whole graph in view' },
     { id: 'pan', group: 'view', gesture: 'Middle-drag', desc: 'Pan the canvas' },
     { id: 'toggleList', group: 'view', keys: [{ key: 'l' }], cmd: 'toggleList', prevent: 'always', desc: 'Show or hide the node list sidebar' },
     { id: 'toggleThumbs', group: 'view', keys: [{ key: 'v' }], cmd: 'toggleThumbs', prevent: 'handled', desc: 'Show or hide the thumbnails of the selected nodes' },

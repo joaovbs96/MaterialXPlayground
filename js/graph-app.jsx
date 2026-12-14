@@ -393,6 +393,10 @@
             // VS Code host document. docReadOnlySource names the origin
             // for the banner (a scene file name).
             const [docReadOnly, setDocReadOnly] = React.useState(false);
+            // "Opened as 1.38, upgraded to 1.39" bar: { from, to } or null; Dismiss holds until the next load.
+            const [upgradeNotice, setUpgradeNotice] = React.useState(null);
+            const upgradeDismissedRef = React.useRef(false);
+            const noteUpgrade = (p) => setUpgradeNotice(p && p.upgradedFrom && !upgradeDismissedRef.current ? { from: p.upgradedFrom, to: p.upgradedTo } : null);
             const [docReadOnlySource, setDocReadOnlySource] = React.useState('');
             const docReadOnlyRef = React.useRef(false);
             docReadOnlyRef.current = docReadOnly;
@@ -1653,6 +1657,8 @@
                     p.label = mxslOrigin ? mxslOrigin.filename : path;
                     resetThumbSession();
                     setParsed(p);
+                    upgradeDismissedRef.current = false;
+                    noteUpgrade(p);
                     // Consume the view-only handoff flag here, the single
                     // point where a newly loaded document actually becomes
                     // the active one. Any load not preceded by handleImport
@@ -1718,6 +1724,7 @@
                     slxSyncedRef.current = new Map();
                     resetThumbSession();
                     setParsed(p);
+                    setUpgradeNotice(null);
                     setScope('');
                     setStatus(null);
                     if (snapshotTimerRef.current) { clearTimeout(snapshotTimerRef.current); snapshotTimerRef.current = null; }
@@ -1801,6 +1808,7 @@
                     mxslOriginalsRef.current = mxslOrigins;
                     resetThumbSession();
                     setParsed(null);
+                    setUpgradeNotice(null);
                     setScope('');
                     setFlow({ nodes: [], edges: [] });
                     if (snapshotTimerRef.current) { clearTimeout(snapshotTimerRef.current); snapshotTimerRef.current = null; }
@@ -1933,6 +1941,9 @@
                     const view = slxStateRef.current;
                     if (!view || view.code == null || view.code === view.baseline) resetCodeView(nextOrigin, p);
                 }
+
+                // Follows the file: a host buffer that is now 1.39 (after an edit or save) clears the bar.
+                noteUpgrade(p);
 
                 // Skip-identical guard: raw text can't be string-compared
                 // to canonical output, so normalize both sides through the
@@ -2705,6 +2716,51 @@
                     }
                 }
             };
+
+            // F: frame the selected cards (else the primary one, else selected backdrops); nothing selected fits all.
+            // Cards hidden inside a minimized backdrop have no size, so they are left out.
+            const frameSelection = () => {
+                const hidden = bdHiddenRef.current;
+                let ids = flowRef.current.nodes.filter((n) => n.selected && !hidden.has(n.id)).map((n) => n.id);
+                if (!ids.length && selectedIdRef.current && !hidden.has(selectedIdRef.current)) ids = [selectedIdRef.current];
+                if (!ids.length) ids = bdStateRef.current.filter((b) => b.selected).map((b) => 'b:' + b.name);
+                const all = () => smartFitView({ padding: 0.15, duration: 350 });
+                if (!ids.length) return all();
+                const nodes = ids.map((id) => ({ id }));
+                const ok = smartFitView(ids.length === 1
+                    ? { nodes, duration: 400, padding: 0.4, maxZoom: 1.2 }
+                    : { nodes, duration: 400, padding: 0.3 });
+                return ok === false ? all() : ok;
+            };
+            // Select upstream / downstream (graph-select.js): the whole chain in this scope, backdrops never selected.
+            // seedId null starts from the whole selection (multi-selection menu); add keeps what is selected.
+            const selectChain = (dir, seedId, add) => {
+                const cur = flowRef.current;
+                const known = new Set(cur.nodes.map((n) => n.id));
+                const sel = cur.nodes.filter((n) => n.selected).map((n) => n.id);
+                const seeds = seedId ? [seedId] : sel;
+                if (!seeds.length || !seeds.every((id) => known.has(id))) return;
+                const ids = graphChainSelection(cur.edges, seeds, dir, { known, hidden: bdHiddenRef.current, add: !!add, current: sel });
+                const set = new Set(ids);
+                setFlow((prev) => ({
+                    edges: prev.edges,
+                    nodes: prev.nodes.map((n) => (!!n.selected === set.has(n.id) ? n : Object.assign({}, n, { selected: set.has(n.id) }))),
+                }));
+                if (!add) setBdState((prev) => (prev.some((b) => b.selected) ? prev.map((b) => (b.selected ? Object.assign({}, b, { selected: false }) : b)) : prev));
+                setSelectedId(ids.length === 1 ? ids[0] : null);
+                setSelectedEdgeId(null);
+                setSelectedEdgeIds((cur2) => (cur2.length ? [] : cur2));
+                setParamsOpen(true);
+                if (ids.length === 1) notifyHostSelection(ids[0]);
+            };
+            // Menu rows get no event, so the Shift state of the last press or key stands in for it.
+            const chainShiftRef = React.useRef(false);
+            React.useEffect(() => {
+                const f = (e) => { chainShiftRef.current = !!e.shiftKey; };
+                window.addEventListener('pointerdown', f, true);
+                window.addEventListener('keydown', f, true);
+                return () => { window.removeEventListener('pointerdown', f, true); window.removeEventListener('keydown', f, true); };
+            }, []);
 
             // React Flow's own click handling already updated .selected
             // by the time this fires (plain click vs. Shift/Ctrl toggle);
@@ -7648,9 +7704,17 @@
                 ? backdropsCollapse(bdState, flow.nodes.map((n) => n.id), flow.edges) : null), [bdState, flow.nodes, flow.edges]);
             bdHiddenRef.current = bdCollapse ? bdCollapse.hidden : BD_NO_IDS;
             bdReroutedRef.current = bdCollapse ? bdCollapse.rerouted : BD_NO_IDS;
-            const rfEdges = React.useMemo(() => (bdCollapse ? bdCollapse.edges : flow.edges).map((e) =>
-                Object.assign({}, e, { selected: e.id === selectedEdgeId || selectedEdgeIds.indexOf(e.id) !== -1 })),
-                [flow.edges, bdCollapse, selectedEdgeId, selectedEdgeIds, edgeDeselectEpoch]);
+            // Wires between two selected cards are drawn thicker in their own type colour (CSS .mtlx-edge-between).
+            // Keyed by the sorted selection string, so a drag (new flow.nodes, same selection) does not rebuild the edges.
+            const betweenKey = selectedIds.length > 1 ? selectedIds.slice().sort().join('|') : '';
+            const rfEdges = React.useMemo(() => {
+                const between = betweenKey ? new Set(betweenKey.split('|')) : null;
+                return (bdCollapse ? bdCollapse.edges : flow.edges).map((e) =>
+                    Object.assign({}, e, {
+                        selected: e.id === selectedEdgeId || selectedEdgeIds.indexOf(e.id) !== -1,
+                        className: between && between.has(e.source) && between.has(e.target) ? 'mtlx-edge-between' : undefined,
+                    }));
+            }, [flow.edges, bdCollapse, selectedEdgeId, selectedEdgeIds, edgeDeselectEpoch, betweenKey]);
 
             // Geometric edge box-selection. React Flow's box only selects
             // NODES (its every-edge-touching-a-selected-node auto-selection
@@ -8205,6 +8269,10 @@
                 fitAll: {
                     ready: () => !!(rfInstRef.current && typeof rfInstRef.current.fitView === 'function'),
                     run: () => smartFitView({ padding: 0.15, duration: 350 }),
+                },
+                frameSel: {
+                    ready: () => !!(rfInstRef.current && typeof rfInstRef.current.fitView === 'function'),
+                    run: () => frameSelection(),
                 },
                 toggleThumbs: () => {
                     const sel = flowRef.current.nodes.filter((n) => n.selected).map((n) => n.id);
@@ -8843,6 +8911,7 @@
                 () => (displayNode ? flow.edges.filter((e) => e.source === displayNode.id) : []),
                 [flow.edges, displayNode]
             );
+            const hasUpChain = React.useMemo(() => (displayNode ? graphHasChain(flow.edges, displayNode.id, 'up') : false), [flow.edges, displayNode]);
             // One ParamRow, shared by the ungrouped list and every
             // folder so markup doesn't drift — only called once displayNode
             // is known truthy (both call sites are inside that branch).
@@ -9233,6 +9302,17 @@
                 disabled: scopeLocked || !bdState.some((b) => b.contains.some((m) => selectedIds.indexOf('n:' + m) !== -1 || selectedIds.indexOf('g:' + m) !== -1 || selectedId === 'n:' + m || selectedId === 'g:' + m)),
                 onSelect: () => bdRemoveForSelectionRef.current() };
 
+            // Select upstream / downstream rows; a direction with no wire is disabled. Shift adds to the selection.
+            const ctxChainRows = (seedId) => ['up', 'down'].map((dir) => {
+                const sel = seedId ? [seedId] : selectedIds;
+                return {
+                    label: dir === 'up' ? 'Select upstream' : 'Select downstream', icon: dir === 'up' ? 'arrow-left' : 'arrow-right',
+                    title: 'Select the whole chain in this graph. Hold Shift to add it to the current selection',
+                    disabled: !sel.some((id) => graphHasChain(flow.edges, id, dir)),
+                    onSelect: () => selectChain(dir, seedId, chainShiftRef.current),
+                };
+            });
+
             const ctxRowsForNode = () => (selectedIds.length > 1 ? [
                 { label: 'Copy', icon: 'copy', keys: graphMenuKeys('copy'), disabled: !parsed || !selectedIds.length,
                     onSelect: () => copySelectionRef.current() },
@@ -9253,7 +9333,9 @@
                 { separator: true },
                 ctxBackdropAddRow,
                 ctxBackdropRemoveRow,
-                { label: 'Frame Selection', icon: 'zoom-in-area',
+                { separator: true },
+                ...ctxChainRows(null),
+                { label: 'Frame Selection', icon: 'zoom-in-area', keys: graphMenuKeys('frameSel'),
                     onSelect: () => smartFitView({ nodes: selectedIds.map((id) => ({ id })), duration: 400, padding: 0.3 }) },
             ] : [
                 ctxNode && ctxNode.data.kind === 'nodegraph' && {
@@ -9288,7 +9370,9 @@
                 { separator: true },
                 ctxBackdropAddRow,
                 ctxBackdropRemoveRow,
-                ctxNode && { label: 'Frame Node', icon: 'zoom-in-area',
+                { separator: true },
+                ...ctxChainRows(ctxNode ? ctxNode.id : null),
+                ctxNode && { label: 'Frame Node', icon: 'zoom-in-area', keys: graphMenuKeys('frameSel'),
                     onSelect: () => smartFitView({ nodes: [{ id: ctxNode.id }], duration: 400, padding: 0.4, maxZoom: 1.2 }) },
                 canOpenDocs && { label: 'About this Node', icon: 'help', onSelect: openNodeDocs },
             ]);
@@ -9793,8 +9877,10 @@
                             {/* View-only notice: inset strip above the HUD, which
                                 sits below its measured height (hudTop); min-w-0
                                 lets the text wrap instead of overflowing. */}
+                            {(scopeLocked || upgradeNotice) && (
+                                <div ref={lockBannerRef} className="absolute top-2 left-2 right-2 z-20 flex flex-col gap-1.5">
                             {scopeLocked && (
-                                <div ref={lockBannerRef} className="absolute top-2 left-2 right-2 z-20 flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 bg-warning-bg/30 border border-warning-border/50 rounded-md text-[11px] text-warning-text backdrop-blur">
+                                <div className="flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 bg-warning-bg/30 border border-warning-border/50 rounded-md text-[11px] text-warning-text backdrop-blur">
                                     <MtlxIcon name="lock" className="w-3.5 h-3.5 shrink-0" />
                                     {docReadOnly ? (
                                         <>
@@ -9820,6 +9906,23 @@
                                     ) : (
                                         <span className="min-w-0">View only: {scope} is part of the standard library and cannot be edited.</span>
                                     )}
+                                </div>
+                            )}
+                            {upgradeNotice && (
+                                <div role="status" className="flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 bg-chrome/80 border border-line-strong/50 rounded-md text-[11px] text-fg-secondary backdrop-blur">
+                                    <MtlxIcon name="info-circle" className="w-3.5 h-3.5 shrink-0" />
+                                    <span className="min-w-0">
+                                        {'Opened as MaterialX ' + upgradeNotice.from + ' and upgraded to ' + upgradeNotice.to + ' in the editor. '
+                                            + (IN_VSCODE ? 'Editing or saving writes ' + upgradeNotice.to + ' to the file.' : 'Saving or exporting writes ' + upgradeNotice.to + '.')}
+                                    </span>
+                                    <button
+                                        onClick={() => { upgradeDismissedRef.current = true; setUpgradeNotice(null); }}
+                                        className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium bg-hover/70 hover:bg-hover text-fg transition-colors"
+                                    >
+                                        Dismiss
+                                    </button>
+                                </div>
+                            )}
                                 </div>
                             )}
 
@@ -10491,6 +10594,21 @@
                                                 </div>
                                             );
                                         })
+                                    ),
+                                    // Select the whole chain feeding or fed by this element (Shift adds to the selection).
+                                    (hasUpChain || downstreamEdges.length > 0) && (
+                                        <div key="chain" className="mt-2 flex items-center gap-1.5">
+                                            <button type="button" disabled={!hasUpChain} onClick={(e) => selectChain('up', displayNode.id, e.shiftKey)}
+                                                title="Select every node feeding this one in this graph. Hold Shift to add to the current selection"
+                                                className={PILL_PAGE_SM}>
+                                                <MtlxIcon name="arrow-left" className="w-3 h-3" />Select upstream
+                                            </button>
+                                            <button type="button" disabled={downstreamEdges.length === 0} onClick={(e) => selectChain('down', displayNode.id, e.shiftKey)}
+                                                title="Select every node fed by this one in this graph. Hold Shift to add to the current selection"
+                                                className={PILL_PAGE_SM}>
+                                                <MtlxIcon name="arrow-right" className="w-3 h-3" />Select downstream
+                                            </button>
+                                        </div>
                                     ),
                                     // Downstream Connections: links to the
                                     // nodes this element's outputs feed —

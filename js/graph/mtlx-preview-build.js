@@ -8,6 +8,25 @@ const {
     findConvertChain, ensureTypedInput, COLOR_VIEWABLE, readMtlxXml, splitXmlEnvelope, defaultGeomFor,
 } = globalThis.MtlxGenCore;
 
+        // The version="X.Y" of the root <materialx> tag as written in the source text, or ''. Comments are
+        // skipped and only the head of the text is read, so a huge document costs nothing.
+        const mtlxSourceVersion = (xmlText) => {
+            const head = String(xmlText == null ? '' : xmlText).slice(0, 65536).replace(/<!--[\s\S]*?-->/g, '');
+            const m = /<materialx\b[^>]*?\sversion\s*=\s*["']([^"']*)["']/.exec(head);
+            return m ? m[1].trim() : '';
+        };
+
+        // { from, to } (major.minor strings) when the reader upgraded an older document, else null. A newer
+        // or equal source version, or one that does not read as major.minor, gives null.
+        const mtlxUpgradeInfo = (xmlText, docVersion) => {
+            const mm = (v) => { const m = /^(\d+)\.(\d+)/.exec(String(v || '').trim()); return m ? [Number(m[1]), Number(m[2])] : null; };
+            const a = mm(mtlxSourceVersion(xmlText));
+            const b = mm(docVersion);
+            if (!a || !b) return null;
+            if (a[0] > b[0] || (a[0] === b[0] && a[1] >= b[1])) return null;
+            return { from: a[0] + '.' + a[1], to: b[0] + '.' + b[1] };
+        };
+
         // Same steps as the page's parseMtlxDocument, with the MaterialX env passed in.
         const parseMtlxDocumentWith = async (mx, stdlib, xmlText) => {
             const doc = mx.createDocument();
@@ -46,7 +65,9 @@ const {
             const implGraphByNodedef = computeImplGraphByNodedef(doc);
 
             const envelope = splitXmlEnvelope(xmlText);
-            return { mx, doc, nodegraphs, functionalGraphs, definitions, hasDefinitions, implGraphNames, implGraphByNodedef, envelope, sourceText: xmlText };
+            const upgrade = mtlxUpgradeInfo(xmlText, mxSafe(() => doc.getVersionString(), ''));
+            const sourceVersion = mtlxSourceVersion(xmlText);
+            return { sourceVersion, upgradedFrom: upgrade ? upgrade.from : null, upgradedTo: upgrade ? upgrade.to : null, mx, doc, nodegraphs, functionalGraphs, definitions, hasDefinitions, implGraphNames, implGraphByNodedef, envelope, sourceText: xmlText };
         };
 
         // nodedef name -> nodegraph name, from <implementation nodegraph=""
@@ -1210,6 +1231,8 @@ const {
 
 globalThis.MtlxPreviewBuild = {
     parseMtlxDocumentWith,
+    mtlxSourceVersion,
+    mtlxUpgradeInfo,
     computeImplGraphByNodedef,
     docChildren,
     docChild,

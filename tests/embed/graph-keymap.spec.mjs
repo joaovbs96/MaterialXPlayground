@@ -53,7 +53,7 @@ test('help lists every area and the rows the old dialog missed', async ({ page, 
     await expect(help.locator('[data-help-group="' + g + '"]')).toHaveCount(1);
   }
   const row = (id) => help.locator('[data-help-row="' + id + '"]');
-  for (const id of ['duplicate', 'toggleThumbs', 'shiftDrag', 'renameNode', 'bdNote', 'bdTitle', 'bdMinimized']) {
+  for (const id of ['duplicate', 'toggleThumbs', 'shiftDrag', 'renameNode', 'bdNote', 'bdTitle', 'bdMinimized', 'frameSel', 'fitAll', 'selectChain']) {
     await expect(row(id)).toHaveCount(1);
   }
   await expect(row('duplicate')).toContainText('Shift + D');
