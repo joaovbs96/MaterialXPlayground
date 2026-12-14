@@ -96,6 +96,7 @@ Where MaterialX Playground is heading, grouped by area: the rendering engine sha
 - [done] **SLX code view**: a docked ShadingLanguageX code panel in the Graph Editor shows the open document as editable SLX code, with completion, and Decompile and Compile buttons to go between graph and code.
 - [done] **Support for ShadingLanguageX (SLX) export**: export the current graph as ShadingLanguageX source from Export Shader Code, alongside the original .mxsl when the document came from one. Very large graphs decompile slowly.
 - [done] **Shader code export**: Export Shader Code writes GLSL ES, GLSL, Vulkan GLSL, WGSL, MSL, Slang, OSL and MDL.
+- [planned] **MaterialX version picker in the Graph Editor**: a version picker in the Graph Editor's menu bar, next to View .mtlx XML, that drives parsing, the node list, validation, previews and thumbnails. A document sent from the Material Viewer keeps the version it was loaded with. Web only; the VS Code extension and the desktop app ship one version.
 
 ## Node Documentation
 
