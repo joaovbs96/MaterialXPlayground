@@ -995,6 +995,8 @@ const createMtlxSceneUniforms = ({ compiled, env = null, lightData = [], stageLi
         u_worldMatrix: { value: new THREE.Matrix4() },
         u_viewProjectionMatrix: { value: new THREE.Matrix4() },
         u_worldInverseTransposeMatrix: { value: new THREE.Matrix4() },
+        // Object-space transforms and, from MaterialX 1.39.6, object-space viewdirection.
+        u_worldInverseMatrix: { value: new THREE.Matrix4() },
         u_viewPosition: { value: new THREE.Vector3() },
         u_peelMode: { value: 0 },
         u_peelHasPrev: { value: 0 },
@@ -1197,7 +1199,7 @@ const createMtlxSceneUniforms = ({ compiled, env = null, lightData = [], stageLi
 // refresh) overwrites PublicUniforms only, in place, never PrivateUniforms.
 // ------------------------------------------------------------------
 const PREVIEW_TRANSFORM_UNIFORM_NAMES = new Set([
-    'u_worldMatrix', 'u_viewProjectionMatrix', 'u_worldInverseTransposeMatrix', 'u_viewPosition',
+    'u_worldMatrix', 'u_viewProjectionMatrix', 'u_worldInverseTransposeMatrix', 'u_worldInverseMatrix', 'u_viewPosition',
 ]);
 const applyIntrospectedUniformDefaults = (uniforms, introspected, { overwrite = false } = {}) => {
     if (!overwrite) {
@@ -1253,6 +1255,7 @@ const updateTransformUniforms = (uniforms, mesh, camera) => {
     uniforms.u_viewProjectionMatrix.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     uniforms.u_worldInverseTransposeMatrix.value
         .copy(mesh.matrixWorld).invert().transpose();
+    if (uniforms.u_worldInverseMatrix) uniforms.u_worldInverseMatrix.value.copy(mesh.matrixWorld).invert();
     camera.getWorldPosition(uniforms.u_viewPosition.value);
 };
 

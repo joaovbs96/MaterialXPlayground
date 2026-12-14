@@ -295,6 +295,8 @@ const ALWAYS_ALLOWED_DIFF_KEYS = [
     'u_ssrEnabled', 'u_ssrStrength', 'u_ssrMaxRoughness',
     'u_historyViewProjectionMatrix', 'u_historyViewProjectionInverseMatrix', 'u_historyViewPosition',
     'u_viewProjectionInverseMatrix', 'u_shadowTransmittance', 'u_shadowRecordCells',
+    // D7: object-space transforms (and 1.39.6's object-space viewdirection) read it; unused otherwise.
+    'u_worldInverseMatrix',
 ];
 
 test('createMtlxSceneUniforms matches the recorded preview fixture, except the documented D1/D4/D5 diffs', () => {

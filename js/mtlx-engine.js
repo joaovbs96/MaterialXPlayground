@@ -2897,6 +2897,7 @@ const createLightTransportUniforms = ({ compiled, displayUniforms }) => {
     uniforms.u_worldMatrix = { value: new THREE.Matrix4() };
     uniforms.u_viewProjectionMatrix = { value: new THREE.Matrix4() };
     uniforms.u_worldInverseTransposeMatrix = { value: new THREE.Matrix4() };
+    uniforms.u_worldInverseMatrix = { value: new THREE.Matrix4() };
     uniforms.u_viewPosition = { value: new THREE.Vector3() };
     return uniforms;
 };
@@ -3078,6 +3079,7 @@ const evaluateDisplacement = async ({ renderer, displacement, geometry, worldMat
         const has = (n) => declared.some((d) => d.name === n);
         const wm = worldMatrix || new THREE.Matrix4();
         if (has('u_worldMatrix')) uniforms.u_worldMatrix = { value: wm };
+        if (has('u_worldInverseMatrix')) uniforms.u_worldInverseMatrix = { value: wm.clone().invert() };
         const normalMatName = has('u_worldInverseTransposeMatrix') ? 'u_worldInverseTransposeMatrix'
             : (declared.find((d) => /normal.*matrix|matrix.*normal|inversetranspose/i.test(d.name)) || {}).name;
         if (normalMatName) uniforms[normalMatName] = { value: new THREE.Matrix3().getNormalMatrix(wm) };
