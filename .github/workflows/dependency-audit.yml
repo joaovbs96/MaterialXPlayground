@@ -20,8 +20,8 @@ on:
       - 'package-lock.json'
       - 'electron/package.json'
       - 'electron/package-lock.json'
-      - '.github/vsce/package.json'
-      - '.github/vsce/package-lock.json'
+      - 'packaging/vsce/package.json'
+      - 'packaging/vsce/package-lock.json'
       - 'blog-src/package.json'
       - 'blog-src/package-lock.json'
       - '.github/workflows/dependency-audit.yml'
@@ -31,8 +31,8 @@ on:
       - 'package-lock.json'
       - 'electron/package.json'
       - 'electron/package-lock.json'
-      - '.github/vsce/package.json'
-      - '.github/vsce/package-lock.json'
+      - 'packaging/vsce/package.json'
+      - 'packaging/vsce/package-lock.json'
       - 'blog-src/package.json'
       - 'blog-src/package-lock.json'
       - '.github/workflows/dependency-audit.yml'
@@ -72,7 +72,7 @@ jobs:
 
       - name: Audit vsce dependencies
         run: npm audit --package-lock-only --audit-level=high
-        working-directory: .github/vsce
+        working-directory: packaging/vsce
 
       - name: Audit blog dependencies
         run: npm audit --package-lock-only --audit-level=high

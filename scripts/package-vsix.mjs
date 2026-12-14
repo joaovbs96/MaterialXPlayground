@@ -51,7 +51,7 @@ const SIGNATURES = [
   "node scripts/build-gallery.mjs",
   "--reuse-from",
   "node scripts/gallery-shots.mjs --prune-ids-auto",
-  "cp .github/vsce/package.json .github/vsce/package-lock.json",
+  "cp packaging/vsce/package.json packaging/vsce/package-lock.json",
   "npm ci --ignore-scripts --no-audit --no-fund",
   "package --no-dependencies",
   "--readme-path vscode_extension/MARKETPLACE.md --changelog-path CHANGELOG.md",

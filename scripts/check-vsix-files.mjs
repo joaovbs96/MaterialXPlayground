@@ -178,6 +178,7 @@ const FORBIDDEN_PREFIXES = [
   "docs/",
   "embed/",
   ".github/",
+  "packaging/",
   ".claude/",
   ...VENDOR_FORBIDDEN,
   ...MTLX_VERSIONS.map((v) => v.version)
