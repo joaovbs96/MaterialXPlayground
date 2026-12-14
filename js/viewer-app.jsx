@@ -784,16 +784,15 @@
                 }
             }, [narrow]);
 
-            // Warm the MaterialX WASM + environment map on mount, instead of
-            // paying for them on the first drop. Also resolves the version
-            // badge in the shared header right away. onReady/onError are
-            // additive: getMxEnv() still resolves/rejects exactly as before
-            // for every existing (non-embed) caller, which simply never
-            // passed those props.
+            // Warm the WASM + environment map on mount instead of on the first drop. It warms the
+            // version in use (an embed's `version`, else the default), so a non-default embed never
+            // downloads both, and onReady reports what loaded. onReady/onError are embed-only props.
             React.useEffect(() => {
-                getMxEnv()
-                    .then(() => {
-                        if (onReadyRef.current) onReadyRef.current(window.__mtlxVersion || null);
+                getMxEnv(version)
+                    .then((env) => {
+                        let loaded = null;
+                        try { loaded = env.mx.getVersionString(); } catch (e) { /* optional */ }
+                        if (onReadyRef.current) onReadyRef.current(loaded || version || null);
                     })
                     .catch((e) => {
                         if (onErrorRef.current) onErrorRef.current('MaterialX engine failed to load: ' + errMsg(e));
