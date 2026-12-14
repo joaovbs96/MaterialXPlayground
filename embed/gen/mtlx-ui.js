@@ -1277,6 +1277,7 @@ function ShaderExportDialog({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState(null);
   const [stages, setStages] = React.useState(null);
+  const [notices, setNotices] = React.useState([]);
   const [stageIdx, setStageIdx] = React.useState(0);
   const [copied, setCopied] = React.useState(false);
   const copyTimerRef = React.useRef(null);
@@ -1397,6 +1398,7 @@ function ShaderExportDialog({
     const id = ++runRef.current;
     setBusy(true);
     setError(null);
+    setNotices([]);
     generate({
       renderable: r.node,
       label: r.name,
@@ -1404,6 +1406,7 @@ function ShaderExportDialog({
     }).then(result => {
       if (runRef.current !== id) return;
       setStages(result.stages);
+      setNotices(Array.isArray(result.notices) ? result.notices : []);
       setStageIdx(0);
       setBusy(false);
     }).catch(e => {
@@ -1525,7 +1528,14 @@ function ShaderExportDialog({
     className: "max-w-full truncate"
   })), targetKey === 'slx' && stageLoads.decompiled && stageLoads.decompiled.status === 'ready' && stageLoads.decompiled.ms != null && /*#__PURE__*/React.createElement("span", {
     className: "ml-auto text-[11px] text-fg-subtle"
-  }, "Decompilation took ", formatDecompileDuration(stageLoads.decompiled.ms))), targetKey === 'slx' && /*#__PURE__*/React.createElement("div", {
+  }, "Decompilation took ", formatDecompileDuration(stageLoads.decompiled.ms))), !error && notices.length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "mx-4 mb-2 flex items-start gap-2 rounded border border-line-strong/60 bg-surface-sunken/40 px-3 py-2 text-[11px] text-fg-muted"
+  }, /*#__PURE__*/React.createElement(MtlxIcon, {
+    name: "alert-triangle",
+    className: "w-3.5 h-3.5 mt-px flex-shrink-0 text-fg-subtle"
+  }), /*#__PURE__*/React.createElement("div", null, notices.map((n, i) => /*#__PURE__*/React.createElement("p", {
+    key: i
+  }, n)))), targetKey === 'slx' && /*#__PURE__*/React.createElement("div", {
     className: "mx-4 mb-2 flex items-center gap-2 rounded border border-line-strong/60 bg-surface-sunken/40 px-3 py-2 text-[11px] text-fg-muted"
   }, /*#__PURE__*/React.createElement(MtlxIcon, {
     name: "info-circle",
