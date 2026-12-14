@@ -126,7 +126,8 @@ test('Units: <unit> takes name and scale, not value', () => {
 
 test('Color Spaces: colorspace="..." is the spec list plus "none"', () => {
     const got = ls('<image name="i" type="color3">\n<input name="file" type="filename" value="a.png" colorspace="|"/>\n</image>');
-    has(got, ['srgb_texture', 'lin_rec709', 'acescg', 'lin_ap1', 'g22_ap1', 'g18_ap1', 'lin_srgb', 'adobergb', 'lin_displayp3', 'none']);
+    has(got, ['srgb_texture', 'lin_rec709', 'acescg', 'lin_ap1', 'g22_ap1', 'adobergb', 'lin_displayp3', 'lin_rec709_scene', 'srgb_rec709_scene', 'lin_rec2020_scene', 'data', 'none']);
+    lacks(got, ['g18_ap1', 'lin_srgb']);
 });
 
 test('Target Definition: target="..." lists library and document targetdefs', () => {

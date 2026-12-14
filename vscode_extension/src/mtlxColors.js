@@ -5,8 +5,9 @@
 //
 // Colorspace handling: an element's OWN colorspace attribute wins, else
 // the nearest ancestor's (nodegraph, then the materialx root), else
-// MaterialX's own default, lin_rec709. lin_rec709 is converted to sRGB
-// for display with the exact IEC 61966-2-1 transfer function;
+// MaterialX's own default, lin_rec709. lin_rec709 (and its interop name
+// lin_rec709_scene) is converted to sRGB for display with the exact
+// IEC 61966-2-1 transfer function;
 // srgb_texture and any other colorspace are shown RAW (already
 // approximately display-referred, or not a color this provider knows how
 // to convert)  -  never rewritten unless the user picks a new color.
@@ -52,13 +53,14 @@ function colorspaceFor(element) {
 }
 
 // components (raw, unclamped) + colorspace -> display color in sRGB,
-// clamped to 0..1 for display only. lin_rec709 is the only colorspace
+// clamped to 0..1 for display only. lin_rec709(_scene) is the only space
 // this converts; every other colorspace (including srgb_texture) is
 // shown as-is, clamped.
+const LINEAR_REC709 = new Set(['lin_rec709', 'lin_rec709_scene']);
 function toDisplayColor(components, colorspace) {
     const [r, g, b, a] = components;
     let red, green, blue;
-    if (colorspace === 'lin_rec709') {
+    if (LINEAR_REC709.has(colorspace)) {
         red = linearToSrgb(r);
         green = linearToSrgb(g);
         blue = linearToSrgb(b);
@@ -75,7 +77,7 @@ function toDisplayColor(components, colorspace) {
 // colorspace's raw components. Alpha is carried through unconverted.
 function fromDisplayColor(picked, colorspace, hasAlpha) {
     let r, g, b;
-    if (colorspace === 'lin_rec709') {
+    if (LINEAR_REC709.has(colorspace)) {
         r = srgbToLinear(picked.red);
         g = srgbToLinear(picked.green);
         b = srgbToLinear(picked.blue);
