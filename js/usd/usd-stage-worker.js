@@ -1548,11 +1548,16 @@ function primaryOutput(attrs) {
   return first.done ? null : { name: first.value[0], ...first.value[1] };
 }
 
+// USD colorSpace tokens and common OCIO spellings to MaterialX names. "auto" stays
+// untagged (sampled raw, as before); anything else passes through, and the preview's
+// strip pass drops names the loaded MaterialX library cannot convert.
+const USD_COLOR_SPACES = {
+  srgb: "srgb_texture", srgb_texture: "srgb_texture", raw: "none", data: "none", none: "none",
+  acescg: "acescg", lin_ap1: "acescg", linear: "lin_rec709", lin_srgb: "lin_rec709", lin_rec709: "lin_rec709",
+};
 function mapColorSpace(value) {
-  if (!value) return undefined;
-  if (value === "sRGB") return "srgb_texture";
-  if (value === "raw") return "none";
-  return value;
+  if (!value || value === "auto") return undefined;
+  return USD_COLOR_SPACES[String(value).toLowerCase()] || value;
 }
 
 // Anchors an asset value (already stripped of its @...@ delimiters) relative
