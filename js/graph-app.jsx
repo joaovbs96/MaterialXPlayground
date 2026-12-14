@@ -8128,18 +8128,16 @@
             bdRemoveForSelectionRef.current = bdRemoveForSelection;
             const bdStartRenameRef = React.useRef(bdStartRename);
             bdStartRenameRef.current = bdStartRename;
-            // Stage shortcuts: one listener, one focus guard, rows from js/graph/keymap.js. Each GRAPH_KEYMAP
-            // cmd names an entry here (rebuilt every render, so no stale closures); a true return means
-            // "handled" for rows with prevent: 'handled'. Hidden keep-alive views never react.
+            // Stage shortcuts: one listener and focus guard over js/graph/keymap.js rows, commands rebuilt every
+            // render. 'handled' rows return true when they acted; 'ready' rows are { ready, run }, prevented
+            // between the two like the old handlers. Hidden keep-alive views never react.
             keyCommandsRef.current = {
-                addNode: () => { if (!parsedLiveRef.current) return false; openAddRef.current(); return true; },
+                addNode: { ready: () => !!parsedLiveRef.current, run: () => openAddRef.current() },
                 goUp: () => { goUpScope(); return true; },
                 deleteSel: (e) => !scopeLockedRef.current && !!deleteSelectionRef.current(e.shiftKey),
-                fitAll: () => {
-                    const inst = rfInstRef.current;
-                    if (!inst || typeof inst.fitView !== 'function') return false;
-                    smartFitView({ padding: 0.15, duration: 350 });
-                    return true;
+                fitAll: {
+                    ready: () => !!(rfInstRef.current && typeof rfInstRef.current.fitView === 'function'),
+                    run: () => smartFitView({ padding: 0.15, duration: 350 }),
                 },
                 toggleThumbs: () => {
                     const sel = flowRef.current.nodes.filter((n) => n.selected).map((n) => n.id);
@@ -8156,11 +8154,9 @@
                 redo: () => { redoDocRef.current(); return true; },
                 bdAdd: () => { bdAddAroundRef.current(); return true; },
                 bdRemove: () => { bdRemoveForSelectionRef.current(); return true; },
-                bdRename: () => {
-                    const sel = bdStateRef.current.filter((b) => b.selected);
-                    if (sel.length !== 1 || flowRef.current.nodes.some((n) => n.selected)) return false;
-                    bdStartRenameRef.current(sel[0].name);
-                    return true;
+                bdRename: {
+                    ready: () => bdStateRef.current.filter((b) => b.selected).length === 1 && !flowRef.current.nodes.some((n) => n.selected),
+                    run: () => bdStartRenameRef.current(bdStateRef.current.find((b) => b.selected).name),
                 },
             };
             React.useEffect(() => {
@@ -8170,6 +8166,12 @@
                     if (!row || !graphStageFocus(e, panelRef.current)) return;
                     const fn = keyCommandsRef.current[row.cmd];
                     if (!fn) return;
+                    if (row.prevent === 'ready') {
+                        if (!fn.ready()) return;
+                        e.preventDefault();
+                        fn.run(e);
+                        return;
+                    }
                     if (row.prevent === 'always') e.preventDefault();
                     if (fn(e) === true && row.prevent === 'handled') e.preventDefault();
                 };
@@ -9358,7 +9360,7 @@
                                 path and the menu carries the discoverability. */}
                             <button
                                 onClick={undoDoc}
-                                title="Undo (Ctrl+Z)"
+                                title={'Undo (' + graphMenuKeys('undo') + ')'}
                                 aria-label="Undo"
                                 className={BTN_MENUBAR}
                             >
@@ -9366,7 +9368,7 @@
                             </button>
                             <button
                                 onClick={redoDoc}
-                                title="Redo (Ctrl+Shift+Z)"
+                                title={'Redo (' + graphMenuKeys('redo') + ')'}
                                 aria-label="Redo"
                                 className={BTN_MENUBAR}
                             >
@@ -9449,7 +9451,7 @@
                                 >
                                     <MtlxIcon name="share" className="w-3.5 h-3.5" />
                                     <span className="gtb-label">Add Node</span>
-                                    <span className="gtb-label inline-block text-[9px] text-fg-subtle border border-line-strong rounded px-1 leading-tight">Tab</span>
+                                    <span className="gtb-label inline-block text-[9px] text-fg-subtle border border-line-strong rounded px-1 leading-tight">{graphMenuKeys('addNode')}</span>
                                 </button>
                             )}
                             {parsed && (
@@ -9464,7 +9466,7 @@
                                 >
                                     <MtlxIcon name="trash" className="w-3.5 h-3.5" />
                                     <span className="gtb-label">Delete Nodes</span>
-                                    <span className="gtb-label inline-block text-[9px] text-fg-subtle border border-line-strong rounded px-1 leading-tight">Del</span>
+                                    <span className="gtb-label inline-block text-[9px] text-fg-subtle border border-line-strong rounded px-1 leading-tight">{graphMenuKeys('delete')}</span>
                                 </button>
                             )}
                             {parsed && (
@@ -9792,7 +9794,7 @@
                                         <div className="flex flex-[1_1_8rem] max-w-max min-w-0">
                                         <button
                                             onClick={goUpScope}
-                                            title={'Leave ' + scope + ' (Backspace)'}
+                                            title={'Leave ' + scope + ' (' + graphMenuKeys('goUp') + ')'}
                                             className={HUD_PILL + ' w-full min-w-0'}
                                         >
                                             <MtlxIcon name="arrow-left" className="w-3.5 h-3.5 shrink-0" />
@@ -10166,7 +10168,7 @@
                                     <div className="text-[11px] text-fg-muted py-2 space-y-1.5">
                                         <div>{selectedIds.length} nodes selected.</div>
                                         <div className="text-fg-subtle">
-                                            Ctrl/Cmd+C to copy {'·'} Ctrl/Cmd+V to paste {'·'} Ctrl/Cmd+G to encapsulate {'·'} Del removes them all.
+                                            {graphMenuKeys('copy', { both: true })} to copy {'·'} {graphMenuKeys('paste', { both: true })} to paste {'·'} {graphMenuKeys('group', { both: true })} to encapsulate {'·'} {graphMenuKeys('delete')} removes them all.
                                         </div>
                                         {scope === '' && (
                                             <button
@@ -10174,7 +10176,7 @@
                                                 title="Collapse the selected nodes into a new nodegraph"
                                                 className="h-7 text-[11px] px-2 rounded border bg-control/80 border-line-strong text-fg-secondary hover:bg-hover/80 transition-colors"
                                             >
-                                                Encapsulate into nodegraph (Ctrl+G)
+                                                Encapsulate into nodegraph ({graphMenuKeys('group')})
                                             </button>
                                         )}
                                     </div>
@@ -10204,7 +10206,7 @@
                                                     title="Dissolve this nodegraph back into its nodes, keeping every connection"
                                                     className="w-full min-w-0 h-7 text-[11px] px-1 whitespace-nowrap rounded border bg-control/80 border-line-strong text-fg-secondary hover:bg-hover/80 transition-colors"
                                                 >
-                                                    Ungroup (Ctrl+Shift+G)
+                                                    Ungroup ({graphMenuKeys('ungroup')})
                                                 </button>
                                                 {/* A code node's interior comes from its code: converting is disabled, as in the menus. */}
                                                 <div className={'min-w-0' + (panelSlx ? ' cursor-not-allowed' : '')}

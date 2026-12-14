@@ -226,7 +226,7 @@
                                 onMouseDown={(e) => e.preventDefault()}
                                 onClick={compile}
                                 disabled={busy || !dirty}
-                                title="Compile the code (Ctrl+Enter)"
+                                title={'Compile the code (' + (window.graphMenuKeys ? window.graphMenuKeys('slxCompile') : 'Ctrl+Enter') + ')'}
                                 className="ml-auto flex-none text-[10px] px-1.5 py-px rounded border border-accent-base/50 text-accent-fg-bright hover:bg-accent-wash/20 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
                             >Compile</button>
                         )}

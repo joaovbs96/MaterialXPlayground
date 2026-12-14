@@ -36,6 +36,12 @@ const docTags = (page) => page.evaluate(async () => {
   return Array.from(doc.documentElement.children).map((e) => e.tagName + ':' + e.getAttribute('name'));
 });
 const count = async (page, tag) => (await docTags(page)).filter((t) => t.startsWith(tag + ':')).length;
+// Records defaultPrevented for every keydown; added after the app's listener, so it runs after it.
+const recordKeys = (page) => page.evaluate(() => {
+  window.__kmLog = [];
+  window.addEventListener('keydown', (e) => window.__kmLog.push({ key: e.key, prevented: e.defaultPrevented }));
+});
+const lastPrevented = (page) => page.evaluate(() => { const l = window.__kmLog || []; return l.length ? l[l.length - 1].prevented : null; });
 const blurAll = (page) => page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
 
 test('help lists every area and the rows the old dialog missed', async ({ page, embedURL }) => {
@@ -62,12 +68,14 @@ test('help lists every area and the rows the old dialog missed', async ({ page, 
 
 test('each stage key runs its command once', async ({ page, embedURL }) => {
   await openGraphWith(page, embedURL, DOC);
+  await recordKeys(page);
 
   // Tab opens the add-node search; Escape closes it.
   await blurAll(page);
   await page.keyboard.press('Tab');
   const search = page.locator('input[placeholder*="Add a node"]');
   await search.waitFor({ timeout: WAIT_TIMEOUT });
+  expect(await lastPrevented(page)).toBe(true);
   await page.keyboard.press('Escape');
   await expect(search).toHaveCount(0);
 
@@ -77,6 +85,7 @@ test('each stage key runs its command once', async ({ page, embedURL }) => {
   await blurAll(page);
   await page.keyboard.press('l');
   await expect(filter).toHaveCount(listShown ? 0 : 1);
+  expect(await lastPrevented(page)).toBe(true);
   await page.keyboard.press('l');
   await expect(filter).toHaveCount(listShown ? 1 : 0);
 
@@ -84,12 +93,12 @@ test('each stage key runs its command once', async ({ page, embedURL }) => {
   await card(page, 'n:c2').click({ position: HEAD });
   await page.keyboard.press('Shift+D');
   await expect.poll(() => count(page, 'constant')).toBe(3);
-  await page.waitForTimeout(800); // undo snapshot debounce
+  expect(await lastPrevented(page)).toBe(true);
   await page.keyboard.press('Control+z');
   await expect.poll(() => count(page, 'constant')).toBe(2);
+  expect(await lastPrevented(page)).toBe(true);
   await page.keyboard.press('Control+y');
   await expect.poll(() => count(page, 'constant')).toBe(3);
-  await page.waitForTimeout(800);
   await page.keyboard.press('Control+z');
   await expect.poll(() => count(page, 'constant')).toBe(2);
   await page.keyboard.press('Control+Shift+Z');
@@ -98,13 +107,16 @@ test('each stage key runs its command once', async ({ page, embedURL }) => {
   // Ctrl+C then Ctrl+V pastes one copy of the selected node.
   await card(page, 'n:c1').click({ position: HEAD });
   await page.keyboard.press('Control+c');
+  expect(await lastPrevented(page)).toBe(false); // native copy stays available
   await page.keyboard.press('Control+v');
   await expect.poll(() => count(page, 'constant')).toBe(4);
+  expect(await lastPrevented(page)).toBe(false);
 
   // Delete removes the selected node.
   await card(page, 'n:c1').click({ position: HEAD });
   await page.keyboard.press('Delete');
   await expect.poll(async () => (await docTags(page)).includes('constant:c1')).toBe(false);
+  expect(await lastPrevented(page)).toBe(true);
 
   // Ctrl+B adds a backdrop around the selection, Ctrl+Shift+B removes it again.
   await card(page, 'n:c2').click({ position: HEAD });
@@ -115,14 +127,78 @@ test('each stage key runs its command once', async ({ page, embedURL }) => {
   await card(page, 'n:c2').click({ position: HEAD });
   await page.keyboard.press('Control+Shift+B');
   await expect.poll(() => count(page, 'backdrop')).toBe(0);
+});
 
-  // Ctrl+G groups a multi-selection into a nodegraph.
-  await card(page, 'n:c2').click({ position: HEAD });
-  const other = await page.evaluate(() => Array.from(document.querySelectorAll('.react-flow__node[data-id^="n:"]'))
-    .map((e) => e.getAttribute('data-id')).find((id) => id !== 'n:c2'));
-  await card(page, other).click({ position: HEAD, modifiers: ['Shift'] });
+// Two cards side by side, so a Shift+click never lands on a raised selected card.
+const DOC_SIDE = DOC.replace('xpos="0" ypos="2"', 'xpos="3" ypos="0"');
+const graphCard = (page) => page.locator('.react-flow__node[data-id^="g:"]');
+const bdCard = (page) => page.locator('.react-flow__node[data-id^="b:"]');
+
+test('F, A, grouping, scope and backdrop keys run and prevent as the table says', async ({ page, embedURL }) => {
+  await openGraphWith(page, embedURL, DOC_SIDE);
+  await recordKeys(page);
+  const url = page.url();
+
+  // F fits and A re-runs the layout; both take the key from the browser.
+  await blurAll(page);
+  await page.keyboard.press('f');
+  expect(await lastPrevented(page)).toBe(true);
+  await page.keyboard.press('a');
+  expect(await lastPrevented(page)).toBe(true);
+  await page.waitForTimeout(500); // layout glide
+
+  // Ctrl+G groups c1 and c2 into a nodegraph.
+  await card(page, 'n:c1').click({ position: HEAD });
+  await card(page, 'n:c2').click({ position: HEAD, modifiers: ['Shift'] });
   await page.keyboard.press('Control+g');
   await expect.poll(() => count(page, 'nodegraph')).toBe(1);
+  expect(await lastPrevented(page)).toBe(true);
+
+  // Backspace leaves the nodegraph after entering it, without browser back-navigation.
+  await graphCard(page).first().waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+  await page.locator('button[aria-label="Edit nodegraph"]').first().click();
+  await expect(graphCard(page)).toHaveCount(0, { timeout: WAIT_TIMEOUT });
+  await blurAll(page);
+  await page.keyboard.press('Backspace');
+  expect(await lastPrevented(page)).toBe(true);
+  await graphCard(page).first().waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+  expect(page.url()).toBe(url);
+
+  // Ctrl+Shift+G dissolves the selected nodegraph again.
+  await graphCard(page).first().click({ position: HEAD });
+  await page.keyboard.press('Control+Shift+G');
+  await expect.poll(() => count(page, 'nodegraph')).toBe(0);
+  await expect.poll(() => count(page, 'constant')).toBe(2);
+  expect(await lastPrevented(page)).toBe(true);
+
+  // F2 with a node selected does nothing and leaves the key alone.
+  const first = await page.evaluate(() => Array.from(document.querySelectorAll('.react-flow__node[data-id^="n:"]')).map((e) => e.getAttribute('data-id'))[0]);
+  await card(page, first).click({ position: HEAD });
+  await page.keyboard.press('F2');
+  expect(await lastPrevented(page)).toBe(false);
+
+  // Ctrl+B wraps the node in a backdrop; F2 on the selected backdrop renames it.
+  await page.keyboard.press('Control+b');
+  await expect.poll(() => count(page, 'backdrop')).toBe(1);
+  await page.keyboard.press('Escape'); // leave the title rename
+  await blurAll(page);
+  const header = bdCard(page).first().locator('.mtlx-bd-header').first();
+  await header.click({ position: { x: 60, y: 6 } });
+  await blurAll(page);
+  await page.keyboard.press('F2');
+  expect(await lastPrevented(page)).toBe(true);
+  await expect(bdCard(page).first().locator('input')).toHaveCount(1, { timeout: WAIT_TIMEOUT });
+  await page.keyboard.press('Escape');
+  await expect(bdCard(page).first().locator('input')).toHaveCount(0);
+
+  // Shift+Delete on the selected backdrop removes it together with its node.
+  await blurAll(page);
+  await header.click({ position: { x: 60, y: 6 } });
+  await blurAll(page);
+  await page.keyboard.press('Shift+Delete');
+  await expect.poll(() => count(page, 'backdrop')).toBe(0);
+  await expect.poll(() => count(page, 'constant')).toBe(1);
+  expect(await lastPrevented(page)).toBe(true);
 });
 
 test('no key fires while typing in a field', async ({ page, embedURL }) => {

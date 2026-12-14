@@ -24,10 +24,10 @@ const body = new FakeNode('BODY');
 const api = (() => {
   const ctx = { Node: FakeNode, document: { body } };
   vm.runInNewContext(fs.readFileSync(file, 'utf8')
-    + '\nthis.api = { GRAPH_KEYMAP, GRAPH_KEY_GROUPS, graphKeyMatch, graphStageFocus, graphKeysLabel, graphMenuKeys, graphHelpSections };', ctx, { filename: file });
+    + '\nthis.api = { GRAPH_KEYMAP, GRAPH_KEY_GROUPS, graphKeyMatch, graphStageFocus, graphKeysLabel, graphMenuKeys, graphHelpSections, graphModLabel };', ctx, { filename: file });
   return ctx.api;
 })();
-const { GRAPH_KEYMAP, GRAPH_KEY_GROUPS, graphKeyMatch, graphStageFocus, graphKeysLabel, graphMenuKeys, graphHelpSections } = api;
+const { GRAPH_KEYMAP, GRAPH_KEY_GROUPS, graphKeyMatch, graphStageFocus, graphKeysLabel, graphMenuKeys, graphHelpSections, graphModLabel } = api;
 const HOSTS = ['web', 'vscode', 'electron'];
 const dispatched = GRAPH_KEYMAP.filter((r) => r.cmd);
 const ev = (key, m = {}) => ({ key, ctrlKey: !!m.ctrl, metaKey: !!m.meta, shiftKey: !!m.shift, altKey: !!m.alt, target: body });
@@ -50,9 +50,26 @@ test('row ids are unique and every row has a known group and a description', () 
 test('dispatched rows have a prevent rule and a command the app defines and the loader loads', () => {
   assert.match(shellSrc, /'js\/graph\/keymap\.js'/);
   for (const r of dispatched) {
-    assert.ok(['always', 'handled', 'never'].includes(r.prevent), r.id + ' prevent');
+    assert.ok(['always', 'ready', 'handled', 'never'].includes(r.prevent), r.id + ' prevent');
     assert.ok(r.keys && r.keys.length, r.id + ' keys');
     assert.match(cmdBlock, new RegExp('\\n\\s+' + r.cmd + ': '), r.id + ' command ' + r.cmd + ' missing from keyCommandsRef');
+  }
+});
+
+// The preventDefault mode per row guards browser defaults (Backspace navigation, Ctrl+G find, Tab focus,
+// native copy and paste); it must match the old per-key handlers.
+test('each dispatched row keeps its preventDefault mode', () => {
+  const expected = {
+    toggleList: 'always', autoLayout: 'always', goUp: 'always', group: 'always', ungroup: 'always',
+    bdAdd: 'always', bdRemove: 'always', undo: 'always', redo: 'always',
+    addNode: 'ready', fitAll: 'ready', bdRename: 'ready',
+    toggleThumbs: 'handled', duplicate: 'handled', delete: 'handled',
+    copy: 'never', paste: 'never',
+  };
+  assert.deepEqual(Object.fromEntries(dispatched.map((r) => [r.id, r.prevent])), expected);
+  // 'ready' commands are { ready, run } objects in the app's command map.
+  for (const r of dispatched.filter((x) => x.prevent === 'ready')) {
+    assert.match(cmdBlock, new RegExp('\\n\\s+' + r.cmd + ': \\{\\s*\\n?\\s*ready: '), r.cmd + ' is not a { ready, run } command');
   }
 });
 
@@ -151,7 +168,13 @@ test('menu hints keep their old text on Windows and Linux and switch to Cmd on m
     assert.equal(graphMenuKeys(id, { mac: false }), text, id);
     assert.equal(graphMenuKeys(id, { mac: true }), text.replace('Ctrl', 'Cmd'), id + ' mac');
   }
-  for (const m of appSrc.matchAll(/graphMenuKeys\('([^']+)'\)/g)) assert.ok(graphMenuKeys(m[1], { mac: false }), 'menu id ' + m[1]);
+  assert.equal(graphMenuKeys('copy', { mac: false, both: true }), 'Ctrl/Cmd+C');
+  assert.equal(graphMenuKeys('copy', { mac: true, both: true }), 'Cmd+C');
+  assert.equal(graphMenuKeys('slxCompile', { mac: false }), 'Ctrl+Enter');
+  assert.equal(graphModLabel({ mac: false, both: true }), 'Ctrl/Cmd');
+  assert.equal(graphModLabel({ mac: true, both: true }), 'Cmd');
+  assert.equal(graphModLabel({ mac: false }), 'Ctrl');
+  for (const m of appSrc.matchAll(/graphMenuKeys\('([^']+)'/g)) assert.ok(graphMenuKeys(m[1], { mac: false }), 'menu id ' + m[1]);
 });
 
 test('help labels use platform names', () => {

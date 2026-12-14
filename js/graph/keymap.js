@@ -14,11 +14,9 @@ const GRAPH_KEY_GROUPS = [
     { id: 'slx', title: 'ShadingLanguageX code' },
 ];
 
-// Binding: { key, mod, shift, alt }. mod = Ctrl or Cmd. Each modifier is true, false (default) or
-// 'any'. Rows with `cmd` are dispatched on the stage; prevent: 'always' (before the command),
-// 'handled' (only when the command returns true) or 'never'. Rows without `cmd` only document.
-// `gesture` rows describe mouse input; {Mod} and {Alt} become the platform's names.
-// `hosts` limits a row to some of 'web', 'vscode', 'electron' (absent = every host).
+// Binding { key, mod (Ctrl or Cmd), shift, alt }: each modifier true, false (default) or 'any'. Rows with cmd
+// dispatch; prevent: always, ready (once the command's check passes), handled (if it returns true), never.
+// gesture rows document mouse input ({Mod}, {Alt} become platform names); hosts: web, vscode, electron.
 const GRAPH_KEYMAP = [
     // Selection
     { id: 'click', group: 'select', gesture: 'Click', desc: 'Select a node, open its parameters and preview it' },
@@ -29,14 +27,14 @@ const GRAPH_KEYMAP = [
     { id: 'clickEmpty', group: 'select', gesture: 'Click empty canvas', desc: 'Clear the selection' },
 
     // Canvas and view
-    { id: 'fitAll', group: 'view', keys: [{ key: 'f' }], cmd: 'fitAll', prevent: 'handled', desc: 'Fit the whole graph in view' },
+    { id: 'fitAll', group: 'view', keys: [{ key: 'f' }], cmd: 'fitAll', prevent: 'ready', desc: 'Fit the whole graph in view' },
     { id: 'pan', group: 'view', gesture: 'Middle-drag', desc: 'Pan the canvas' },
     { id: 'toggleList', group: 'view', keys: [{ key: 'l' }], cmd: 'toggleList', prevent: 'always', desc: 'Show or hide the node list sidebar' },
     { id: 'toggleThumbs', group: 'view', keys: [{ key: 'v' }], cmd: 'toggleThumbs', prevent: 'handled', desc: 'Show or hide the thumbnails of the selected nodes' },
     { id: 'contextMenu', group: 'view', gesture: 'Right-click', desc: 'Context menu for the node, selection, wire or empty canvas under the cursor' },
 
     // Nodes and wires
-    { id: 'addNode', group: 'edit', keys: [{ key: 'Tab' }], cmd: 'addNode', prevent: 'handled', desc: 'Open the add-node search (inside a nodegraph also interface inputs and outputs; at the root also a new node definition or ShadingLanguageX node)' },
+    { id: 'addNode', group: 'edit', keys: [{ key: 'Tab' }], cmd: 'addNode', prevent: 'ready', desc: 'Open the add-node search (inside a nodegraph also interface inputs and outputs; at the root also a new node definition or ShadingLanguageX node)' },
     { id: 'moveNode', group: 'edit', gesture: 'Drag a node', desc: 'Move it' },
     { id: 'shiftDrag', group: 'edit', gesture: 'Shift + Drag a node', desc: 'Duplicate the node, or the selection, and drop the copies where you release' },
     { id: 'duplicate', group: 'edit', keys: [{ key: 'd', shift: true }], cmd: 'duplicate', prevent: 'handled', desc: 'Duplicate the selection next to it' },
@@ -63,7 +61,7 @@ const GRAPH_KEYMAP = [
     // Backdrops
     { id: 'bdAdd', group: 'backdrop', keys: [{ key: 'b', mod: true }], cmd: 'bdAdd', prevent: 'always', desc: 'Add a backdrop around the selected nodes, or an empty one at the cursor (the title is editable at once)' },
     { id: 'bdRemove', group: 'backdrop', keys: [{ key: 'b', mod: true, shift: true }], cmd: 'bdRemove', prevent: 'always', desc: 'Remove the selected backdrop, or the backdrops holding the selected nodes, keeping the nodes' },
-    { id: 'bdRename', group: 'backdrop', keys: [{ key: 'F2' }], cmd: 'bdRename', prevent: 'handled', desc: 'Rename the selected backdrop' },
+    { id: 'bdRename', group: 'backdrop', keys: [{ key: 'F2' }], cmd: 'bdRename', prevent: 'ready', desc: 'Rename the selected backdrop' },
     { id: 'bdDeleteAll', group: 'backdrop', keys: [{ key: 'Delete', shift: true }], desc: 'With a backdrop selected: delete it together with its nodes' },
     { id: 'bdDrag', group: 'backdrop', gesture: 'Drag a backdrop header', desc: 'Move the backdrop with its nodes ({Alt}: the backdrop alone). A node dropped fully inside a backdrop joins it, fully outside leaves it' },
     { id: 'bdTitle', group: 'backdrop', gesture: 'Double-click a backdrop title', desc: 'Rename the backdrop' },
@@ -134,11 +132,18 @@ const graphStageFocus = (e, panelEl) => {
 const GRAPH_KEY_NAMES = { ' ': 'Space', Escape: 'Esc', Delete: 'Delete', Backspace: 'Backspace', Tab: 'Tab', Enter: 'Enter' };
 const GRAPH_KEY_SHORT = { Delete: 'Del' };
 
-const graphModNames = (mac) => ({ mod: mac ? 'Cmd' : 'Ctrl', alt: mac ? 'Option' : 'Alt' });
+// both: keep the older "Ctrl/Cmd" wording off macOS (strings that always said so).
+const graphModNames = (mac, both) => ({ mod: mac ? 'Cmd' : (both ? 'Ctrl/Cmd' : 'Ctrl'), alt: mac ? 'Option' : 'Alt' });
+
+// The platform's name for the Ctrl/Cmd modifier. opts: { mac, both }.
+const graphModLabel = (opts) => {
+    const o = opts || {};
+    return graphModNames(typeof o.mac === 'boolean' ? o.mac : graphKeyIsMac(), o.both).mod;
+};
 
 const graphBindingLabel = (b, opts) => {
     const o = opts || {};
-    const names = graphModNames(o.mac);
+    const names = graphModNames(o.mac, o.both);
     const parts = [];
     if (b.mod === true) parts.push(names.mod);
     if (b.shift === true) parts.push('Shift');
@@ -170,7 +175,7 @@ const graphMenuKeys = (id, opts) => {
     const row = graphKeyRow(id);
     if (!row || !row.keys) return '';
     const mac = opts && typeof opts.mac === 'boolean' ? opts.mac : graphKeyIsMac();
-    return graphBindingLabel(row.keys[0], { mac, short: true });
+    return graphBindingLabel(row.keys[0], { mac, short: true, both: !!(opts && opts.both) });
 };
 
 // Help sections for a host: [{ id, title, rows: [{ id, keys, desc }] }], empty sections dropped.
@@ -189,6 +194,6 @@ const graphHelpSections = (opts) => {
 if (typeof window !== 'undefined') {
     Object.assign(window, {
         GRAPH_KEYMAP, GRAPH_KEY_GROUPS, graphKeyHost, graphKeyIsMac, graphKeyMatch, graphStageFocus,
-        graphKeysLabel, graphMenuKeys, graphHelpSections,
+        graphKeysLabel, graphMenuKeys, graphHelpSections, graphModLabel,
     });
 }

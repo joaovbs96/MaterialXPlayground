@@ -77,12 +77,15 @@
         // The builder and its pure helpers live in js/graph/mtlx-preview-build.js
         // (shared with the thumbnail worker); the page supplies its settings here.
         const { findDocRenderable, previewNeedsFreshContext } = MtlxPreviewBuild;
-        const buildPreviewRenderable = (parsed, target) => MtlxPreviewBuild.buildPreviewRenderable(parsed, target, {
-            compoundRoot: readGraphCompoundRoot(),
-            emptyNotice: window.__MTLX_VSCODE__
-                ? 'Nothing to preview yet. Add a node with Tab.'
-                : 'Nothing to preview yet. Add a node with Tab or drop a .mtlx file.',
-        });
+        const buildPreviewRenderable = (parsed, target) => {
+            const addKey = window.graphMenuKeys ? window.graphMenuKeys('addNode') : 'Tab';
+            return MtlxPreviewBuild.buildPreviewRenderable(parsed, target, {
+                compoundRoot: readGraphCompoundRoot(),
+                emptyNotice: window.__MTLX_VSCODE__
+                    ? 'Nothing to preview yet. Add a node with ' + addKey + '.'
+                    : 'Nothing to preview yet. Add a node with ' + addKey + ' or drop a .mtlx file.',
+            });
+        };
 
         // Shaderball preview of the current target (selection, else doc
         // default). Only the first mount pays for a full render-view init;
