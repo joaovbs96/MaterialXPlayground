@@ -15,7 +15,7 @@
     // Mirrors js/spec-parser.js's REPO/SPEC_TAG but kept separate so
     // this file has no load-order dependency on spec-parser.js.
     var REPO = 'AcademySoftwareFoundation/MaterialX';
-    var DEFAULT_TAG = 'v1.39.5';
+    var DEFAULT_TAG = 'v1.39.6';
 
     // Local vendor mirror root + the probe marker inside it.
     var LOCAL_ROOT = 'vendor/materialx/';

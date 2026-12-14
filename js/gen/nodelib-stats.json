@@ -1,8 +1,8 @@
 {
- "nodedefs": 807,
- "documented": 225,
+ "nodedefs": 825,
+ "documented": 231,
  "targets": 6,
- "libraryVersion": "1.39.5",
+ "libraryVersion": "1.39.6",
  "shadingModels": [
   "standard_surface",
   "open_pbr_surface",

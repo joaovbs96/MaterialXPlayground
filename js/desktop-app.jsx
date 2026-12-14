@@ -111,7 +111,7 @@ const DESKTOP_LIMITS = [
     { title: 'No automatic updates', desc: 'The app never checks for updates (it makes no network requests at all). Download a newer release and install it over the old one.' },
     { title: 'Not signed', desc: 'The builds are not code signed, so Windows SmartScreen and macOS Gatekeeper warn on first launch. The install steps above show how to get past each one.' },
     { title: 'macOS: Apple silicon only', desc: 'There is no build for Intel Macs.' },
-    { title: 'One MaterialX version', desc: 'The app bundles only the default MaterialX build (v1.39.5), so Compare cannot load other versions side by side the way the website can.' },
+    { title: 'One MaterialX version', desc: 'The app bundles only the default MaterialX build (v1.39.6), so Compare cannot load other versions side by side the way the website can.' },
     { title: 'Experimental', desc: 'The desktop builds are new and have had far less testing than the website. Expect rough edges and please report anything broken.' },
     { title: 'Graphics drivers vary', desc: 'Rendering relies on your GPU through WebGL2. If a view stays blank or the app crashes on your machine, try safe mode.' },
 ];

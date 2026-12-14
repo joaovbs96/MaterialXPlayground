@@ -1545,7 +1545,7 @@ const patchDiffuseBounceAdd = (fs, { skipSkyVis = false, skipBounce = false } = 
 
 // Scene-only correction for the generated OpenPBR thin-wall contract.
 // A sheet has no macroscopic interior: its transmission_color is a surface
-// tint regardless of the authored transmission_depth. MaterialX 1.39.5's
+// tint regardless of the authored transmission_depth. MaterialX 1.39.5/1.39.6's
 // generated graph only uses geometry_thin_walled for subsurface scattering;
 // its transmission tint and volume branches otherwise still use depth.
 // Change the LOCAL function argument, not a global uniform or source asset.

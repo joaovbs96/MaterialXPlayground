@@ -122,18 +122,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
     - [lama](bxdf/lama) : Graph definitions of the [MaterialX Lama](https://rmanwiki.pixar.com/display/REN24/MaterialX+Lama) node set.
 
 ## Color Management Library
-- MaterialX shader generation natively supports a small set of common spaces for input colors, with all color transforms implemented as language-independent MaterialX graphs.The canonical definitions of these color transforms may be found in the OpenColorIO configuration for [ACES 1.2](https://github.com/colour-science/OpenColorIO-Configs/tree/feature/aces-1.2-config/aces_1.2).
-    - lin_rec709
-    - g18_rec709
-    - g22_rec709
-    - rec709_display
-    - acescg (lin_ap1)
-    - g22_ap1
-    - srgb_texture
-    - lin_adobergb
-    - adobergb
-    - srgb_displayp3
-    - lin_displayp3
+- MaterialX shader generation natively supports a small set of common spaces for input colors, with all color transforms implemented as language-independent MaterialX graphs.The canonical definitions of these color transforms may be found in the following ASWF Color Interop Forum [Recommendation](https://github.com/AcademySoftwareFoundation/ColorInterop/blob/main/Recommendations/01_TextureAssetColorSpaces/TextureAssetColorSpaces.md).
 - [cmlib](cmlib)
     - [cmlib_defs.mtlx](cmlib/cmlib_defs.mtlx) : Nodedef declarations.
     - [cmlib_ng.mtlx](cmlib/cmlib_ng.mtlx) : Nodegraph definitions.
@@ -157,7 +146,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
     - `displacementshader` and `volumeshader` nodes for hardware shading targets (GLSL, MSL).
     - `blur` the implementation passes through `in` unmodified in all shading languages.
 <?xml version="1.0"?>
-<materialx version="1.39" colorspace="lin_rec709">
+<materialx version="1.39" colorspace="lin_rec709_scene">
 
   <nodedef name="ND_disney_principled" node="disney_principled" nodegroup="pbr" doc="The Disney Principled BSDF">
     <input name="baseColor" type="color3" value="0.16, 0.16, 0.16" uiname="Base Color" uifolder="Base" />
@@ -528,30 +517,9 @@ This folder contains the standard data libraries for MaterialX, providing declar
     <!-- Sheen layer -->
 
     <!-- Compute sheen intensity = max(sheen_color.r, sheen_color.g, sheen_color.b) -->
-    <extract name="sheen_color_r" type="float">
+    <maxcomponent name="sheen_intensity" type="float">
       <input name="in" type="color3" interfacename="sheen_color" />
-      <input name="index" type="integer" value="0" />
-    </extract>
-
-    <extract name="sheen_color_g" type="float">
-      <input name="in" type="color3" interfacename="sheen_color" />
-      <input name="index" type="integer" value="1" />
-    </extract>
-
-    <extract name="sheen_color_b" type="float">
-      <input name="in" type="color3" interfacename="sheen_color" />
-      <input name="index" type="integer" value="2" />
-    </extract>
-
-    <max name="sheen_color_max_rg" type="float">
-      <input name="in1" type="float" nodename="sheen_color_r" />
-      <input name="in2" type="float" nodename="sheen_color_g" />
-    </max>
-
-    <max name="sheen_intensity" type="float">
-      <input name="in1" type="float" nodename="sheen_color_max_rg" />
-      <input name="in2" type="float" nodename="sheen_color_b" />
-    </max>
+    </maxcomponent>
 
     <multiply name="sheen_roughness_sq" type="float">
       <input name="in1" type="float" interfacename="sheen_roughness" />
@@ -1105,7 +1073,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
 
 </materialx>
 <?xml version="1.0"?>
-<materialx version="1.39" colorspace="acescg">
+<materialx version="1.39" colorspace="lin_ap1_scene">
 
   <!-- LamaAdd for BSDFs -->
   <nodedef name="ND_lama_add_bsdf" node="LamaAdd" nodegroup="pbr" version="1.0" isdefaultversion="true">
@@ -1157,7 +1125,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
 
 </materialx>
 <?xml version="1.0"?>
-<materialx version="1.39" colorspace="acescg">
+<materialx version="1.39" colorspace="lin_ap1_scene">
   <nodedef name="ND_lama_conductor" node="LamaConductor" nodegroup="pbr" doc="Lama conductor" version="1.0" isdefaultversion="true">
     <input name="tint" type="color3" value="1, 1, 1" uiname="Tint" uifolder="Main"
            doc="Overall color multiplier. It should be used with parsimony, as a non-white value breaks physicality. The preferred way to define the color of a conductor is through the Fresnel attributes right below." />
@@ -1280,7 +1248,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
   </nodegraph>
 </materialx>
 <?xml version="1.0"?>
-<materialx version="1.39" colorspace="acescg">
+<materialx version="1.39" colorspace="lin_ap1_scene">
   <nodedef name="ND_lama_dielectric" node="LamaDielectric" nodegroup="pbr" doc="Lama dielectric" version="1.0" isdefaultversion="true">
     <input name="reflectionTint" type="color3" value="1.0, 1.0, 1.0" uiname="Reflection Tint" uifolder="Main"
            doc="Color multiplier for external reflection. It should be used with parsimony, as a non-white value breaks physicality." />
@@ -1443,7 +1411,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
   </nodegraph>
 </materialx>
 <?xml version="1.0"?>
-<materialx version="1.39" colorspace="acescg">
+<materialx version="1.39" colorspace="lin_ap1_scene">
   <nodedef name="ND_lama_diffuse" node="LamaDiffuse" nodegroup="pbr" version="1.0" isdefaultversion="true">
     <input name="color" uiname="Color" type="color3" value="0.18, 0.18, 0.18"
            doc="Diffuse color (aka albedo), defining what ratio of light is reflected for each color channel." />
@@ -1488,7 +1456,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
   </nodegraph>
 </materialx>
 <?xml version="1.0"?>
-<materialx version="1.39" colorspace="acescg">
+<materialx version="1.39" colorspace="lin_ap1_scene">
   <nodedef name="ND_lama_emission" node="LamaEmission" nodegroup="pbr" doc="Lama emission" version="1.0" isdefaultversion="true">
     <input name="color" type="color3" value="0.0, 0.0, 0.0" uiname="Color" uifolder="Main"
            doc="Color being uniformly emitted in all directions above the surface." />
@@ -1508,7 +1476,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
   </nodegraph>
 </materialx>
 <?xml version="1.0"?>
-<materialx version="1.39" colorspace="acescg">
+<materialx version="1.39" colorspace="lin_ap1_scene">
   <nodedef name="ND_lama_generalized_schlick" node="LamaGeneralizedSchlick" nodegroup="pbr" doc="Lama generalized schlick" version="1.0" isdefaultversion="true">
     <input name="reflectionTint" type="color3" value="1.0, 1.0, 1.0" uiname="Reflection Tint" uifolder="Main"
            doc="Color multiplier for external reflection. It should be used with parsimony, as a non-white value breaks physicality." />
@@ -1680,7 +1648,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
   </nodegraph>
 </materialx>
 <?xml version="1.0"?>
-<materialx version="1.39" colorspace="acescg">
+<materialx version="1.39" colorspace="lin_ap1_scene">
   <nodedef name="ND_lama_iridescence" node="LamaIridescence" nodegroup="pbr" doc="Lama iridescence" version="1.0" isdefaultversion="true">
     <input name="roughness" type="float" value="0.01" uimin="0.0" uimax="1.0" uiname="Roughness" uifolder="Main"
            doc="Micro-facet distribution roughness." />
@@ -1783,7 +1751,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
   </nodegraph>
 </materialx>
 <?xml version="1.0"?>
-<materialx version="1.39" colorspace="acescg">
+<materialx version="1.39" colorspace="lin_ap1_scene">
   <!-- LamaLayer for BSDFs -->
   <nodedef name="ND_lama_layer_bsdf" node="LamaLayer" nodegroup="pbr" version="1.0" isdefaultversion="true">
     <input name="materialTop" uiname="Material Top" type="BSDF"
@@ -1810,7 +1778,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
   </nodegraph>
 </materialx>
 <?xml version="1.0"?>
-<materialx version="1.39" colorspace="acescg">
+<materialx version="1.39" colorspace="lin_ap1_scene">
 
   <!-- LamaMix for BSDFs -->
   <nodedef name="ND_lama_mix_bsdf" node="LamaMix" nodegroup="pbr" version="1.0" isdefaultversion="true">
@@ -1851,7 +1819,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
   </nodegraph>
 </materialx>
 <?xml version="1.0"?>
-<materialx version="1.39" colorspace="acescg">
+<materialx version="1.39" colorspace="lin_ap1_scene">
   <nodedef name="ND_lama_sheen" node="LamaSheen" nodegroup="pbr" doc="Lama sheen" version="1.0" isdefaultversion="true">
     <input name="color" type="color3" value="1, 1, 1" uiname="Color" uifolder="Main"
            doc="Amount of sheen to add, per channel. When this node is used as top material in a stack, the more sheen is added, the less energy will be transmitted to the base material." />
@@ -1892,7 +1860,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
   </nodegraph>
 </materialx>
 <?xml version="1.0"?>
-<materialx version="1.39" colorspace="acescg">
+<materialx version="1.39" colorspace="lin_ap1_scene">
   <nodedef name="ND_lama_sss" node="LamaSSS" nodegroup="pbr" doc="Lama SSS" version="1.0" isdefaultversion="true">
     <input name="color" type="color3" value="0.18, 0.18, 0.18" uiname="Color" uifolder="Main"
            doc="Diffuse color (aka albedo), defining what ratio of light is reflected -- or transmitted -- for each color channel." />
@@ -1952,7 +1920,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
   </nodegraph>
 </materialx>
 <?xml version="1.0"?>
-<materialx version="1.39" colorspace="acescg">
+<materialx version="1.39" colorspace="lin_ap1_scene">
   <nodedef name="ND_lama_surface" node="LamaSurface" nodegroup="pbr" version="1.0" isdefaultversion="true">
     <input name="materialFront" uiname="Material Front" type="BSDF" 
            doc="Material used on the front side (as defined by the geometric normal)." />
@@ -1980,7 +1948,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
   </nodegraph>
 </materialx>
 <?xml version="1.0"?>
-<materialx version="1.39" colorspace="acescg">
+<materialx version="1.39" colorspace="lin_ap1_scene">
   <nodedef name="ND_lama_translucent" node="LamaTranslucent" nodegroup="pbr" version="1.0" isdefaultversion="true">
     <input name="color" uiname="Color" type="color3" value="0.18, 0.18, 0.18"
            doc="Translucent color (aka albedo), defining what ratio of light is transmitted for each color channel." />
@@ -2006,7 +1974,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
   <!--
     OpenPBR Surface node definition
   -->
-  <nodedef name="ND_open_pbr_surface_surfaceshader" node="open_pbr_surface" nodegroup="pbr" version="1.1.1" isdefaultversion="true"
+  <nodedef name="ND_open_pbr_surface_surfaceshader" node="open_pbr_surface" nodegroup="pbr" version="1.1.2" isdefaultversion="true"
            doc="OpenPBR Surface Shading Model" uiname="OpenPBR Surface">
     <input name="base_weight" type="float" value="1.0" uimin="0.0" uimax="1.0" uiname="Base Weight" uifolder="Base"
            doc="Multiplier on the intensity of the reflection from the diffuse and metallic base." />
@@ -2034,7 +2002,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
            doc="Specifies the distance light travels inside the transparent base before it becomes exactly the transmission_color according to Beer's law." />
     <input name="transmission_scatter" type="color3" value="0, 0, 0" uimin="0,0,0" uimax="1,1,1" uiname="Transmission Scatter" uifolder="Transmission" uiadvanced="true"
            doc="Controls the color of light volumetrically scattered inside the transparent base. Suitable for materials with visually significant scattering such as honey, fruit juice, murky water, opalescent glass, or milky glass." />
-    <input name="transmission_scatter_anisotropy" type="float" value="0.0" uimin="-1.0" uimax="1.0" uiname="Transmission Anisotropy" uifolder="Transmission" uiadvanced="true"
+    <input name="transmission_scatter_anisotropy" type="float" value="0.0" uimin="-1.0" uimax="1.0" uiname="Transmission Scatter Anisotropy" uifolder="Transmission" uiadvanced="true"
            doc="The amount of directional bias, or anisotropy, of the volumetric scattering in the transparent base." />
     <input name="transmission_dispersion_scale" type="float" value="0.0" uimin="0.0" uimax="1.0" uiname="Transmission Dispersion Scale" uifolder="Transmission" uiadvanced="true"
            doc="Linearly scales the amount of dispersion." />
@@ -2048,7 +2016,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
            doc="Length scale of the subsurface scattering mean free path." />
     <input name="subsurface_radius_scale" type="color3" value="1.0, 0.5, 0.25" uimin="0,0,0" uimax="1,1,1" uiname="Subsurface Radius Scale" uifolder="Subsurface" uiadvanced="true"
            doc="RGB multiplier to subsurface_radius, giving the per-channel scattering mean-free-paths." />
-    <input name="subsurface_scatter_anisotropy" type="float" value="0.0" uimin="-1.0" uimax="1.0" uiname="Subsurface Anisotropy" uifolder="Subsurface" uiadvanced="true"
+    <input name="subsurface_scatter_anisotropy" type="float" value="0.0" uimin="-1.0" uimax="1.0" uiname="Subsurface Scatter Anisotropy" uifolder="Subsurface" uiadvanced="true"
            doc="Controls the phase-function of subsurface scattering, where zero scatters light evenly, positive values scatter forwards, and negative values scatter backwards." />
     <input name="fuzz_weight" type="float" value="0.0" uimin="0.0" uimax="1.0" uiname="Fuzz Weight" uifolder="Fuzz" uiadvanced="true"
            doc="The presence weight of a fuzz layer that can be used to approximate microfibers, for fabrics such as velvet and satin as well as dust grains." />
@@ -2145,38 +2113,22 @@ This folder contains the standard data libraries for MaterialX, providing declar
       <input name="roughness" type="float" interfacename="base_diffuse_roughness" />
       <input name="normal" type="vector3" interfacename="geometry_normal" />
     </oren_nayar_diffuse_bsdf>
-    <subtract name="one_minus_subsurface_scatter_anisotropy" type="float">
-      <input name="in1" type="float" value="1.0" />
-      <input name="in2" type="float" interfacename="subsurface_scatter_anisotropy" />
-    </subtract>
-    <multiply name="subsurface_thin_walled_brdf_factor" type="color3">
-      <input name="in1" type="color3" interfacename="subsurface_color" />
-      <input name="in2" type="float" nodename="one_minus_subsurface_scatter_anisotropy" />
-    </multiply>
-    <multiply name="subsurface_thin_walled_reflection" type="BSDF">
-      <input name="in1" type="BSDF" nodename="subsurface_thin_walled_reflection_bsdf" />
-      <input name="in2" type="color3" nodename="subsurface_thin_walled_brdf_factor" />
-    </multiply>
     <translucent_bsdf name="subsurface_thin_walled_transmission_bsdf" type="BSDF">
       <input name="color" type="color3" nodename="subsurface_color_nonnegative" />
       <input name="normal" type="vector3" interfacename="geometry_normal" />
     </translucent_bsdf>
-    <add name="one_plus_subsurface_scatter_anisotropy" type="float">
-      <input name="in1" type="float" value="1.0" />
-      <input name="in2" type="float" interfacename="subsurface_scatter_anisotropy" />
+    <multiply name="subsurface_scatter_anisotropy_half" type="float">
+      <input name="in1" type="float" interfacename="subsurface_scatter_anisotropy" />
+      <input name="in2" type="float" value="0.5" />
+    </multiply>
+    <add name="subsurface_thin_walled_mix" type="float">
+      <input name="in1" type="float" value="0.5" />
+      <input name="in2" type="float" nodename="subsurface_scatter_anisotropy_half" />
     </add>
-    <multiply name="subsurface_thin_walled_btdf_factor" type="color3">
-      <input name="in1" type="color3" interfacename="subsurface_color" />
-      <input name="in2" type="float" nodename="one_plus_subsurface_scatter_anisotropy" />
-    </multiply>
-    <multiply name="subsurface_thin_walled_transmission" type="BSDF">
-      <input name="in1" type="BSDF" nodename="subsurface_thin_walled_transmission_bsdf" />
-      <input name="in2" type="color3" nodename="subsurface_thin_walled_btdf_factor" />
-    </multiply>
     <mix name="subsurface_thin_walled" type="BSDF">
-      <input name="fg" type="BSDF" nodename="subsurface_thin_walled_reflection" />
-      <input name="bg" type="BSDF" nodename="subsurface_thin_walled_transmission" />
-      <input name="mix" type="float" value="0.5" />
+      <input name="fg" type="BSDF" nodename="subsurface_thin_walled_transmission_bsdf" />
+      <input name="bg" type="BSDF" nodename="subsurface_thin_walled_reflection_bsdf" />
+      <input name="mix" type="float" nodename="subsurface_thin_walled_mix" />
     </mix>
 
     <!-- Subsurface (non-thin-walled) -->
@@ -2246,26 +2198,9 @@ This folder contains the standard data libraries for MaterialX, providing declar
       <input name="in1" type="vector3" nodename="extinction_coeff" />
       <input name="in2" type="vector3" nodename="scattering_coeff" />
     </subtract>
-    <extract name="absorption_coeff_x" type="float">
+    <mincomponent name="absorption_coeff_min" type="float">
       <input name="in" type="vector3" nodename="absorption_coeff" />
-      <input name="index" type="integer" value="0" />
-    </extract>
-    <extract name="absorption_coeff_y" type="float">
-      <input name="in" type="vector3" nodename="absorption_coeff" />
-      <input name="index" type="integer" value="1" />
-    </extract>
-    <extract name="absorption_coeff_z" type="float">
-      <input name="in" type="vector3" nodename="absorption_coeff" />
-      <input name="index" type="integer" value="2" />
-    </extract>
-    <min name="absorption_coeff_min_x_y" type="float">
-      <input name="in1" type="float" nodename="absorption_coeff_x" />
-      <input name="in2" type="float" nodename="absorption_coeff_y" />
-    </min>
-    <min name="absorption_coeff_min" type="float">
-      <input name="in1" type="float" nodename="absorption_coeff_min_x_y" />
-      <input name="in2" type="float" nodename="absorption_coeff_z" />
-    </min>
+    </mincomponent>
     <convert name="absorption_coeff_min_vector" type="vector3">
       <input name="in" type="float" nodename="absorption_coeff_min" />
     </convert>
@@ -2767,7 +2702,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
            doc="The color of the emitted light." />
     <input name="opacity" type="color3" value="1, 1, 1" uimin="0,0,0" uimax="1,1,1" uiname="Opacity" uifolder="Geometry"
            doc="The opacity of the entire material." />
-    <input name="thin_walled" type="boolean" value="false" uiname="Thin Walled" uifolder="Geometry" uiadvanced="true"
+    <input name="thin_walled" type="boolean" value="false" uniform="true" uiname="Thin Walled" uifolder="Geometry" uiadvanced="true"
            doc="If true the surface is double-sided and represents an infinitely thin shell. Suitable for thin objects such as tree leaves or paper." />
     <input name="normal" type="vector3" defaultgeomprop="Nworld" uiname="Normal" uifolder="Geometry"
            doc="Input geometric normal" />
@@ -3097,6 +3032,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
       <input name="bsdf" type="BSDF" nodename="coat_layer" />
       <input name="edf" type="EDF" nodename="blended_coat_emission_edf" />
       <input name="opacity" type="float" nodename="opacity_luminance_float" />
+      <input name="thin_walled" type="boolean" interfacename="thin_walled" />
     </surface>
 
     <!-- Output -->
@@ -4802,6 +4738,48 @@ This folder contains the standard data libraries for MaterialX, providing declar
     <output name="out" type="color4" />
   </nodedef>
 
+  <!-- New color spaces introduced in 1.39.6 -->
+
+  <nodedef name="ND_lin_ap0_scene_to_lin_rec709_color3" node="lin_ap0_scene_to_lin_rec709" nodegroup="colortransform">
+    <input name="in" type="color3" value="0.0, 0.0, 0.0" />
+    <output name="out" type="color3" />
+  </nodedef>
+
+  <nodedef name="ND_lin_ap0_scene_to_lin_rec709_color4" node="lin_ap0_scene_to_lin_rec709" nodegroup="colortransform">
+    <input name="in" type="color4" value="0.0, 0.0, 0.0, 1.0" />
+    <output name="out" type="color4" />
+  </nodedef>
+
+  <nodedef name="ND_lin_rec2020_scene_to_lin_rec709_color3" node="lin_rec2020_scene_to_lin_rec709" nodegroup="colortransform">
+    <input name="in" type="color3" value="0.0, 0.0, 0.0" />
+    <output name="out" type="color3" />
+  </nodedef>
+
+  <nodedef name="ND_lin_rec2020_scene_to_lin_rec709_color4" node="lin_rec2020_scene_to_lin_rec709" nodegroup="colortransform">
+    <input name="in" type="color4" value="0.0, 0.0, 0.0, 1.0" />
+    <output name="out" type="color4" />
+  </nodedef>
+
+  <nodedef name="ND_lin_ciexyzd65_scene_to_lin_rec709_color3" node="lin_ciexyzd65_scene_to_lin_rec709" nodegroup="colortransform">
+    <input name="in" type="color3" value="0.0, 0.0, 0.0" />
+    <output name="out" type="color3" />
+  </nodedef>
+
+  <nodedef name="ND_lin_ciexyzd65_scene_to_lin_rec709_color4" node="lin_ciexyzd65_scene_to_lin_rec709" nodegroup="colortransform">
+    <input name="in" type="color4" value="0.0, 0.0, 0.0, 1.0" />
+    <output name="out" type="color4" />
+  </nodedef>
+
+  <nodedef name="ND_srgb_ap1_scene_to_lin_rec709_color3" node="srgb_ap1_scene_to_lin_rec709" nodegroup="colortransform">
+    <input name="in" type="color3" value="0.0, 0.0, 0.0" />
+    <output name="out" type="color3" />
+  </nodedef>
+
+  <nodedef name="ND_srgb_ap1_scene_to_lin_rec709_color4" node="srgb_ap1_scene_to_lin_rec709" nodegroup="colortransform">
+    <input name="in" type="color4" value="0.0, 0.0, 0.0, 1.0" />
+    <output name="out" type="color4" />
+  </nodedef>
+
 </materialx>
 <?xml version="1.0"?>
 <materialx version="1.39">
@@ -5120,7 +5098,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
 
   <nodegraph name="NG_srgb_displayp3_to_lin_rec709_color3" nodedef="ND_srgb_displayp3_to_lin_rec709_color3">
     <constant name="mat" type="matrix33">
-      <input name="value" type="matrix33" value="1.22493029, -0.04205868, -0.01964128, -0.22492968, 1.04205894, -0.07864794, 0.00000006,-0.00000001, 1.09828925" />
+      <input name="value" type="matrix33" value="1.224940176281, -0.04205695470969, -0.01963755459033, -0.2249401762806, 1.042056954710, -0.07863604555063, 0., 0., 1.098273600141" />
     </constant>
     <!--  Use srgb_texture_to_lin_rec709 to convert from sRGB to Lin before passing to the mat conversion -->
     <srgb_texture_to_lin_rec709 name="srgb_transform" type="color3">
@@ -5159,7 +5137,7 @@ This folder contains the standard data libraries for MaterialX, providing declar
 
   <nodegraph name="NG_lin_displayp3_to_lin_rec709_color3" nodedef="ND_lin_displayp3_to_lin_rec709_color3">
     <constant name="mat" type="matrix33">
-      <input name="value" type="matrix33" value="1.22493029, -0.04205868, -0.01964128, -0.22492968, 1.04205894, -0.07864794, 0.00000006,-0.00000001, 1.09828925" />
+      <input name="value" type="matrix33" value="1.224940176281, -0.04205695470969, -0.01963755459033, -0.2249401762806, 1.042056954710, -0.07863604555063, 0., 0., 1.098273600141" />
     </constant>
     <convert name="asVec" type="vector3">
       <input name="in" type="color3" interfacename="in" />
@@ -5181,6 +5159,149 @@ This folder contains the standard data libraries for MaterialX, providing declar
     <lin_displayp3_to_lin_rec709 name="transform" type="color3">
       <input name="in" type="color3" nodename="asColor3" />
     </lin_displayp3_to_lin_rec709>
+    <extract name="alpha" type="float">
+      <input name="in" type="color4" interfacename="in" />
+      <input name="index" type="integer" value="3" />
+    </extract>
+    <combine2 name="asColor4" type="color4">
+      <input name="in1" type="color3" nodename="transform" />
+      <input name="in2" type="float" nodename="alpha" />
+    </combine2>
+    <output name="out" type="color4" nodename="asColor4" />
+  </nodegraph>
+
+  <!-- New color spaces introduced with the color interop naming scheme -->
+
+  <!-- ACES2065-1 -->
+
+  <nodegraph name="NG_lin_ap0_scene_to_lin_rec709_color3" nodedef="ND_lin_ap0_scene_to_lin_rec709_color3">
+    <constant name="mat" type="matrix33">
+      <input name="value" type="matrix33" value="2.521686186744, -0.276479914230, -0.015378064966, -1.134130988240,  1.372719087668, -0.152975335867, -0.387555198504, -0.096239173438, 1.16835340083" />
+    </constant>
+    <convert name="asVec" type="vector3">
+      <input name="in" type="color3" interfacename="in" />
+    </convert>
+    <transformmatrix name="transform" type="vector3">
+      <input name="in" type="vector3" nodename="asVec" />
+      <input name="mat" type="matrix33" nodename="mat" />
+    </transformmatrix>
+    <convert name="asColor" type="color3">
+      <input name="in" type="vector3" nodename="transform" />
+    </convert>
+    <output name="out" type="color3" nodename="asColor" />
+  </nodegraph>
+
+  <nodegraph name="NG_lin_ap0_scene_to_lin_rec709_color4" nodedef="ND_lin_ap0_scene_to_lin_rec709_color4">
+    <convert name="asColor3" type="color3">
+      <input name="in" type="color4" interfacename="in" />
+    </convert>
+    <lin_ap0_scene_to_lin_rec709 name="transform" type="color3">
+      <input name="in" type="color3" nodename="asColor3" />
+    </lin_ap0_scene_to_lin_rec709>
+    <extract name="alpha" type="float">
+      <input name="in" type="color4" interfacename="in" />
+      <input name="index" type="integer" value="3" />
+    </extract>
+    <combine2 name="asColor4" type="color4">
+      <input name="in1" type="color3" nodename="transform" />
+      <input name="in2" type="float" nodename="alpha" />
+    </combine2>
+    <output name="out" type="color4" nodename="asColor4" />
+  </nodegraph>
+
+  <!-- Linear Rec.2020 -->
+
+  <nodegraph name="NG_lin_rec2020_scene_to_lin_rec709_color3" nodedef="ND_lin_rec2020_scene_to_lin_rec709_color3">
+    <constant name="mat" type="matrix33">
+      <input name="value" type="matrix33" value="1.660491002108, -0.124550474522, -0.018150763355, -0.587641138788,  1.132899897126, -0.100578898008, -0.072849863320, -0.008349422604, 1.11872966136" />
+    </constant>
+    <convert name="asVec" type="vector3">
+      <input name="in" type="color3" interfacename="in" />
+    </convert>
+    <transformmatrix name="transform" type="vector3">
+      <input name="in" type="vector3" nodename="asVec" />
+      <input name="mat" type="matrix33" nodename="mat" />
+    </transformmatrix>
+    <convert name="asColor" type="color3">
+      <input name="in" type="vector3" nodename="transform" />
+    </convert>
+    <output name="out" type="color3" nodename="asColor" />
+  </nodegraph>
+
+  <nodegraph name="NG_lin_rec2020_scene_to_lin_rec709_color4" nodedef="ND_lin_rec2020_scene_to_lin_rec709_color4">
+    <convert name="asColor3" type="color3">
+      <input name="in" type="color4" interfacename="in" />
+    </convert>
+    <lin_rec2020_scene_to_lin_rec709 name="transform" type="color3">
+      <input name="in" type="color3" nodename="asColor3" />
+    </lin_rec2020_scene_to_lin_rec709>
+    <extract name="alpha" type="float">
+      <input name="in" type="color4" interfacename="in" />
+      <input name="index" type="integer" value="3" />
+    </extract>
+    <combine2 name="asColor4" type="color4">
+      <input name="in1" type="color3" nodename="transform" />
+      <input name="in2" type="float" nodename="alpha" />
+    </combine2>
+    <output name="out" type="color4" nodename="asColor4" />
+  </nodegraph>
+
+  <!-- Standard 1931 CIE XYZ (D65) to linear Rec709/sRGB matrix (IEC 61966-2-1) -->
+
+  <nodegraph name="NG_lin_ciexyzd65_scene_to_lin_rec709_color3" nodedef="ND_lin_ciexyzd65_scene_to_lin_rec709_color3">
+    <constant name="mat" type="matrix33">
+      <input name="value" type="matrix33" value="3.240969941905, -0.969243636281, 0.055630079697, -1.53738317757, 1.875967501508, -0.203976958889, -0.498610760293, 0.041555057407, 1.056971514243" />
+    </constant>
+    <convert name="asVec" type="vector3">
+      <input name="in" type="color3" interfacename="in" />
+    </convert>
+    <transformmatrix name="transform" type="vector3">
+      <input name="in" type="vector3" nodename="asVec" />
+      <input name="mat" type="matrix33" nodename="mat" />
+    </transformmatrix>
+    <convert name="asColor" type="color3">
+      <input name="in" type="vector3" nodename="transform" />
+    </convert>
+    <output name="out" type="color3" nodename="asColor" />
+  </nodegraph>
+
+  <nodegraph name="NG_lin_ciexyzd65_scene_to_lin_rec709_color4" nodedef="ND_lin_ciexyzd65_scene_to_lin_rec709_color4">
+    <convert name="asColor3" type="color3">
+      <input name="in" type="color4" interfacename="in" />
+    </convert>
+    <lin_ciexyzd65_scene_to_lin_rec709 name="transform" type="color3">
+      <input name="in" type="color3" nodename="asColor3" />
+    </lin_ciexyzd65_scene_to_lin_rec709>
+    <extract name="alpha" type="float">
+      <input name="in" type="color4" interfacename="in" />
+      <input name="index" type="integer" value="3" />
+    </extract>
+    <combine2 name="asColor4" type="color4">
+      <input name="in1" type="color3" nodename="transform" />
+      <input name="in2" type="float" nodename="alpha" />
+    </combine2>
+    <output name="out" type="color4" nodename="asColor4" />
+  </nodegraph>
+
+  <!-- sRGB EOTF applied to AP1 primaries -->
+
+  <nodegraph name="NG_srgb_ap1_scene_to_lin_rec709_color3" nodedef="ND_srgb_ap1_scene_to_lin_rec709_color3">
+    <srgb_texture_to_lin_rec709 name="srgb_transform" type="color3">
+      <input name="in" type="color3" interfacename="in" />
+    </srgb_texture_to_lin_rec709>
+    <acescg_to_lin_rec709 name="rec709" type="color3">
+      <input name="in" type="color3" nodename="srgb_transform" />
+    </acescg_to_lin_rec709>
+    <output name="out" type="color3" nodename="rec709" />
+  </nodegraph>
+
+  <nodegraph name="NG_srgb_ap1_scene_to_lin_rec709_color4" nodedef="ND_srgb_ap1_scene_to_lin_rec709_color4">
+    <convert name="asColor3" type="color3">
+      <input name="in" type="color4" interfacename="in" />
+    </convert>
+    <srgb_ap1_scene_to_lin_rec709 name="transform" type="color3">
+      <input name="in" type="color3" nodename="asColor3" />
+    </srgb_ap1_scene_to_lin_rec709>
     <extract name="alpha" type="float">
       <input name="in" type="color4" interfacename="in" />
       <input name="index" type="integer" value="3" />
@@ -5789,7 +5910,13 @@ vec3 mx_generate_prefilter_env()
     // Compute derived properties.
     vec2 uv = gl_FragCoord.xy * pow(2.0, $envPrefilterMip) / vec2(textureSize($envRadianceSampler2D, 0));
     vec3 worldN = mx_latlong_map_projection_inverse(uv);
-    mat3 tangentToWorld = mx_orthonormal_basis(worldN);
+
+    // Build a continuous tangent frame from the latlong parameterization,
+    // avoiding the tangent-frame flip in mx_orthonormal_basis at N.z == 0.
+    float longitude = (uv.x - 0.5) * M_PI * 2.0;
+    vec3 T = normalize(vec3(-mx_cos(longitude), 0.0, -mx_sin(longitude)));
+    vec3 B = cross(worldN, T);
+    mat3 tangentToWorld = mat3(T, B, worldN);
     float alpha = mx_latlong_lod_to_alpha(float($envPrefilterMip));
     float G1V = mx_ggx_smith_G1(NdotV, alpha);
 
@@ -6410,6 +6537,7 @@ float mx_ggx_smith_G1(float cosTheta, float alpha)
 // Height-correlated Smith masking-shadowing
 // http://jcgt.org/published/0003/02/03/paper.pdf
 // Equations 72 and 99
+// TODO: Add an anisotropic form to match the PBR specification.
 float mx_ggx_smith_G2(float NdotL, float NdotV, float alpha)
 {
     float alpha2 = mx_square(alpha);
@@ -6502,19 +6630,6 @@ vec3 mx_ggx_dir_albedo(float NdotV, float alpha, vec3 F0, vec3 F90)
 float mx_ggx_dir_albedo(float NdotV, float alpha, float F0, float F90)
 {
     return mx_ggx_dir_albedo(NdotV, alpha, vec3(F0), vec3(F90)).x;
-}
-
-// https://blog.selfshadow.com/publications/turquin/ms_comp_final.pdf
-// Equations 14 and 16
-vec3 mx_ggx_energy_compensation(float NdotV, float alpha, vec3 Fss)
-{
-    float Ess = mx_ggx_dir_albedo(NdotV, alpha, 1.0, 1.0);
-    return 1.0 + Fss * (1.0 - Ess) / Ess;
-}
-
-float mx_ggx_energy_compensation(float NdotV, float alpha, float Fss)
-{
-    return mx_ggx_energy_compensation(NdotV, alpha, vec3(Fss)).x;
 }
 
 // Compute the average of an anisotropic alpha pair.
@@ -6692,8 +6807,8 @@ vec3 mx_fresnel_airy(float cosTheta, FresnelData fd)
     {
         mx_fresnel_conductor_phase_polarized(cosThetaT, eta2, eta3, kappa3, phi23p, phi23s);
     }
-    vec3 r123p = max(sqrt(R12.x*R23p), 0.0);
-    vec3 r123s = max(sqrt(R12.y*R23s), 0.0);
+    vec3 r123p = sqrt(max(R12.x*R23p, 0.0));
+    vec3 r123s = sqrt(max(R12.y*R23s, 0.0));
 
     // Iridescence term
     vec3 I = vec3(0.0);
@@ -6842,6 +6957,28 @@ vec3 mx_ggx_dir_albedo(float NdotV, float alpha, FresnelData fd)
     }
 }
 
+// Compute the cosine-weighted average of the Fresnel reflectance over the hemisphere.
+// https://blog.selfshadow.com/publications/s2017-shading-course/imageworks/s2017_pbs_imageworks_slides_v2.pdf
+vec3 mx_fresnel_average(FresnelData fd)
+{
+    vec3 F0 = mx_compute_fresnel(1.0, fd);
+    vec3 F90 = (fd.model == FRESNEL_MODEL_SCHLICK && !fd.airy) ? fd.F90 : vec3(1.0);
+
+    // The constant 1/21 is exact for a Schlick term with an exponent of 5, while for
+    // a generalized Schlick exponent n it would be 2 / ((n + 1) * (n + 2)).
+    return F0 + (F90 - F0) * (1.0 / 21.0);
+}
+
+// Multiple-scattering energy compensation for the GGX microfacet model.
+// https://blog.selfshadow.com/publications/turquin/ms_comp_final.pdf
+// Equations 14 and 16
+vec3 mx_ggx_energy_compensation(float NdotV, float alpha, FresnelData fd)
+{
+    vec3 Fss = mx_fresnel_average(fd);
+    float Ess = mx_ggx_dir_albedo(NdotV, alpha, 1.0, 1.0);
+    return 1.0 + Fss * (1.0 - Ess) / Ess;
+}
+
 // Compute the refraction of a ray through a solid sphere.
 vec3 mx_refraction_solid_sphere(vec3 R, vec3 N, float ior)
 {
@@ -6892,12 +7029,6 @@ float mx_variance_shadow_occlusion(vec2 moments, float fragmentDepth)
     return max(p, pMax);
 }
 
-vec2 mx_compute_depth_moments()
-{
-    float depth = gl_FragCoord.z;
-    return vec2(depth, mx_square(depth));
-}
-
 float mx_shadow_occlusion(
     $texSamplerSignature,
     mat4 shadow_matrix,
@@ -6909,6 +7040,12 @@ float mx_shadow_occlusion(
     shadowCoord = shadowCoord * 0.5 + 0.5;
     vec2 shadowMoments = texture($texSamplerSampler2D, shadowCoord.xy).xy;
     return  mx_variance_shadow_occlusion(shadowMoments, shadowCoord.z);
+}
+
+vec2 mx_compute_depth_moments()
+{
+    float depth = gl_FragCoord.z;
+    return vec2(depth, mx_square(depth));
 }
 #include "mx_microfacet_specular.glsl"
 
@@ -6936,12 +7073,10 @@ void mx_add_bsdf(ClosureData closureData, BSDF in1, BSDF in2, out BSDF result)
 {
     result.response = in1.response + in2.response;
 
-    // We derive the throughput for closure addition as follows:
-    //   throughput_1 = 1 - dir_albedo_1
-    //   throughput_2 = 1 - dir_albedo_2
-    //   throughput_sum = 1 - (dir_albedo_1 + dir_albedo_2)
-    //                  = 1 - ((1 - throughput_1) + (1 - throughput_2))
-    //                  = throughput_1 + throughput_2 - 1
+    // The occluded fractions of the two inputs sum, so we derive the
+    // throughput for closure addition as follows:
+    //   1 - throughput_sum = (1 - throughput_1) + (1 - throughput_2)
+    //   throughput_sum = throughput_1 + throughput_2 - 1
     result.throughput = max(in1.throughput + in2.throughput - 1.0, 0.0);
 }
 #include "lib/mx_closure_type.glsl"
@@ -6967,10 +7102,11 @@ void mx_artistic_ior(vec3 reflectivity, vec3 edge_color, out vec3 ior, out vec3 
     // http://jcgt.org/published/0003/04/03/paper.pdf
 
     vec3 r = clamp(reflectivity, 0.0, 0.99);
+    vec3 g = clamp(edge_color, 0.0, 1.0);
     vec3 r_sqrt = sqrt(r);
     vec3 n_min = (1.0 - r) / (1.0 + r);
     vec3 n_max = (1.0 + r_sqrt) / (1.0 - r_sqrt);
-    ior = mix(n_max, n_min, edge_color);
+    ior = mix(n_max, n_min, g);
 
     vec3 np1 = ior + 1.0;
     vec3 nm1 = ior - 1.0;
@@ -7035,7 +7171,8 @@ void mx_blackbody(float temperatureKelvin, out vec3 colorValue)
 
 void mx_burley_diffuse_bsdf(ClosureData closureData, float weight, vec3 color, float roughness, vec3 N, inout BSDF bsdf)
 {
-    bsdf.throughput = vec3(0.0);
+    // As an opaque BSDF, transmit light only through the fraction of the surface not covered by the weight.
+    bsdf.throughput = vec3(1.0 - weight);
 
     if (weight < M_FLOAT_EPS)
     {
@@ -7210,7 +7347,7 @@ float mx_hair_azimuthal_scattering(  // Np
         return float(0.5 / M_PI);
 
     float dphi = phi - mx_hair_phi(p, gammaO, gammaT);
-    if (isinf(dphi))
+    if (mx_isinf(dphi))
         return float(0.5 / M_PI);
 
     while (dphi > M_PI)    dphi -= (2.0 * M_PI);
@@ -7260,6 +7397,7 @@ void mx_chiang_hair_bsdf(ClosureData closureData, vec3 tint_R, vec3 tint_TT, vec
 
     N = mx_forward_facing_normal(N, V);
 
+    // As an opaque BSDF with no weight input, take on an implicit unit coverage, occluding any base layer.
     bsdf.throughput = vec3(0.0);
 
     if (closureData.closureType == CLOSURE_TYPE_REFLECTION)
@@ -7325,10 +7463,11 @@ void mx_chiang_hair_bsdf(ClosureData closureData, vec3 tint_R, vec3 tint_TT, vec
         {
             tint[i] = max(tint[i], vec3(0.0));
             float Mp = mx_hair_longitudinal_scattering(angles[i].x, angles[i].y, sinThetaO, cosThetaO, vs[i].x);
-            float Np = (i == 3) ?  (1.0 / 2.0 * M_PI) : mx_hair_azimuthal_scattering(phi, i, vs[i].y, gammaO, gammaT);
+            float Np = mx_hair_azimuthal_scattering(phi, i, vs[i].y, gammaO, gammaT);
             F += Mp * Np * tint[i] * Ap[i];
         }
 
+        // TODO: Remove M_PI_INV to match the PBR specification.
         bsdf.response = F * closureData.occlusion * M_PI_INV;
     }
     else if (closureData.closureType == CLOSURE_TYPE_INDIRECT)
@@ -7337,7 +7476,6 @@ void mx_chiang_hair_bsdf(ClosureData closureData, vec3 tint_R, vec3 tint_TT, vec
 
         float NdotV = clamp(dot(N, V), M_FLOAT_EPS, 1.0);
         FresnelData fd = mx_init_fresnel_dielectric(ior, 0.0, 1.0);
-        vec3 F = mx_compute_fresnel(NdotV, fd);
 
         vec2 roughness = (roughness_R + roughness_TT + roughness_TRT) / vec2(3.0);  // ?
         vec2 safeAlpha = clamp(roughness, M_FLOAT_EPS, 1.0);
@@ -7345,7 +7483,7 @@ void mx_chiang_hair_bsdf(ClosureData closureData, vec3 tint_R, vec3 tint_TT, vec
 
         // Use GGX to match the behavior of mx_environment_radiance.
         float F0 = mx_ior_to_f0(ior);
-        vec3 comp = mx_ggx_energy_compensation(NdotV, avgAlpha, F);
+        vec3 comp = mx_ggx_energy_compensation(NdotV, avgAlpha, fd);
         vec3 dirAlbedo = mx_ggx_dir_albedo(NdotV, avgAlpha, F0, 1.0) * comp;
 
         vec3 Li = mx_environment_radiance(N, V, X, safeAlpha, 0, fd);
@@ -7359,7 +7497,8 @@ void mx_chiang_hair_bsdf(ClosureData closureData, vec3 tint_R, vec3 tint_TT, vec
 
 void mx_conductor_bsdf(ClosureData closureData, float weight, vec3 ior_n, vec3 ior_k, vec2 roughness, bool retroreflective, float thinfilm_thickness, float thinfilm_ior, vec3 N, vec3 X, int distribution, inout BSDF bsdf)
 {
-    bsdf.throughput = vec3(0.0);
+    // As an opaque BSDF, transmit light only through the fraction of the surface not covered by the weight.
+    bsdf.throughput = vec3(1.0 - weight);
 
     if (weight < M_FLOAT_EPS)
     {
@@ -7393,15 +7532,14 @@ void mx_conductor_bsdf(ClosureData closureData, float weight, vec3 ior_n, vec3 i
         float D = mx_ggx_NDF(Ht, safeAlpha);
         float G = mx_ggx_smith_G2(NdotL, NdotV, avgAlpha);
 
-        vec3 comp = mx_ggx_energy_compensation(NdotV, avgAlpha, F);
+        vec3 comp = mx_ggx_energy_compensation(NdotV, avgAlpha, fd);
 
         // Note: NdotL is cancelled out
         bsdf.response = D * F * G * comp * closureData.occlusion * weight / (4.0 * NdotV);
     }
     else if (closureData.closureType == CLOSURE_TYPE_INDIRECT)
     {
-        vec3 F = mx_compute_fresnel(NdotV, fd);
-        vec3 comp = mx_ggx_energy_compensation(NdotV, avgAlpha, F);
+        vec3 comp = mx_ggx_energy_compensation(NdotV, avgAlpha, fd);
         vec3 Li = mx_environment_radiance(N, V, X, safeAlpha, distribution, fd);
         bsdf.response = Li * comp * weight;
     }
@@ -7452,7 +7590,7 @@ void mx_dielectric_bsdf(ClosureData closureData, float weight, vec3 tint, float 
         float D = mx_ggx_NDF(Ht, safeAlpha);
         float G = mx_ggx_smith_G2(NdotL, NdotV, avgAlpha);
 
-        vec3 comp = mx_ggx_energy_compensation(NdotV, avgAlpha, F);
+        vec3 comp = mx_ggx_energy_compensation(NdotV, avgAlpha, fd);
         vec3 dirAlbedo = mx_ggx_dir_albedo(NdotV, avgAlpha, F0, 1.0) * comp;
         bsdf.throughput = 1.0 - dirAlbedo * weight;
 
@@ -7460,9 +7598,7 @@ void mx_dielectric_bsdf(ClosureData closureData, float weight, vec3 tint, float 
     }
     else if (closureData.closureType == CLOSURE_TYPE_TRANSMISSION)
     {
-        vec3 F = mx_compute_fresnel(NdotV, fd);
-
-        vec3 comp = mx_ggx_energy_compensation(NdotV, avgAlpha, F);
+        vec3 comp = mx_ggx_energy_compensation(NdotV, avgAlpha, fd);
         vec3 dirAlbedo = mx_ggx_dir_albedo(NdotV, avgAlpha, F0, 1.0) * comp;
         bsdf.throughput = 1.0 - dirAlbedo * weight;
 
@@ -7473,9 +7609,7 @@ void mx_dielectric_bsdf(ClosureData closureData, float weight, vec3 tint, float 
     }
     else if (closureData.closureType == CLOSURE_TYPE_INDIRECT)
     {
-        vec3 F = mx_compute_fresnel(NdotV, fd);
-
-        vec3 comp = mx_ggx_energy_compensation(NdotV, avgAlpha, F);
+        vec3 comp = mx_ggx_energy_compensation(NdotV, avgAlpha, fd);
         vec3 dirAlbedo = mx_ggx_dir_albedo(NdotV, avgAlpha, F0, 1.0) * comp;
         bsdf.throughput = 1.0 - dirAlbedo * weight;
 
@@ -7540,7 +7674,7 @@ void mx_generalized_schlick_bsdf(ClosureData closureData, float weight, vec3 col
         float D = mx_ggx_NDF(Ht, safeAlpha);
         float G = mx_ggx_smith_G2(NdotL, NdotV, avgAlpha);
 
-        vec3 comp = mx_ggx_energy_compensation(NdotV, avgAlpha, F);
+        vec3 comp = mx_ggx_energy_compensation(NdotV, avgAlpha, fd);
         vec3 dirAlbedo = mx_ggx_dir_albedo(NdotV, avgAlpha, safeColor0, safeColor90) * comp;
         float avgDirAlbedo = dot(dirAlbedo, vec3(1.0 / 3.0));
         bsdf.throughput = vec3(1.0 - avgDirAlbedo * weight);
@@ -7550,9 +7684,7 @@ void mx_generalized_schlick_bsdf(ClosureData closureData, float weight, vec3 col
     }
     else if (closureData.closureType == CLOSURE_TYPE_TRANSMISSION)
     {
-        vec3 F = mx_compute_fresnel(NdotV, fd);
-
-        vec3 comp = mx_ggx_energy_compensation(NdotV, avgAlpha, F);
+        vec3 comp = mx_ggx_energy_compensation(NdotV, avgAlpha, fd);
         vec3 dirAlbedo = mx_ggx_dir_albedo(NdotV, avgAlpha, safeColor0, safeColor90) * comp;
         float avgDirAlbedo = dot(dirAlbedo, vec3(1.0 / 3.0));
         bsdf.throughput = vec3(1.0 - avgDirAlbedo * weight);
@@ -7566,9 +7698,7 @@ void mx_generalized_schlick_bsdf(ClosureData closureData, float weight, vec3 col
     }
     else if (closureData.closureType == CLOSURE_TYPE_INDIRECT)
     {
-        vec3 F = mx_compute_fresnel(NdotV, fd);
-
-        vec3 comp = mx_ggx_energy_compensation(NdotV, avgAlpha, F);
+        vec3 comp = mx_ggx_energy_compensation(NdotV, avgAlpha, fd);
         vec3 dirAlbedo = mx_ggx_dir_albedo(NdotV, avgAlpha, safeColor0, safeColor90) * comp;
         float avgDirAlbedo = dot(dirAlbedo, vec3(1.0 / 3.0));
         bsdf.throughput = vec3(1.0 - avgDirAlbedo * weight);
@@ -7594,6 +7724,8 @@ void mx_generalized_schlick_edf(ClosureData closureData, vec3 color0, vec3 color
 
 void mx_layer_bsdf(ClosureData closureData, BSDF top, BSDF base, out BSDF result)
 {
+    // The throughput of a BSDF is its vertical-layering transmittance, which
+    // attenuates the response of any base layer beneath it.
     result.response = top.response + base.response * top.throughput;
     result.throughput = top.throughput * base.throughput;
 }
@@ -7650,7 +7782,8 @@ void mx_multiply_edf_float(ClosureData closureData, EDF in1, float in2, out EDF 
 
 void mx_oren_nayar_diffuse_bsdf(ClosureData closureData, float weight, vec3 color, float roughness, vec3 N, bool energy_compensation, inout BSDF bsdf)
 {
-    bsdf.throughput = vec3(0.0);
+    // As an opaque BSDF, transmit light only through the fraction of the surface not covered by the weight.
+    bsdf.throughput = vec3(1.0 - weight);
 
     if (weight < M_FLOAT_EPS)
     {
@@ -7772,7 +7905,8 @@ void mx_sheen_bsdf(ClosureData closureData, float weight, vec3 color, float roug
 
 void mx_subsurface_bsdf(ClosureData closureData, float weight, vec3 color, vec3 radius, float anisotropy, vec3 N, inout BSDF bsdf)
 {
-    bsdf.throughput = vec3(0.0);
+    // As an opaque BSDF, transmit light only through the fraction of the surface not covered by the weight.
+    bsdf.throughput = vec3(1.0 - weight);
 
     if (weight < M_FLOAT_EPS)
     {
@@ -7804,7 +7938,8 @@ void mx_subsurface_bsdf(ClosureData closureData, float weight, vec3 color, vec3 
 
 void mx_translucent_bsdf(ClosureData closureData, float weight, vec3 color, vec3 N, inout BSDF bsdf)
 {
-    bsdf.throughput = vec3(0.0);
+    // As an opaque BSDF, transmit light only through the fraction of the surface not covered by the weight.
+    bsdf.throughput = vec3(1.0 - weight);
 
     if (weight < M_FLOAT_EPS)
     {
@@ -7930,25 +8065,25 @@ void mx_uniform_edf(ClosureData closureData, vec3 color, out EDF result)
 <materialx version="1.39">
 
   <!-- <oren_nayar_diffuse_bsdf> -->
-  <implementation name="IM_oren_nayar_diffuse_bsdf_genmdl" nodedef="ND_oren_nayar_diffuse_bsdf" sourcecode="materialx::pbrlib_{{MDL_VERSION_SUFFIX}}::mx_oren_nayar_diffuse_bsdf(mxp_weight:{{weight}}, mxp_color:{{color}}, mxp_roughness:{{roughness}}, mxp_normal:{{normal}}, mxp_energy_compensation:{{energy_compensation}})" target="genmdl" />
+  <implementation name="IM_oren_nayar_diffuse_bsdf_genmdl" nodedef="ND_oren_nayar_diffuse_bsdf" sourcecode="materialx::pbrlib_{{MDL_VERSION_SUFFIX}}::mx_oren_nayar_diffuse_bsdf(mxp_weight:{{weight}}, mxp_color:{{color}}, mxp_roughness:{{roughness}}, mxp_normal:{{normal}}, mxp_energy_compensation:{{energy_compensation}}, mxp_base:{{base}}, mxp_top_weight:{{top_weight}})" target="genmdl" />
 
   <!-- <burley_diffuse_bsdf> -->
-  <implementation name="IM_burley_diffuse_bsdf_genmdl" nodedef="ND_burley_diffuse_bsdf" sourcecode="materialx::pbrlib_{{MDL_VERSION_SUFFIX}}::mx_burley_diffuse_bsdf(mxp_weight:{{weight}}, mxp_color:{{color}}, mxp_roughness:{{roughness}}, mxp_normal:{{normal}})" target="genmdl" />
+  <implementation name="IM_burley_diffuse_bsdf_genmdl" nodedef="ND_burley_diffuse_bsdf" sourcecode="materialx::pbrlib_{{MDL_VERSION_SUFFIX}}::mx_burley_diffuse_bsdf(mxp_weight:{{weight}}, mxp_color:{{color}}, mxp_roughness:{{roughness}}, mxp_normal:{{normal}}, mxp_base:{{base}}, mxp_top_weight:{{top_weight}})" target="genmdl" />
 
   <!-- <translucent_bsdf> -->
-  <implementation name="IM_translucent_bsdf_genmdl" nodedef="ND_translucent_bsdf" sourcecode="materialx::pbrlib_{{MDL_VERSION_SUFFIX}}::mx_translucent_bsdf(mxp_weight:{{weight}}, mxp_color:{{color}}, mxp_normal:{{normal}})" target="genmdl" />
+  <implementation name="IM_translucent_bsdf_genmdl" nodedef="ND_translucent_bsdf" sourcecode="materialx::pbrlib_{{MDL_VERSION_SUFFIX}}::mx_translucent_bsdf(mxp_weight:{{weight}}, mxp_color:{{color}}, mxp_normal:{{normal}}, mxp_base:{{base}}, mxp_top_weight:{{top_weight}})" target="genmdl" />
 
   <!-- <dielectric_bsdf> -->
   <implementation name="IM_dielectric_bsdf_genmdl" nodedef="ND_dielectric_bsdf" sourcecode="materialx::pbrlib_{{MDL_VERSION_SUFFIX}}::mx_dielectric_bsdf(mxp_weight:{{weight}}, mxp_tint:{{tint}}, mxp_ior:{{ior}}, mxp_roughness:{{roughness}}, mxp_retroreflective:{{retroreflective}}, mxp_thinfilm_thickness:{{thinfilm_thickness}}, mxp_thinfilm_ior:{{thinfilm_ior}}, mxp_normal:{{normal}}, mxp_tangent:{{tangent}}, mxp_distribution:{{distribution}}, mxp_scatter_mode:{{scatter_mode}}, mxp_base:{{base}}, mxp_top_weight:{{top_weight}})" target="genmdl" />
 
   <!-- <conductor_bsdf> -->
-  <implementation name="IM_conductor_bsdf_genmdl" nodedef="ND_conductor_bsdf" sourcecode="materialx::pbrlib_{{MDL_VERSION_SUFFIX}}::mx_conductor_bsdf(mxp_weight:{{weight}}, mxp_ior:{{ior}}, mxp_extinction:{{extinction}}, mxp_roughness:{{roughness}}, mxp_retroreflective:{{retroreflective}}, mxp_thinfilm_thickness:{{thinfilm_thickness}}, mxp_thinfilm_ior:{{thinfilm_ior}}, mxp_normal:{{normal}}, mxp_tangent:{{tangent}}, mxp_distribution:{{distribution}})" target="genmdl" />
+  <implementation name="IM_conductor_bsdf_genmdl" nodedef="ND_conductor_bsdf" sourcecode="materialx::pbrlib_{{MDL_VERSION_SUFFIX}}::mx_conductor_bsdf(mxp_weight:{{weight}}, mxp_ior:{{ior}}, mxp_extinction:{{extinction}}, mxp_roughness:{{roughness}}, mxp_retroreflective:{{retroreflective}}, mxp_thinfilm_thickness:{{thinfilm_thickness}}, mxp_thinfilm_ior:{{thinfilm_ior}}, mxp_normal:{{normal}}, mxp_tangent:{{tangent}}, mxp_distribution:{{distribution}}, mxp_base:{{base}}, mxp_top_weight:{{top_weight}})" target="genmdl" />
 
   <!-- <generalized_schlick_bsdf> -->
   <implementation name="IM_generalized_schlick_bsdf_genmdl" nodedef="ND_generalized_schlick_bsdf" sourcecode="materialx::pbrlib_{{MDL_VERSION_SUFFIX}}::mx_generalized_schlick_bsdf(mxp_weight:{{weight}}, mxp_color0:{{color0}}, mxp_color82:{{color82}}, mxp_color90:{{color90}}, mxp_exponent:{{exponent}},mxp_roughness:{{roughness}}, mxp_retroreflective:{{retroreflective}}, mxp_thinfilm_thickness:{{thinfilm_thickness}}, mxp_thinfilm_ior:{{thinfilm_ior}}, mxp_normal:{{normal}}, mxp_tangent:{{tangent}}, mxp_distribution:{{distribution}}, mxp_scatter_mode:{{scatter_mode}}, mxp_base:{{base}}, mxp_top_weight:{{top_weight}})" target="genmdl" />
 
   <!-- <subsurface_bsdf> -->
-  <implementation name="IM_subsurface_bsdf_genmdl" nodedef="ND_subsurface_bsdf" sourcecode="materialx::pbrlib_{{MDL_VERSION_SUFFIX}}::mx_subsurface_bsdf(mxp_weight:{{weight}}, mxp_color:{{color}}, mxp_radius:{{radius}}, mxp_anisotropy:{{anisotropy}}, mxp_normal:{{normal}})" target="genmdl" />
+  <implementation name="IM_subsurface_bsdf_genmdl" nodedef="ND_subsurface_bsdf" sourcecode="materialx::pbrlib_{{MDL_VERSION_SUFFIX}}::mx_subsurface_bsdf(mxp_weight:{{weight}}, mxp_color:{{color}}, mxp_radius:{{radius}}, mxp_anisotropy:{{anisotropy}}, mxp_normal:{{normal}}, mxp_base:{{base}}, mxp_top_weight:{{top_weight}})" target="genmdl" />
 
   <!-- <sheen_bsdf> -->
   <implementation name="IM_sheen_bsdf_genmdl" nodedef="ND_sheen_bsdf" sourcecode="materialx::pbrlib_{{MDL_VERSION_SUFFIX}}::mx_sheen_bsdf(mxp_weight:{{weight}}, mxp_color:{{color}}, mxp_roughness:{{roughness}}, mxp_normal:{{normal}}, mxp_mode:{{mode}}, mxp_base:{{base}})" target="genmdl" />
@@ -8043,6 +8178,12 @@ float mx_shadow_occlusion(
     shadowCoord.xy = shadowCoord.xy * 0.5 + 0.5;
     float2 shadowMoments = texture(shadow_map_tex, shadowCoord.xy).xy;
     return mx_variance_shadow_occlusion(shadowMoments, shadowCoord.z);
+}
+
+float2 mx_compute_depth_moments()
+{
+    float depth = gl_FragCoord.z;
+    return float2(depth, mx_square(depth));
 }
 <?xml version="1.0"?>
 <materialx version="1.39">
@@ -8146,10 +8287,11 @@ void mx_artistic_ior(color reflectivity, color edge_color, output vector ior, ou
     // http://jcgt.org/published/0003/04/03/paper.pdf
 
     color r = clamp(reflectivity, 0.0, 0.99);
+    color g = clamp(edge_color, 0.0, 1.0);
     color r_sqrt = sqrt(r);
     color n_min = (1.0 - r) / (1.0 + r);
     color n_max = (1.0 + r_sqrt) / (1.0 - r_sqrt);
-    ior = mix(n_max, n_min, edge_color);
+    ior = mix(n_max, n_min, g);
 
     color np1 = ior + 1.0;
     color nm1 = ior - 1.0;
@@ -8233,6 +8375,16 @@ void mx_roughness_dual(vector2 roughness, output vector2 result)
         result.y = clamp(roughness.y * roughness.y, M_FLOAT_EPS, 1.0);
     }
 }
+void mx_sheen_bsdf(float weight, color albedo, float roughness,
+                   normal N, string mode, output BSDF bsdf)
+{
+    int modeInt = mode == "zeltner" ? 1 : 0;
+#if (OSL_VERSION_MAJOR == 1 && OSL_VERSION_MINOR >= 14) || (OSL_VERSION_MAJOR > 1)
+    bsdf = weight * sheen_bsdf(N, albedo, roughness, "mode", modeInt);
+#else
+    bsdf = weight * sheen_bsdf(N, albedo, roughness);
+#endif
+}
 void mx_subsurface_bsdf(float weight, color albedo, color radius, float anisotropy, normal N, output BSDF bsdf)
 {
 #if (OSL_VERSION_MAJOR == 1 && OSL_VERSION_MINOR >= 14) || (OSL_VERSION_MAJOR > 1)
@@ -8275,7 +8427,7 @@ void mx_surface(BSDF bsdf, EDF edf, float opacity, int thin_walled, output surfa
   <implementation name="IM_chiang_hair_bsdf_genosl" nodedef="ND_chiang_hair_bsdf" file="mx_chiang_hair_bsdf.osl" function="mx_chiang_hair_bsdf" target="genosl" />
 
   <!-- <sheen_bsdf> -->
-  <implementation name="IM_sheen_bsdf_genosl" nodedef="ND_sheen_bsdf" sourcecode="{{weight}} * sheen_bsdf({{normal}}, {{color}}, {{roughness}})" target="genosl" />
+  <implementation name="IM_sheen_bsdf_genosl" nodedef="ND_sheen_bsdf" file="mx_sheen_bsdf.osl" function="mx_sheen_bsdf" target="genosl" />
 
   <!-- <anisotropic_vdf> -->
   <implementation name="IM_anisotropic_vdf_genosl" nodedef="ND_anisotropic_vdf" file="mx_anisotropic_vdf.osl" function="mx_anisotropic_vdf" target="genosl" />
@@ -8408,7 +8560,7 @@ void mx_surface(BSDF bsdf, EDF edf, float opacity, int thin_walled, output surfa
     <input name="weight" type="float" value="1.0" uimin="0.0" uimax="1.0" />
     <input name="tint" type="color3" value="1.0, 1.0, 1.0" />
     <input name="ior" type="float" value="1.5" />
-    <input name="roughness" type="vector2" value="0.05, 0.05" />
+    <input name="roughness" type="vector2" value="0.05, 0.05" doc="Anisotropic surface roughness along the surface tangent and bitangent. The roughness values are supplied directly to the microfacet distribution, with no internal remapping." />
     <input name="retroreflective" type="boolean" value="false" uniform="true" />
     <input name="thinfilm_thickness" type="float" value="0" unittype="distance" unit="nanometer" />
     <input name="thinfilm_ior" type="float" value="1.5" />
@@ -8427,7 +8579,7 @@ void mx_surface(BSDF bsdf, EDF edf, float opacity, int thin_walled, output surfa
     <input name="weight" type="float" value="1.0" uimin="0.0" uimax="1.0" />
     <input name="ior" type="color3" value="0.183, 0.421, 1.373" />
     <input name="extinction" type="color3" value="3.424, 2.346, 1.770" />
-    <input name="roughness" type="vector2" value="0.05, 0.05" />
+    <input name="roughness" type="vector2" value="0.05, 0.05" doc="Anisotropic surface roughness along the surface tangent and bitangent. The roughness values are supplied directly to the microfacet distribution, with no internal remapping." />
     <input name="retroreflective" type="boolean" value="false" uniform="true" />
     <input name="thinfilm_thickness" type="float" value="0" unittype="distance" unit="nanometer" />
     <input name="thinfilm_ior" type="float" value="1.5" />
@@ -8447,7 +8599,7 @@ void mx_surface(BSDF bsdf, EDF edf, float opacity, int thin_walled, output surfa
     <input name="color82" type="color3" value="1.0, 1.0, 1.0" />
     <input name="color90" type="color3" value="1.0, 1.0, 1.0" />
     <input name="exponent" type="float" value="5.0" />
-    <input name="roughness" type="vector2" value="0.05, 0.05" />
+    <input name="roughness" type="vector2" value="0.05, 0.05" doc="Anisotropic surface roughness along the surface tangent and bitangent. The roughness values are supplied directly to the microfacet distribution, with no internal remapping." />
     <input name="retroreflective" type="boolean" value="false" uniform="true" />
     <input name="thinfilm_thickness" type="float" value="0" unittype="distance" unit="nanometer" />
     <input name="thinfilm_ior" type="float" value="1.5" />
@@ -8493,9 +8645,9 @@ void mx_surface(BSDF bsdf, EDF edf, float opacity, int thin_walled, output surfa
     <input name="tint_TT" type="color3" value="1, 1, 1" />
     <input name="tint_TRT" type="color3" value="1, 1, 1" />
     <input name="ior" type="float" value="1.55" />
-    <input name="roughness_R" type="vector2" value="0.1, 0.1" />
-    <input name="roughness_TT" type="vector2" value="0.05, 0.05" />
-    <input name="roughness_TRT" type="vector2" value="0.2, 0.2" />
+    <input name="roughness_R" type="vector2" value="0.1, 0.1" doc="Longitudinal variance and azimuthal logistic scale for the R lobe." />
+    <input name="roughness_TT" type="vector2" value="0.05, 0.05" doc="Longitudinal variance and azimuthal logistic scale for the TT lobe." />
+    <input name="roughness_TRT" type="vector2" value="0.2, 0.2" doc="Longitudinal variance and azimuthal logistic scale for the TRT lobe." />
     <input name="cuticle_angle" type="float" value="0.5" />
     <input name="absorption_coefficient" type="vector3" value="0.0, 0.0, 0.0" />
     <input name="normal" type="vector3" defaultgeomprop="Nworld" />
@@ -8727,8 +8879,8 @@ void mx_surface(BSDF bsdf, EDF edf, float opacity, int thin_walled, output surfa
     Calculates anisotropic surface roughness from a scalar roughness and anisotropy parameterization.
   -->
   <nodedef name="ND_roughness_anisotropy" node="roughness_anisotropy" nodegroup="pbr" doc="Calculates anisotropic surface roughness from a scalar roughness/anisotropy parameterization.">
-    <input name="roughness" type="float" value="0.0" />
-    <input name="anisotropy" type="float" value="0.0" />
+    <input name="roughness" type="float" value="0.0" doc="Perceptual roughness value, squared to produce the output roughness." />
+    <input name="anisotropy" type="float" value="0.0" doc="Amount of anisotropy, stretching the roughness along the surface tangent." />
     <output name="out" type="vector2" />
   </nodedef>
 
@@ -8737,7 +8889,7 @@ void mx_surface(BSDF bsdf, EDF edf, float opacity, int thin_walled, output surfa
     Calculates anisotropic surface roughness from a dual surface roughness parameterization.
   -->
   <nodedef name="ND_roughness_dual" node="roughness_dual" nodegroup="pbr" doc="Calculates anisotropic surface roughness from a dual surface roughness parameterization.">
-    <input name="roughness" type="vector2" value="0.0, 0.0" />
+    <input name="roughness" type="vector2" value="0.0, 0.0" doc="Perceptual roughness along the surface tangent and bitangent. Each value is squared to produce the corresponding output roughness." />
     <output name="out" type="vector2" />
   </nodedef>
 
@@ -8746,8 +8898,8 @@ void mx_surface(BSDF bsdf, EDF edf, float opacity, int thin_walled, output surfa
     Calculates anisotropic surface roughness from a scalar glossiness and anisotropy parameterization.
   -->
   <nodedef name="ND_glossiness_anisotropy" node="glossiness_anisotropy" nodegroup="pbr" doc="Calculates anisotropic surface roughness from a scalar glossiness/anisotropy parameterization.">
-    <input name="glossiness" type="float" value="1.0" uimin="0.0" uimax="1.0" />
-    <input name="anisotropy" type="float" value="0.0" uimin="0.0" uimax="1.0" />
+    <input name="glossiness" type="float" value="1.0" uimin="0.0" uimax="1.0" doc="Glossiness value, inverted and squared to produce the output roughness." />
+    <input name="anisotropy" type="float" value="0.0" uimin="0.0" uimax="1.0" doc="Amount of anisotropy, stretching the roughness along the surface tangent." />
     <output name="out" type="vector2" />
   </nodedef>
 
@@ -8765,8 +8917,8 @@ void mx_surface(BSDF bsdf, EDF edf, float opacity, int thin_walled, output surfa
     Converts the artistic parameterization reflectivity and edge_color to  complex IOR values.
   -->
   <nodedef name="ND_artistic_ior" node="artistic_ior" nodegroup="pbr" doc="Converts the artistic parameterization reflectivity and edge_color to  complex IOR values.">
-    <input name="reflectivity" type="color3" value="0.944, 0.776, 0.373" colorspace="lin_rec709" />
-    <input name="edge_color" type="color3" value="0.998, 0.981, 0.751" colorspace="lin_rec709" />
+    <input name="reflectivity" type="color3" value="0.944, 0.776, 0.373" colorspace="lin_rec709_scene" />
+    <input name="edge_color" type="color3" value="0.998, 0.981, 0.751" colorspace="lin_rec709_scene" />
     <output name="ior" type="color3" />
     <output name="extinction" type="color3" />
   </nodedef>
@@ -8778,8 +8930,8 @@ void mx_surface(BSDF bsdf, EDF edf, float opacity, int thin_walled, output surfa
   <nodedef name="ND_deon_hair_absorption_from_melanin" node="deon_hair_absorption_from_melanin" nodegroup="pbr" doc="Calculates hair absorption from melanin parameters.">
     <input name="melanin_concentration" type="float" value="0.25" />
     <input name="melanin_redness" type="float" value="0.5" />
-    <input name="eumelanin_color" type="color3" value="0.657704, 0.498077, 0.254107" colorspace="lin_rec709" doc="constant from d'Eon et al. 2011, converted to color via exp(-c)" uiadvanced="true" />
-    <input name="pheomelanin_color" type="color3" value="0.829444, 0.67032, 0.349938" colorspace="lin_rec709" doc="constant from d'Eon et al. 2011, converted to color via exp(-c)" uiadvanced="true" />
+    <input name="eumelanin_color" type="color3" value="0.657704, 0.498077, 0.254107" colorspace="lin_rec709_scene" doc="constant from d'Eon et al. 2011, converted to color via exp(-c)" uiadvanced="true" />
+    <input name="pheomelanin_color" type="color3" value="0.829444, 0.67032, 0.349938" colorspace="lin_rec709_scene" doc="constant from d'Eon et al. 2011, converted to color via exp(-c)" uiadvanced="true" />
     <output name="absorption" type="vector3" />
   </nodedef>
 
@@ -8855,7 +9007,7 @@ vec3 mx_rotate_flake(vec3 p, vec3 i)
         vz * sx          , vz * sy          , 1.0 - z
     );
 
-    return m * p;
+    return mx_matrix_mul(m, p);
 }
 
 // compute a flake probability for a given flake coverage density x
@@ -9243,6 +9395,8 @@ vec3 mx_rgbtohsv(vec3 c)
 #define mx_atan atan
 #define mx_radians radians
 #define mx_float_bits_to_int floatBitsToInt
+
+bool mx_isinf(float x) { return isinf(x); }
 
 vec2 mx_matrix_mul(vec2 v, mat2 m) { return v * m; }
 vec3 mx_matrix_mul(vec3 v, mat3 m) { return v * m; }
@@ -12302,6 +12456,7 @@ void mx_worleynoise3d_vector3(vec3 position, float jitter, int style, out vec3 r
 #define mx_tan metal::tan
 #define mx_asin metal::asin
 #define mx_acos metal::acos
+#define mx_isinf metal::isinf
 #define mx_float_bits_to_int as_type<int>
 
 float2 mx_matrix_mul(float2 v, float2x2 m) { return v * m; }
@@ -14974,8 +15129,25 @@ vector2 mx_transform_uv(vector2 texcoord)
 {
     return texcoord;
 }
+
+vector2 mx_transform_uv(vector2 texcoord, string filename)
+{
+    return texcoord;
+}
 vector2 mx_transform_uv(vector2 texcoord)
 {
+    return vector2(texcoord.x, 1.0 - texcoord.y);
+}
+
+vector2 mx_transform_uv(vector2 texcoord, string filename)
+{
+    if (regex_search(filename, "<UDIM>|<UVTILE>"))
+    {
+        // For UDIM and UVTILE filenames, flip the V coordinate within each tile,
+        // preserving the integer portion that selects the tile
+        // at lookup time.
+        return vector2(texcoord.x, 2.0 * floor(texcoord.y) + 1.0 - texcoord.y);
+    }
     return vector2(texcoord.x, 1.0 - texcoord.y);
 }
 // Adds some syntactic sugar allowing mixing vector4 and color4 as
@@ -15458,6 +15630,13 @@ void mx_hextiledimage_color4(
     // Blend colors
     result.rgb = w[0] * c[0] + w[1] * c[1] + w[2] * c[2];
     result.a = aw[0] * alpha[0] + aw[1] * alpha[1] + aw[2] * alpha[2];
+
+    // Default a missing fourth channel to one, following the MaterialX specification.
+    int channels = 0;
+    if (gettextureinfo(file.filename, "channels", channels) && channels < 4)
+    {
+        result.a = 1.0;
+    }
 }
 #include "lib/$fileTransformUv"
 #include "lib/mx_hextile.osl"
@@ -15548,7 +15727,7 @@ void mx_image_color3(textureresource file, string layer, color default_value, ve
     }
 
     color missingColor = default_value;
-    vector2 st = mx_transform_uv(texcoord);
+    vector2 st = mx_transform_uv(texcoord, file.filename);
     out = texture(file.filename, st.x, st.y,
                   "subimage", layer, "interp", filtertype,
                   "missingcolor", missingColor,
@@ -15572,7 +15751,7 @@ void mx_image_color4(textureresource file, string layer, color4 default_value, v
 
     color missingColor = default_value.rgb;
     float missingAlpha = default_value.a;
-    vector2 st = mx_transform_uv(texcoord);
+    vector2 st = mx_transform_uv(texcoord, file.filename);
     float alpha;
     color rgb = texture(file.filename, st.x, st.y, "alpha", alpha,
                         "subimage", layer, "interp", filtertype,
@@ -15582,6 +15761,13 @@ void mx_image_color4(textureresource file, string layer, color4 default_value, v
                         , "colorspace", file.colorspace
 #endif
                         );
+
+    // Default a missing fourth channel to one, following the MaterialX specification.
+    int channels = 0;
+    if (gettextureinfo(file.filename, "channels", channels) && channels < 4)
+    {
+        alpha = 1.0;
+    }
 
     out = color4(rgb, alpha);
 }
@@ -15598,7 +15784,7 @@ void mx_image_float(textureresource file, string layer, float default_value, vec
     }
 
     color missingColor = color(default_value);
-    vector2 st = mx_transform_uv(texcoord);
+    vector2 st = mx_transform_uv(texcoord, file.filename);
     color rgb = texture(file.filename, st.x, st.y,
                         "subimage", layer, "interp", filtertype,
                         "missingcolor", missingColor,
@@ -15618,7 +15804,7 @@ void mx_image_vector2(textureresource file, string layer, vector2 default_value,
     }
 
     color missingColor = color(default_value.x, default_value.y, 0.0);
-    vector2 st = mx_transform_uv(texcoord);
+    vector2 st = mx_transform_uv(texcoord, file.filename);
     color rgb = texture(file.filename, st.x, st.y,
                         "subimage", layer, "interp", filtertype,
                         "missingcolor", missingColor,
@@ -15639,7 +15825,7 @@ void mx_image_vector3(textureresource file, string layer, vector default_value, 
     }
 
     color missingColor = default_value;
-    vector2 st = mx_transform_uv(texcoord);
+    vector2 st = mx_transform_uv(texcoord, file.filename);
     out = texture(file.filename, st.x, st.y,
                   "subimage", layer, "interp", filtertype,
                   "missingcolor", missingColor,
@@ -15659,12 +15845,19 @@ void mx_image_vector4(textureresource file, string layer, vector4 default_value,
 
     color missingColor = color(default_value.x, default_value.y, default_value.z);
     float missingAlpha = default_value.w;
-    vector2 st = mx_transform_uv(texcoord);
+    vector2 st = mx_transform_uv(texcoord, file.filename);
     float alpha;
     color rgb = texture(file.filename, st.x, st.y, "alpha", alpha,
                         "subimage", layer, "interp", filtertype,
                         "missingcolor", missingColor, "missingalpha", missingAlpha,
                         "swrap", uaddressmode, "twrap", vaddressmode);
+
+    // Default a missing fourth channel to one, following the MaterialX specification.
+    int channels = 0;
+    if (gettextureinfo(file.filename, "channels", channels) && channels < 4)
+    {
+        alpha = 1.0;
+    }
 
     out = vector4(rgb[0], rgb[1], rgb[2], alpha);
 }
@@ -15724,22 +15917,8 @@ void mx_noise3d_vector4(vector4 amplitude, float pivot, vector position, output 
 }
 void mx_normalmap_vector2(vector value, vector2 normal_scale, vector N, vector T, vector B, output vector result)
 {
-    if (value == vector(0.0))
-    {
-        result = N;
-    }
-    else
-    {
-        // The OSL backend uses dPdu and dPdv for tangents and bitangents, but these vectors are not
-        // guaranteed to be orthonormal.
-        //
-        // Orthogonalize the tangent frame using Gram-Schmidt, unlike in the other backends.
-        //
-        vector v = value * 2.0 - 1.0;
-        vector Tn = normalize(T - dot(T, N) * N);
-        vector Bn = normalize(B - dot(B, N) * N - dot(B, Tn) * Tn);
-        result = normalize(Tn * v[0] * normal_scale.x + Bn * v[1] * normal_scale.y + N * v[2]);
-    }
+    vector v = (dot(value, value) == 0.0) ? vector(0.0, 0.0, 1.0) : value * 2.0 - 1.0;
+    result = normalize(T * v[0] * normal_scale.x + B * v[1] * normal_scale.y + N * v[2]);
 }
 
 void mx_normalmap_float(vector value, float normal_scale, vector N, vector T, vector B, output vector result)
@@ -16095,10 +16274,10 @@ void mx_worleynoise3d_vector3(vector position, float jitter, int style, output v
   <implementation name="IM_normal_vector3_genosl" nodedef="ND_normal_vector3" target="genosl" sourcecode="transform({{space}}, N)" />
 
   <!-- <tangent> -->
-  <implementation name="IM_tangent_vector3_genosl" nodedef="ND_tangent_vector3" target="genosl" sourcecode="transform({{space}}, normalize(dPdu))" />
+  <implementation name="IM_tangent_vector3_genosl" nodedef="ND_tangent_vector3" target="genosl" sourcecode="normalize(transform({{space}}, dPdu))" />
 
   <!-- <bitangent> -->
-  <implementation name="IM_bitangent_vector3_genosl" nodedef="ND_bitangent_vector3" target="genosl" sourcecode="transform({{space}}, normalize(dPdv))" />
+  <implementation name="IM_bitangent_vector3_genosl" nodedef="ND_bitangent_vector3" target="genosl" sourcecode="normalize(transform({{space}}, cross(N, normalize(dPdu))))" />
 
   <!-- <texcoord> -->
   <implementation name="IM_texcoord_vector2_genosl" nodedef="ND_texcoord_vector2" target="genosl" sourcecode="vector2(u,v)" />
@@ -16406,7 +16585,7 @@ void mx_worleynoise3d_vector3(vector position, float jitter, int style, output v
   <!-- <transformmatrix> -->
   <implementation name="IM_transformmatrix_vector2M3_genosl" nodedef="ND_transformmatrix_vector2M3" function="mx_transformmatrix_vector2M3" file="mx_transformmatrix_vector2M3.osl" target="genosl" />
   <implementation name="IM_transformmatrix_vector3_genosl" nodedef="ND_transformmatrix_vector3" target="genosl" sourcecode="transform({{mat}}, {{in}})" />
-  <implementation name="IM_transformmatrix_vector3M4_genosl" nodedef="ND_transformmatrix_vector3M4" target="genosl" sourcecode="transform({{mat}}, {{in}})" />
+  <implementation name="IM_transformmatrix_vector3M4_genosl" nodedef="ND_transformmatrix_vector3M4" target="genosl" sourcecode="transform({{mat}}, point({{in}}))" />
   <implementation name="IM_transformmatrix_vector4_genosl" nodedef="ND_transformmatrix_vector4" target="genosl" sourcecode="transform({{mat}}, {{in}})" />
 
   <!-- <transpose> -->
@@ -16706,6 +16885,7 @@ void mx_worleynoise3d_vector3(vector position, float jitter, int style, output v
 #define mx_asin asin
 #define mx_acos acos
 #define mx_radians radians
+#define mx_isinf isinf
 #define mx_float_bits_to_int asint
 
 /// The GLSL we are piggybacking on has all its matrices transposed compared to Slang and the MaterialX spec.
@@ -18281,17 +18461,17 @@ int2 textureSize(SamplerTexture2D tex, int mipLevel)
 
   <!--
     Node: <flake2d>
-    3D flake pattern generator.
+    2D flake pattern generator.
   -->
   <nodedef name="ND_flake2d" node="flake2d" nodegroup="procedural2d">
     <input name="size" type="float" value="0.01" doc="Size of individual flakes." />
-    <input name="roughness" type="float" value="0.1" doc="Roughness of the flake normal distribution." />
-    <input name="coverage" type="float" value="0.5" doc="Density of flake coverage (0 = no flakes, 1 = full coverage)." />
+    <input name="roughness" type="float" value="0.1" uimin="0.0" uimax="1.0" doc="Roughness of the flake normal distribution." />
+    <input name="coverage" type="float" value="0.5" uimin="0.0" uimax="1.0" doc="Density of flake coverage (0 = no flakes, 1 = full coverage)." />
     <input name="texcoord" type="vector2" defaultgeomprop="UV0" doc="The input 2d space. Default is the first texture coordinates." />
     <input name="normal" type="vector3" defaultgeomprop="Nworld" doc="Surface normal; defaults to the current world-space normal." />
     <input name="tangent" type="vector3" defaultgeomprop="Tworld" doc="Surface tangent vector, defaults to the current world-space tangent vector." />
     <input name="bitangent" type="vector3" defaultgeomprop="Bworld" doc="Surface bitangent vector, defaults to the current world-space bitangent vector." />
-    <output name="id" type="integer" default="0" doc="Unique identifier for each flake (0 for no flake)." />
+    <output name="id" type="integer" default="0" doc="Stable pseudo-random integer label for the selected flake, not guaranteed to be unique (0 for no flake)." />
     <output name="rand" type="float" default="0.0" doc="Random value per flake for additional variation (0 for no flake)." />
     <output name="presence" type="float" default="0.0" doc="Depth-based presence value per flake for additional variation (0 for no flake)." />
     <output name="flakenormal" type="vector3" default="Nworld" doc="The computed flake normal (base normal if no flake present)." />
@@ -18299,17 +18479,17 @@ int2 textureSize(SamplerTexture2D tex, int mipLevel)
 
   <!--
     Node: <flake3d>
-    2D flake pattern generator.
+    3D flake pattern generator.
   -->
   <nodedef name="ND_flake3d" node="flake3d" nodegroup="procedural3d">
     <input name="size" type="float" value="0.01" doc="Size of individual flakes." />
-    <input name="roughness" type="float" value="0.1" doc="Roughness of the flake normal distribution." />
-    <input name="coverage" type="float" value="0.5" doc="Density of flake coverage (0 = no flakes, 1 = full coverage)." />
+    <input name="roughness" type="float" value="0.1" uimin="0.0" uimax="1.0" doc="Roughness of the flake normal distribution." />
+    <input name="coverage" type="float" value="0.5" uimin="0.0" uimax="1.0" doc="Density of flake coverage (0 = no flakes, 1 = full coverage)." />
     <input name="position" type="vector3" defaultgeomprop="Pobject" doc="The input 3d space. Default is position in object-space." />
     <input name="normal" type="vector3" defaultgeomprop="Nworld" doc="Surface normal; defaults to the current world-space normal." />
     <input name="tangent" type="vector3" defaultgeomprop="Tworld" doc="Surface tangent vector, defaults to the current world-space tangent vector." />
     <input name="bitangent" type="vector3" defaultgeomprop="Bworld" doc="Surface bitangent vector, defaults to the current world-space bitangent vector." />
-    <output name="id" type="integer" default="0" doc="Unique identifier for each flake (0 for no flake)." />
+    <output name="id" type="integer" default="0" doc="Stable pseudo-random integer label for the selected flake, not guaranteed to be unique (0 for no flake)." />
     <output name="rand" type="float" default="0.0" doc="Random value per flake for additional variation (0 for no flake)." />
     <output name="presence" type="float" default="0.0" doc="Depth-based presence value per flake for additional variation (0 for no flake)." />
     <output name="flakenormal" type="vector3" default="Nworld" doc="The computed flake normal (base normal if no flake present)." />
@@ -19759,6 +19939,56 @@ int2 textureSize(SamplerTexture2D tex, int mipLevel)
     <input name="in1" type="vector4" value="0.0, 0.0, 0.0, 0.0" />
     <input name="in2" type="float" value="0.0" />
     <output name="out" type="vector4" defaultinput="in1" />
+  </nodedef>
+
+  <!--
+    Node: <mincomponent>
+    Output the minimum component of the incoming vector or color stream.
+  -->
+  <nodedef name="ND_mincomponent_color3" node="mincomponent" nodegroup="math">
+    <input name="in" type="color3" value="0.0, 0.0, 0.0" />
+    <output name="out" type="float" default="0.0" />
+  </nodedef>
+  <nodedef name="ND_mincomponent_color4" node="mincomponent" nodegroup="math">
+    <input name="in" type="color4" value="0.0, 0.0, 0.0, 0.0" />
+    <output name="out" type="float" default="0.0" />
+  </nodedef>
+  <nodedef name="ND_mincomponent_vector2" node="mincomponent" nodegroup="math">
+    <input name="in" type="vector2" value="0.0, 0.0" />
+    <output name="out" type="float" default="0.0" />
+  </nodedef>
+  <nodedef name="ND_mincomponent_vector3" node="mincomponent" nodegroup="math">
+    <input name="in" type="vector3" value="0.0, 0.0, 0.0" />
+    <output name="out" type="float" default="0.0" />
+  </nodedef>
+  <nodedef name="ND_mincomponent_vector4" node="mincomponent" nodegroup="math">
+    <input name="in" type="vector4" value="0.0, 0.0, 0.0, 0.0" />
+    <output name="out" type="float" default="0.0" />
+  </nodedef>
+
+  <!--
+    Node: <maxcomponent>
+    Output the maximum component of the incoming vector or color stream.
+  -->
+  <nodedef name="ND_maxcomponent_color3" node="maxcomponent" nodegroup="math">
+    <input name="in" type="color3" value="0.0, 0.0, 0.0" />
+    <output name="out" type="float" default="0.0" />
+  </nodedef>
+  <nodedef name="ND_maxcomponent_color4" node="maxcomponent" nodegroup="math">
+    <input name="in" type="color4" value="0.0, 0.0, 0.0, 0.0" />
+    <output name="out" type="float" default="0.0" />
+  </nodedef>
+  <nodedef name="ND_maxcomponent_vector2" node="maxcomponent" nodegroup="math">
+    <input name="in" type="vector2" value="0.0, 0.0" />
+    <output name="out" type="float" default="0.0" />
+  </nodedef>
+  <nodedef name="ND_maxcomponent_vector3" node="maxcomponent" nodegroup="math">
+    <input name="in" type="vector3" value="0.0, 0.0, 0.0" />
+    <output name="out" type="float" default="0.0" />
+  </nodedef>
+  <nodedef name="ND_maxcomponent_vector4" node="maxcomponent" nodegroup="math">
+    <input name="in" type="vector4" value="0.0, 0.0, 0.0, 0.0" />
+    <output name="out" type="float" default="0.0" />
   </nodedef>
 
   <!--
@@ -25318,6 +25548,164 @@ int2 textureSize(SamplerTexture2D tex, int mipLevel)
   </nodegraph>
 
   <!--
+    Node: <mincomponent>
+    Output the minimum component of the incoming vector or color stream.
+  -->
+  <nodegraph name="NG_mincomponent_color3" nodedef="ND_mincomponent_color3">
+    <separate3 name="N_separate" type="multioutput">
+      <input name="in" type="color3" interfacename="in" />
+    </separate3>
+    <min name="N_min_01" type="float">
+      <input name="in1" type="float" nodename="N_separate" output="outr" />
+      <input name="in2" type="float" nodename="N_separate" output="outg" />
+    </min>
+    <min name="N_min" type="float">
+      <input name="in1" type="float" nodename="N_min_01" />
+      <input name="in2" type="float" nodename="N_separate" output="outb" />
+    </min>
+    <output name="out" type="float" nodename="N_min" />
+  </nodegraph>
+  <nodegraph name="NG_mincomponent_color4" nodedef="ND_mincomponent_color4">
+    <separate4 name="N_separate" type="multioutput">
+      <input name="in" type="color4" interfacename="in" />
+    </separate4>
+    <min name="N_min_01" type="float">
+      <input name="in1" type="float" nodename="N_separate" output="outr" />
+      <input name="in2" type="float" nodename="N_separate" output="outg" />
+    </min>
+    <min name="N_min_23" type="float">
+      <input name="in1" type="float" nodename="N_separate" output="outb" />
+      <input name="in2" type="float" nodename="N_separate" output="outa" />
+    </min>
+    <min name="N_min" type="float">
+      <input name="in1" type="float" nodename="N_min_01" />
+      <input name="in2" type="float" nodename="N_min_23" />
+    </min>
+    <output name="out" type="float" nodename="N_min" />
+  </nodegraph>
+  <nodegraph name="NG_mincomponent_vector2" nodedef="ND_mincomponent_vector2">
+    <separate2 name="N_separate" type="multioutput">
+      <input name="in" type="vector2" interfacename="in" />
+    </separate2>
+    <min name="N_min" type="float">
+      <input name="in1" type="float" nodename="N_separate" output="outx" />
+      <input name="in2" type="float" nodename="N_separate" output="outy" />
+    </min>
+    <output name="out" type="float" nodename="N_min" />
+  </nodegraph>
+  <nodegraph name="NG_mincomponent_vector3" nodedef="ND_mincomponent_vector3">
+    <separate3 name="N_separate" type="multioutput">
+      <input name="in" type="vector3" interfacename="in" />
+    </separate3>
+    <min name="N_min_01" type="float">
+      <input name="in1" type="float" nodename="N_separate" output="outx" />
+      <input name="in2" type="float" nodename="N_separate" output="outy" />
+    </min>
+    <min name="N_min" type="float">
+      <input name="in1" type="float" nodename="N_min_01" />
+      <input name="in2" type="float" nodename="N_separate" output="outz" />
+    </min>
+    <output name="out" type="float" nodename="N_min" />
+  </nodegraph>
+  <nodegraph name="NG_mincomponent_vector4" nodedef="ND_mincomponent_vector4">
+    <separate4 name="N_separate" type="multioutput">
+      <input name="in" type="vector4" interfacename="in" />
+    </separate4>
+    <min name="N_min_01" type="float">
+      <input name="in1" type="float" nodename="N_separate" output="outx" />
+      <input name="in2" type="float" nodename="N_separate" output="outy" />
+    </min>
+    <min name="N_min_23" type="float">
+      <input name="in1" type="float" nodename="N_separate" output="outz" />
+      <input name="in2" type="float" nodename="N_separate" output="outw" />
+    </min>
+    <min name="N_min" type="float">
+      <input name="in1" type="float" nodename="N_min_01" />
+      <input name="in2" type="float" nodename="N_min_23" />
+    </min>
+    <output name="out" type="float" nodename="N_min" />
+  </nodegraph>
+
+  <!--
+    Node: <maxcomponent>
+    Output the maximum component of the incoming vector or color stream.
+  -->
+  <nodegraph name="NG_maxcomponent_color3" nodedef="ND_maxcomponent_color3">
+    <separate3 name="N_separate" type="multioutput">
+      <input name="in" type="color3" interfacename="in" />
+    </separate3>
+    <max name="N_max_01" type="float">
+      <input name="in1" type="float" nodename="N_separate" output="outr" />
+      <input name="in2" type="float" nodename="N_separate" output="outg" />
+    </max>
+    <max name="N_max" type="float">
+      <input name="in1" type="float" nodename="N_max_01" />
+      <input name="in2" type="float" nodename="N_separate" output="outb" />
+    </max>
+    <output name="out" type="float" nodename="N_max" />
+  </nodegraph>
+  <nodegraph name="NG_maxcomponent_color4" nodedef="ND_maxcomponent_color4">
+    <separate4 name="N_separate" type="multioutput">
+      <input name="in" type="color4" interfacename="in" />
+    </separate4>
+    <max name="N_max_01" type="float">
+      <input name="in1" type="float" nodename="N_separate" output="outr" />
+      <input name="in2" type="float" nodename="N_separate" output="outg" />
+    </max>
+    <max name="N_max_23" type="float">
+      <input name="in1" type="float" nodename="N_separate" output="outb" />
+      <input name="in2" type="float" nodename="N_separate" output="outa" />
+    </max>
+    <max name="N_max" type="float">
+      <input name="in1" type="float" nodename="N_max_01" />
+      <input name="in2" type="float" nodename="N_max_23" />
+    </max>
+    <output name="out" type="float" nodename="N_max" />
+  </nodegraph>
+  <nodegraph name="NG_maxcomponent_vector2" nodedef="ND_maxcomponent_vector2">
+    <separate2 name="N_separate" type="multioutput">
+      <input name="in" type="vector2" interfacename="in" />
+    </separate2>
+    <max name="N_max" type="float">
+      <input name="in1" type="float" nodename="N_separate" output="outx" />
+      <input name="in2" type="float" nodename="N_separate" output="outy" />
+    </max>
+    <output name="out" type="float" nodename="N_max" />
+  </nodegraph>
+  <nodegraph name="NG_maxcomponent_vector3" nodedef="ND_maxcomponent_vector3">
+    <separate3 name="N_separate" type="multioutput">
+      <input name="in" type="vector3" interfacename="in" />
+    </separate3>
+    <max name="N_max_01" type="float">
+      <input name="in1" type="float" nodename="N_separate" output="outx" />
+      <input name="in2" type="float" nodename="N_separate" output="outy" />
+    </max>
+    <max name="N_max" type="float">
+      <input name="in1" type="float" nodename="N_max_01" />
+      <input name="in2" type="float" nodename="N_separate" output="outz" />
+    </max>
+    <output name="out" type="float" nodename="N_max" />
+  </nodegraph>
+  <nodegraph name="NG_maxcomponent_vector4" nodedef="ND_maxcomponent_vector4">
+    <separate4 name="N_separate" type="multioutput">
+      <input name="in" type="vector4" interfacename="in" />
+    </separate4>
+    <max name="N_max_01" type="float">
+      <input name="in1" type="float" nodename="N_separate" output="outx" />
+      <input name="in2" type="float" nodename="N_separate" output="outy" />
+    </max>
+    <max name="N_max_23" type="float">
+      <input name="in1" type="float" nodename="N_separate" output="outz" />
+      <input name="in2" type="float" nodename="N_separate" output="outw" />
+    </max>
+    <max name="N_max" type="float">
+      <input name="in1" type="float" nodename="N_max_01" />
+      <input name="in2" type="float" nodename="N_max_23" />
+    </max>
+    <output name="out" type="float" nodename="N_max" />
+  </nodegraph>
+
+  <!--
     Node: <distance>
     Measures the distance between two points in 2D, 3D, or 4D.
   -->
@@ -26177,10 +26565,18 @@ int2 textureSize(SamplerTexture2D tex, int mipLevel)
       <input name="outlow" type="float" interfacename="outlow" />
       <input name="outhigh" type="float" interfacename="outhigh" />
     </remap>
+    <min name="N_min_float" type="float">
+      <input name="in1" type="float" interfacename="outlow" />
+      <input name="in2" type="float" interfacename="outhigh" />
+    </min>
+    <max name="N_max_float" type="float">
+      <input name="in1" type="float" interfacename="outlow" />
+      <input name="in2" type="float" interfacename="outhigh" />
+    </max>
     <clamp name="N_clamp_float" type="float">
       <input name="in" type="float" nodename="N_remap2_float" />
-      <input name="low" type="float" interfacename="outlow" />
-      <input name="high" type="float" interfacename="outhigh" />
+      <input name="low" type="float" nodename="N_min_float" />
+      <input name="high" type="float" nodename="N_max_float" />
     </clamp>
     <ifequal name="N_switch_float" type="float">
       <input name="in1" type="float" nodename="N_clamp_float" />
@@ -26223,10 +26619,18 @@ int2 textureSize(SamplerTexture2D tex, int mipLevel)
       <input name="outlow" type="color3" interfacename="outlow" />
       <input name="outhigh" type="color3" interfacename="outhigh" />
     </remap>
+    <min name="N_min_color3" type="color3">
+      <input name="in1" type="color3" interfacename="outlow" />
+      <input name="in2" type="color3" interfacename="outhigh" />
+    </min>
+    <max name="N_max_color3" type="color3">
+      <input name="in1" type="color3" interfacename="outlow" />
+      <input name="in2" type="color3" interfacename="outhigh" />
+    </max>
     <clamp name="N_clamp_color3" type="color3">
       <input name="in" type="color3" nodename="N_remap2_color3" />
-      <input name="low" type="color3" interfacename="outlow" />
-      <input name="high" type="color3" interfacename="outhigh" />
+      <input name="low" type="color3" nodename="N_min_color3" />
+      <input name="high" type="color3" nodename="N_max_color3" />
     </clamp>
     <ifequal name="N_switch_color3" type="color3">
       <input name="in1" type="color3" nodename="N_clamp_color3" />
@@ -26269,10 +26673,18 @@ int2 textureSize(SamplerTexture2D tex, int mipLevel)
       <input name="outlow" type="color4" interfacename="outlow" />
       <input name="outhigh" type="color4" interfacename="outhigh" />
     </remap>
+    <min name="N_min_color4" type="color4">
+      <input name="in1" type="color4" interfacename="outlow" />
+      <input name="in2" type="color4" interfacename="outhigh" />
+    </min>
+    <max name="N_max_color4" type="color4">
+      <input name="in1" type="color4" interfacename="outlow" />
+      <input name="in2" type="color4" interfacename="outhigh" />
+    </max>
     <clamp name="N_clamp_color4" type="color4">
       <input name="in" type="color4" nodename="N_remap2_color4" />
-      <input name="low" type="color4" interfacename="outlow" />
-      <input name="high" type="color4" interfacename="outhigh" />
+      <input name="low" type="color4" nodename="N_min_color4" />
+      <input name="high" type="color4" nodename="N_max_color4" />
     </clamp>
     <ifequal name="N_switch_color4" type="color4">
       <input name="in1" type="color4" nodename="N_clamp_color4" />
@@ -26315,10 +26727,18 @@ int2 textureSize(SamplerTexture2D tex, int mipLevel)
       <input name="outlow" type="vector2" interfacename="outlow" />
       <input name="outhigh" type="vector2" interfacename="outhigh" />
     </remap>
+    <min name="N_min_vector2" type="vector2">
+      <input name="in1" type="vector2" interfacename="outlow" />
+      <input name="in2" type="vector2" interfacename="outhigh" />
+    </min>
+    <max name="N_max_vector2" type="vector2">
+      <input name="in1" type="vector2" interfacename="outlow" />
+      <input name="in2" type="vector2" interfacename="outhigh" />
+    </max>
     <clamp name="N_clamp_vector2" type="vector2">
       <input name="in" type="vector2" nodename="N_remap2_vector2" />
-      <input name="low" type="vector2" interfacename="outlow" />
-      <input name="high" type="vector2" interfacename="outhigh" />
+      <input name="low" type="vector2" nodename="N_min_vector2" />
+      <input name="high" type="vector2" nodename="N_max_vector2" />
     </clamp>
     <ifequal name="N_switch_vector2" type="vector2">
       <input name="in1" type="vector2" nodename="N_clamp_vector2" />
@@ -26361,10 +26781,18 @@ int2 textureSize(SamplerTexture2D tex, int mipLevel)
       <input name="outlow" type="vector3" interfacename="outlow" />
       <input name="outhigh" type="vector3" interfacename="outhigh" />
     </remap>
+    <min name="N_min_vector3" type="vector3">
+      <input name="in1" type="vector3" interfacename="outlow" />
+      <input name="in2" type="vector3" interfacename="outhigh" />
+    </min>
+    <max name="N_max_vector3" type="vector3">
+      <input name="in1" type="vector3" interfacename="outlow" />
+      <input name="in2" type="vector3" interfacename="outhigh" />
+    </max>
     <clamp name="N_clamp_vector3" type="vector3">
       <input name="in" type="vector3" nodename="N_remap2_vector3" />
-      <input name="low" type="vector3" interfacename="outlow" />
-      <input name="high" type="vector3" interfacename="outhigh" />
+      <input name="low" type="vector3" nodename="N_min_vector3" />
+      <input name="high" type="vector3" nodename="N_max_vector3" />
     </clamp>
     <ifequal name="N_switch_vector3" type="vector3">
       <input name="in1" type="vector3" nodename="N_clamp_vector3" />
@@ -26407,10 +26835,18 @@ int2 textureSize(SamplerTexture2D tex, int mipLevel)
       <input name="outlow" type="vector4" interfacename="outlow" />
       <input name="outhigh" type="vector4" interfacename="outhigh" />
     </remap>
+    <min name="N_min_vector4" type="vector4">
+      <input name="in1" type="vector4" interfacename="outlow" />
+      <input name="in2" type="vector4" interfacename="outhigh" />
+    </min>
+    <max name="N_max_vector4" type="vector4">
+      <input name="in1" type="vector4" interfacename="outlow" />
+      <input name="in2" type="vector4" interfacename="outhigh" />
+    </max>
     <clamp name="N_clamp_vector4" type="vector4">
       <input name="in" type="vector4" nodename="N_remap2_vector4" />
-      <input name="low" type="vector4" interfacename="outlow" />
-      <input name="high" type="vector4" interfacename="outhigh" />
+      <input name="low" type="vector4" nodename="N_min_vector4" />
+      <input name="high" type="vector4" nodename="N_max_vector4" />
     </clamp>
     <ifequal name="N_switch_vector4" type="vector4">
       <input name="in1" type="vector4" nodename="N_clamp_vector4" />
@@ -26453,10 +26889,18 @@ int2 textureSize(SamplerTexture2D tex, int mipLevel)
       <input name="outlow" type="float" interfacename="outlow" />
       <input name="outhigh" type="float" interfacename="outhigh" />
     </remap>
+    <min name="N_min_color3FA" type="float">
+      <input name="in1" type="float" interfacename="outlow" />
+      <input name="in2" type="float" interfacename="outhigh" />
+    </min>
+    <max name="N_max_color3FA" type="float">
+      <input name="in1" type="float" interfacename="outlow" />
+      <input name="in2" type="float" interfacename="outhigh" />
+    </max>
     <clamp name="N_clamp_color3FA" type="color3">
       <input name="in" type="color3" nodename="N_remap2_color3FA" />
-      <input name="low" type="float" interfacename="outlow" />
-      <input name="high" type="float" interfacename="outhigh" />
+      <input name="low" type="float" nodename="N_min_color3FA" />
+      <input name="high" type="float" nodename="N_max_color3FA" />
     </clamp>
     <ifequal name="N_switch_color3FA" type="color3">
       <input name="in1" type="color3" nodename="N_clamp_color3FA" />
@@ -26499,10 +26943,18 @@ int2 textureSize(SamplerTexture2D tex, int mipLevel)
       <input name="outlow" type="float" interfacename="outlow" />
       <input name="outhigh" type="float" interfacename="outhigh" />
     </remap>
+    <min name="N_min_color4FA" type="float">
+      <input name="in1" type="float" interfacename="outlow" />
+      <input name="in2" type="float" interfacename="outhigh" />
+    </min>
+    <max name="N_max_color4FA" type="float">
+      <input name="in1" type="float" interfacename="outlow" />
+      <input name="in2" type="float" interfacename="outhigh" />
+    </max>
     <clamp name="N_clamp_color4FA" type="color4">
       <input name="in" type="color4" nodename="N_remap2_color4FA" />
-      <input name="low" type="float" interfacename="outlow" />
-      <input name="high" type="float" interfacename="outhigh" />
+      <input name="low" type="float" nodename="N_min_color4FA" />
+      <input name="high" type="float" nodename="N_max_color4FA" />
     </clamp>
     <ifequal name="N_switch_color4FA" type="color4">
       <input name="in1" type="color4" nodename="N_clamp_color4FA" />
@@ -26545,10 +26997,18 @@ int2 textureSize(SamplerTexture2D tex, int mipLevel)
       <input name="outlow" type="float" interfacename="outlow" />
       <input name="outhigh" type="float" interfacename="outhigh" />
     </remap>
+    <min name="N_min_vector2FA" type="float">
+      <input name="in1" type="float" interfacename="outlow" />
+      <input name="in2" type="float" interfacename="outhigh" />
+    </min>
+    <max name="N_max_vector2FA" type="float">
+      <input name="in1" type="float" interfacename="outlow" />
+      <input name="in2" type="float" interfacename="outhigh" />
+    </max>
     <clamp name="N_clamp_vector2FA" type="vector2">
       <input name="in" type="vector2" nodename="N_remap2_vector2FA" />
-      <input name="low" type="float" interfacename="outlow" />
-      <input name="high" type="float" interfacename="outhigh" />
+      <input name="low" type="float" nodename="N_min_vector2FA" />
+      <input name="high" type="float" nodename="N_max_vector2FA" />
     </clamp>
     <ifequal name="N_switch_vector2FA" type="vector2">
       <input name="in1" type="vector2" nodename="N_clamp_vector2FA" />
@@ -26591,10 +27051,18 @@ int2 textureSize(SamplerTexture2D tex, int mipLevel)
       <input name="outlow" type="float" interfacename="outlow" />
       <input name="outhigh" type="float" interfacename="outhigh" />
     </remap>
+    <min name="N_min_vector3FA" type="float">
+      <input name="in1" type="float" interfacename="outlow" />
+      <input name="in2" type="float" interfacename="outhigh" />
+    </min>
+    <max name="N_max_vector3FA" type="float">
+      <input name="in1" type="float" interfacename="outlow" />
+      <input name="in2" type="float" interfacename="outhigh" />
+    </max>
     <clamp name="N_clamp_vector3FA" type="vector3">
       <input name="in" type="vector3" nodename="N_remap2_vector3FA" />
-      <input name="low" type="float" interfacename="outlow" />
-      <input name="high" type="float" interfacename="outhigh" />
+      <input name="low" type="float" nodename="N_min_vector3FA" />
+      <input name="high" type="float" nodename="N_max_vector3FA" />
     </clamp>
     <ifequal name="N_switch_vector3FA" type="vector3">
       <input name="in1" type="vector3" nodename="N_clamp_vector3FA" />
@@ -26637,10 +27105,18 @@ int2 textureSize(SamplerTexture2D tex, int mipLevel)
       <input name="outlow" type="float" interfacename="outlow" />
       <input name="outhigh" type="float" interfacename="outhigh" />
     </remap>
+    <min name="N_min_vector4FA" type="float">
+      <input name="in1" type="float" interfacename="outlow" />
+      <input name="in2" type="float" interfacename="outhigh" />
+    </min>
+    <max name="N_max_vector4FA" type="float">
+      <input name="in1" type="float" interfacename="outlow" />
+      <input name="in2" type="float" interfacename="outhigh" />
+    </max>
     <clamp name="N_clamp_vector4FA" type="vector4">
       <input name="in" type="vector4" nodename="N_remap2_vector4FA" />
-      <input name="low" type="float" interfacename="outlow" />
-      <input name="high" type="float" interfacename="outhigh" />
+      <input name="low" type="float" nodename="N_min_vector4FA" />
+      <input name="high" type="float" nodename="N_max_vector4FA" />
     </clamp>
     <ifequal name="N_switch_vector4FA" type="vector4">
       <input name="in1" type="vector4" nodename="N_clamp_vector4FA" />

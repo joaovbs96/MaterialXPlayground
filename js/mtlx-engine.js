@@ -19,7 +19,7 @@ try { if (localStorage.getItem('mtlxPerfLog')) performance.mark('mtlx-engine-exe
 // MTLX_DEFAULT_VERSION is build-stamped, see scripts/lib/version.mjs
 // STAMP_TABLE, which fails CI if this literal drifts from
 // js/gen/mtlx-version.json.
-const MTLX_DEFAULT_VERSION = '1.39.5';
+const MTLX_DEFAULT_VERSION = '1.39.6';
 
 // The shader-generation core lives in js/shared/mtlx-gen-core.js (plain
 // script, loaded before this file) so the thumbnail worker can run it too.

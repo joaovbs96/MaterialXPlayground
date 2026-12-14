@@ -51,8 +51,8 @@ in-page, for reference while you work.</p>
 </tr>
 <tr>
 <td><code>version</code></td>
-<td>one of the versions in <code>js/gen/mtlx-versions.json</code> (currently <code>1.39.5</code>, <code>1.39.4</code>)</td>
-<td><code>1.39.5</code></td>
+<td>one of the versions in <code>js/gen/mtlx-versions.json</code> (currently <code>1.39.6</code>, <code>1.39.5</code>, <code>1.39.4</code>)</td>
+<td><code>1.39.6</code></td>
 <td>Which MaterialX engine build parses and renders the document. Validated against that version list; an unrecognized value falls back to the default and is reported through <code>mtlx-error</code>. See <a href="#self-hosting">Self-hosting</a> for where non-default builds come from on a self-hosted deploy.</td>
 </tr>
 <tr>
@@ -383,7 +383,7 @@ reloads the iframe (a real navigation, with a fresh <code>ready</code> handshake
 <td><code>version</code></td>
 <td><code>.version</code></td>
 <td>see the <code>version</code> query param above</td>
-<td><code>1.39.5</code></td>
+<td><code>1.39.6</code></td>
 <td>No (reload)</td>
 </tr>
 <tr>
@@ -885,9 +885,9 @@ must sit <strong>exactly one level below</strong> the same root that contains <c
 attached to every GitHub release already contains the full tree in this shape; unzip it and
 serve the folder as-is with any static file server.</p>
 <h3 id="non-default-materialx-engine-versions">Non-default MaterialX engine versions</h3>
-<p>Only the default engine build, <code>js/materialx/1.39.5/</code>, is committed to the repo, so it&#39;s
-always present. Every other version in <code>js/gen/mtlx-versions.json</code> (currently just
-<code>1.39.4</code>) is fetched from upstream at build time instead and isn&#39;t committed: a plain
+<p>Only the default engine build, <code>js/materialx/1.39.6/</code>, is committed to the repo, so it&#39;s
+always present. Every other version in <code>js/gen/mtlx-versions.json</code> (currently
+<code>1.39.5</code> and <code>1.39.4</code>) is fetched from upstream at build time instead and isn&#39;t committed: a plain
 <code>git clone</code> doesn&#39;t have it on disk. The offline release zip already has that fetch baked
 into its build, so it bundles every supported version; the hosted site&#39;s own deploy runs
 the same step before publishing. If you&#39;re self-hosting from a fresh clone rather than the

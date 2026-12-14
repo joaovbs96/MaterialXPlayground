@@ -76,7 +76,7 @@ Where MaterialX Playground is heading, grouped by area: the rendering engine sha
 - [idea] **More backdrop options**: a backdrop like the Standard Shader Ball's, next to today's Studio, Studio dark, Environment and None.
 - [done] **Support for ShadingLanguageX (SLX) viewing**: open .mxsl files in the Material Viewer; they are compiled to MaterialX by the ShadingLanguageX WASM bindings and rendered like any .mtlx document.
 - [done] **Material Compare**: view documents side by side with per-document statistics and difference metrics.
-- [done] **Choosing the MaterialX version**: pick the 1.39.5 or 1.39.4 runtime in the Material Viewer, Compare and embeds.
+- [done] **Choosing the MaterialX version**: pick the 1.39.6, 1.39.5 or 1.39.4 runtime in the Material Viewer, Compare and embeds.
 - [done] **GIF and turntable capture**: record a 360 degree GIF or take a screenshot in the viewers and the Scene Viewer.
 
 ## Node Graph and Tools

@@ -6,6 +6,7 @@ Full notes for every release, including every fix, are on the [GitHub Releases p
 
 ## Unreleased
 
+- MaterialX 1.39.6 is now the default runtime, with the new `maxcomponent` and `mincomponent` nodes and the Color Interop Forum color spaces; 1.39.5 and 1.39.4 stay available in Material Compare and embeds.
 - Editing an open `.mtlx` file outside the app now re-renders the Material Viewer in place, keeping its camera, environment, backdrop and picked material.
 - Added a Desktop app page with downloads for Windows, macOS and Linux, install steps for each system, and a list of what the app can do.
 - The VS Code extension page is up to date again: it now covers the sidebar, formatting, rename, themes, the example gallery and the Scene Viewer, and shows the right install and uninstall steps.

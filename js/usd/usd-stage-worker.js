@@ -1694,7 +1694,7 @@ function buildUsdShadeMaterialX(api, root, materialPath, usdaLayers, options = {
       // document referencing a nodedef that does not exist.
       if (previewTerminals && !preview && !node.id.startsWith("ND_")) { gapFound = true; break; }
       let { category, type } = resolveNodeCategoryAndType(node.id, output?.usdType);
-      // MaterialX 1.39.5 does not forward UsdPrimvarReader's varname into the
+      // MaterialX 1.39.5 and 1.39.6 do not forward UsdPrimvarReader's varname into the
       // geompropvalue inside its implementation, so read the primvar
       // directly; a vector2 reader is the default UV set.
       let primvarInput = null;

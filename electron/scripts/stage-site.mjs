@@ -22,12 +22,14 @@ const ROOT_DIRS = ['js', 'vendor', 'models', 'env_maps', 'materials', 'examples'
 // before packing. Optional so a local pack still works without it.
 const OPTIONAL_ROOT_DIRS = ['gallery'];
 
-// js/materialx/1.39.4 and every JsMaterialXCore.* file are dead weight
-// (js/mtlx-engine.js only ever loads JsMaterialXGenShader.*, a superset
-// of Core); images/og_image.png is only used for the web's og:image meta.
+// Non-default js/materialx/<version>/ builds and every JsMaterialXCore.* file are
+// dead weight (the app ships one version; js/mtlx-engine.js only loads GenShader);
+// images/og_image.png is only used for the web's og:image meta.
+const DEFAULT_MTLX_VERSION = JSON.parse(await fs.readFile(path.join(REPO_ROOT, 'js', 'gen', 'mtlx-version.json'), 'utf8')).version;
 function shouldSkip(relativePath) {
     const p = relativePath.split(path.sep).join('/');
-    if (p === 'js/materialx/1.39.4') return true;
+    const versionDir = /^js\/materialx\/(\d[^/]*)$/.exec(p);
+    if (versionDir && versionDir[1] !== DEFAULT_MTLX_VERSION) return true;
     if (/^js\/materialx\/[^/]+\/JsMaterialXCore(-[\d.]+)?\.(js|wasm)$/.test(p)) return true;
     if (p === 'images/og_image.png') return true;
     return false;

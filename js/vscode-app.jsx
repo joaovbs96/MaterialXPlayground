@@ -141,7 +141,7 @@ const VSCODE_SETTINGS = [
 // Limitation cards.
 const VSCODE_LIMITS = [
     { title: 'Manual installs and updates', desc: 'Distributed as a .vsix from GitHub Releases for now. Listings on the VS Code Marketplace and Open VSX are coming; until then there are no automatic updates, so check this page or the releases feed for new versions.' },
-    { title: 'One MaterialX version, no Compare view', desc: 'The .vsix bundles only the default MaterialX build (v1.39.5). The Material Comparison view, the one feature that needs several versions side by side, stays web-only; the webview nav has just Material Viewer and Graph.' },
+    { title: 'One MaterialX version, no Compare view', desc: 'The .vsix bundles only the default MaterialX build (v1.39.6). The Material Comparison view, the one feature that needs several versions side by side, stays web-only; the webview nav has just Material Viewer and Graph.' },
     { title: 'References must stay in the workspace folder', desc: 'Textures and included files must be inside the workspace folder that contains the document, or next to the document itself when no folder is open.' },
     { title: 'Some web-app UI is hidden', desc: "Home, New/Import/Presets, drag-and-drop, the Material Viewer's file sidebar, and Send-to buttons do not apply to a single open file, so the webview hides them. The Docs tab is replaced by the separate docs panel." },
     { title: 'Memory scales with open tabs', desc: 'Each open .mtlx tab is its own webview with its own MaterialX WASM instance and WebGL context, kept alive while backgrounded so switching tabs is instant. The first shader compile after opening a file can take a few seconds while the WASM build warms up.' },
