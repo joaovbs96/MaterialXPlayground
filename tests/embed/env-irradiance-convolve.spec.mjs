@@ -31,7 +31,7 @@ test('@scene GPU-convolved irradiance matches a CPU brute-force integral on real
     document.body.appendChild(holder);
     let h;
     try {
-      h = await window.createMtlxSceneView({ container: holder, stage, version: '1.39.6' });
+      h = await window.createMtlxSceneView({ container: holder, stage, version: window.MtlxAssets.MTLX_DEFAULT_VERSION });
       const r = h.renderer;
       if (!r.capabilities.isWebGL2 || !r.extensions.get('EXT_color_buffer_float')) {
         return { ok: true, unsupported: true, webgl2: r.capabilities.isWebGL2, float: !!r.extensions.get('EXT_color_buffer_float') };
