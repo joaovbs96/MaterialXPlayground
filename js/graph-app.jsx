@@ -783,9 +783,9 @@
             // host itself sent (handleImport's IN_VSCODE branch); gates
             // the soft externalReload path so it never targets a mismatch.
             const hostDocRef = React.useRef(false);
-            // Lets smartFitView (invoked from the F-key handler's stale
-            // closure, registered once on mount) always see the current
-            // sidebar state instead of the value from first render.
+            // Lets smartFitView (also run from stale closures registered
+            // once on mount) always see the current sidebar state instead
+            // of the value from first render.
             const paramsOpenRef = React.useRef(paramsOpen);
             paramsOpenRef.current = paramsOpen;
             // Same idiom, for the legend-open and narrow-pane states (read
@@ -793,8 +793,7 @@
             // stale-closure sidebar-reserve calc).
             const legendOpenRef = React.useRef(legendOpen);
             legendOpenRef.current = legendOpen;
-            // Same idiom, read by the 'L' keydown handler registered once
-            // on mount and by the narrow-mode stash effect below.
+            // Same idiom, read by the narrow-mode stash effect below.
             const leftOpenRef = React.useRef(leftOpen);
             leftOpenRef.current = leftOpen;
             // Same idiom, for the narrow-mode stash effect below.
@@ -807,6 +806,8 @@
             // without unmounting — undo/parsed/dirty state survive switching.
             const activeRef = React.useRef(active);
             activeRef.current = active;
+            // Command map behind the keymap dispatcher (filled in next to the backdrop refs).
+            const keyCommandsRef = React.useRef({});
             // The live preview's createMtlxRenderView() handle, kept in sync
             // by NodePreview — lets a committed param edit push straight
             // into the view's uniforms instead of forcing a docRev rebuild.
@@ -1597,28 +1598,6 @@
             const onPortAddRef = React.useRef(openPortAdd);
             onPortAddRef.current = openPortAdd;
 
-            // Tab, while the graph stage is the focus context, opens the
-            // add-node search. Tab keeps its normal meaning inside inputs
-            // and while keyboard-navigating the header links.
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    if (!parsedLiveRef.current) return;
-                    e.preventDefault();
-                    openAddRef.current();
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
-
             // Double-click anywhere on a nodegraph node opens it, handled
             // natively on the stage so header/ports/body all behave the
             // same; buttons/links inside the card keep their own meaning.
@@ -1650,78 +1629,8 @@
                 return () => host.removeEventListener('dblclick', onDbl);
             }, []);
 
-            // Delete: disconnect the selected edge or delete the selected
-            // node. Backspace: step up out of the current nodegraph scope.
-            // Same focus rules as the Tab handler (inputs keep normal meaning).
+            // Filled in with the delete action further down; the Delete key command calls it.
             const deleteSelectionRef = React.useRef(() => false);
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if (e.key !== 'Delete' && e.key !== 'Backspace') return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    if (e.key === 'Backspace') {
-                        // Backspace steps up one scope level (never
-                        // deletes); always preventDefault to block browser
-                        // back-navigation. Scope change waits behind changeScope's overlay.
-                        goUpScope();
-                        e.preventDefault();
-                        return;
-                    }
-                    if (scopeLockedRef.current) return;
-                    if (deleteSelectionRef.current(e.shiftKey)) e.preventDefault();
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
-
-            // F: fit the whole graph in view. Same focus rules again.
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if ((e.key !== 'f' && e.key !== 'F')
-                        || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    const inst = rfInstRef.current;
-                    if (!inst || typeof inst.fitView !== 'function') return;
-                    e.preventDefault();
-                    smartFitView({ padding: 0.15, duration: 350 });
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
-
-            // V: toggle thumbnails of the selection. Ctrl/Cmd+V stays paste.
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if ((e.key !== 'v' && e.key !== 'V')
-                        || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    const sel = flowRef.current.nodes.filter((n) => n.selected).map((n) => n.id);
-                    const ids = sel.length ? sel : (selectedIdRef.current ? [selectedIdRef.current] : []);
-                    if (toggleThumbsForIds(ids)) e.preventDefault();
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
 
             const loadDocument = async (path, mapArg) => {
                 const map = mapArg || fileMapRef.current;
@@ -2544,52 +2453,10 @@
                 // frames after a scope-change remount) — retry until it lands.
                 fitViewSoon({ padding: 0.15, duration: 350 });
             };
-            // Kept current every render so the [] -dep 'A' keydown handler
-            // below never calls a stale closure (same trick as
-            // openAddRef/deleteSelectionRef).
+            // Kept current every render so [] -dep effects never call a
+            // stale closure (same trick as openAddRef/deleteSelectionRef).
             const reorganizeRef = React.useRef(reorganize);
             reorganizeRef.current = reorganize;
-
-            // A: re-run the automatic layout once (the old "Arrange" button,
-            // now keyboard-only). Same focus rules as F/Tab.
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if ((e.key !== 'a' && e.key !== 'A')
-                        || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    e.preventDefault();
-                    reorganizeRef.current();
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
-
-            // L: toggle the node list sidebar. Same focus/guard rules as A.
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if ((e.key !== 'l' && e.key !== 'L')
-                        || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    e.preventDefault();
-                    setLeftOpen(!leftOpenRef.current);
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
 
             // Best-effort native "leave site?" prompt for tab/window
             // close — browsers don't allow custom async logic there.
@@ -7378,9 +7245,8 @@
                 })();
             };
 
-            // Kept current every render so the [] -dep Ctrl/Cmd+C / +V / +G
-            // keydown handlers below never call a stale closure (same
-            // trick as openAddRef/deleteSelectionRef).
+            // Kept current every render so menus and [] -dep effects never
+            // call a stale closure (same trick as openAddRef/deleteSelectionRef).
             const copySelectionRef = React.useRef(copySelection);
             copySelectionRef.current = copySelection;
             const pasteClipboardRef = React.useRef(pasteClipboard);
@@ -7392,98 +7258,11 @@
             const ungroupRef = React.useRef(ungroupSelection);
             ungroupRef.current = ungroupSelection;
 
-            // Ctrl/Cmd+C / Ctrl/Cmd+V: copy / paste the selected nodes.
-            // Same focus rules as other global shortcuts — typing in an
-            // input keeps the browser's own copy/paste on the TEXT.
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if ((e.key !== 'c' && e.key !== 'C' && e.key !== 'v' && e.key !== 'V')
-                        || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    if (e.key === 'c' || e.key === 'C') copySelectionRef.current();
-                    else pasteClipboardRef.current();
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
-
-            // Shift+D: duplicate the selection. Same focus rules as the other single-key shortcuts.
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if ((e.key !== 'd' && e.key !== 'D') || !e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    if (duplicateSelectionRef.current()) e.preventDefault();
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
-
-            // Ctrl/Cmd+G: encapsulate the current multi-selection.
-            // Ctrl/Cmd+Shift+G: ungroup instead. preventDefault is required
-            // — the browser binds Ctrl/Cmd+G to "find again" otherwise.
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if ((e.key !== 'g' && e.key !== 'G') || !(e.ctrlKey || e.metaKey) || e.altKey) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    e.preventDefault();
-                    if (e.shiftKey) ungroupRef.current();
-                    else encapsulateSelectionRef.current();
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
-
             // Kept current every render, same trick as copySelectionRef etc.
             const undoDocRef = React.useRef(undoDoc);
             undoDocRef.current = undoDoc;
             const redoDocRef = React.useRef(redoDoc);
             redoDocRef.current = redoDoc;
-
-            // Ctrl/Cmd+Z: undo. Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y: redo. Separate
-            // from the Ctrl+C/V handler above since that one bails out on
-            // e.shiftKey (Ctrl+Shift+Z needs to reach here instead).
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-                    const isUndo = (e.key === 'z' || e.key === 'Z') && !e.shiftKey;
-                    const isRedo = ((e.key === 'z' || e.key === 'Z') && e.shiftKey) || e.key === 'y' || e.key === 'Y';
-                    if (!isUndo && !isRedo) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    e.preventDefault();
-                    if (isUndo) undoDocRef.current();
-                    else redoDocRef.current();
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
 
             // Native desktop menu commands (Electron only): New/Export/Undo/Redo
             // forwarded from main.js via glue.js's onMenuCommand, routed to the
@@ -8349,6 +8128,54 @@
             bdRemoveForSelectionRef.current = bdRemoveForSelection;
             const bdStartRenameRef = React.useRef(bdStartRename);
             bdStartRenameRef.current = bdStartRename;
+            // Stage shortcuts: one listener, one focus guard, rows from js/graph/keymap.js. Each GRAPH_KEYMAP
+            // cmd names an entry here (rebuilt every render, so no stale closures); a true return means
+            // "handled" for rows with prevent: 'handled'. Hidden keep-alive views never react.
+            keyCommandsRef.current = {
+                addNode: () => { if (!parsedLiveRef.current) return false; openAddRef.current(); return true; },
+                goUp: () => { goUpScope(); return true; },
+                deleteSel: (e) => !scopeLockedRef.current && !!deleteSelectionRef.current(e.shiftKey),
+                fitAll: () => {
+                    const inst = rfInstRef.current;
+                    if (!inst || typeof inst.fitView !== 'function') return false;
+                    smartFitView({ padding: 0.15, duration: 350 });
+                    return true;
+                },
+                toggleThumbs: () => {
+                    const sel = flowRef.current.nodes.filter((n) => n.selected).map((n) => n.id);
+                    return !!toggleThumbsForIds(sel.length ? sel : (selectedIdRef.current ? [selectedIdRef.current] : []));
+                },
+                autoLayout: () => { reorganizeRef.current(); return true; },
+                toggleList: () => { setLeftOpen(!leftOpenRef.current); return true; },
+                copy: () => { copySelectionRef.current(); return true; },
+                paste: () => { pasteClipboardRef.current(); return true; },
+                duplicate: () => !!duplicateSelectionRef.current(),
+                group: () => { encapsulateSelectionRef.current(); return true; },
+                ungroup: () => { ungroupRef.current(); return true; },
+                undo: () => { undoDocRef.current(); return true; },
+                redo: () => { redoDocRef.current(); return true; },
+                bdAdd: () => { bdAddAroundRef.current(); return true; },
+                bdRemove: () => { bdRemoveForSelectionRef.current(); return true; },
+                bdRename: () => {
+                    const sel = bdStateRef.current.filter((b) => b.selected);
+                    if (sel.length !== 1 || flowRef.current.nodes.some((n) => n.selected)) return false;
+                    bdStartRenameRef.current(sel[0].name);
+                    return true;
+                },
+            };
+            React.useEffect(() => {
+                const onKey = (e) => {
+                    if (!activeRef.current) return;
+                    const row = graphKeyMatch(e);
+                    if (!row || !graphStageFocus(e, panelRef.current)) return;
+                    const fn = keyCommandsRef.current[row.cmd];
+                    if (!fn) return;
+                    if (row.prevent === 'always') e.preventDefault();
+                    if (fn(e) === true && row.prevent === 'handled') e.preventDefault();
+                };
+                window.addEventListener('keydown', onKey);
+                return () => window.removeEventListener('keydown', onKey);
+            }, []);
             React.useEffect(() => {
                 const c = parsed ? scopeContainer() : null;
                 const list = c ? backdropsRead(c) : [];
@@ -8359,34 +8186,6 @@
                     return list.map((b) => Object.assign({}, b, { selected: pending ? b.name === pending : sel.has(b.name) }));
                 });
             }, [parsed, scope, docRev, bdRev]);
-            // Ctrl/Cmd+B adds a backdrop, Ctrl/Cmd+Shift+B removes it (nodes stay); F2 renames the selected one.
-            // Same focus guard as Ctrl+G above.
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    const isB = (e.key === 'b' || e.key === 'B') && (e.ctrlKey || e.metaKey) && !e.altKey;
-                    const isF2 = e.key === 'F2' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
-                    if (!isB && !isF2) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    if (isF2) {
-                        const sel = bdStateRef.current.filter((b) => b.selected);
-                        const nodesSel = flowRef.current.nodes.some((n) => n.selected);
-                        if (sel.length === 1 && !nodesSel) { e.preventDefault(); bdStartRenameRef.current(sel[0].name); }
-                        return;
-                    }
-                    e.preventDefault();
-                    if (e.shiftKey) bdRemoveForSelectionRef.current();
-                    else bdAddAroundRef.current();
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
             // Shared node geometry (backdrops.js) plus the editor's live state; data.api makes the box interactive.
             const bdNodes = React.useMemo(() => bdState.map((b) => backdropFlowNode(b, {
                 selected: !!b.selected, selectable: true, focusable: undefined, dragHandle: '.mtlx-bd-header', draggable: !scopeLocked,
@@ -9144,7 +8943,7 @@
                 },
                 !IN_VSCODE && { separator: true },
                 (IN_ELECTRON || IN_VSCODE) && {
-                    label: 'Save', icon: 'file-download', keys: 'Ctrl+S', disabled: !parsed || docReadOnly,
+                    label: 'Save', icon: 'file-download', keys: graphMenuKeys('save'), disabled: !parsed || docReadOnly,
                     onSelect: () => {
                         if (IN_VSCODE) { if (window.__mtlxRequestGraphSave) window.__mtlxRequestGraphSave(); return; }
                         doSaveInApp(false);
@@ -9152,7 +8951,7 @@
                     title: docReadOnly ? 'View only: export a copy instead' : 'Save the current document to its file (or choose a location if it has none yet)',
                 },
                 IN_ELECTRON && {
-                    label: 'Save As…', icon: 'file-download', keys: 'Ctrl+Shift+S', disabled: !parsed || docReadOnly,
+                    label: 'Save As…', icon: 'file-download', keys: graphMenuKeys('saveAs'), disabled: !parsed || docReadOnly,
                     onSelect: () => doSaveInApp(true),
                     title: docReadOnly ? 'View only: export a copy instead' : 'Save the current document to a new file',
                 },
@@ -9195,27 +8994,27 @@
                 && !!displayNode && displayNode.data.kind === 'nodegraph' && !displayNode.data.functional;
 
             const editMenuItems = [
-                { label: 'Undo', icon: 'arrow-back-up', keys: 'Ctrl+Z', onSelect: undoDoc, disabled: scopeLocked },
-                { label: 'Redo', icon: 'arrow-forward-up', keys: 'Ctrl+Shift+Z', onSelect: redoDoc, disabled: scopeLocked },
+                { label: 'Undo', icon: 'arrow-back-up', keys: graphMenuKeys('undo'), onSelect: undoDoc, disabled: scopeLocked },
+                { label: 'Redo', icon: 'arrow-forward-up', keys: graphMenuKeys('redo'), onSelect: redoDoc, disabled: scopeLocked },
                 { separator: true },
                 {
-                    label: 'Copy', icon: 'copy', keys: 'Ctrl+C', onSelect: () => copySelectionRef.current(),
+                    label: 'Copy', icon: 'copy', keys: graphMenuKeys('copy'), onSelect: () => copySelectionRef.current(),
                     disabled: !parsed || !selectedIds.length || scopeLocked,
                     title: 'Copy the selected nodes to the in-page clipboard',
                 },
                 {
-                    label: 'Paste', icon: 'clipboard', keys: 'Ctrl+V', onSelect: pasteClipboard,
+                    label: 'Paste', icon: 'clipboard', keys: graphMenuKeys('paste'), onSelect: pasteClipboard,
                     disabled: !parsed || !clipboardFilled || scopeLocked,
                     title: 'Paste the copied nodes into the current scope',
                 },
                 {
-                    label: 'Duplicate', icon: 'copy', keys: 'Shift+D', onSelect: () => duplicateSelectionRef.current(),
+                    label: 'Duplicate', icon: 'copy', keys: graphMenuKeys('duplicate'), onSelect: () => duplicateSelectionRef.current(),
                     disabled: !canDuplicate,
                     title: 'Duplicate the selected nodes next to the originals',
                 },
                 { separator: true },
                 {
-                    label: 'Auto Layout', icon: 'reorder', keys: 'A', disabled: !parsed || scopeLocked, onSelect: () => reorganize(),
+                    label: 'Auto Layout', icon: 'reorder', keys: graphMenuKeys('autoLayout'), disabled: !parsed || scopeLocked, onSelect: () => reorganize(),
                     title: 'Re-run the automatic layout once',
                 },
                 {
@@ -9225,12 +9024,12 @@
                 },
                 { separator: true },
                 {
-                    label: 'Group into Nodegraph', icon: 'cube', keys: 'Ctrl+G', disabled: !canGroupSelection || scopeLocked,
+                    label: 'Group into Nodegraph', icon: 'cube', keys: graphMenuKeys('group'), disabled: !canGroupSelection || scopeLocked,
                     onSelect: encapsulateSelection,
                     title: 'Collapse the selected nodes into a new nodegraph',
                 },
                 {
-                    label: 'Ungroup Nodegraph', icon: 'cube-off', keys: 'Ctrl+Shift+G', disabled: !canUngroupSelection || scopeLocked,
+                    label: 'Ungroup Nodegraph', icon: 'cube-off', keys: graphMenuKeys('ungroup'), disabled: !canUngroupSelection || scopeLocked,
                     onSelect: () => { if (canUngroupSelection) ungroupNodegraph(displayNode.data.name); },
                     title: 'Dissolve the selected nodegraph back into its nodes, keeping every connection',
                 },
@@ -9262,7 +9061,7 @@
                 : { checked: false, disabled: true, title: '' };
             const viewMenuItems = [
                 {
-                    label: 'Node List', icon: 'list-details', keys: 'L', checked: leftOpen,
+                    label: 'Node List', icon: 'list-details', keys: graphMenuKeys('toggleList'), checked: leftOpen,
                     onSelect: () => setLeftOpen((o) => !o),
                 },
                 ...(CODE_VIEW_ON ? [{
@@ -9328,12 +9127,12 @@
                 });
                 const label = multi ? 'Show Thumbnails' : 'Show Thumbnail';
                 if (!elig.length) {
-                    return { label, icon: 'color-swatch', keys: 'V', disabled: true, title: 'Thumbnails are available for pattern, data, shader and material nodes' };
+                    return { label, icon: 'color-swatch', keys: graphMenuKeys('toggleThumbs'), disabled: true, title: 'Thumbnails are available for pattern, data, shader and material nodes' };
                 }
                 const kindOf = (id) => ((flow.nodes.find((n2) => n2.id === id) || {}).data || {}).thumbKind || 'pattern';
                 const allOn = elig.every((id) => c.isEnabled(scope, id, true, kindOf(id)));
                 return {
-                    label, icon: 'color-swatch', keys: 'V', checked: allOn, disabled: thumbMenu.disabled,
+                    label, icon: 'color-swatch', keys: graphMenuKeys('toggleThumbs'), checked: allOn, disabled: thumbMenu.disabled,
                     onSelect: () => { toggleThumbsForIds(elig); },
                 };
             })();
@@ -9359,25 +9158,25 @@
                 };
             })();
 
-            const ctxBackdropAddRow = { label: 'Add backdrop around selection', icon: 'layout-grid', keys: 'Ctrl+B', disabled: !parsed || scopeLocked,
+            const ctxBackdropAddRow = { label: 'Add backdrop around selection', icon: 'layout-grid', keys: graphMenuKeys('bdAdd'), disabled: !parsed || scopeLocked,
                 onSelect: () => bdAddAroundRef.current() };
-            const ctxBackdropRemoveRow = { label: 'Remove backdrop, keep nodes', icon: 'layout-grid', keys: 'Ctrl+Shift+B',
+            const ctxBackdropRemoveRow = { label: 'Remove backdrop, keep nodes', icon: 'layout-grid', keys: graphMenuKeys('bdRemove'),
                 disabled: scopeLocked || !bdState.some((b) => b.contains.some((m) => selectedIds.indexOf('n:' + m) !== -1 || selectedIds.indexOf('g:' + m) !== -1 || selectedId === 'n:' + m || selectedId === 'g:' + m)),
                 onSelect: () => bdRemoveForSelectionRef.current() };
 
             const ctxRowsForNode = () => (selectedIds.length > 1 ? [
-                { label: 'Copy', icon: 'copy', keys: 'Ctrl+C', disabled: !parsed || !selectedIds.length,
+                { label: 'Copy', icon: 'copy', keys: graphMenuKeys('copy'), disabled: !parsed || !selectedIds.length,
                     onSelect: () => copySelectionRef.current() },
-                { label: 'Paste', icon: 'clipboard', keys: 'Ctrl+V', disabled: !parsed || !clipboardFilled || scopeLocked,
+                { label: 'Paste', icon: 'clipboard', keys: graphMenuKeys('paste'), disabled: !parsed || !clipboardFilled || scopeLocked,
                     onSelect: () => pasteClipboard() },
-                { label: 'Duplicate', icon: 'copy', keys: 'Shift+D', disabled: !canDuplicate,
+                { label: 'Duplicate', icon: 'copy', keys: graphMenuKeys('duplicate'), disabled: !canDuplicate,
                     onSelect: () => duplicateSelectionRef.current() },
-                { label: 'Delete', icon: 'trash', keys: 'Del', disabled: !canDelete || scopeLocked,
+                { label: 'Delete', icon: 'trash', keys: graphMenuKeys('delete'), disabled: !canDelete || scopeLocked,
                     onSelect: () => deleteSelectionRef.current() },
                 { separator: true },
                 // Disabled rather than omitted: inside a nodegraph the title
                 // explains why grouping is unavailable.
-                { label: 'Group into Nodegraph', icon: 'cube', keys: 'Ctrl+G', disabled: !canGroupSelection || scopeLocked,
+                { label: 'Group into Nodegraph', icon: 'cube', keys: graphMenuKeys('group'), disabled: !canGroupSelection || scopeLocked,
                     title: canGroupSelection ? undefined : 'Grouping is only available at the document root',
                     onSelect: encapsulateSelection },
                 ctxThumbRow,
@@ -9397,13 +9196,13 @@
                 { label: 'Rename…', icon: 'id', disabled: !ctxNode || !nameEditable,
                     onSelect: () => startInlineRename(ctxNode.id) },
                 { separator: true },
-                { label: 'Copy', icon: 'copy', keys: 'Ctrl+C', disabled: !parsed || !selectedIds.length,
+                { label: 'Copy', icon: 'copy', keys: graphMenuKeys('copy'), disabled: !parsed || !selectedIds.length,
                     onSelect: () => copySelectionRef.current() },
-                { label: 'Paste', icon: 'clipboard', keys: 'Ctrl+V', disabled: !parsed || !clipboardFilled || scopeLocked,
+                { label: 'Paste', icon: 'clipboard', keys: graphMenuKeys('paste'), disabled: !parsed || !clipboardFilled || scopeLocked,
                     onSelect: () => pasteClipboard() },
-                { label: 'Duplicate', icon: 'copy', keys: 'Shift+D', disabled: !canDuplicate,
+                { label: 'Duplicate', icon: 'copy', keys: graphMenuKeys('duplicate'), disabled: !canDuplicate,
                     onSelect: () => duplicateSelectionRef.current() },
-                { label: 'Delete', icon: 'trash', keys: 'Del', disabled: !canDelete || scopeLocked,
+                { label: 'Delete', icon: 'trash', keys: graphMenuKeys('delete'), disabled: !canDelete || scopeLocked,
                     onSelect: () => deleteSelectionRef.current() },
                 (ctxHasDefaults || canUngroupSelection || !!ctxThumbRow) && { separator: true },
                 ctxHasDefaults && {
@@ -9412,7 +9211,7 @@
                 ctxThumbRow,
                 ctxSizeRow,
                 canUngroupSelection && {
-                    label: 'Ungroup Nodegraph', icon: 'cube-off', keys: 'Ctrl+Shift+G', disabled: scopeLocked,
+                    label: 'Ungroup Nodegraph', icon: 'cube-off', keys: graphMenuKeys('ungroup'), disabled: scopeLocked,
                     onSelect: () => ungroupNodegraph(displayNode.data.name) },
                 canUngroupSelection && {
                     label: 'Convert to Node Definition', icon: 'cube', disabled: scopeLocked || panelSlx,
@@ -9429,7 +9228,7 @@
                 const name = ctxMenu.name;
                 const b = bdState.find((q) => q.name === name);
                 return [
-                    { label: 'Rename', icon: 'id', keys: 'F2', disabled: scopeLocked, onSelect: () => bdStartRename(name) },
+                    { label: 'Rename', icon: 'id', keys: graphMenuKeys('bdRename'), disabled: scopeLocked, onSelect: () => bdStartRename(name) },
                     { label: 'Edit note', icon: 'file-text', disabled: scopeLocked, onSelect: () => bdFocusNote(name) },
                     { separator: true },
                     { label: 'Select contents', icon: 'focus-2', disabled: !b || !b.contains.length, onSelect: () => bdSelectContents(name) },
@@ -9437,14 +9236,14 @@
                     { label: b && b.minimized ? 'Expand' : 'Minimize', icon: b && b.minimized ? 'chevron-down' : 'chevron-up', disabled: scopeLocked,
                         onSelect: () => bdToggleMinimized(name) },
                     { separator: true },
-                    { label: 'Delete backdrop, keep nodes', icon: 'trash', keys: 'Del', disabled: scopeLocked, onSelect: () => bdRemove([name], false) },
-                    { label: 'Delete backdrop and its nodes', icon: 'trash', keys: 'Shift+Del', disabled: scopeLocked, onSelect: () => bdRemove([name], true) },
+                    { label: 'Delete backdrop, keep nodes', icon: 'trash', keys: graphMenuKeys('delete'), disabled: scopeLocked, onSelect: () => bdRemove([name], false) },
+                    { label: 'Delete backdrop and its nodes', icon: 'trash', keys: graphMenuKeys('bdDeleteAll'), disabled: scopeLocked, onSelect: () => bdRemove([name], true) },
                 ];
             };
 
             const ctxRowsForEdge = () => [
                 { label: ctxEdgeIds.length > 1 ? 'Disconnect ' + ctxEdgeIds.length + ' Edges' : 'Disconnect',
-                    icon: 'plug', keys: 'Del', disabled: !ctxEdge || scopeLocked || ctxEdgeIds.every((id) => bdReroutedRef.current.has(id)),
+                    icon: 'plug', keys: graphMenuKeys('delete'), disabled: !ctxEdge || scopeLocked || ctxEdgeIds.every((id) => bdReroutedRef.current.has(id)),
                     // Edge-only by construction: deleteSelectionRef would also
                     // delete selected NODES caught by the same box-select.
                     onSelect: () => {
@@ -9459,7 +9258,7 @@
             ];
 
             const ctxRowsForPane = () => [
-                { label: 'Add Node…', icon: 'share', keys: 'Tab', disabled: !parsed || scopeLocked,
+                { label: 'Add Node…', icon: 'share', keys: graphMenuKeys('addNode'), disabled: !parsed || scopeLocked,
                     onSelect: () => {
                         addAtPointRef.current = { x: ctxMenu.x, y: ctxMenu.y };
                         openAddSearch();
@@ -9479,7 +9278,7 @@
                     } },
                 { label: 'New Backdrop…', icon: 'layout-grid', disabled: !parsed || scopeLocked,
                     onSelect: () => bdAddAround({ x: ctxMenu.x, y: ctxMenu.y }) },
-                { label: 'Paste', icon: 'clipboard', keys: 'Ctrl+V', disabled: !parsed || !clipboardFilled || scopeLocked,
+                { label: 'Paste', icon: 'clipboard', keys: graphMenuKeys('paste'), disabled: !parsed || !clipboardFilled || scopeLocked,
                     onSelect: () => pasteClipboard() },
                 scope !== '' && {
                     label: 'Add Interface Input/Output…', icon: 'plus', disabled: !parsed || scopeLocked,
@@ -9488,19 +9287,19 @@
                         openAddSearch();
                     } },
                 { separator: true },
-                { label: 'Auto Layout', icon: 'reorder', keys: 'A', disabled: !parsed || scopeLocked,
+                { label: 'Auto Layout', icon: 'reorder', keys: graphMenuKeys('autoLayout'), disabled: !parsed || scopeLocked,
                     onSelect: () => reorganize() },
                 { label: 'Show All Inputs', icon: 'code', checked: globalPorts === 'all', disabled: !parsed,
                     onSelect: () => setAllPorts(globalPorts === 'all' ? 'authored' : 'all') },
-                { label: 'Fit Graph in View', icon: 'zoom-in-area', keys: 'F', disabled: !parsed,
+                { label: 'Fit Graph in View', icon: 'zoom-in-area', keys: graphMenuKeys('fitAll'), disabled: !parsed,
                     onSelect: () => smartFitView({ padding: 0.15, duration: 350 }) },
                 scope !== '' && { separator: true },
                 scope !== '' && {
-                    label: 'Exit Nodegraph', icon: 'chevrons-left', keys: 'Backspace',
+                    label: 'Exit Nodegraph', icon: 'chevrons-left', keys: graphMenuKeys('goUp'),
                     onSelect: goUpScope },
                 { separator: true },
-                { label: 'Undo', icon: 'arrow-back-up', keys: 'Ctrl+Z', onSelect: undoDoc, disabled: scopeLocked },
-                { label: 'Redo', icon: 'arrow-forward-up', keys: 'Ctrl+Shift+Z', onSelect: redoDoc, disabled: scopeLocked },
+                { label: 'Undo', icon: 'arrow-back-up', keys: graphMenuKeys('undo'), onSelect: undoDoc, disabled: scopeLocked },
+                { label: 'Redo', icon: 'arrow-forward-up', keys: graphMenuKeys('redo'), onSelect: redoDoc, disabled: scopeLocked },
             ];
 
             const ctxMenuItems = !ctxMenu ? []
@@ -9645,7 +9444,7 @@
                                     onClick={openAddSearch}
                                     disabled={scopeLocked}
                                     aria-label="Add Node"
-                                    title={scopeLocked ? 'View only' : 'Add a node from the standard library (shortcut: Tab)'}
+                                    title={scopeLocked ? 'View only' : 'Add a node from the standard library (shortcut: ' + graphKeysLabel('addNode') + ')'}
                                     className={BTN_MENUBAR + (scopeLocked ? ' opacity-50 cursor-not-allowed' : '')}
                                 >
                                     <MtlxIcon name="share" className="w-3.5 h-3.5" />
