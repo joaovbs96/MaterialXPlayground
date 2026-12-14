@@ -138,6 +138,9 @@ test('F, A, grouping, scope and backdrop keys run and prevent as the table says'
   await openGraphWith(page, embedURL, DOC_SIDE);
   await recordKeys(page);
   const url = page.url();
+  // Close the node list so no card or backdrop header sits under its panel.
+  const filter = page.locator('input[placeholder="Filter nodes"]');
+  if (await filter.count()) { await blurAll(page); await page.keyboard.press('l'); await expect(filter).toHaveCount(0); }
 
   // F fits and A re-runs the layout; both take the key from the browser.
   await blurAll(page);
@@ -182,6 +185,8 @@ test('F, A, grouping, scope and backdrop keys run and prevent as the table says'
   await expect.poll(() => count(page, 'backdrop')).toBe(1);
   await page.keyboard.press('Escape'); // leave the title rename
   await blurAll(page);
+  await page.keyboard.press('f'); // bring the new backdrop fully into view
+  await page.waitForTimeout(500);
   const header = bdCard(page).first().locator('.mtlx-bd-header').first();
   await header.click({ position: { x: 60, y: 6 } });
   await blurAll(page);
