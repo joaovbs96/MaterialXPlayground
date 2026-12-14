@@ -2818,14 +2818,37 @@ const COLORSPACE_TO_WORKING_NODE = {
     g22_rec709: 'g22_rec709_to_lin_rec709',
     g18_rec709: 'g18_rec709_to_lin_rec709',
     acescg: 'acescg_to_lin_rec709',
-    lin_ap1: 'lin_ap1_to_lin_rec709',
+    lin_ap1: 'acescg_to_lin_rec709',
     g22_ap1: 'g22_ap1_to_lin_rec709',
     adobergb: 'adobergb_to_lin_rec709',
     lin_adobergb: 'lin_adobergb_to_lin_rec709',
     srgb_displayp3: 'srgb_displayp3_to_lin_rec709',
     lin_displayp3: 'lin_displayp3_to_lin_rec709',
     rec709_display: 'rec709_display_to_lin_rec709',
+    // Legacy and Color Interop Forum names, remapped like DefaultColorManagementSystem.
+    gamma18: 'g18_rec709_to_lin_rec709',
+    gamma22: 'g22_rec709_to_lin_rec709',
+    gamma24: 'rec709_display_to_lin_rec709',
+    lin_ap1_scene: 'acescg_to_lin_rec709',
+    lin_p3d65_scene: 'lin_displayp3_to_lin_rec709',
+    lin_adobergb_scene: 'lin_adobergb_to_lin_rec709',
+    srgb_rec709_scene: 'srgb_texture_to_lin_rec709',
+    g22_rec709_scene: 'g22_rec709_to_lin_rec709',
+    g18_rec709_scene: 'g18_rec709_to_lin_rec709',
+    g24_rec709_scene: 'rec709_display_to_lin_rec709',
+    g22_ap1_scene: 'g22_ap1_to_lin_rec709',
+    srgb_p3d65_scene: 'srgb_displayp3_to_lin_rec709',
+    g22_adobergb_scene: 'adobergb_to_lin_rec709',
+    // Spaces added in MaterialX 1.39.6; older libraries lack these nodes (checked per document).
+    lin_ap0_scene: 'lin_ap0_scene_to_lin_rec709',
+    lin_rec2020_scene: 'lin_rec2020_scene_to_lin_rec709',
+    lin_ciexyzd65_scene: 'lin_ciexyzd65_scene_to_lin_rec709',
+    srgb_ap1_scene: 'srgb_ap1_scene_to_lin_rec709',
 };
+const COLORSPACE_NODES_1396 = new Set(['lin_ap0_scene_to_lin_rec709', 'lin_rec2020_scene_to_lin_rec709',
+    'lin_ciexyzd65_scene_to_lin_rec709', 'srgb_ap1_scene_to_lin_rec709']);
+// Already the lin_rec709 working space, or tagged as data: nothing to insert.
+const COLORSPACE_NO_OP = new Set(['lin_rec709', 'lin_rec709_scene', 'data']);
 
 // Inserts the colorspace transform MaterialX's own color management system
 // would have inserted, because this WASM build does not expose one: neither
@@ -2848,9 +2871,11 @@ const applyColorspaceTransforms = (doc, maxDepth) => {
     // cmlib converts INTO lin_rec709 only. A document working in another
     // space would need the inverse leg too, so leave it alone and say so.
     const docSpace = mxElAttr(doc, 'colorspace');
-    if (docSpace && docSpace !== 'lin_rec709') {
+    if (docSpace && docSpace !== 'lin_rec709' && docSpace !== 'lin_rec709_scene') {
         return { restore: () => {}, converted, unsupported: new Set(['(document works in "' + docSpace + '", not lin_rec709)']) };
     }
+    const hasNodeDef = (category) => !COLORSPACE_NODES_1396.has(category)
+        || vecToArray(mxSafe(() => doc.getMatchingNodeDefs(category), [])).length > 0;
     let serial = 0;
     const visit = (parent, depth) => {
         if (!parent || depth > cap) return;
@@ -2863,8 +2888,11 @@ const applyColorspaceTransforms = (doc, maxDepth) => {
             const cs = mxElAttr(fileInput, 'colorspace');
             const type = String(mxSafe(() => node.getType(), ''));
             if (type !== 'color3' && type !== 'color4') continue; // float/vector images carry data, never color
+            // Untagged, so MaterialX 1.39.6 (which throws on an unknown space) samples it raw like 1.39.5 did.
+            const dropTag = () => { if (mxRemoveAttr(fileInput, 'colorspace')) restores.push(() => mxSetAttr(fileInput, 'colorspace', cs)); };
+            if (COLORSPACE_NO_OP.has(cs)) { dropTag(); continue; }
             const category = COLORSPACE_TO_WORKING_NODE[cs];
-            if (!category) { unsupported.add(cs); continue; }
+            if (!category || !hasNodeDef(category)) { unsupported.add(cs); dropTag(); continue; }
             const nodeName = mxSafe(() => node.getName(), null);
             if (!nodeName) continue;
             const cmName = '__mtlx_cm_' + (serial++) + '_' + nodeName;
@@ -2926,7 +2954,7 @@ const applyMaterialWorkspaceTransforms = (doc, maxDepth) => {
     // Same working-space guard as applyColorspaceTransforms: cmlib's
     // acescg_to_lin_rec709 node converts INTO lin_rec709 only.
     const docSpace = mxElAttr(doc, 'colorspace');
-    if (docSpace && docSpace !== 'lin_rec709') {
+    if (docSpace && docSpace !== 'lin_rec709' && docSpace !== 'lin_rec709_scene') {
         return { restore: () => {}, converted: 0, unsupported: new Set(['(document works in "' + docSpace + '", not lin_rec709)']) };
     }
     let serial = 0;
