@@ -61,6 +61,7 @@ Where MaterialX Playground is heading, grouped by area: the rendering engine sha
 - [done] **Scene lighting extras**: sky visibility and diffuse bounce add indirect light shading to scenes at the Default and Quality levels.
 - [done] **Scene texture budget**: limits on texture resolution and memory keep large scenes within the GPU, preferring KTX2.
 - [planned] **Faster first material preview**: the first preview after loading a scene still takes a couple of seconds; hand the preview the shaders the viewport already generated.
+- [planned] **USD texture color space auto**: UsdUVTexture inputs left at `colorSpace = "auto"` are read untagged today. The USD spec reads 8-bit color textures as sRGB and everything else as raw; follow that.
 - [planned] **glTF texture transforms**: check KHR_texture_transform offsets against the flipped texture coordinates that glTF import applies.
 - [parked] **Screen-space reflections**: implemented but hidden while its behaviour is tuned.
 - [idea] **Embeds, compare and gallery for scenes**: none of these exist for the Scene Viewer yet. A scene gallery would likely work differently from the material gallery.
