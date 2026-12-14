@@ -99,3 +99,71 @@ test('stripUnconvertibleColorspaces leaves every tag alone when the document has
   assert.equal(result.stripped.size, 0);
   assert.equal(doc.getNode('im').getInput('file').getAttribute('colorspace'), 'srgb_texture');
 });
+
+// An unconvertible tag is retagged "none", so the element never inherits a convertible
+// ancestor tag and gets converted after all, including under the Scene's ACEScg working space.
+const U = 'not_a_space';
+const conversions = (fsrc) => [...new Set(fsrc.match(/\w+_to_lin_rec709\w*(?=\s*\()/g) || [])];
+const IMG = (fileCs, nodeAttr = '') => '<image name="im" type="color3"' + nodeAttr + '><input name="file" type="filename" colorspace="' + fileCs + '" value="a.png"/></image>'
+  + SURF('<input name="base_color" type="color3" nodename="im"/>');
+const INHERITED = {
+  root_acescg_value: [' colorspace="acescg"', SURF('<input name="base_color" type="color3" colorspace="' + U + '" value="0.5, 0.2, 0.1" doc="x"/>')],
+  root_srgb_value: [' colorspace="srgb_texture"', SURF('<input name="base_color" type="color3" colorspace="' + U + '" value="0.5, 0.2, 0.1"/>')],
+  root_acescg_image_file: [' colorspace="acescg"', IMG(U)],
+  root_srgb_image_file: [' colorspace="srgb_texture"', IMG(U)],
+  root_acescg_usd_uv_texture: [' colorspace="acescg"', '<UsdUVTexture name="tx" type="multioutput" nodedef="ND_UsdUVTexture_23"><input name="file" type="filename" value="a.png" colorspace="' + U + '"/></UsdUVTexture>'
+    + '<UsdPreviewSurface name="surf" type="surfaceshader"><input name="diffuseColor" type="color3" nodename="tx" output="rgb"/></UsdPreviewSurface>'],
+  nodegraph_srgb_inner_value: ['', '<nodegraph name="ng" colorspace="srgb_texture"><constant name="c" type="color3"><input name="value" type="color3" colorspace="' + U + '" value="0.5, 0.2, 0.1"/></constant>'
+    + '<output name="out" type="color3" nodename="c"/></nodegraph>' + SURF('<input name="base_color" type="color3" nodegraph="ng" output="out"/>')],
+  node_srgb_file: ['', IMG(U, ' colorspace="srgb_texture"')],
+  node_acescg_file: ['', IMG(U, ' colorspace="acescg"')],
+  root_acescg_nodegraph: [' colorspace="acescg"', '<nodegraph name="ng" colorspace="' + U + '" doc="x"><constant name="c" type="color3"><input name="value" type="color3" value="0.5, 0.2, 0.1"/></constant>'
+    + '<output name="out" type="color3" nodename="c"/></nodegraph>' + SURF('<input name="base_color" type="color3" nodegraph="ng" output="out"/>')],
+  scene_acescg_workspace_value: ['', SURF('<input name="base_color" type="color3" colorspace="' + U + '" value="0.5, 0.2, 0.1" doc="x"/>'), { materialWorkspace: 'acescg' }],
+};
+const preview = async (rootAttr, body, sceneFeatureOptions) => {
+  const doc = mx.createDocument();
+  await mx.readFromXmlString(doc, '<materialx version="1.39"' + rootAttr + '>' + body + '</materialx>');
+  doc.setDataLibrary(env.stdlib);
+  const before = mx.writeToXmlString(doc);
+  const srcs = C.generatePreviewSourcesUnlocked({ mx, gen: env.gen, genContext: env.genContext, renderable: doc.getNode('surf'), label: 'inh', document: doc, sceneFeatureOptions });
+  return { srcs, before, after: mx.writeToXmlString(doc) };
+};
+for (const [name, [rootAttr, body, opts]] of Object.entries(INHERITED)) {
+  test('a stripped tag under a convertible ancestor stays unconverted: ' + name, async () => {
+    const { srcs, before, after } = await preview(rootAttr, body, opts);
+    assert.equal(conversions(srcs.fs).length, 0, conversions(srcs.fs).join(', '));
+    assert.ok(srcs.notices.some((n) => n.includes('"' + U + '" has no conversion available')), JSON.stringify(srcs.notices));
+    assert.equal(after, before);
+  });
+}
+
+test('a tagged texture under a stripped root or node tag still converts', async () => {
+  for (const [rootAttr, nodeAttr] of [[' colorspace="' + U + '"', ''], ['', ' colorspace="' + U + '"']]) {
+    const { srcs, before, after } = await preview(rootAttr, IMG('srgb_texture', nodeAttr));
+    assert.ok(conversions(srcs.fs).some((c) => c.includes('srgb_texture_to_lin_rec709')), conversions(srcs.fs).join(', '));
+    assert.equal(after, before);
+  }
+});
+
+test('converted textures and ACEScg working-space literals restore in their authored attribute order', async () => {
+  const converted = await preview('', IMG('srgb_texture'));
+  assert.ok(conversions(converted.srcs.fs).length > 0);
+  assert.equal(converted.after, converted.before);
+  const literal = await preview('', SURF('<input name="base_color" type="color3" value="0.5, 0.2, 0.1" doc="x"/>'), { materialWorkspace: 'acescg' });
+  assert.ok(conversions(literal.srcs.fs).some((c) => c.includes('acescg_to_lin_rec709')));
+  assert.equal(literal.after, literal.before);
+});
+
+test('an ACEScg document converts its tagged textures without a false "document works in" notice', async () => {
+  const { srcs } = await preview(' colorspace="acescg"', IMG('srgb_texture'));
+  assert.ok(conversions(srcs.fs).some((c) => c.includes('srgb_texture_to_lin_rec709')));
+  assert.equal(srcs.notices.some((n) => n.includes('document works in')), false, JSON.stringify(srcs.notices));
+});
+
+test('a material with displacement reports each strip notice once', async () => {
+  const { srcs } = await preview('', IMG(U).replace('<standard_surface', '<displacement name="disp" type="displacementshader"><input name="displacement" type="float" value="0.1"/></displacement><standard_surface')
+    + '<surfacematerial name="mat" type="material"><input name="surfaceshader" type="surfaceshader" nodename="surf"/><input name="displacementshader" type="displacementshader" nodename="disp"/></surfacematerial>');
+  const hits = srcs.notices.filter((n) => n.includes('"' + U + '" has no conversion available'));
+  assert.equal(hits.length, 1, JSON.stringify(srcs.notices));
+});

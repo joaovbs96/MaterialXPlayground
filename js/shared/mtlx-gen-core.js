@@ -2443,6 +2443,13 @@ const mxElHasAttr = (el, name) => mxSafe(() => el.hasAttribute(name), false);
 // a detached/invalid element, which mxSafe swallows into a `false` return.
 const mxSetAttr = (el, name, value) => mxSafe(() => { el.setAttribute(name, value); return true; }, false);
 const mxRemoveAttr = (el, name) => mxSafe(() => { el.removeAttribute(name); return true; }, false);
+// Restore closure putting back every attribute of el in its authored order (a remove then
+// set appends instead), or null when the binding cannot list attribute names.
+const mxAttrOrderRestore = (el) => {
+    const snap = mxSafe(() => Array.from(el.getAttributeNames(), (n) => [n, el.getAttribute(n)]), null);
+    if (!snap) return null;
+    return () => mxSafe(() => { for (const n of Array.from(el.getAttributeNames())) el.removeAttribute(n); for (const [n, v] of snap) el.setAttribute(n, v); }, null);
+};
 // Tag an element's colorspace, preferring the typed setColorSpace()
 // binding when present and falling back to the raw attribute otherwise,
 // not every element's wasm binding exposes the typed setter.
@@ -2804,8 +2811,8 @@ const applyColorspaceAliases = (doc, maxDepth) => {
         const children = vecToArray(mxSafe(() => el.getChildren(), []));
         for (const child of children) visit(child, depth + 1);
     };
-    visit(doc, 0);
     const restore = () => { for (let i = restores.length - 1; i >= 0; i--) restores[i](); };
+    try { visit(doc, 0); } catch (e) { restore(); throw e; }
     return { restore, rewrites };
 };
 
@@ -2843,6 +2850,8 @@ const COLORSPACE_TO_WORKING_NODE = {
 };
 // Already the lin_rec709 working space, or tagged as data: nothing to insert.
 const COLORSPACE_NO_OP = new Set(['lin_rec709', 'lin_rec709_scene', 'data', 'none']);
+// A document whose own space is one of these needs no inverse leg from lin_rec709.
+const isLinRec709DocSpace = (cs) => !cs || COLORSPACE_NO_OP.has(cs);
 
 // The cmlib category converting `cs` to lin_rec709, or null when the document's
 // library (stdlib via setDataLibrary or importLibrary) has no such node.
@@ -2852,9 +2861,9 @@ const colorspaceWorkingNode = (doc, cs) => {
 };
 const colorspaceConvertible = (doc, cs) => COLORSPACE_NO_OP.has(cs) || !!colorspaceWorkingNode(doc, cs);
 
-// MaterialX 1.39.6 throws on any colorspace its CMS cannot convert, wherever it
-// sits (root, nodegraph, node, value or file input); 1.39.5 only warned. Drops
-// those tags on the LIVE document; the caller MUST call restore() in a finally.
+// MaterialX 1.39.6 throws on any colorspace its CMS cannot convert, wherever it sits;
+// 1.39.5 only warned. Retags those as the reserved "none" (a removal would inherit an
+// ancestor's space) on the LIVE document; the caller MUST call restore() in a finally.
 const stripUnconvertibleColorspaces = (doc, maxDepth) => {
     mxWarnIfLocked('stripUnconvertibleColorspaces'); // exported doc-mutating helper, see mxWarnIfLocked's header comment
     const cap = (typeof maxDepth === 'number') ? maxDepth : 64;
@@ -2866,15 +2875,15 @@ const stripUnconvertibleColorspaces = (doc, maxDepth) => {
         if (!el || depth > cap) return;
         if (mxElHasAttr(el, 'colorspace')) {
             const cs = mxElAttr(el, 'colorspace');
-            if (cs && !colorspaceConvertible(doc, cs) && mxRemoveAttr(el, 'colorspace')) {
+            if (cs && !colorspaceConvertible(doc, cs) && mxSetAttr(el, 'colorspace', 'none')) {
                 restores.push(() => mxSetAttr(el, 'colorspace', cs));
                 stripped.set(cs, (stripped.get(cs) || 0) + 1);
             }
         }
         for (const child of vecToArray(mxSafe(() => el.getChildren(), []))) visit(child, depth + 1);
     };
-    visit(doc, 0);
     const restore = () => { for (let i = restores.length - 1; i >= 0; i--) restores[i](); };
+    try { visit(doc, 0); } catch (e) { restore(); throw e; }
     return { restore, stripped };
 };
 
@@ -2911,12 +2920,9 @@ const applyColorspaceTransforms = (doc, maxDepth) => {
     const restores = [];
     const converted = new Map();
     const unsupported = new Set();
-    // cmlib converts INTO lin_rec709 only. A document working in another
-    // space would need the inverse leg too, so leave it alone and say so.
-    const docSpace = mxElAttr(doc, 'colorspace');
-    if (docSpace && docSpace !== 'lin_rec709' && docSpace !== 'lin_rec709_scene') {
-        return { restore: () => {}, converted, unsupported: new Set(['(document works in "' + docSpace + '", not lin_rec709)']) };
-    }
+    // Under another document space leave the tags to MaterialX's own CMS, which
+    // converts them to the lin_rec709 target itself, so there is nothing to report.
+    if (!isLinRec709DocSpace(mxElAttr(doc, 'colorspace'))) return { restore: () => {}, converted, unsupported };
     let serial = 0;
     const visit = (parent, depth) => {
         if (!parent || depth > cap) return;
@@ -2930,7 +2936,7 @@ const applyColorspaceTransforms = (doc, maxDepth) => {
             const type = String(mxSafe(() => node.getType(), ''));
             if (type !== 'color3' && type !== 'color4') continue; // float/vector images carry data, never color
             // Untagged, so MaterialX 1.39.6 (which throws on an unknown space) samples it raw like 1.39.5 did.
-            const dropTag = () => { if (mxRemoveAttr(fileInput, 'colorspace')) restores.push(() => mxSetAttr(fileInput, 'colorspace', cs)); };
+            const dropTag = () => { if (mxSetAttr(fileInput, 'colorspace', 'none')) restores.push(() => mxSetAttr(fileInput, 'colorspace', cs)); };
             if (COLORSPACE_NO_OP.has(cs)) continue;
             const category = colorspaceWorkingNode(doc, cs);
             if (!category) { unsupported.add(cs); dropTag(); continue; }
@@ -2961,15 +2967,15 @@ const applyColorspaceTransforms = (doc, maxDepth) => {
                 redirect(sibling);
                 for (const input of vecToArray(mxSafe(() => sibling.getInputs(), []))) redirect(input);
             }
-            mxRemoveAttr(fileInput, 'colorspace');
-            restores.push(() => mxSetAttr(fileInput, 'colorspace', cs));
+            // "none", not a removal: keeps the attribute order and never inherits an ancestor's space.
+            if (mxSetAttr(fileInput, 'colorspace', 'none')) restores.push(() => mxSetAttr(fileInput, 'colorspace', cs));
             restores.push(() => mxSafe(() => parent.removeChild(cmName), null));
             converted.set(cs, (converted.get(cs) || 0) + 1);
             visit(node, depth + 1);
         }
     };
-    visit(doc, 0);
     const restore = () => { for (let i = restores.length - 1; i >= 0; i--) restores[i](); };
+    try { visit(doc, 0); } catch (e) { restore(); throw e; }
     return { restore, converted, unsupported };
 };
 
@@ -2994,10 +3000,7 @@ const applyMaterialWorkspaceTransforms = (doc, maxDepth) => {
     let converted = 0;
     // Same working-space guard as applyColorspaceTransforms: cmlib's
     // acescg_to_lin_rec709 node converts INTO lin_rec709 only.
-    const docSpace = mxElAttr(doc, 'colorspace');
-    if (docSpace && docSpace !== 'lin_rec709' && docSpace !== 'lin_rec709_scene') {
-        return { restore: () => {}, converted: 0, unsupported: new Set(['(document works in "' + docSpace + '", not lin_rec709)']) };
-    }
+    if (!isLinRec709DocSpace(mxElAttr(doc, 'colorspace'))) return { restore: () => {}, converted: 0 };
     let serial = 0;
     // Wraps `nodeName`'s output (already a color3/color4 node in `parent`)
     // in an acescg_to_lin_rec709 node and redirects every other reference
@@ -3055,17 +3058,18 @@ const applyMaterialWorkspaceTransforms = (doc, maxDepth) => {
                 if (!cm) continue;
                 const cmIn = mxSafe(() => cm.addInput('in', type), null);
                 if (!cmIn || !mxSetAttr(cmIn, 'value', value)) { mxSafe(() => parent.removeChild(cmName), null); continue; }
+                const orderRestore = mxAttrOrderRestore(inp);
                 if (!mxSetAttr(inp, 'nodename', cmName)) { mxSafe(() => parent.removeChild(cmName), null); continue; }
                 mxRemoveAttr(inp, 'value');
-                restores.push(() => { mxRemoveAttr(inp, 'nodename'); mxSetAttr(inp, 'value', value); });
+                restores.push(orderRestore || (() => { mxRemoveAttr(inp, 'nodename'); mxSetAttr(inp, 'value', value); }));
                 restores.push(() => mxSafe(() => parent.removeChild(cmName), null));
                 converted += 1;
             }
             visit(node, depth + 1); // nested nodegraphs/compound instances
         }
     };
-    visit(doc, 0);
     const restore = () => { for (let i = restores.length - 1; i >= 0; i--) restores[i](); };
+    try { visit(doc, 0); } catch (e) { restore(); throw e; }
     return { restore, converted };
 };
 
@@ -3807,8 +3811,9 @@ const mergeDuplicateImageNodes = (doc) => {
     let merged = 0;
     if (!doc) return { restore: () => {}, merged, groups };
     mxWarnIfLocked('mergeDuplicateImageNodes'); // exported doc-mutating helper, see mxWarnIfLocked's header comment
+    const restore = () => { for (let i = restores.length - 1; i >= 0; i--) restores[i](); };
     const scopes = [doc].concat(vecToArray(mxSafe(() => doc.getNodeGraphs ? doc.getNodeGraphs() : null, [])));
-    for (const scope of scopes) {
+    try { for (const scope of scopes) {
         const children = vecToArray(mxSafe(() => scope.getChildren(), []));
         const bySignature = new Map();
         const renames = new Map(); // duplicate name -> canonical name
@@ -3836,8 +3841,7 @@ const mergeDuplicateImageNodes = (doc) => {
         }
         for (const [from, to] of renames) groups.push({ kept: to, merged: from });
         merged += renames.size;
-    }
-    const restore = () => { for (let i = restores.length - 1; i >= 0; i--) restores[i](); };
+    } } catch (e) { restore(); throw e; }
     return { restore, merged, groups };
 };
 
@@ -4247,8 +4251,9 @@ const generatePreviewSourcesUnlocked = ({ mx, gen, genContext, renderable, label
         const __dispGenStart = host.perfLog() ? performance.now() : 0;
         displacement = generateDisplacementSourcesUnlocked({ mx, gen, genContext, renderable, materialName, allowConstInputs });
         if (displacement && host.perfLog()) displacement.genMs = performance.now() - __dispGenStart;
-        if (displacement && displacement.notices && displacement.notices.length) {
-            notices.push(...displacement.notices);
+        // The displacement pass repeats the surface's colorspace notices; keep one of each.
+        if (displacement && displacement.notices) {
+            for (const n of displacement.notices) if (!notices.includes(n)) notices.push(n);
         }
     } catch (e) {
         notices.push('Displacement skipped: ' + (e && e.message ? e.message : String(e)));
