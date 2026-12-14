@@ -185,9 +185,21 @@ test('F, A, grouping, scope and backdrop keys run and prevent as the table says'
   await expect.poll(() => count(page, 'backdrop')).toBe(1);
   await page.keyboard.press('Escape'); // leave the title rename
   await blurAll(page);
-  await page.keyboard.press('f'); // bring the new backdrop fully into view
+  await page.keyboard.press('f'); // bring the new backdrop into view
   await page.waitForTimeout(500);
+  // Fit can leave the header under the toolbar; zoom out around the canvas centre.
+  const pane = await page.locator('.react-flow__pane').boundingBox();
+  await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height / 2);
+  await page.mouse.wheel(0, 400);
   const header = bdCard(page).first().locator('.mtlx-bd-header').first();
+  // Wait until the fit animation has settled: two equal reads 100 ms apart.
+  await expect.poll(async () => {
+    const a = JSON.stringify(await header.boundingBox()); await page.waitForTimeout(100);
+    return a === JSON.stringify(await header.boundingBox());
+  }, { timeout: WAIT_TIMEOUT }).toBe(true);
+  // Clear the selection on empty canvas first, so only the backdrop ends up selected.
+  await page.mouse.click(pane.x + 8, pane.y + pane.height - 8);
+  await expect.poll(() => page.locator('.react-flow__node.selected').count()).toBe(0);
   await header.click({ position: { x: 60, y: 6 } });
   await blurAll(page);
   await page.keyboard.press('F2');
