@@ -1743,6 +1743,25 @@
             // `extraOrigins` (optional): a handoff's carried-over .mxsl
             // Original, keyed by the exact .mtlx key it belongs to (see
             // handleImport below), merged in alongside what expandMxsl compiles.
+            const isDirtyNow = () => dirtyRevRef.current !== savedRevRef.current;
+            // True when a dropped file matches an include the loaded text
+            // left unresolved (resolveIncludes marks each with a comment).
+            const dropResolvesMissingInclude = (p, map) => {
+                const re = /<!-- unresolved include: ([\s\S]*?) -->/g;
+                let m;
+                while ((m = re.exec((p && p.sourceText) || '')) !== null) {
+                    if (findFileForRef(map, m[1])) return true;
+                }
+                return false;
+            };
+            // Bind-only drops on a dirty document: store the textures now,
+            // since no edit (and so no autosave flush) may follow the drop.
+            const persistDroppedTextures = () => {
+                if (!AUTOSAVE_ON || !isDirtyNow() || snapshotTimerRef.current) return;
+                const u = undoStateRef.current;
+                const top = u && u.index >= 0 ? u.stack[u.index] : null;
+                if (top && autosaveNoteRef.current) autosaveNoteRef.current(top.xml);
+            };
             const ingest = async (map, rootKey, additive, fromHost, extraOrigins) => {
                 setError(null);
                 const mxslOrigins = {}; // populated below, merged into mxslOriginalsRef after the replace/merge decision
@@ -1816,6 +1835,18 @@
                     hostDocRef.current = !!fromHost;
                     if (pick) loadPromise = loadDocument(pick, merged);
                     else setStatus('This drop contains several .mtlx files: pick one from the document picker at the top right.' + mxslWarn);
+                } else if (parsedRef.current) {
+                    // Companion files only (textures): the merged map above is
+                    // all the preview and thumbnails need, so the document,
+                    // its undo stack and any unsaved edits stay as they are.
+                    if (chosenMtlx && dropResolvesMissingInclude(parsedRef.current, map)) {
+                        // Re-reading the file is the only way to pull an include in;
+                        // that is lossless only while nothing is unsaved.
+                        if (!isDirtyNow()) loadPromise = loadDocument(chosenMtlx, merged);
+                        else setStatus('Kept your unsaved edits. The dropped include is used the next time this document is opened.' + mxslWarn);
+                    } else {
+                        persistDroppedTextures();
+                    }
                 } else if (chosenMtlx) {
                     loadPromise = loadDocument(chosenMtlx, merged); // includes may now resolve
                 } else {
