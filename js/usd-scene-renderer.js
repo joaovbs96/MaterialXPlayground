@@ -2653,6 +2653,7 @@ const scenePruneUnreachableNodes = (xml) => {
         }
         if (u.u_worldInverseTransposeMatrix) u.u_worldInverseTransposeMatrix.value.copy(object.matrixWorld).invert().transpose();
         if (u.u_worldInverseMatrix) u.u_worldInverseMatrix.value.copy(object.matrixWorld).invert();
+        if (u.u_worldTransposeMatrix) u.u_worldTransposeMatrix.value.copy(object.matrixWorld).transpose();
         if (u.u_viewPosition) camera.getWorldPosition(u.u_viewPosition.value);
         if (u.u_time && window.MTLX_CLOCK) u.u_time.value = window.MTLX_CLOCK.time;
         if (u.u_frame && window.MTLX_CLOCK) u.u_frame.value = window.MTLX_CLOCK.frame;
@@ -4072,6 +4073,7 @@ const scenePruneUnreachableNodes = (xml) => {
                     if (u.u_viewProjectionInverseMatrix) u.u_viewProjectionInverseMatrix.value.copy(shadowVpInverse);
                     u.u_worldInverseTransposeMatrix.value.copy(object.matrixWorld).invert().transpose();
                     if (u.u_worldInverseMatrix) u.u_worldInverseMatrix.value.copy(object.matrixWorld).invert();
+                    if (u.u_worldTransposeMatrix) u.u_worldTransposeMatrix.value.copy(object.matrixWorld).transpose();
                     u.u_viewPosition.value.copy(shadowEye);
                     u.u_recordDepthPlane.value.copy(depthPlane);
                     if (entryDepthTexture) u.u_recordEntryDepth.value = entryDepthTexture;
