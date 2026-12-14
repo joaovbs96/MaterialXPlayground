@@ -202,6 +202,24 @@ export const STAMP_TABLE = [
     expect: (meta) => meta.version,
   },
   {
+    path: "docs/EMBEDDING.md",
+    describe: "embed iframe example document URL",
+    re: /viewer\.html\?src=https:\/\/raw\.githubusercontent\.com\/AcademySoftwareFoundation\/MaterialX\/(v[\d.]+)\//,
+    replacement: (meta) => `viewer.html?src=https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/${meta.tag}/`,
+  },
+  {
+    path: "docs/EMBEDDING.md",
+    describe: "custom element example document URL",
+    re: /  src="https:\/\/raw\.githubusercontent\.com\/AcademySoftwareFoundation\/MaterialX\/(v[\d.]+)\//,
+    replacement: (meta) => `  src="https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/${meta.tag}/`,
+  },
+  {
+    path: "docs/EMBEDDING.md",
+    describe: "wood-tiled example link",
+    re: /\[wood-tiled MaterialX example\]\(https:\/\/raw\.githubusercontent\.com\/AcademySoftwareFoundation\/MaterialX\/(v[\d.]+)\//,
+    replacement: (meta) => `[wood-tiled MaterialX example](https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/${meta.tag}/`,
+  },
+  {
     path: "js/gallery-app.jsx",
     describe: "MTLX_TAG fallback literal",
     re: /window\.MtlxAssets\.MTLX_TAG : '(v[\d.]+)'\)/,
