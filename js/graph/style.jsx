@@ -103,7 +103,10 @@
             const g = new dagre.graphlib.Graph();
             g.setGraph({ rankdir: 'LR', nodesep: 28, ranksep: 70, marginx: 24, marginy: 24 });
             g.setDefaultEdgeLabel(() => ({}));
-            for (const d of descs) g.setNode(d.id, { width: nodeWidth(d), height: nodeHeight(d) });
+            // A desc with blockW/blockH is a stand-in for a whole backdrop block (auto layout).
+            const wOf = (d) => (d.blockW != null ? d.blockW : nodeWidth(d));
+            const hOf = (d) => (d.blockH != null ? d.blockH : nodeHeight(d));
+            for (const d of descs) g.setNode(d.id, { width: wOf(d), height: hOf(d) });
             for (const e of edges) g.setEdge(e.source, e.target);
             dagre.layout(g);
             const posOf = {};
@@ -119,7 +122,7 @@
                     console.warn('[mtlx] layoutScope: dagre produced no position for node "' + d.id + '" — leaving it for toFlow\'s default-position fallback.', d);
                     continue;
                 }
-                posOf[d.id] = { x: n.x - nodeWidth(d) / 2, y: n.y - nodeHeight(d) / 2 };
+                posOf[d.id] = { x: n.x - wOf(d) / 2, y: n.y - hOf(d) / 2 };
             }
             if (MTLX_PERF_LOG) {
                 console.log('[mtlx-perf] layoutScope (dagre): '

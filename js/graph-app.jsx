@@ -2452,9 +2452,8 @@
             // so the layout survives reload/export and marks unsaved.
             const reorganize = () => {
                 if (scopeLockedRef.current) return;
-                // Members of minimized boxes stay where they are; the rest is laid out around them.
                 const hid = bdHiddenRef.current;
-                const descsLike = flow.nodes.filter((n) => !hid.has(n.id)).map((n) => ({
+                const toDesc = (n) => ({
                     id: n.id,
                     inputs: (n.data && n.data.inputs) || [],
                     outputs: (n.data && n.data.outputs) || [],
@@ -2463,8 +2462,56 @@
                     thumbSize: n.data && n.data.thumbSize,
                     value: n.data && n.data.value,
                     pos: null, // ignore stored editor positions: full re-layout
-                }));
-                const posOf = layoutScope(descsLike, flow.edges.filter((e) => !hid.has(e.source) && !hid.has(e.target)));
+                });
+                // Each box is one block in the layout: an open box holds its members laid out on their own,
+                // a minimized box is its header card. Hidden members belong to their minimized box first.
+                const boxes = bdStateRef.current;
+                const blockOf = {};
+                const memberKey = (id) => (BD_MEMBER_PREFIXES.indexOf(id.slice(0, 2)) !== -1 ? id.slice(2) : null);
+                for (const pass of [true, false]) {
+                    for (const b of boxes) {
+                        if (!!b.minimized !== pass) continue;
+                        for (const n of flow.nodes) {
+                            const k = memberKey(n.id);
+                            if (k && !blockOf[n.id] && b.contains.indexOf(k) !== -1 && (pass ? hid.has(n.id) : !hid.has(n.id))) blockOf[n.id] = 'b:' + b.name;
+                        }
+                    }
+                }
+                const padPx = BD_PAD_UNITS * BD_UNIT, headPx = BD_HEADER_UNITS * BD_UNIT;
+                const blocks = boxes.map((b) => {
+                    const id = 'b:' + b.name;
+                    const shown = backdropsShownRect(b);
+                    const block = { id, box: b, w: shown.w * BD_UNIT, h: shown.h * BD_UNIT, local: {} };
+                    if (b.minimized) return block;
+                    const members = flow.nodes.filter((n) => blockOf[n.id] === id).map(toDesc);
+                    if (!members.length) return block;
+                    const ids = new Set(members.map((d) => d.id));
+                    const inner = layoutScope(members, flow.edges.filter((e) => ids.has(e.source) && ids.has(e.target)));
+                    const placed = members.filter((d) => inner[d.id]);
+                    const x0 = Math.min.apply(null, placed.map((d) => inner[d.id].x)), y0 = Math.min.apply(null, placed.map((d) => inner[d.id].y));
+                    let x1 = x0, y1 = y0;
+                    for (const d of placed) {
+                        block.local[d.id] = { x: inner[d.id].x - x0 + padPx, y: inner[d.id].y - y0 + padPx + headPx };
+                        x1 = Math.max(x1, inner[d.id].x + nodeWidth(d)); y1 = Math.max(y1, inner[d.id].y + nodeHeight(d));
+                    }
+                    block.w = x1 - x0 + 2 * padPx; block.h = y1 - y0 + 2 * padPx + headPx;
+                    return block;
+                });
+                const blockById = {};
+                blocks.forEach((bl) => { blockById[bl.id] = bl; });
+                // Top level: free cards plus one stand-in card per block; wires to members attach to their block.
+                const descsLike = flow.nodes.filter((n) => !blockOf[n.id] && !hid.has(n.id)).map(toDesc);
+                const top = descsLike.concat(blocks.map((bl) => ({ id: bl.id, blockW: bl.w, blockH: bl.h })));
+                const endOf = (id) => blockOf[id] || id;
+                const seen = new Set();
+                const topEdges = [];
+                for (const e of flow.edges) {
+                    const s = endOf(e.source), t = endOf(e.target);
+                    if (s === t || seen.has(s + '>' + t) || (!blockById[s] && hid.has(s)) || (!blockById[t] && hid.has(t))) continue;
+                    seen.add(s + '>' + t);
+                    topEdges.push({ source: s, target: t });
+                }
+                const posOf = layoutScope(top, topEdges);
 
                 // Re-stack i:/o: pseudo-nodes so their vertical order
                 // follows descriptor (declaration) order instead of
@@ -2479,18 +2526,34 @@
                 // The restack swaps y between cards of different heights (thumbnails), so push
                 // down anything that now overlaps the card above it in its column.
                 const columns = {};
-                for (const d of descsLike) if (posOf[d.id]) (columns[posOf[d.id].x] = columns[posOf[d.id].x] || []).push(d);
+                for (const d of top) if (posOf[d.id]) (columns[posOf[d.id].x] = columns[posOf[d.id].x] || []).push(d);
                 for (const col of Object.values(columns)) {
                     col.sort((m, k) => posOf[m.id].y - posOf[k.id].y);
                     let floor = -Infinity;
                     for (const d of col) {
                         if (posOf[d.id].y < floor) posOf[d.id] = Object.assign({}, posOf[d.id], { y: floor });
-                        floor = posOf[d.id].y + nodeHeight(d) + 28;
+                        floor = posOf[d.id].y + (d.blockH != null ? d.blockH : nodeHeight(d)) + 28;
                     }
                 }
 
-                // Backdrops grow over their laid-out cards instead of the drop rule (commitLayout's fit).
-                commitLayout(flow.nodes.filter((n) => posOf[n.id]).map((n) => Object.assign({}, n, { position: posOf[n.id] })), { fit: true });
+                // Unpack the blocks: open members sit at their place inside the box, hidden members move with
+                // their minimized box so it expands around them. Boxes get their block's rect exactly.
+                const boxWrites = [];
+                for (const bl of blocks) {
+                    const at = posOf[bl.id];
+                    delete posOf[bl.id];
+                    if (!at) continue;
+                    const dx = at.x - bl.box.rect.x * BD_UNIT, dy = at.y - bl.box.rect.y * BD_UNIT;
+                    for (const n of flow.nodes) {
+                        if (blockOf[n.id] !== bl.id) continue;
+                        if (bl.local[n.id]) posOf[n.id] = { x: at.x + bl.local[n.id].x, y: at.y + bl.local[n.id].y };
+                        else if (bl.box.minimized) posOf[n.id] = { x: n.position.x + dx, y: n.position.y + dy };
+                    }
+                    const sized = !bl.box.minimized && Object.keys(bl.local).length;
+                    boxWrites.push(Object.assign({ name: bl.box.name, x: at.x, y: at.y }, sized ? { w: bl.w, h: bl.h } : {}));
+                }
+                commitLayout(flow.nodes.filter((n) => posOf[n.id]).map((n) => Object.assign({}, n, { position: posOf[n.id] })), { boxes: boxWrites });
+                if (boxWrites.length) setBdRev((r) => r + 1);
 
                 setFlow((prev) => ({
                     edges: prev.edges,
@@ -2638,7 +2701,8 @@
                     || typeof inst.setViewport !== 'function' || typeof inst.getNodes !== 'function') {
                     return typeof inst.fitView === 'function' ? inst.fitView(opts) : false;
                 }
-                const allNodes = inst.getNodes();
+                // Members of minimized boxes are hidden and never measured: leave them out of the fit.
+                const allNodes = inst.getNodes().filter((n) => !n.hidden);
                 const targetNodes = (opts && opts.nodes)
                     ? allNodes.filter((n) => opts.nodes.some((t) => t.id === n.id))
                     : allNodes;
@@ -8041,16 +8105,6 @@
                 setBdHl(BD_NO_HL);
                 if (dragMoved(evt, nodes)) onNodeDragStop(nodes);
             };
-            // Grows backdrops of scope container c over their nodes (reorganize); card sizes in position units.
-            const fitBackdrops = (c, nodeList) => {
-                const byName = {};
-                for (const n of nodeList) byName[n.id.slice(2)] = n;
-                backdropsFit(c, (name) => {
-                    const n = byName[name];
-                    if (!n || !n.data) return null;
-                    return mxSafe(() => ({ w: nodeWidth(n.data) / 240, h: nodeHeight(n.data) / 240 }), null);
-                });
-            };
             // Snapshots the given on-screen layout into the document as xpos/ypos; true when anything was written.
             const writeLayoutToDoc = (nodeList) => {
                 const c = scopeContainer();
@@ -8071,8 +8125,8 @@
                 return wrote;
             };
             // R3: the one layout commit (drag, align, distribute, box drag, auto layout): every card of nodeList, then
-            // opts.boxes ([{ name, x, y }] px), then either opts.fit (grow boxes; moved is ignored) or the drop rule for
-            // opts.moved ids (opts.flash: show its join/leave briefly). One markDirty: one serialize, one undo step.
+            // opts.boxes ([{ name, x, y, w?, h? }] px), then the drop rule for opts.moved ids (opts.flash: show its
+            // join/leave briefly). One markDirty: one serialize, one undo step.
             const commitLayout = (nodeList, opts) => {
                 const o = opts || {};
                 if (scopeLockedRef.current) return false;
@@ -8080,10 +8134,9 @@
                 const c = scopeContainer();
                 (o.boxes || []).forEach((b) => {
                     const el = c && backdropByName(c, b.name);
-                    if (el) { backdropsWrite(el, { x: b.x / BD_UNIT, y: b.y / BD_UNIT }); wrote = true; }
+                    if (el) { backdropsWrite(el, { x: b.x / BD_UNIT, y: b.y / BD_UNIT, w: b.w != null ? b.w / BD_UNIT : undefined, h: b.h != null ? b.h / BD_UNIT : undefined }); wrote = true; }
                 });
-                if (o.fit && wrote && c) { fitBackdrops(c, nodeList); setBdRev((r) => r + 1); }
-                const plan = !o.fit && o.moved && o.moved.length ? bdApplyDrop(o.moved, nodeList) : null;
+                const plan = o.moved && o.moved.length ? bdApplyDrop(o.moved, nodeList) : null;
                 if (plan && o.flash) bdFlashPlan(plan);
                 if (wrote || plan) markDirty();
                 return !!(wrote || plan);
