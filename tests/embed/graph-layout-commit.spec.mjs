@@ -196,7 +196,6 @@ test('dragging a selection that holds a box writes the box and the card, the mem
 test('auto layout grows the backdrop over its members and keeps the list, as one undo step', async ({ page, embedURL }) => {
   await openGraphWith(page, embedURL, DOC);
   const before = await docState(page);
-  const u = await unitPx(page); // before the box grows
   await resetCounts(page);
   await blurAll(page);
   await page.keyboard.press('a');
@@ -205,6 +204,8 @@ test('auto layout grows the backdrop over its members and keeps the list, as one
   const s = await docState(page);
   expect(s.backdrops.bd.contains).toEqual(['a', 'b']);
   const bd = s.backdrops.bd;
+  // Page px per layout unit from the viewport zoom now: the view may refit around the laid-out graph.
+  const u = 240 * await page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')).transform).a);
   for (const n of ['a', 'b']) {
     const r = await card(page, 'n:' + n).boundingBox();
     const p = s.nodes[n];
