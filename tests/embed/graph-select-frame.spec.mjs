@@ -102,7 +102,9 @@ test('Select upstream and downstream take the whole chain, Shift adds, nothing e
   expect(await selected(page)).toEqual(['n:c', 'n:d', 'n:e']);
   await card(page, 'n:z').click({ position: HEAD });
   await card(page, 'n:e').click({ position: HEAD, modifiers: ['Shift'] });
-  await page.getByRole('button', { name: 'Select downstream' }).click({ modifiers: ['Shift'] });
+  // The sidebar shows the buttons for one card only, so the adding case goes through the menu.
+  await card(page, 'n:e').click({ button: 'right', position: HEAD });
+  await pickMenu(page, 'Select downstream', { modifiers: ['Shift'] });
   const withShift = await selected(page);
   expect(withShift).toEqual(expect.arrayContaining(['n:z', 'n:e', 'n:c', 'n:d']));
 });
