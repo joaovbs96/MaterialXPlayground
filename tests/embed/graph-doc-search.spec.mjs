@@ -182,7 +182,8 @@ test('host select of a card in a minimized backdrop shows the box without editin
   expect(await xml()).toBe(before);
   expect(await flushes()).toBe(flushesBefore);
   // A host select in the same scope behaves the same; selecting something else clears the chip.
-  await card(page, 'n:ring_tint').click();
+  // The pan to the box can leave ring_tint's centre under the minimap (bottom right), so click its header corner.
+  await card(page, 'n:ring_tint').click({ position: { x: 14, y: 8 } });
   await expect(chip).toHaveCount(0);
   await page.evaluate(() => window.__mtlxGraphTest.hostSelect({ scope: 'NG_rings', id: 'n:deep_noise' }));
   await expect(chip).toHaveAttribute('data-bd-peek', 'deep_noise', { timeout: WAIT_TIMEOUT });
