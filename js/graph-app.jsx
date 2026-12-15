@@ -9244,21 +9244,28 @@
             const canUngroupSelection = !!parsed && scope === '' && selectedIds.length <= 1
                 && !!displayNode && displayNode.data.kind === 'nodegraph' && !displayNode.data.functional;
 
-            // Align and distribute rows: enabled with 2 (align) or 3 (distribute) movable selected cards. The backdrop
-            // rule is explained once, in the shortcuts help (keymap.js 'arrange').
+            // Align and distribute icon rows (Edit menu and selection right-click menu): a button is enabled with 2 (align)
+            // or 3 (distribute) movable selected cards. The backdrop rule is explained once, in keymap.js 'arrange'.
             const arrangeCount = parsed && !scopeLocked ? graphArrangeCount(flow.nodes, bdHiddenRef.current, arrangeSizeOf, 3) : 0;
-            const arrangeRow = (op, label, title) => ({
-                label, disabled: arrangeCount < graphArrangeMin(op), onSelect: () => arrangeSelectionRef.current(op), title,
+            const arrangeButton = (op, icon, name, tip) => ({
+                icon, ariaLabel: name, title: name + ': ' + tip,
+                disabled: arrangeCount < graphArrangeMin(op), onSelect: () => arrangeSelectionRef.current(op),
             });
             const arrangeRows = [
-                arrangeRow('left', 'Align left', 'Line up the left edges of the selected nodes'),
-                arrangeRow('center', 'Align centre', 'Line up the selected nodes on a vertical centre line'),
-                arrangeRow('right', 'Align right', 'Line up the right edges of the selected nodes'),
-                arrangeRow('top', 'Align top', 'Line up the top edges of the selected nodes'),
-                arrangeRow('middle', 'Align middle', 'Line up the selected nodes on a horizontal centre line'),
-                arrangeRow('bottom', 'Align bottom', 'Line up the bottom edges of the selected nodes'),
-                arrangeRow('distribute-horizontal', 'Distribute horizontally', 'Space three or more selected nodes with equal gaps from left to right'),
-                arrangeRow('distribute-vertical', 'Distribute vertically', 'Space three or more selected nodes with equal gaps from top to bottom'),
+                { label: 'Align', buttons: [
+                    arrangeButton('left', 'layout-align-left', 'Align left', 'line up the left edges of the selected nodes'),
+                    arrangeButton('center', 'layout-align-center', 'Align centre', 'line up the selected nodes on a vertical centre line'),
+                    arrangeButton('right', 'layout-align-right', 'Align right', 'line up the right edges of the selected nodes'),
+                    arrangeButton('top', 'layout-align-top', 'Align top', 'line up the top edges of the selected nodes'),
+                    arrangeButton('middle', 'layout-align-middle', 'Align middle', 'line up the selected nodes on a horizontal centre line'),
+                    arrangeButton('bottom', 'layout-align-bottom', 'Align bottom', 'line up the bottom edges of the selected nodes'),
+                ] },
+                { label: 'Distribute', buttons: [
+                    arrangeButton('distribute-horizontal', 'layout-distribute-horizontal', 'Distribute horizontally',
+                        'space three or more selected nodes with equal gaps from left to right'),
+                    arrangeButton('distribute-vertical', 'layout-distribute-vertical', 'Distribute vertically',
+                        'space three or more selected nodes with equal gaps from top to bottom'),
+                ] },
             ];
 
             const editMenuItems = [
@@ -9471,6 +9478,8 @@
                 ctxBackdropAddRow,
                 ctxBackdropRemoveRow,
                 { separator: true },
+                // Only with something to line up, so a mixed selection of one card and a backdrop gets no dead rows.
+                ...(arrangeCount >= 2 ? [...arrangeRows, { separator: true }] : []),
                 ...ctxChainRows(null),
                 { label: 'Frame Selection', icon: 'zoom-in-area', keys: graphMenuKeys('frameSel'),
                     onSelect: () => smartFitView({ nodes: selectedIds.map((id) => ({ id })), duration: 400, padding: 0.3 }) },

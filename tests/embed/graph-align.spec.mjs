@@ -1,6 +1,6 @@
 import { test, expect, WAIT_TIMEOUT } from './lib/test-base.mjs';
 
-// Graph Editor align and distribute (Edit menu): positions, one undo step, and backdrop membership that
+// Graph Editor align and distribute (Edit menu icon buttons): positions, one undo step, and backdrop membership that
 // follows the drag rule for the moved cards only. Geometry and membership are unit-tested in
 // tests/unit/graph-align.test.mjs.
 const f = (name, x, y) => '<constant name="' + name + '" type="float" xpos="' + x + '" ypos="' + y + '"><input name="value" type="float" value="1" /></constant>';

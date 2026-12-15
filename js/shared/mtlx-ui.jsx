@@ -3927,9 +3927,9 @@ const MtlxMenuBar = ({ children, className }) => {
 
 const MTLX_MENU_MIN_W = 200, MTLX_MENU_ROW_H = 28; // ROW_H: measurement fallback only, see reposition()
 
-// `items`: [{ label, icon, keys, onSelect, disabled, checked, title,
-// keepOpen } | { separator: true }]. `checked` makes a row a toggle;
-// `keys` renders a right-aligned shortcut hint.
+// `items`: [{ label, icon, keys, onSelect, disabled, checked, title, keepOpen } | { separator: true } | { label, icon, title,
+// buttons: [{ icon, title, ariaLabel, disabled, onSelect }] }]. `checked` makes a row a toggle, `keys` a shortcut hint,
+// `buttons` an icon strip after the label (ArrowLeft/Right pick a button, Enter/Space runs it).
 //
 // Two anchoring modes. By default it renders its own menu-bar trigger and
 // hangs the popover under it. Pass `anchorPoint` {x, y} in CLIENT coords
@@ -3957,6 +3957,7 @@ const MtlxMenu = ({
 
     const [pos, setPos] = React.useState(null);
     const [hi, setHi] = React.useState(-1);
+    const [hiBtn, setHiBtn] = React.useState(-1);
     const [ambient, setAmbient] = React.useState(null);
     const [triggerHover, setTriggerHover] = React.useState(false);
     const btnRef = React.useRef(null);
@@ -3971,7 +3972,17 @@ const MtlxMenu = ({
     const hasIcons = rows.some((r) => r.icon);
     const hasKeys = rows.some((r) => r.keys);
 
-    const selectable = (i) => { const r = rows[i]; return !!r && !r.separator && !r.disabled; };
+    const selectable = (i) => {
+        const r = rows[i];
+        return !!r && !r.separator && !r.disabled && (!r.buttons || r.buttons.some((b) => b && !b.disabled));
+    };
+    // Next enabled button of a buttons row from index `from`, or null.
+    const findBtn = (row, from, dir) => {
+        const bs = (row && row.buttons) || [];
+        for (let j = from + dir; j >= 0 && j < bs.length; j += dir) if (bs[j] && !bs[j].disabled) return j;
+        return null;
+    };
+    const firstBtn = (i) => { const j = findBtn(rows[i], -1, 1); return j == null ? -1 : j; };
     const findEnabled = (from, dir) => {
         let i = from;
         for (;;) {
@@ -4034,6 +4045,11 @@ const MtlxMenu = ({
         if (row.onSelect) row.onSelect();
         if (!row.keepOpen) setOpen(false);
     };
+    const commitButton = (b) => {
+        if (!b || b.disabled) return;
+        if (b.onSelect) b.onSelect();
+        setOpen(false);
+    };
 
     React.useEffect(() => {
         if (!open) return undefined;
@@ -4086,24 +4102,28 @@ const MtlxMenu = ({
                 if (btnRef.current) btnRef.current.focus();
             } else if (e.key === 'ArrowDown') {
                 e.preventDefault(); e.stopPropagation();
-                setHi((h) => { const n = findEnabled(h < 0 ? -1 : h, 1); return n == null ? h : n; });
+                const n = findEnabled(hi < 0 ? -1 : hi, 1); if (n != null) { setHi(n); setHiBtn(firstBtn(n)); }
             } else if (e.key === 'ArrowUp') {
                 e.preventDefault(); e.stopPropagation();
-                setHi((h) => { const n = findEnabled(h < 0 ? rows.length : h, -1); return n == null ? h : n; });
+                const n = findEnabled(hi < 0 ? rows.length : hi, -1); if (n != null) { setHi(n); setHiBtn(firstBtn(n)); }
             } else if (e.key === 'Home') {
                 e.preventDefault(); e.stopPropagation();
-                const n = findEnabled(-1, 1); if (n != null) setHi(n);
+                const n = findEnabled(-1, 1); if (n != null) { setHi(n); setHiBtn(firstBtn(n)); }
             } else if (e.key === 'End') {
                 e.preventDefault(); e.stopPropagation();
-                const n = findEnabled(rows.length, -1); if (n != null) setHi(n);
+                const n = findEnabled(rows.length, -1); if (n != null) { setHi(n); setHiBtn(firstBtn(n)); }
+            } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && rows[hi] && rows[hi].buttons) {
+                e.preventDefault(); e.stopPropagation();
+                const j = findBtn(rows[hi], hiBtn, e.key === 'ArrowRight' ? 1 : -1); if (j != null) setHiBtn(j);
             } else if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault(); e.stopPropagation();
-                commitItem(rows[hi]);
+                if (rows[hi] && rows[hi].buttons) commitButton(rows[hi].buttons[hiBtn]);
+                else commitItem(rows[hi]);
             }
         };
         window.addEventListener('keydown', onKey, true);
         return () => window.removeEventListener('keydown', onKey, true);
-    }, [open, hi, rows]);
+    }, [open, hi, hiBtn, rows]);
 
     // Menu-bar chrome: nothing at rest, edge and fill revealed on hover or
     // while open. The border is always declared, only its colour changes,
@@ -4148,6 +4168,54 @@ const MtlxMenu = ({
             {rows.map((row, i) => {
                 if (row.separator) {
                     return <div key={'sep:' + i} role="separator" className="my-1 border-t" style={{ borderColor: MXS_BORDER }} />;
+                }
+                if (row.buttons) {
+                    const live = row.buttons.some((b) => b && !b.disabled);
+                    // A label plus an icon strip; py-0.5 keeps the 24px buttons on the plain row height.
+                    return (
+                        <div
+                            key={'btns:' + i}
+                            ref={(el) => { rowRefs.current[i] = el; }}
+                            role="group"
+                            aria-label={row.label}
+                            title={row.title}
+                            style={{ color: live ? MXS_TEXT : MXS_MUTED }}
+                            className="w-full flex items-center gap-2 px-2.5 py-0.5"
+                        >
+                            {hasIcons && (
+                                <span className="w-3.5 flex-none">
+                                    {row.icon ? <MtlxIcon name={row.icon} className="w-3.5 h-3.5" /> : null}
+                                </span>
+                            )}
+                            <span className="flex-1 whitespace-nowrap">{row.label}</span>
+                            <span className="flex-none pl-6 inline-flex items-center gap-0.5">
+                                {row.buttons.map((b, j) => {
+                                    if (!b) return null;
+                                    const bHi = i === hi && j === hiBtn && !b.disabled;
+                                    return (
+                                        <button
+                                            key={'btn:' + j}
+                                            type="button"
+                                            role="menuitem"
+                                            aria-label={b.ariaLabel || b.title}
+                                            aria-disabled={b.disabled || undefined}
+                                            title={b.title}
+                                            onMouseEnter={() => { if (!b.disabled) { setHi(i); setHiBtn(j); } }}
+                                            onClick={() => commitButton(b)}
+                                            style={{
+                                                color: b.disabled ? MXS_MUTED : (bHi ? MXS_ACCENT_TEXT : MXS_TEXT),
+                                                background: bHi ? MXS_ACCENT_SOFT : undefined,
+                                            }}
+                                            className={'w-6 h-6 flex-none inline-flex items-center justify-center rounded transition-colors '
+                                                + (b.disabled ? 'cursor-default' : 'cursor-pointer')}
+                                        >
+                                            <MtlxIcon name={b.icon} className="w-3.5 h-3.5" />
+                                        </button>
+                                    );
+                                })}
+                            </span>
+                        </div>
+                    );
                 }
                 const isHi = i === hi && !row.disabled;
                 const rowStyle = {
