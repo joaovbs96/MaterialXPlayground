@@ -70,7 +70,8 @@
             }
             const fill = valueSwatchColor(type, value);
             if (!fill) return null;
-            return <span aria-hidden="true" className="flex-none border border-line-strong" style={{ width: 12, height: 12, borderRadius: 3, background: fill }} />;
+            // Wider than tall, so a white swatch never reads as the square unticked checkbox.
+            return <span aria-hidden="true" className="flex-none border border-line-strong" style={{ width: 16, height: 10, borderRadius: 2, background: fill }} />;
         }
 
         // Node card: header + one 22px port row each (row height must
