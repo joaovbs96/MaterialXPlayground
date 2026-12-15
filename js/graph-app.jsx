@@ -7978,8 +7978,12 @@
             const onNodeDragStop = (dropped) => {
                 thumbActivity();
                 const list = (dropped || []).filter(Boolean);
+                // React Flow hands over the dropped positions; flow.nodes can be a render behind the last move.
+                const at = {};
+                list.forEach((n) => { if (n.position) at[n.id] = n.position; });
+                const nodes = flow.nodes.map((n) => (at[n.id] ? Object.assign({}, n, { position: { x: at[n.id].x, y: at[n.id].y } }) : n));
                 // A box dragged along with a multi-selection (without its members) keeps its new spot.
-                commitLayout(flow.nodes, {
+                commitLayout(nodes, {
                     boxes: list.filter((n) => n.type === 'backdrop').map((n) => ({ name: n.id.slice(2), x: n.position.x, y: n.position.y })),
                     moved: list.filter((n) => n.type !== 'backdrop').map((n) => n.id),
                 });
@@ -8113,8 +8117,12 @@
                 const c = scopeContainer();
                 const el = c && backdropByName(c, d.name);
                 if (!el) return;
-                // Moving a box never changes membership: only positions are written.
-                commitLayout(flowRef.current.nodes, { boxes: [{ name: d.name, x: node.position.x, y: node.position.y }] });
+                // Moving a box never changes membership: only positions are written. Members get the drag's own start
+                // positions plus the box delta (as onNodeDragLive), since flowRef can be a move behind the drop.
+                const dx = node.position.x - d.x, dy = node.position.y - d.y;
+                const nodes = flowRef.current.nodes.map((n) => (d.byId[n.id]
+                    ? Object.assign({}, n, { position: { x: d.byId[n.id].x + dx, y: d.byId[n.id].y + dy } }) : n));
+                commitLayout(nodes, { boxes: [{ name: d.name, x: node.position.x, y: node.position.y }] });
             };
             const bdEdit = (name, attrs, undoTag) => {
                 if (scopeLockedRef.current) return false;
