@@ -78,6 +78,7 @@ const GRAPH_KEYMAP = [
     { id: 'saveAs', group: 'doc', keys: [{ key: 's', mod: true, shift: true }], desc: 'Save the document to a new file', hosts: ['electron'] },
 
     // Search and dialogs (owned by the pickers and dialogs themselves)
+    { id: 'find', group: 'search', keys: [{ key: 'f', mod: true }], cmd: 'find', prevent: 'ready', desc: "Search the whole document from the node list (opened if hidden). Matches in other nodegraphs are grouped under their name; picking one opens that nodegraph and frames the node. In a text field or the code editor the browser's own find runs instead" },
     { id: 'escape', group: 'search', keys: [{ key: 'Escape' }], desc: 'Close the open search, picker or dialog (browsers also leave full screen)' },
     { id: 'pickerNav', group: 'search', gesture: '↑ ↓ / Enter', desc: 'Move through and choose in the add-node search and port pickers' },
 

@@ -62,7 +62,7 @@ test('each dispatched row keeps its preventDefault mode', () => {
   const expected = {
     toggleList: 'always', autoLayout: 'always', goUp: 'always', group: 'always', ungroup: 'always',
     bdAdd: 'always', bdRemove: 'always', undo: 'always', redo: 'always',
-    addNode: 'ready', frameSel: 'ready', fitAll: 'ready', bdRename: 'ready',
+    addNode: 'ready', frameSel: 'ready', fitAll: 'ready', bdRename: 'ready', find: 'ready',
     toggleThumbs: 'handled', duplicate: 'handled', delete: 'handled',
     copy: 'never', paste: 'never',
   };
@@ -112,7 +112,7 @@ test('matching keeps the old modifier rules for every shortcut', () => {
   for (const [k, id] of [['f', 'frameSel'], ['v', 'toggleThumbs'], ['a', 'autoLayout'], ['l', 'toggleList'], ['F2', 'bdRename']]) {
     assert.equal(hit(k), id);
     if (k.length === 1) assert.equal(hit(k.toUpperCase()), id);
-    for (const m of [{ shift: true }, { ctrl: true }, { alt: true }, { meta: true }]) assert.equal(hit(k, m), k === 'v' && (m.ctrl || m.meta) ? 'paste' : (k === 'f' && m.shift ? 'fitAll' : null), k + ' ' + JSON.stringify(m));
+    for (const m of [{ shift: true }, { ctrl: true }, { alt: true }, { meta: true }]) assert.equal(hit(k, m), (k === 'v' || k === 'f') && (m.ctrl || m.meta) ? (k === 'v' ? 'paste' : 'find') : (k === 'f' && m.shift ? 'fitAll' : null), k + ' ' + JSON.stringify(m));
   }
   for (const m of [{ ctrl: true }, { meta: true }]) {
     assert.equal(hit('c', m), 'copy');
@@ -134,8 +134,10 @@ test('matching keeps the old modifier rules for every shortcut', () => {
   assert.equal(hit('D', { shift: true }), 'duplicate');
   assert.equal(hit('d'), null);
   assert.equal(hit('D', { shift: true, ctrl: true }), null);
-  assert.equal(hit('f', { ctrl: true }), null);
-  // Shift+F fits all; Ctrl+F stays free for the browser (and the later search focus).
+  // Ctrl/Cmd+F focuses the document search (the focus guard leaves it to the browser in fields); Shift+F fits all.
+  assert.equal(hit('f', { ctrl: true }), 'find');
+  assert.equal(hit('F', { meta: true }), 'find');
+  assert.equal(hit('f', { ctrl: true, alt: true }), null);
   assert.equal(hit('F', { shift: true }), 'fitAll');
   assert.equal(hit('f', { shift: true }), 'fitAll');
   assert.equal(hit('F', { shift: true, ctrl: true }), null);
@@ -167,7 +169,7 @@ test('menu hints keep their old text on Windows and Linux and switch to Cmd on m
     save: 'Ctrl+S', saveAs: 'Ctrl+Shift+S', undo: 'Ctrl+Z', redo: 'Ctrl+Shift+Z', copy: 'Ctrl+C', paste: 'Ctrl+V',
     duplicate: 'Shift+D', autoLayout: 'A', group: 'Ctrl+G', ungroup: 'Ctrl+Shift+G', toggleList: 'L', toggleThumbs: 'V',
     bdAdd: 'Ctrl+B', bdRemove: 'Ctrl+Shift+B', delete: 'Del', bdRename: 'F2', bdDeleteAll: 'Shift+Del', addNode: 'Tab',
-    frameSel: 'F', fitAll: 'Shift+F', goUp: 'Backspace',
+    frameSel: 'F', fitAll: 'Shift+F', goUp: 'Backspace', find: 'Ctrl+F',
   };
   for (const [id, text] of Object.entries(before)) {
     assert.equal(graphMenuKeys(id, { mac: false }), text, id);

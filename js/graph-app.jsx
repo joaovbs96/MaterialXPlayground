@@ -438,6 +438,8 @@
             const bdApiRef = React.useRef({});
             const bdDragRef = React.useRef(null);
             const bdPendingSelRef = React.useRef(null);
+            // The scope whose backdrops bdState was last read from (revealCard waits for it after a scope change).
+            const bdLoadedScopeRef = React.useRef(null);
             const bdFreshRef = React.useRef(null);
             const boxSelectingRef = React.useRef(false);
             const lastPointerRef = React.useRef(null);
@@ -614,6 +616,14 @@
             };
             // Node list (left sidebar) filter/sort state.
             const [scopeListQuery, setScopeListQuery] = React.useState('');
+            // The query the document-wide part of the list search runs on, trailing the box by 150 ms.
+            const [docSearchQuery, setDocSearchQuery] = React.useState('');
+            React.useEffect(() => {
+                const q = scopeListQuery.trim();
+                if (!q) { setDocSearchQuery(''); return undefined; }
+                const t = setTimeout(() => setDocSearchQuery(q), 150);
+                return () => clearTimeout(t);
+            }, [scopeListQuery]);
             const [scopeListType, setScopeListType] = React.useState('');
             const [scopeListSort, setScopeListSort] = React.useState('graph');
             const [scopeListDir, setScopeListDir] = React.useState('asc');
@@ -2362,6 +2372,9 @@
                     if (frameId && built.nodes.some((n) => n.id === frameId)) {
                         focusNode(frameId, false);
                         scheduleViewSettle(() => fitViewSoon({ nodes: [{ id: frameId }], duration: 400, padding: 0.4, maxZoom: 1.2 }));
+                    } else if (frameId && frameId.indexOf('b:') === 0) {
+                        // A backdrop picked in the search (revealCard): its node comes from bdState, drawn next render.
+                        scheduleViewSettle(() => fitViewSoon({ nodes: [{ id: frameId }], duration: 400, padding: 0.3 }));
                     } else if (switchedScope || fitRequested) {
                         scheduleViewSettle(() => fitViewSoon({ padding: 0.15, duration: 350 }));
                     }
@@ -2802,11 +2815,13 @@
             // ---- Selection sync with the VS Code host (E18, bootstrap.js).
             // Only USER picks are reported (onNodeClick, pane click, node
             // list); host 'mtlx-select' goes through focusNode, which never reports.
-            const notifyHostSelection = (id) => {
+            // inScope: the card's scope when it is not the current one yet (a search pick that changes scope).
+            const notifyHostSelection = (id, inScope) => {
                 if (!IN_VSCODE || typeof window.__mtlxNotifySelection !== 'function') return;
                 const m = id ? /^[nogid]:(.+)$/.exec(id) : null;
                 if (id && !m) return;
-                window.__mtlxNotifySelection(m ? (scopeRef.current ? scopeRef.current + '/' + m[1] : m[1]) : null);
+                const sc = typeof inScope === 'string' ? inScope : scopeRef.current;
+                window.__mtlxNotifySelection(m ? (sc ? sc + '/' + m[1] : m[1]) : null);
             };
             // A click on empty canvas selects the topmost backdrop under it (bodies are click-through). Pointer
             // travel tells a click from a pan or box-select; boxSelectingRef is already set on mousedown.
@@ -2849,20 +2864,34 @@
                 if (x0 >= 0 && y0 >= 0 && x0 + n.width * vp.zoom <= rect.width && y0 + n.height * vp.zoom <= rect.height) return;
                 inst.setCenter(pos.x + n.width / 2, pos.y + n.height / 2, { zoom: vp.zoom, duration: 300 });
             };
-            // Host 'mtlx-select' { scope, id }: enters the scope if needed and
-            // selects the card; unknown targets are ignored. False = no document yet.
-            const applyHostSelect = (detail) => {
+            // R4 revealCard { scope, id }: enter the scope if needed, expand a minimized backdrop holding the card,
+            // select it, then pan (VS Code host select, keeps the zoom) or frame (sidebar search). Unknown targets
+            // are ignored. False = no document yet.
+            const revealCard = (detail, how) => {
                 const p = parsedRef.current;
                 if (!p) return false;
+                const frame = how === 'frame';
                 const target = String(detail.scope || '');
                 let id = String(detail.id || '');
                 if (!id) return true;
                 if (target && !((p.nodegraphs && p.nodegraphs.indexOf(target) !== -1)
                         || (p.functionalGraphs && p.functionalGraphs.indexOf(target) !== -1))) return true;
+                const isBd = id.indexOf('b:') === 0;
                 if (target !== scopeRef.current) {
                     scopeOriginRef.current = null;
-                    pendingScopeSelectRef.current = id;
+                    // Cards select through the rebuild's pending selection, backdrops once their scope is read.
+                    if (!isBd) pendingScopeSelectRef.current = id;
+                    if (frame) pendingFrameRef.current = id;
+                    pendingRevealRef.current = { scope: target, id, frame };
                     changeScope(target);
+                    return true;
+                }
+                if (isBd) {
+                    if (!bdStateRef.current.some((b) => b.name === id.slice(2))) return true;
+                    bdSelectOnly(id.slice(2));
+                    setParamsOpen(true);
+                    if (frame) fitViewSoon({ nodes: [{ id }], duration: 400, padding: 0.3 });
+                    else panIntoViewIfNeeded(id);
                     return true;
                 }
                 const nodes = flowRef.current.nodes || [];
@@ -2870,11 +2899,31 @@
                 if (!node && id.indexOf('d:') === 0) node = nodes.find((n) => n.data && n.data.nodedef === id.slice(2));
                 if (!node) return true;
                 id = node.id;
-                if (selectedIdRef.current === id && node.selected) return true;
+                if (!frame && selectedIdRef.current === id && node.selected) return true;
                 focusNode(id, false);
-                panIntoViewIfNeeded(id);
+                // fitViewSoon retries until a card just shown by expanding its backdrop is measured.
+                if (frame) fitViewSoon({ nodes: [{ id }], duration: 400, padding: 0.4, maxZoom: 1.2 });
+                else panIntoViewIfNeeded(id);
                 return true;
             };
+            const applyHostSelect = (detail) => revealCard(detail, 'pan');
+            // Set by revealCard on a scope change. Once this scope's backdrops are read (bdLoadedScopeRef), a
+            // minimized box holding the card expands; the rebuild's pendingFrameRef does the framing.
+            const pendingRevealRef = React.useRef(null);
+            React.useEffect(() => {
+                const r = pendingRevealRef.current;
+                if (!r || r.scope !== scopeRef.current || bdLoadedScopeRef.current !== r.scope) return;
+                pendingRevealRef.current = null;
+                // A backdrop target: the entered scope may have preselected its first output; the box wins.
+                if (r.id.indexOf('b:') === 0) {
+                    if (bdState.some((b) => b.name === r.id.slice(2))) { bdSelectOnly(r.id.slice(2)); setParamsOpen(true); }
+                    return;
+                }
+                const boxes = backdropsMinimizedFor(bdState, r.id);
+                const failed = boxes.filter((nm) => !bdEdit(nm, { minimized: false }));
+                // A view-only scope cannot expand the box: frame the box instead of the hidden card.
+                if (r.frame && failed.length) scheduleViewSettle(() => fitViewSoon({ nodes: [{ id: 'b:' + failed[0] }], duration: 400, padding: 0.4, maxZoom: 1.2 }));
+            }, [bdState]);
             const applyHostSelectRef = React.useRef(applyHostSelect);
             applyHostSelectRef.current = applyHostSelect;
             React.useEffect(() => {
@@ -8272,6 +8321,22 @@
             // Stage shortcuts: one listener and focus guard over js/graph/keymap.js rows, commands rebuilt every
             // render. 'handled' rows return true when they acted; 'ready' rows are { ready, run }, prevented
             // between the two like the old handlers. Hidden keep-alive views never react.
+            // Ctrl+F and View > Search Nodes: focus the node list's search box, opening the list first if hidden.
+            const docSearchInputRef = React.useRef(null);
+            const docSearchFocusPendingRef = React.useRef(false);
+            const focusDocSearch = () => {
+                const el = docSearchInputRef.current;
+                if (leftOpenRef.current && el) { el.focus(); el.select(); return; }
+                docSearchFocusPendingRef.current = true;
+                setLeftOpen(true);
+            };
+            React.useEffect(() => {
+                const el = docSearchInputRef.current;
+                if (!leftOpen || !docSearchFocusPendingRef.current || !el) return;
+                docSearchFocusPendingRef.current = false;
+                el.focus();
+                el.select();
+            }, [leftOpen]);
             keyCommandsRef.current = {
                 addNode: { ready: () => !!parsedLiveRef.current, run: () => openAddRef.current() },
                 goUp: () => { goUpScope(); return true; },
@@ -8290,6 +8355,10 @@
                 },
                 autoLayout: () => { reorganizeRef.current(); return true; },
                 toggleList: () => { setLeftOpen(!leftOpenRef.current); return true; },
+                find: {
+                    ready: () => !!parsedRef.current,
+                    run: () => focusDocSearch(),
+                },
                 copy: () => { copySelectionRef.current(); return true; },
                 paste: () => { pasteClipboardRef.current(); return true; },
                 duplicate: () => !!duplicateSelectionRef.current(),
@@ -8328,6 +8397,7 @@
                 const list = c ? backdropsRead(c) : [];
                 const pending = bdPendingSelRef.current;
                 bdPendingSelRef.current = null;
+                bdLoadedScopeRef.current = parsed ? scope : null;
                 setBdState((prev) => {
                     const sel = new Set(prev.filter((b) => b.selected).map((b) => b.name));
                     return list.map((b) => Object.assign({}, b, { selected: pending ? b.name === pending : sel.has(b.name) }));
@@ -8786,6 +8856,18 @@
                 id: 'b:' + b.name, kind: 'backdrop', name: b.name, category: 'backdrop', type: '', outTypes: [],
                 color: '', implGraph: null, count: b.contains.length, minimized: b.minimized, selected: b.selected,
             }))), [flow.nodes, bdState]);
+            // Document-wide search (doc-index.js): built only while the box holds text, then once per document change.
+            const docSearching = !!docSearchQuery;
+            const docIndex = React.useMemo(() => (docSearching && parsed
+                ? graphDocIndex(parsed, { nodedefFor: (g) => resolveNodedefFor(parsed.doc, g) }) : null), [docSearching, parsed, docRev]);
+            const docSearch = React.useMemo(() => {
+                if (!docIndex) return null;
+                const res = graphDocSearch(docIndex, docSearchQuery, { scope, typeFilter: scopeListType, filter: searchFilter });
+                const color = (r) => (r.kind === 'input' || r.kind === 'output' ? typeColor(r.type)
+                    : getNodeColor({ kind: r.kind === 'graph' ? 'nodegraph' : (r.kind === 'def' ? 'nodedef' : r.kind), type: r.type }));
+                res.groups.forEach((g) => { g.rows = g.rows.map((r) => Object.assign({}, r, { color: r.kind === 'backdrop' ? '' : color(r) })); });
+                return res;
+            }, [docIndex, docSearchQuery, scope, scopeListType]);
             const functional = !!(parsed && parsed.functionalGraphs && parsed.functionalGraphs.indexOf(scope) !== -1);
             // This pin's position among its siblings of the same kind, in
             // document child order (== flow.nodes' array order): drives the
@@ -9230,6 +9312,11 @@
                 {
                     label: 'Node List', icon: 'list-details', keys: graphMenuKeys('toggleList'), checked: leftOpen,
                     onSelect: () => setLeftOpen((o) => !o),
+                },
+                {
+                    label: 'Search Nodes', icon: 'search', keys: graphMenuKeys('find'), disabled: !parsed,
+                    onSelect: () => focusDocSearch(),
+                    title: 'Search every node in the document from the node list',
                 },
                 ...(CODE_VIEW_ON ? [{
                     label: 'ShadingLanguageX', icon: 'code', checked: codeViewOpen,
@@ -9734,6 +9821,13 @@
                                         if (id.indexOf('b:') === 0) { bdSelectOnly(id.slice(2)); setParamsOpen(true); panIntoViewIfNeeded(id); return; }
                                         focusNode(id, true); notifyHostSelection(id);
                                     }}
+                                    elsewhere={docSearch}
+                                    onReveal={(rowScope, id) => {
+                                        revealCard({ scope: rowScope, id }, 'frame');
+                                        if (id.indexOf('b:') !== 0) notifyHostSelection(id, rowScope);
+                                    }}
+                                    searchRef={docSearchInputRef}
+                                    searchHint={graphMenuKeys('find')}
                                     onOpen={(name) => changeScope(name)}
                                     onOpenImpl={(implGraph, id) => openImplGraph(implGraph, id)}
                                     onCollapse={() => setLeftOpen(false)}

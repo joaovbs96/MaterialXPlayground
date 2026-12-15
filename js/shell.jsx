@@ -207,6 +207,8 @@ const VIEW_DEPS = {
             'js/graph/box-select.js',
             // Select upstream / downstream chain walking, also unit-tested in Node.
             'js/graph/graph-select.js',
+            // The node list's document-wide search index, also unit-tested in Node.
+            'js/graph/doc-index.js',
             // Align and distribute geometry, also unit-tested in Node.
             'js/graph/align.js',
             // Document model + preview builder, shared with the thumbnail worker.
