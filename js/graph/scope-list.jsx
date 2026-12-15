@@ -27,7 +27,7 @@
         const SCOPE_LIST_SORT_LABELS = { graph: 'graph order', name: 'name', type: 'type', category: 'category' };
 
         // onExpand(r): true when the row's card was hidden in a minimized backdrop and got expanded. onHover(id|null)
-        // glows the card on the canvas (current-scope rows only).
+        // glows the card on the canvas, or the minimized box hiding it with a hover chip (current-scope rows only).
         function ScopeListRow({ r, hi, selected, onSelect, onOpen, onOpenImpl, rowKey, onExpand, onHover }) {
             const glyphShape = r.kind === 'input' ? 'rotate-45'
                 : r.kind === 'output' ? 'rounded-sm' : 'rounded-full';
@@ -81,8 +81,8 @@
             const listRef = React.useRef(null);
             const [groupsOpen, setGroupsOpen] = React.useState(loadScopeListGroups);
 
-            // A row the filter drops never gets its mouseleave: a new query clears the glow too.
-            React.useEffect(() => { setHi(-1); if (onHoverRef.current) onHoverRef.current(null); }, [query]);
+            // A row the filter drops never gets its mouseleave: a new query or type filter clears the glow and chip too.
+            React.useEffect(() => { setHi(-1); if (onHoverRef.current) onHoverRef.current(null); }, [query, typeFilter]);
 
             const toggleGroup = (key) => {
                 setGroupsOpen((prev) => {

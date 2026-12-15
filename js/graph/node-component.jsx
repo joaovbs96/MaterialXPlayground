@@ -679,6 +679,11 @@
                                 ) : (
                                     <span className="font-semibold text-fg mtlx-node-name min-w-0 truncate" title={data.name}>{data.name}</span>
                                 )}
+                                {/* The node-list hover chip: graph-app sets data-hover-peek here, CSS shows it with the name. */}
+                                <span data-bd-hover-slot="" aria-hidden="true" className="min-w-0 items-center gap-1 px-1.5 rounded-full bg-selection/20 text-accent-fg-strong text-[10px]"
+                                    style={{ display: 'none', maxWidth: '60%', height: 14, flexShrink: 1 }}>
+                                    <MtlxIcon name="arrow-right" className="w-2.5 h-2.5 flex-none" />
+                                </span>
                                 {/* A host select of a hidden member (graph-app bdPeek): names it until the selection moves on. */}
                                 {data.peek && (
                                     <span data-bd-peek={data.peek} className="min-w-0 inline-flex items-center gap-1 px-1.5 rounded-full bg-selection/20 text-accent-fg-strong text-[10px]"

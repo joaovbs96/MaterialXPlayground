@@ -438,6 +438,10 @@
             const bdFlashTimerRef = React.useRef(0);
             // Host select of a card hidden in a minimized box: { scope, box, id, name }, shown as a header chip. UI only.
             const [bdPeek, setBdPeek] = React.useState(null);
+            const bdPeekRef = React.useRef(null);
+            bdPeekRef.current = bdPeek;
+            // The flash bdPeekAt started, cleared with the peek so a glow never outlives it.
+            const peekFlashRef = React.useRef(null);
             const bdApiRef = React.useRef({});
             const bdDragRef = React.useRef(null);
             const bdPendingSelRef = React.useRef(null);
@@ -2701,7 +2705,10 @@
                 selectCard(id, pan);
             };
             // focusNode without the hidden-card check (an explicit expand selects the card it just showed).
+            // Like a canvas click on the card: any selected backdrop and the peek chip go.
             const selectCard = (id, pan) => {
+                bdDeselectAll();
+                setBdPeek(null);
                 setSelectedId(id);
                 setSelectedEdgeId(null); // node and edge selection are exclusive
                 setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
@@ -2757,6 +2764,7 @@
                     nodes: prev.nodes.map((n) => (!!n.selected === set.has(n.id) ? n : Object.assign({}, n, { selected: set.has(n.id) }))),
                 }));
                 if (!add) setBdState((prev) => (prev.some((b) => b.selected) ? prev.map((b) => (b.selected ? Object.assign({}, b, { selected: false }) : b)) : prev));
+                setBdPeek(null);
                 setSelectedId(ids.length === 1 ? ids[0] : null);
                 setSelectedEdgeId(null);
                 setSelectedEdgeIds((cur2) => (cur2.length ? [] : cur2));
@@ -2777,6 +2785,7 @@
             // this just updates which node the panel/preview targets.
             const onNodeClick = (evt, node) => {
                 if (node && node.type === 'backdrop') { bdClicked(evt, node); return; }
+                setBdPeek(null);
                 setSelectedId(node.id);
                 setSelectedEdgeId(null);
                 setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
@@ -2803,6 +2812,8 @@
             // Click an edge → select it (Del disconnects); click the pane →
             // drop every selection.
             const selectEdge = (edgeId) => {
+                bdDeselectAll();
+                setBdPeek(null);
                 setSelectedEdgeId(edgeId);
                 setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
                 setSelectedId(null);
@@ -2816,8 +2827,10 @@
                 evt.stopPropagation();
                 selectEdge(edge.id);
             };
+            const bdDeselectAll = () => setBdState((prev) => (prev.some((b) => b.selected) ? prev.map((b) => (b.selected ? Object.assign({}, b, { selected: false }) : b)) : prev));
             const clearSelection = () => {
-                setBdState((prev) => (prev.some((b) => b.selected) ? prev.map((b) => (b.selected ? Object.assign({}, b, { selected: false }) : b)) : prev));
+                bdDeselectAll();
+                setBdPeek(null);
                 setSelectedId(null);
                 setSelectedEdgeId(null);
                 setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
@@ -2887,7 +2900,7 @@
                 setParamsOpen(true);
                 setPreviewSel((prev) => (prev && prev.id === id && prev.scope === scopeRef.current) ? prev : { scope: scopeRef.current, id });
                 setBdPeek({ scope: scopeRef.current, box, id, name: id.slice(2) });
-                bdFlashPlan([{ join: box, leave: [] }]);
+                peekFlashRef.current = bdFlashPlan([{ join: box, leave: [] }]);
                 if (frame) scheduleViewSettle(() => fitViewSoon({ nodes: [{ id: 'b:' + box }], duration: 400, padding: 0.4, maxZoom: 1.2 }));
                 else panIntoViewIfNeeded('b:' + box);
             };
@@ -2916,23 +2929,38 @@
                 if (!node && id.indexOf('d:') === 0) node = nodes.find((n) => n.data && n.data.nodedef === id.slice(2));
                 return !!node && bdHiddenRef.current.has(node.id) && bdExpandTo(node.id);
             };
-            // Node-list hover glow on the card, or on the minimized box hiding it. Set on the React Flow node element directly
-            // (data-hover-glow, CSS below), so a hover re-renders nothing. id null clears it.
-            const hoverGlowRef = React.useRef(null);
+            // Node-list hover glow on the card, or on the minimized box hiding it plus its hover chip (data-hover-peek on
+            // the box and its hidden chip slot, revealed by CSS below). Plain DOM attributes: a hover re-renders nothing.
+            const hoverGlowRef = React.useRef({ el: null, id: null });
+            const hoverMark = (el, id, peek) => {
+                if (id) el.setAttribute('data-hover-glow', id); else el.removeAttribute('data-hover-glow');
+                [el, el.querySelector('[data-bd-hover-slot]')].forEach((x) => {
+                    if (!x) return;
+                    if (peek) x.setAttribute('data-hover-peek', peek); else x.removeAttribute('data-hover-peek');
+                });
+            };
             const setHoverGlow = (id) => {
                 const host = canvasHostRef.current;
-                let target = null;
+                let target = null, peek = null;
                 if (id && host && bdLoadedScopeRef.current === scopeRef.current) {
                     const boxes = bdHiddenRef.current.has(id) ? backdropsMinimizedFor(bdStateRef.current, id) : null;
-                    target = boxes ? (boxes.length ? 'b:' + boxes[0] : null) : id;
+                    if (!boxes) target = id;
+                    else if (boxes.length) {
+                        target = 'b:' + boxes[0];
+                        // The same node already peeked by a click keeps its own chip.
+                        const p = bdPeekRef.current;
+                        if (!(p && p.box === boxes[0] && p.id === id)) peek = id.slice(2);
+                    }
                 }
                 const el = target ? host.querySelector('.react-flow__node[data-id="' + CSS.escape(target) + '"]') : null;
-                const prev = hoverGlowRef.current;
-                if (prev && prev !== el) prev.removeAttribute('data-hover-glow');
-                if (el) el.setAttribute('data-hover-glow', id);
-                hoverGlowRef.current = el;
+                const prev = hoverGlowRef.current.el;
+                if (prev && prev !== el) hoverMark(prev, null, null);
+                if (el) hoverMark(el, id, peek);
+                hoverGlowRef.current = { el, id: el ? id : null };
             };
             React.useEffect(() => { setHoverGlow(null); }, [scope, parsed]);
+            // A click peek, an edit, a rename or a delete under a still-hovered row re-aims (or drops) its marks.
+            React.useEffect(() => { if (hoverGlowRef.current.id) setHoverGlow(hoverGlowRef.current.id); }, [bdState, bdPeek, docRev]);
             // R4 revealCard { scope, id }: enter the scope if needed, select the card, then frame it ('frame', sidebar
             // search) or pan to it ('pan', VS Code host select, keeps the zoom). A card hidden in a minimized box shows
             // the box instead (bdPeekAt), never expanding it. Unknown targets are ignored. False = no document yet.
@@ -7889,6 +7917,7 @@
             const selMoveCleanupRef = React.useRef(null);
             const onSelectionStart = (evt) => {
                 boxSelectingRef.current = true;
+                setBdPeek(null);
                 selStartRef.current = { x: evt.clientX, y: evt.clientY };
                 boxSelCacheRef.current = boxSelCache();
                 // A fresh box supersedes a click-selected edge.
@@ -8131,7 +8160,21 @@
                 clearTimeout(bdFlashTimerRef.current);
                 setBdHl(hl);
                 bdFlashTimerRef.current = setTimeout(() => setBdHl((cur) => (cur === hl ? BD_NO_HL : cur)), BD_ARRANGE_FLASH_MS);
+                return hl;
             };
+            // A peek that ends takes its flash with it; a scope change, document load or undo drops every flash and peek.
+            React.useEffect(() => {
+                const hl = peekFlashRef.current;
+                if (bdPeek || !hl) return;
+                peekFlashRef.current = null;
+                setBdHl((cur) => (cur === hl ? BD_NO_HL : cur));
+            }, [bdPeek]);
+            React.useEffect(() => {
+                clearTimeout(bdFlashTimerRef.current);
+                peekFlashRef.current = null;
+                setBdHl((cur) => (cur.t.length || cur.l.length ? BD_NO_HL : cur));
+                setBdPeek(null);
+            }, [scope, parsed]);
             // Applies the drop rule to the given card ids, rects from source (default: the live cards); returns the plan
             // when a `contains` list changed, else null. Callers pass the nodes they just positioned (flowRef lags).
             const bdApplyDrop = (ids, source) => {
@@ -8245,7 +8288,9 @@
                 setBdRev((r) => r + 1);
                 markDirty();
             };
+            // A plain box selection: never a peek (bdPeekAt sets its own right after).
             const bdSelectOnly = (name) => {
+                setBdPeek(null);
                 setBdState((prev) => prev.map((b) => (b.selected === (b.name === name) ? b : Object.assign({}, b, { selected: b.name === name }))));
                 setFlow((prev) => (prev.nodes.some((n) => n.selected) ? {
                     edges: prev.edges,
@@ -8271,6 +8316,7 @@
                     nodes: prev.nodes.map((n) => (!!n.selected === set.has(n.id) ? n : Object.assign({}, n, { selected: set.has(n.id) }))),
                 }));
                 setBdState((prev) => (prev.some((x) => x.selected) ? prev.map((x) => (x.selected ? Object.assign({}, x, { selected: false }) : x)) : prev));
+                setBdPeek(null);
                 setSelectedId(ids.length === 1 ? ids[0] : null);
                 setSelectedEdgeId(null);
                 setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
@@ -9804,8 +9850,10 @@
                             + '.gtb-bar.gtb-stack { grid-template-columns: minmax(0, 1fr) !important; row-gap: 4px; } .gtb-stack .gtb-crumb { justify-content: flex-start; } '
                             + '.mtlx-graph-editor-canvas .react-flow__node-backdrop { pointer-events: none !important; } '
                             + '.mtlx-graph-editor-canvas .react-flow__node-backdrop .mtlx-bd-header, .mtlx-graph-editor-canvas .react-flow__node-backdrop .react-flow__resize-control { pointer-events: auto; } '
-                            + '.mtlx-graph-editor-canvas .react-flow__node[data-hover-glow] > div:first-child { border-color: rgb(var(--mtlx-graph-node-selected)) !important; '
-                            + 'box-shadow: 0 0 0 4px rgb(var(--mtlx-graph-node-selected) / calc(115 / 255)) !important; } '
+                            + '.mtlx-graph-editor-canvas .react-flow__node[data-hover-glow] > div:first-child { box-shadow: 0 0 0 4px rgb(var(--mtlx-graph-node-selected) / calc(89 / 255)) !important; } '
+                            + '.mtlx-graph-editor-canvas [data-bd-hover-slot][data-hover-peek] { display: inline-flex !important; } '
+                            + '.mtlx-graph-editor-canvas [data-bd-hover-slot]::after { content: attr(data-hover-peek); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } '
+                            + '.mtlx-graph-editor-canvas .react-flow__node[data-hover-peek] [data-bd-peek] { display: none !important; } '
                             + '.mtlx-graph-editor-canvas .react-flow__attribution { margin: 0 ' + (minimapMarginRight + 200 + 8) + 'px 8px 0 !important; }'}</style>
                         <div ref={topRightClusterRef} className="flex items-center gap-1.5 flex-nowrap justify-end min-w-0">
                             {mtlxPaths.length > 1 && (

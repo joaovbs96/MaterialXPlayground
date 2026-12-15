@@ -206,6 +206,56 @@ test('hovering a node list row glows its card, or the minimized backdrop hiding 
   await expect(glowing()).toHaveCount(0);
 });
 
+// Hovering a hidden card's row shows the box's chip too (data-hover-peek, CSS), without selecting anything.
+test('hovering the row of a card in a minimized backdrop shows the chip on the box until the hover ends', async ({ page, embedURL }) => {
+  await openGraph(page, embedURL);
+  await enterRings(page);
+  const bd = card(page, 'b:hidden_box');
+  const slot = bd.locator('[data-bd-hover-slot]');
+  await page.locator('[data-row-id="n:deep_noise"]').hover();
+  await expect(bd).toHaveAttribute('data-hover-peek', 'deep_noise');
+  await expect(slot).toHaveAttribute('data-hover-peek', 'deep_noise');
+  await expect(slot).toBeVisible();
+  await expect(bd).not.toHaveClass(/selected/);
+  await page.mouse.move(2, 2);
+  await expect(bd).not.toHaveAttribute('data-hover-peek', /./);
+  await expect(slot).toBeHidden();
+  // A click peek of the same node keeps its own chip; the hover adds none.
+  await page.locator('[data-row-id="n:deep_noise"]').click();
+  await expect(bd.locator('[data-bd-peek]')).toHaveAttribute('data-bd-peek', 'deep_noise', { timeout: WAIT_TIMEOUT });
+  await expect(bd).not.toHaveAttribute('data-hover-peek', /./);
+  await expect(bd.locator('[data-bd-peek]')).toBeVisible();
+});
+
+// Any focus change ends a click peek: the chip goes and the box is no longer selected.
+test('a click peek ends when another row, the empty pane or the box itself is clicked', async ({ page, embedURL }) => {
+  await openGraph(page, embedURL);
+  await enterRings(page);
+  const bd = card(page, 'b:hidden_box');
+  const chip = bd.locator('[data-bd-peek]');
+  const peek = async () => {
+    await page.locator('[data-row-id="n:deep_noise"]').click();
+    await expect(bd).toHaveClass(/selected/, { timeout: WAIT_TIMEOUT });
+    await expect(chip).toHaveAttribute('data-bd-peek', 'deep_noise');
+  };
+  // Another row: its card is selected alone, like a canvas click on it.
+  await peek();
+  await page.locator('[data-row-id="n:ring_tint"]').click();
+  await expect(card(page, 'n:ring_tint')).toHaveClass(/selected/, { timeout: WAIT_TIMEOUT });
+  await expect(chip).toHaveCount(0);
+  await expect(bd).not.toHaveClass(/selected/);
+  // The empty pane.
+  await peek();
+  await page.locator('.react-flow__pane').first().click({ position: { x: 5, y: 5 } });
+  await expect(chip).toHaveCount(0);
+  await expect(bd).not.toHaveClass(/selected/);
+  // The box's own row: a plain box selection, no chip.
+  await peek();
+  await page.locator('[data-row-id="b:hidden_box"]').click();
+  await expect(chip).toHaveCount(0);
+  await expect(bd).toHaveClass(/selected/);
+});
+
 test('renaming a backdrop refreshes its scope in the results of other scopes', async ({ page, embedURL }) => {
   await openGraph(page, embedURL);
   await openSearch(page);
