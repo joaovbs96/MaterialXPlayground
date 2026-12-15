@@ -6,6 +6,8 @@ const IMPORT_FORMS = [
   { re: /\bfrom\s*(["'])(?<spec>\.{1,2}\/[^"'\n]+)\1/g, emit: url => `from ${url}` },
   { re: /\bimport\(\s*(["'])(?<spec>\.{1,2}\/[^"'\n]+)\1\s*\)/g, emit: url => `import(${url})` },
   { re: /\bimport\(\s*`(?<spec>\.{1,2}\/[^`$?\n]+)(?:\?[^`\n]*)?`\s*\)/g, emit: url => `import(${url})` },
+  // import(x ?? `./file.js?v=${id}`), the OpenUSD bindings' default module form.
+  { re: /\bimport\((?<pre>[^()`"'\n]*\?\?\s*)`(?<spec>\.{1,2}\/[^`$?\n]+)(?:\?[^`\n]*)?`\s*\)/g, emit: (url, g) => `import(${g.pre}${url})` },
 ];
 const LEFTOVER_IMPORT = /\bimport\s*\(?\s*["'`]\.{1,2}\/|\bfrom\s*["']\.{1,2}\//;
 
@@ -42,7 +44,7 @@ async function linkModule(url, done, visiting) {
     }
   }
   for (const { re, emit } of IMPORT_FORMS) {
-    source = source.replace(re, (...args) => emit(JSON.stringify(linked.get(args[args.length - 1].spec))));
+    source = source.replace(re, (...args) => { const g = args[args.length - 1]; return emit(JSON.stringify(linked.get(g.spec)), g); });
   }
   if (LEFTOVER_IMPORT.test(source)) throw new Error(`unsupported import form left in ${key}`);
   source = source.split("import.meta.url").join(JSON.stringify(key));
