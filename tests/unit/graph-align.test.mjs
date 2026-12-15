@@ -152,6 +152,6 @@ test('R3: every layout commit goes through commitLayout', () => {
   assert.equal(count(/writeLayoutToDoc\(/g), 2, 'writeLayoutToDoc is called from commitLayout and the paste pin only.' + fix);
   assert.equal(count(/bdApplyDrop\(/g), 1, 'the drop rule runs only from commitLayout.' + fix);
   assert.equal(count(/commitLayout\(/g), 4, 'commitLayout callers: auto layout, drag, align and box drag.' + fix);
-  assert.match(src, /const arrangeSelection = [\s\S]{0,900}commitLayout\(nodes\.map\(at\), \{ moved: ids \}\)/);
+  assert.match(src, /const arrangeSelection = [\s\S]{0,900}commitLayout\(nodes\.map\(at\), \{ moved: ids, flash: true \}\)/);
   assert.match(read('js/shell.jsx'), /'js\/graph\/align\.js'/);
 });

@@ -43,7 +43,7 @@ const GRAPH_KEYMAP = [
     { id: 'copy', group: 'edit', keys: [{ key: 'c', mod: true }], cmd: 'copy', prevent: 'never', desc: 'Copy the selected nodes' },
     { id: 'paste', group: 'edit', keys: [{ key: 'v', mod: true }], cmd: 'paste', prevent: 'never', desc: 'Paste the copied nodes' },
     { id: 'delete', group: 'edit', keys: [{ key: 'Delete', mod: 'any', shift: 'any', alt: 'any' }], cmd: 'deleteSel', prevent: 'handled', desc: 'Delete the selected nodes and disconnect the selected wires' },
-    { id: 'arrange', group: 'edit', gesture: 'Edit menu, Align / Distribute', desc: 'Line up two or more selected nodes on an edge or centre line, or space three or more with equal gaps inside their bounds. Backdrops stay put; a node moved fully into or out of a backdrop joins or leaves it, as when dragged. One undo step' },
+    { id: 'arrange', group: 'edit', gesture: 'Edit menu, Align / Distribute', desc: 'Line up two or more selected nodes on an edge or centre line, or space three or more with equal gaps inside their bounds. Backdrops stay put; a node moved fully into or out of a backdrop joins or leaves it, as when dragged, and the backdrop flashes. One undo step' },
     { id: 'autoLayout', group: 'edit', keys: [{ key: 'a' }], cmd: 'autoLayout', prevent: 'always', desc: 'Re-run the automatic layout once' },
     { id: 'renameNode', group: 'edit', gesture: 'Double-click a node name', desc: 'Rename the node' },
     { id: 'connect', group: 'edit', gesture: 'Drag between ports', desc: 'Connect an output to an input' },

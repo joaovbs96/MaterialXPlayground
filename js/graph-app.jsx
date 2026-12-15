@@ -435,6 +435,7 @@
             const bdBodyDblRef = React.useRef(null);
             bdEditingRef.current = bdEditing;
             const [bdHl, setBdHl] = React.useState({ t: [], l: [] });
+            const bdFlashTimerRef = React.useRef(0);
             const bdApiRef = React.useRef({});
             const bdDragRef = React.useRef(null);
             const bdPendingSelRef = React.useRef(null);
@@ -7958,9 +7959,9 @@
                 }
                 return wrote;
             };
-            // R3: the one layout commit (drag, align, distribute, box drag, auto layout). Writes every card of nodeList,
-            // then opts.boxes ([{ name, x, y }] px), the drop rule for opts.moved ids against nodeList's rects, or
-            // opts.fit (grow boxes over their cards), and marks dirty once: one serialize, one undo step.
+            // R3: the one layout commit (drag, align, distribute, box drag, auto layout): every card of nodeList, then
+            // opts.boxes ([{ name, x, y }] px), then either opts.fit (grow boxes; moved is ignored) or the drop rule for
+            // opts.moved ids (opts.flash: show its join/leave briefly). One markDirty: one serialize, one undo step.
             const commitLayout = (nodeList, opts) => {
                 const o = opts || {};
                 if (scopeLockedRef.current) return false;
@@ -7971,9 +7972,10 @@
                     if (el) { backdropsWrite(el, { x: b.x / BD_UNIT, y: b.y / BD_UNIT }); wrote = true; }
                 });
                 if (o.fit && wrote && c) { fitBackdrops(c, nodeList); setBdRev((r) => r + 1); }
-                const moved = o.moved && o.moved.length ? bdApplyDrop(o.moved, nodeList) : false;
-                if (wrote || moved) markDirty();
-                return wrote || moved;
+                const plan = !o.fit && o.moved && o.moved.length ? bdApplyDrop(o.moved, nodeList) : null;
+                if (plan && o.flash) bdFlashPlan(plan);
+                if (wrote || plan) markDirty();
+                return !!(wrote || plan);
             };
             const onNodeDragStop = (dropped) => {
                 thumbActivity();
@@ -8002,7 +8004,7 @@
                 thumbActivity();
                 const at = (n) => (pos[n.id] ? Object.assign({}, n, { position: { x: pos[n.id].x, y: pos[n.id].y } }) : n);
                 setFlow((prev) => ({ edges: prev.edges, nodes: prev.nodes.map(at) }));
-                return commitLayout(nodes.map(at), { moved: ids });
+                return commitLayout(nodes.map(at), { moved: ids, flash: true });
             };
             const arrangeSelectionRef = React.useRef(arrangeSelection);
             arrangeSelectionRef.current = arrangeSelection;
@@ -8010,6 +8012,8 @@
             // ---- Backdrops: drawing, membership on drop, create/remove/rename ----------------------------
             const BD_UNIT = BD_PX_UNIT;
             const BD_NO_HL = { t: [], l: [] };
+            // How long align/distribute flashes the join/leave highlight on the boxes it changed (owner to tune).
+            const BD_ARRANGE_FLASH_MS = 500;
             const isBdMember = (n) => !!n && typeof n.id === 'string'
                 && (n.id.indexOf('n:') === 0 || (n.id.indexOf('g:') === 0 && !(n.data && n.data.functional)));
             const nodeRectUnits = (n) => ({
@@ -8025,26 +8029,37 @@
                 return (source || flowRef.current.nodes).filter((n) => isBdMember(n) && !bdHiddenRef.current.has(n.id) && (!set || set.has(n.id)))
                     .map((n) => ({ name: n.id.slice(2), rect: nodeRectUnits(n) }));
             };
-            const bdUpdateHighlight = (ids) => {
-                if (!bdStateRef.current.length) return;
-                const plan = backdropsPlanDrop(bdBoxes(), bdItemsFor(ids));
+            const bdPlanHl = (plan) => {
                 const t = [], l = [];
                 plan.forEach((p) => {
                     if (p.join && t.indexOf(p.join) === -1) t.push(p.join);
                     p.leave.forEach((x) => { if (l.indexOf(x) === -1) l.push(x); });
                 });
+                return { t, l };
+            };
+            const bdUpdateHighlight = (ids) => {
+                if (!bdStateRef.current.length) return;
+                const { t, l } = bdPlanHl(backdropsPlanDrop(bdBoxes(), bdItemsFor(ids)));
                 setBdHl((cur) => (cur.t.join() + '|' + cur.l.join() === t.join() + '|' + l.join() ? cur : { t, l }));
             };
-            // Applies the drop rule to the given card ids, rects from source (default: the live cards); true when a
-            // `contains` list changed. Callers pass the nodes they just positioned, since flowRef lags a setFlow.
+            // Align/distribute: the drag's join/leave highlight for BD_ARRANGE_FLASH_MS. A drag that starts meanwhile
+            // owns the highlight, so the timer only clears the flash it set.
+            const bdFlashPlan = (plan) => {
+                const hl = bdPlanHl(plan);
+                clearTimeout(bdFlashTimerRef.current);
+                setBdHl(hl);
+                bdFlashTimerRef.current = setTimeout(() => setBdHl((cur) => (cur === hl ? BD_NO_HL : cur)), BD_ARRANGE_FLASH_MS);
+            };
+            // Applies the drop rule to the given card ids, rects from source (default: the live cards); returns the plan
+            // when a `contains` list changed, else null. Callers pass the nodes they just positioned (flowRef lags).
             const bdApplyDrop = (ids, source) => {
                 const c = scopeContainer();
-                if (!c || !bdStateRef.current.length) return false;
+                if (!c || !bdStateRef.current.length) return null;
                 const plan = backdropsPlanDrop(bdBoxes(), bdItemsFor(ids, source));
-                if (!plan.length) return false;
+                if (!plan.length) return null;
                 backdropsApplyPlan(c, plan);
                 setBdRev((r) => r + 1);
-                return true;
+                return plan;
             };
             const bdApplyChanges = (chs) => {
                 setBdState((prev) => prev.map((b) => {
