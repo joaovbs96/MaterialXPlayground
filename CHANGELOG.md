@@ -4,11 +4,50 @@ Notable changes to MaterialX Playground, newest first. Versions are calendar-bas
 
 Full notes for every release, including every fix, are on the [GitHub Releases page](https://github.com/joaovbs96/MaterialXPlayground/releases). This file is a plain-language summary.
 
-## Unreleased
+## 2026.12.1 (2026-12-15)
 
+### MaterialX 1.39.6
 - MaterialX 1.39.6 is now the default runtime, with the new `maxcomponent` and `mincomponent` nodes and the Color Interop Forum color spaces; 1.39.5 and 1.39.4 stay available in the Material Viewer, Compare and embeds.
 - Materials can look slightly different on 1.39.6 because of upstream shading changes (layering of opaque BSDFs, Fresnel-tinted energy compensation, the OpenPBR thin-walled subsurface and thin-film fixes); a colorspace MaterialX cannot convert is now ignored with a notice instead of failing the material.
+- The Material Gallery thumbnails are rendered with MaterialX 1.39.6, and the gallery page says which version renders them.
+- VS Code completions and Insert Node now include the nodes added in 1.39.6.
+- Exporting shader code after switching the MaterialX version in the Material Viewer now uses the version you switched to.
+- An embed that asks for an older MaterialX version loads only that version and reports it in `mtlx-ready`; the Embed Builder greys out versions that are not available.
+
+### Home page
+- A reworked home page: a sidebar with featured news, the latest blog posts and project links, compact tool cards that show their description on hover, and an Open material menu to open a material, open a scene or start a new material graph.
+- New Browse gallery and Use it locally buttons; the second links to the desktop app and VS Code extension pages.
+
+### Node Graph Editor
+- Create and edit MaterialX backdrops to group and document nodes: Ctrl+B wraps the selected nodes, Ctrl+Shift+B removes a backdrop and keeps its nodes, and backdrops can be moved, minimized, renamed, annotated and colored. Backdrops already in a file are shown too.
+- The camera button opens a menu with Save Screenshot and Record GIF.
+
+### Material Viewer and Compare
 - Editing an open `.mtlx` file outside the app now re-renders the Material Viewer in place, keeping its camera, environment, backdrop and picked material.
+- Animated materials can be recorded as GIFs from the current camera; Turntable also plays the animation.
+- The 2D buffer geometry is available in the Material Viewer and Material Compare.
+
+### Scene Viewer
+- Export USD now keeps the dome light, with its texture, intensity and orientation; PBRT and Mitsuba image lights export as a textured dome light.
+- USD stages that reference several `.mtlx` files now pick the right file for each material, and a material that cannot be found shows a warning instead of using another one.
+
+### Textures
+- Image textures now reach the shader the way MaterialX reads them: RGB stays as stored under any alpha (TIF and TGA RGBA normal maps no longer lose their color), 1 and 2 channel EXRs and gray+alpha PNG, TIF and TGA files read like MaterialX, and the zip export's texture conversion keeps RGB under alpha.
+
+### Node Specs
+- Nodes that share a name across libraries, such as the BSDF `mix` and the compositing `mix`, now show only their own signatures.
+
+### Desktop app
+- A start screen with recent files and thumbnails, open actions for materials and scenes, and links to each tool.
+- Open scenes from File > Open, Open Recent and the Scene Viewer's picker.
+- Open `.mxsl` files, with hot reload; documents also reload when their textures change on disk, and files opened from the in-page pickers hot reload too.
+- The Windows installer registers the app in Settings > Default apps and has the Playground's own art.
+
+### Look and feel
+- A quieter design across the site, the desktop app and VS Code: sentence-case labels, no glows, and number fields that always use a dot as the decimal separator.
+
+## 2026.10.1 to 2026.10.3 (2026-10-08 to 2026-10-09)
+
 - Added a Desktop app page with downloads for Windows, macOS and Linux, install steps for each system, and a list of what the app can do.
 - The VS Code extension page is up to date again: it now covers the sidebar, formatting, rename, themes, the example gallery and the Scene Viewer, and shows the right install and uninstall steps.
 - Added a blog, linked from the header, with a "Latest posts" strip on the home page.
