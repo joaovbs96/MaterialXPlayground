@@ -27,6 +27,29 @@ function fail(message) {
   process.exit(1);
 }
 
+// Every js/ file reachable through relative import / import() from the given JS files: the
+// VS Code worker linker (js/shared/worker-module-link.js) fetches all of them up front, so one
+// missing module fails the whole worker even when its import() never runs.
+function relativeImportClosure(entries) {
+  const re = /\bimport\s*\(?\s*["'`](\.{1,2}\/[^"'`?\n]+)|\bfrom\s*["'](\.{1,2}\/[^"'\n]+)/g;
+  const seen = new Set();
+  const stack = entries.filter((e) => existsSync(path.join(REPO_ROOT, e)));
+  while (stack.length) {
+    const file = stack.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    if (!/\.m?js$/.test(file)) continue;
+    const text = readRepoFile(file);
+    let m;
+    while ((m = re.exec(text))) {
+      const dep = path.posix.normalize(path.posix.join(path.posix.dirname(file), m[1] || m[2]));
+      // vendor/ files are required through the registry already, and may be fetch-only.
+      if (dep.startsWith("js/") && !seen.has(dep)) stack.push(dep);
+    }
+  }
+  return seen;
+}
+
 function readRepoFile(relPath) {
   return readFileSync(path.join(REPO_ROOT, relPath), "utf8");
 }
@@ -138,6 +161,7 @@ const RUNTIME_ASSETS = [
   // which the VIEW_DEPS scan above cannot see.
   "js/usd/usd-stage-loader.js",
   "js/usd/usd-stage-worker.js",
+  "js/usd/usd-stage-export.js",
   "js/usd/usd-webview-worker-shim.js",
   // glTF/OBJ/pbrt/Mitsuba scene roots (js/usd-scene-sources.js import()s the loaders; the
   // loaders and the stage worker import the MaterialX converters).
@@ -235,6 +259,7 @@ function collectRequiredFiles() {
   const required = new Set();
 
   for (const p of RUNTIME_ASSETS) required.add(p);
+  for (const p of relativeImportClosure(RUNTIME_ASSETS.filter((f) => f.endsWith(".js")))) required.add(p);
   for (const p of VENDOR_REQUIRED) required.add(p);
   for (const p of collectManifestFiles()) required.add(p);
 

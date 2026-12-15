@@ -28,6 +28,7 @@
 # (js/usd/index.js is a dev-only re-export).
 !js/usd/usd-stage-loader.js
 !js/usd/usd-stage-worker.js
+!js/usd/usd-stage-export.js
 !js/usd/usd-webview-worker-shim.js
 !js/usd/gltf-stage-loader.js
 !js/usd/obj-stage-loader.js
