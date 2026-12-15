@@ -218,7 +218,7 @@ test('F, A, grouping, scope and backdrop keys run and prevent as the table says'
   expect(await lastPrevented(page)).toBe(true);
 });
 
-test('no key fires while typing in a field', async ({ page, embedURL }) => {
+test('@smoke no key fires while typing in a field', async ({ page, embedURL }) => {
   await openGraphWith(page, embedURL, DOC);
   await card(page, 'n:c2').click({ position: HEAD });
   const filter = page.locator('input[placeholder="Filter nodes"]');

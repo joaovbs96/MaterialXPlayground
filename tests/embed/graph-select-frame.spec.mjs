@@ -36,6 +36,18 @@ const zoom = (page) => page.evaluate(() => {
   const m = new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.react-flow__viewport')).transform);
   return m.a;
 });
+// Polls until two zoom reads 150 ms apart agree, so an animated fit has finished; returns the zoom.
+const settledZoom = async (page) => {
+  let z = 0;
+  await expect.poll(async () => {
+    const a = await zoom(page);
+    await page.waitForTimeout(150);
+    z = await zoom(page);
+    return Math.abs(a - z) < 1e-4;
+  }, { timeout: WAIT_TIMEOUT }).toBe(true);
+  return z;
+};
+const nearZoom = (page, ref) => expect.poll(async () => Math.abs((await zoom(page)) - ref) < ref * 0.05, { timeout: WAIT_TIMEOUT }).toBe(true);
 const blurAll = (page) => page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
 const pickMenu = async (page, name, opts) => {
   await page.getByRole('menuitem', { name }).click(opts);
@@ -44,34 +56,38 @@ const pickMenu = async (page, name, opts) => {
 test('F frames the selection, Shift+F and an empty selection fit everything', async ({ page, embedURL }) => {
   await openGraphWith(page, embedURL, CHAIN, 'n:a');
   await blurAll(page);
+  // Wheel away from the fit first, so the Shift+F fit is seen to start before it is read as settled.
+  const pane = await page.locator('.react-flow__pane').boundingBox();
+  await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height / 2);
+  await page.mouse.wheel(0, -400);
+  const wheeled = await settledZoom(page);
   await page.keyboard.press('Shift+F');
-  await page.waitForTimeout(500);
-  const all = await zoom(page);
+  await expect.poll(async () => Math.abs((await zoom(page)) - wheeled) > wheeled * 0.05, { timeout: WAIT_TIMEOUT }).toBe(true);
+  const all = await settledZoom(page);
 
   await card(page, 'n:d').click({ position: HEAD });
   await blurAll(page);
   await page.keyboard.press('f');
-  await page.waitForTimeout(600);
-  const one = await zoom(page);
-  expect(one).toBeGreaterThan(all * 1.2);
+  await expect.poll(() => zoom(page), { timeout: WAIT_TIMEOUT }).toBeGreaterThan(all * 1.2);
+  await settledZoom(page);
   await expect(card(page, 'n:d')).toBeInViewport();
 
   // Shift+F fits all even with a selection.
   await page.keyboard.press('Shift+F');
-  await page.waitForTimeout(600);
-  expect(Math.abs((await zoom(page)) - all)).toBeLessThan(all * 0.05);
+  await nearZoom(page, all);
+  await settledZoom(page);
   await expect(card(page, 'n:z')).toBeInViewport();
   await expect(card(page, 'n:a')).toBeInViewport();
 
   // F with nothing selected is the old fit all.
   await card(page, 'n:d').click({ position: HEAD });
   await page.keyboard.press('f');
-  await page.waitForTimeout(600);
+  await expect.poll(() => zoom(page), { timeout: WAIT_TIMEOUT }).toBeGreaterThan(all * 1.2);
+  await settledZoom(page);
   await page.locator('.react-flow__pane').click({ position: { x: 5, y: 400 } });
   await blurAll(page);
   await page.keyboard.press('f');
-  await page.waitForTimeout(600);
-  expect(Math.abs((await zoom(page)) - all)).toBeLessThan(all * 0.05);
+  await nearZoom(page, all);
 
   // The menu rows show their keys.
   await card(page, 'n:b').click({ button: 'right', position: HEAD });
@@ -84,11 +100,11 @@ test('Select upstream and downstream take the whole chain, Shift adds, nothing e
 
   await card(page, 'n:b').click({ button: 'right', position: HEAD });
   await pickMenu(page, 'Select downstream');
-  expect(await selected(page)).toEqual(['n:b', 'n:c', 'n:d']);
+  await expect.poll(() => selected(page)).toEqual(['n:b', 'n:c', 'n:d']);
 
   await card(page, 'n:d').click({ button: 'right', position: HEAD });
   await pickMenu(page, 'Select upstream');
-  expect(await selected(page)).toEqual(['n:a', 'n:b', 'n:c', 'n:d', 'n:e']);
+  await expect.poll(() => selected(page)).toEqual(['n:a', 'n:b', 'n:c', 'n:d', 'n:e']);
 
   // A card with no wire in that direction has the row disabled.
   await card(page, 'n:z').click({ position: HEAD });
@@ -99,14 +115,13 @@ test('Select upstream and downstream take the whole chain, Shift adds, nothing e
   // Sidebar buttons: replace, then Shift adds to what is selected.
   await card(page, 'n:e').click({ position: HEAD });
   await page.getByRole('button', { name: 'Select downstream' }).click();
-  expect(await selected(page)).toEqual(['n:c', 'n:d', 'n:e']);
+  await expect.poll(() => selected(page)).toEqual(['n:c', 'n:d', 'n:e']);
   await card(page, 'n:z').click({ position: HEAD });
   await card(page, 'n:e').click({ position: HEAD, modifiers: ['Shift'] });
   // The sidebar shows the buttons for one card only, so the adding case goes through the menu.
   await card(page, 'n:e').click({ button: 'right', position: HEAD });
   await pickMenu(page, 'Select downstream', { modifiers: ['Shift'] });
-  const withShift = await selected(page);
-  expect(withShift).toEqual(expect.arrayContaining(['n:z', 'n:e', 'n:c', 'n:d']));
+  await expect.poll(() => selected(page)).toEqual(expect.arrayContaining(['n:z', 'n:e', 'n:c', 'n:d']));
 });
 
 test('wires between selected cards are thicker and keep their type colour', async ({ page, embedURL }) => {
