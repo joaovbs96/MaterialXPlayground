@@ -2467,27 +2467,8 @@
                     }
                 }
 
-                const c = scopeContainer();
-                if (c && parsed) {
-                    let wrote = false;
-                    for (const n of flow.nodes) {
-                        const pos = posOf[n.id];
-                        if (!pos) continue;
-                        const name = n.id.slice(2);
-                        let el = null;
-                        if (n.id.indexOf('n:') === 0) el = mxSafe(() => c.getNode(name), null) || mxSafe(() => c.getChild(name), null);
-                        else if (n.id.indexOf('g:') === 0) el = docChild(parsed.doc, name) || mxSafe(() => parsed.doc.getNodeGraph(name), null);
-                        else if (n.id.indexOf('i:') === 0) el = mxSafe(() => c.getInput(name), null) || mxSafe(() => c.getChild(name), null);
-                        else if (n.id.indexOf('o:') === 0) el = mxSafe(() => c.getOutput(name), null) || mxSafe(() => c.getChild(name), null);
-                        if (!el) continue;
-                        const x = Math.round((pos.x / 240) * 10000) / 10000;
-                        const y = Math.round((pos.y / 240) * 10000) / 10000;
-                        mxSetAttr(el, 'xpos', String(x));
-                        mxSetAttr(el, 'ypos', String(y));
-                        wrote = true;
-                    }
-                    if (wrote) { fitBackdrops(c, flow.nodes.filter((n) => posOf[n.id]).map((n) => Object.assign({}, n, { position: posOf[n.id] }))); setBdRev((r) => r + 1); markDirty(); }
-                }
+                // Backdrops grow over their laid-out cards instead of the drop rule (commitLayout's fit).
+                commitLayout(flow.nodes.filter((n) => posOf[n.id]).map((n) => Object.assign({}, n, { position: posOf[n.id] })), { fit: true });
 
                 setFlow((prev) => ({
                     edges: prev.edges,
@@ -7930,20 +7911,50 @@
                 }
                 return wrote;
             };
+            // R3: the one layout commit (drag, align, distribute, box drag, auto layout). Writes every card of nodeList,
+            // then opts.boxes ([{ name, x, y }] px), the drop rule for opts.moved ids against nodeList's rects, or
+            // opts.fit (grow boxes over their cards), and marks dirty once: one serialize, one undo step.
+            const commitLayout = (nodeList, opts) => {
+                const o = opts || {};
+                if (scopeLockedRef.current) return false;
+                let wrote = writeLayoutToDoc(nodeList);
+                const c = scopeContainer();
+                (o.boxes || []).forEach((b) => {
+                    const el = c && backdropByName(c, b.name);
+                    if (el) { backdropsWrite(el, { x: b.x / BD_UNIT, y: b.y / BD_UNIT }); wrote = true; }
+                });
+                if (o.fit && wrote && c) { fitBackdrops(c, nodeList); setBdRev((r) => r + 1); }
+                const moved = o.moved && o.moved.length ? bdApplyDrop(o.moved, nodeList) : false;
+                if (wrote || moved) markDirty();
+                return wrote || moved;
+            };
             const onNodeDragStop = (dropped) => {
                 thumbActivity();
-                if (scopeLockedRef.current) return;
-                const list = dropped || [];
-                let wrote = writeLayoutToDoc(flow.nodes);
-                const c = scopeContainer();
+                const list = (dropped || []).filter(Boolean);
                 // A box dragged along with a multi-selection (without its members) keeps its new spot.
-                list.filter((n) => n && n.type === 'backdrop').forEach((n) => {
-                    const el = c && backdropByName(c, n.id.slice(2));
-                    if (el) { backdropsWrite(el, { x: n.position.x / BD_UNIT, y: n.position.y / BD_UNIT }); wrote = true; }
+                commitLayout(flow.nodes, {
+                    boxes: list.filter((n) => n.type === 'backdrop').map((n) => ({ name: n.id.slice(2), x: n.position.x, y: n.position.y })),
+                    moved: list.filter((n) => n.type !== 'backdrop').map((n) => n.id),
                 });
-                const moved = bdApplyDrop(list.filter((n) => n && n.type !== 'backdrop').map((n) => n.id));
-                if (wrote || moved) markDirty();
             };
+            // A6: align or distribute the selected cards (align.js). Committed like a drag of the cards that moved:
+            // one undo step, the drop rule for them only; backdrops and hidden members never move.
+            const arrangeSizeOf = (n) => mxSafe(() => ({ w: nodeWidth(n.data), h: nodeHeight(n.data) }), null);
+            const arrangeSelection = (op) => {
+                if (scopeLockedRef.current || !parsedLiveRef.current) return false;
+                const nodes = flowRef.current.nodes;
+                const rects = graphArrangeRects(nodes, bdHiddenRef.current, arrangeSizeOf);
+                if (rects.length < graphArrangeMin(op)) return false;
+                const pos = graphArrange(rects, op);
+                const ids = Object.keys(pos);
+                if (!ids.length) return false;
+                thumbActivity();
+                const at = (n) => (pos[n.id] ? Object.assign({}, n, { position: { x: pos[n.id].x, y: pos[n.id].y } }) : n);
+                setFlow((prev) => ({ edges: prev.edges, nodes: prev.nodes.map(at) }));
+                return commitLayout(nodes.map(at), { moved: ids });
+            };
+            const arrangeSelectionRef = React.useRef(arrangeSelection);
+            arrangeSelectionRef.current = arrangeSelection;
 
             // ---- Backdrops: drawing, membership on drop, create/remove/rename ----------------------------
             const BD_UNIT = BD_PX_UNIT;
@@ -7958,9 +7969,9 @@
             const bdBoxes = (override) => bdStateRef.current.map((b) => ({
                 name: b.name, rect: (override && override[b.name]) || backdropsShownRect(b), contains: b.contains, z: b.index + (b.selected ? 1000 : 0),
             }));
-            const bdItemsFor = (ids) => {
+            const bdItemsFor = (ids, source) => {
                 const set = ids ? new Set(ids) : null;
-                return flowRef.current.nodes.filter((n) => isBdMember(n) && !bdHiddenRef.current.has(n.id) && (!set || set.has(n.id)))
+                return (source || flowRef.current.nodes).filter((n) => isBdMember(n) && !bdHiddenRef.current.has(n.id) && (!set || set.has(n.id)))
                     .map((n) => ({ name: n.id.slice(2), rect: nodeRectUnits(n) }));
             };
             const bdUpdateHighlight = (ids) => {
@@ -7973,11 +7984,12 @@
                 });
                 setBdHl((cur) => (cur.t.join() + '|' + cur.l.join() === t.join() + '|' + l.join() ? cur : { t, l }));
             };
-            // Applies the drop rule to the given card ids; true when a `contains` list changed.
-            const bdApplyDrop = (ids) => {
+            // Applies the drop rule to the given card ids, rects from source (default: the live cards); true when a
+            // `contains` list changed. Callers pass the nodes they just positioned, since flowRef lags a setFlow.
+            const bdApplyDrop = (ids, source) => {
                 const c = scopeContainer();
                 if (!c || !bdStateRef.current.length) return false;
-                const plan = backdropsPlanDrop(bdBoxes(), bdItemsFor(ids));
+                const plan = backdropsPlanDrop(bdBoxes(), bdItemsFor(ids, source));
                 if (!plan.length) return false;
                 backdropsApplyPlan(c, plan);
                 setBdRev((r) => r + 1);
@@ -8055,9 +8067,7 @@
                 const el = c && backdropByName(c, d.name);
                 if (!el) return;
                 // Moving a box never changes membership: only positions are written.
-                backdropsWrite(el, { x: node.position.x / BD_UNIT, y: node.position.y / BD_UNIT });
-                writeLayoutToDoc(flowRef.current.nodes);
-                markDirty();
+                commitLayout(flowRef.current.nodes, { boxes: [{ name: d.name, x: node.position.x, y: node.position.y }] });
             };
             const bdEdit = (name, attrs, undoTag) => {
                 if (scopeLockedRef.current) return false;
@@ -9131,6 +9141,23 @@
             const canUngroupSelection = !!parsed && scope === '' && selectedIds.length <= 1
                 && !!displayNode && displayNode.data.kind === 'nodegraph' && !displayNode.data.functional;
 
+            // Align and distribute rows: enabled with 2 (align) or 3 (distribute) movable selected cards.
+            const arrangeCount = parsed && !scopeLocked ? graphArrangeRects(flow.nodes, bdHiddenRef.current, arrangeSizeOf).length : 0;
+            const arrangeRow = (op, label, title) => ({
+                label, disabled: arrangeCount < graphArrangeMin(op), onSelect: () => arrangeSelectionRef.current(op),
+                title: title + '. Backdrops stay put; a node moved fully into or out of a backdrop joins or leaves it, as when dragged',
+            });
+            const arrangeRows = [
+                arrangeRow('left', 'Align left', 'Line up the left edges of the selected nodes'),
+                arrangeRow('center', 'Align centre', 'Line up the selected nodes on a vertical centre line'),
+                arrangeRow('right', 'Align right', 'Line up the right edges of the selected nodes'),
+                arrangeRow('top', 'Align top', 'Line up the top edges of the selected nodes'),
+                arrangeRow('middle', 'Align middle', 'Line up the selected nodes on a horizontal centre line'),
+                arrangeRow('bottom', 'Align bottom', 'Line up the bottom edges of the selected nodes'),
+                arrangeRow('distribute-horizontal', 'Distribute horizontally', 'Space three or more selected nodes with equal gaps from left to right'),
+                arrangeRow('distribute-vertical', 'Distribute vertically', 'Space three or more selected nodes with equal gaps from top to bottom'),
+            ];
+
             const editMenuItems = [
                 { label: 'Undo', icon: 'arrow-back-up', keys: graphMenuKeys('undo'), onSelect: undoDoc, disabled: scopeLocked },
                 { label: 'Redo', icon: 'arrow-forward-up', keys: graphMenuKeys('redo'), onSelect: redoDoc, disabled: scopeLocked },
@@ -9160,6 +9187,8 @@
                     onSelect: () => setAllPorts(globalPorts === 'all' ? 'authored' : 'all'),
                     title: 'Show every input on every node, defaults included, instead of only the set ones',
                 },
+                { separator: true },
+                ...arrangeRows,
                 { separator: true },
                 {
                     label: 'Group into Nodegraph', icon: 'cube', keys: graphMenuKeys('group'), disabled: !canGroupSelection || scopeLocked,
