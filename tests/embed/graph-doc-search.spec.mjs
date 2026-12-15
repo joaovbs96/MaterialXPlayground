@@ -136,3 +136,28 @@ test('picking a result enters its scope, expands the minimized backdrop, selects
   await page.keyboard.press('Enter');
   await expect(card(page, 'n:root_tint')).toHaveClass(/selected/, { timeout: WAIT_TIMEOUT });
 });
+
+test('renaming a backdrop refreshes its scope in the results of other scopes', async ({ page, embedURL }) => {
+  await openGraph(page, embedURL);
+  await openSearch(page);
+  await page.keyboard.type('_box');
+  const row = (name) => page.locator('[data-find-scope="NG_rings"][data-row-id$="/b:' + name + '"]');
+  await expect(row('hidden_box')).toHaveCount(1);
+  await row('hidden_box').click();
+  const bd = card(page, 'b:hidden_box');
+  await expect(bd).toHaveClass(/selected/, { timeout: WAIT_TIMEOUT });
+  // Rename it inside NG_rings with F2; the search text stays in the box.
+  await blurAll(page);
+  await page.keyboard.press('F2');
+  const field = bd.locator('input');
+  await expect(field).toHaveCount(1, { timeout: WAIT_TIMEOUT });
+  await field.fill('moved_box');
+  await field.press('Enter');
+  await expect(card(page, 'b:moved_box')).toHaveCount(1, { timeout: WAIT_TIMEOUT });
+  // Back at the root, the NG_rings group lists the new name and not the old one.
+  await blurAll(page);
+  await page.keyboard.press('Backspace');
+  await expect(card(page, 'n:root_tint')).toBeVisible({ timeout: WAIT_TIMEOUT });
+  await expect(row('moved_box')).toHaveCount(1, { timeout: WAIT_TIMEOUT });
+  await expect(row('hidden_box')).toHaveCount(0);
+});

@@ -8880,7 +8880,7 @@
             // Document-wide search (doc-index.js): built only while the box holds text, then once per document change.
             const docSearching = !!docSearchQuery;
             const docIndex = React.useMemo(() => (docSearching && parsed
-                ? graphDocIndex(parsed, { nodedefFor: (g) => resolveNodedefFor(parsed.doc, g) }) : null), [docSearching, parsed, docRev]);
+                ? graphDocIndex(parsed, { nodedefFor: (g) => resolveNodedefFor(parsed.doc, g) }) : null), [docSearching, parsed, docRev, bdRev]);
             const docSearch = React.useMemo(() => {
                 if (!docIndex) return null;
                 const res = graphDocSearch(docIndex, docSearchQuery, { scope, typeFilter: scopeListType, filter: searchFilter });
