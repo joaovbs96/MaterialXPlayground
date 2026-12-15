@@ -2681,12 +2681,16 @@
                 if (node.data && node.data.implGraph) openImplGraph(node.data.implGraph, node.id);
             };
 
+            // Set by revealCard on a scope change (and by focusNode before the new scope's backdrops are read).
+            const pendingRevealRef = React.useRef(null);
             // Select a node (panel + ring) and, for jump links, glide the
             // viewport to it. For programmatic call sites — forces exactly
             // one node selected, unlike onNodeClick's real pointer-click handling.
             const focusNode = (id, pan) => {
-                // A member of a minimized backdrop is hidden: expand the box first.
-                if (id && bdHiddenRef.current.has(id)) backdropsMinimizedFor(bdStateRef.current, id).forEach((nm) => bdEdit(nm, { minimized: false }));
+                // A member of a minimized backdrop is hidden: expand the box first. Right after a scope change the
+                // backdrop refs still hold the scope just left, so the pendingRevealRef effect expands it once read.
+                if (id && bdLoadedScopeRef.current !== scopeRef.current) { if (!pendingRevealRef.current) pendingRevealRef.current = { scope: scopeRef.current, id, frame: false }; }
+                else if (id && bdHiddenRef.current.has(id)) backdropsMinimizedFor(bdStateRef.current, id).forEach((nm) => bdEdit(nm, { minimized: false }));
                 setSelectedId(id);
                 setSelectedEdgeId(null); // node and edge selection are exclusive
                 setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
@@ -2908,9 +2912,8 @@
                 return true;
             };
             const applyHostSelect = (detail) => revealCard(detail, 'pan');
-            // Set by revealCard on a scope change. Once this scope's backdrops are read (bdLoadedScopeRef), a
-            // minimized box holding the card expands; the rebuild's pendingFrameRef does the framing.
-            const pendingRevealRef = React.useRef(null);
+            // pendingRevealRef: once this scope's backdrops are read (bdLoadedScopeRef), a minimized box holding
+            // the card expands; the rebuild's pendingFrameRef does the framing.
             React.useEffect(() => {
                 const r = pendingRevealRef.current;
                 if (!r || r.scope !== scopeRef.current || bdLoadedScopeRef.current !== r.scope) return;
