@@ -109,12 +109,28 @@
         return repoUrl('resources/');
     }
 
+    // Promise<boolean>: whether a MaterialX version's WASM is on this host. Only the default is
+    // committed (and the only one the VS Code webview ships), so others get one cached no-store
+    // HEAD probe of their entry script, shared by the Viewer, Compare and the Embed Builder.
+    var versionProbes = {};
+    function versionAvailable(version) {
+        if (!version || version === mtlxDefaultVersion) return Promise.resolve(true);
+        if (window.__MTLX_VSCODE__) return Promise.resolve(false);
+        if (!versionProbes[version]) {
+            versionProbes[version] = fetch('js/materialx/' + version + '/JsMaterialXGenShader.js', { method: 'HEAD', cache: 'no-store' })
+                .then(function (res) { return !!(res && res.ok); })
+                .catch(function () { return false; });
+        }
+        return versionProbes[version];
+    }
+
     window.MtlxAssets = {
         ready: ready,
         isLocal: isLocal,
         repoUrl: repoUrl,
         publicRepoUrl: publicRepoUrl,
         resourcesRoot: resourcesRoot,
+        versionAvailable: versionAvailable,
         // Pinned MaterialX repo tag, exposed so other single-file scripts
         // (js/spec-parser.js, js/site-header.js) can default to this
         // module's DEFAULT_TAG instead of duplicating the literal.

@@ -3,10 +3,11 @@
 // derived/committed artifact in this repo and verifies none drifted.
 //
 // Usage: node scripts/build.mjs [step] [--check] [--with-materialx]
-//   step: all | version | versions | stamp | vendor | nodelib | theme | embed | embeddocs | tutorials | render | buildid | webview
+//   step: all | version | versions | stamp | libraries | vendor | nodelib | theme | embed | embeddocs | tutorials | render | buildid | webview
 //
-// Order for `all`: version -> versions -> vendor -> nodelib -> theme -> embed -> embeddocs -> tutorials -> render -> buildid -> webview.
-// version runs first: vendor/nodelib read js/gen/mtlx-version.json. embed runs after
+// Order for `all`: version -> versions -> libraries -> vendor -> nodelib -> theme -> embed -> embeddocs -> tutorials -> render -> buildid -> webview.
+// version runs first: vendor/nodelib read js/gen/mtlx-version.json. libraries (the root
+// libraries/ mirror, unpacked from the default WASM .data) runs before nodelib, which reads it. embed runs after
 // nodelib (both are source-derived generators); theme (js/gen/theme-tokens.css) runs
 // before embed, buildid and webview so their hashes and splices see it; it depends only on the js/ sources.
 // embeddocs runs right after embed, depending only on docs/EMBEDDING.md. render runs
@@ -52,7 +53,7 @@ const CHECK_MODE = !!cliValues.check;
 const WITH_MATERIALX = !!cliValues["with-materialx"];
 const STEP = cliPositionals[0] || "all";
 
-const VALID_STEPS = ["all", "version", "versions", "stamp", "vendor", "nodelib", "theme", "embed", "embeddocs", "tutorials", "render", "buildid", "webview"];
+const VALID_STEPS = ["all", "version", "versions", "stamp", "libraries", "vendor", "nodelib", "theme", "embed", "embeddocs", "tutorials", "render", "buildid", "webview"];
 if (!VALID_STEPS.includes(STEP)) {
   console.error(`error: unknown step "${STEP}" — expected one of: ${VALID_STEPS.join(", ")}`);
   process.exit(1);
@@ -128,6 +129,15 @@ async function runStampStep() {
   } else {
     await stampAll(meta);
   }
+}
+
+async function runLibrariesStep() {
+  log(`libraries: ${CHECK_MODE ? "verifying" : "unpacking"} libraries/ from the default MaterialX .data ...`);
+  runNodeScript(
+    "libraries",
+    path.join(REPO_ROOT, "scripts", "build-libraries.mjs"),
+    CHECK_MODE ? ["--check"] : []
+  );
 }
 
 async function runVendorStep() {
@@ -244,6 +254,7 @@ async function main() {
     // already re-stamps every literal, so a follow-up stamp step would be redundant.
     await runVersionStep();
     await runVersionsStep();
+    await runLibrariesStep();
     await runVendorStep();
     await runNodelibStep();
     await runThemeStep();
@@ -261,6 +272,8 @@ async function main() {
     await runVersionsStep();
   } else if (STEP === "stamp") {
     await runStampStep();
+  } else if (STEP === "libraries") {
+    await runLibrariesStep();
   } else if (STEP === "vendor") {
     await runVendorStep();
   } else if (STEP === "nodelib") {

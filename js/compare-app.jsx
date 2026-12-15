@@ -820,17 +820,10 @@ function MaterialCompareApp({ active = true } = {}) {
     React.useEffect(() => {
         let cancelled = false;
         mtlxVersions.filter((v) => v !== mtlxDefaultVersion).forEach((v) => {
-            // Modeled on js/mtlx-assets.js's manifest probe: a no-store
-            // HEAD against the version's entry script, ok/not-ok only.
-            fetch('js/materialx/' + v + '/JsMaterialXGenShader.js', { method: 'HEAD', cache: 'no-store' })
-                .then((res) => {
-                    if (cancelled) return;
-                    setVersionAvailable((prev) => Object.assign({}, prev, { [v]: !!(res && res.ok) }));
-                })
-                .catch(() => {
-                    if (cancelled) return;
-                    setVersionAvailable((prev) => Object.assign({}, prev, { [v]: false }));
-                });
+            window.MtlxAssets.versionAvailable(v).then((ok) => {
+                if (cancelled) return;
+                setVersionAvailable((prev) => Object.assign({}, prev, { [v]: ok }));
+            });
         });
         return () => { cancelled = true; };
         // eslint-disable-next-line react-hooks/exhaustive-deps

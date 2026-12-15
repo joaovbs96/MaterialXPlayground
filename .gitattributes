@@ -64,6 +64,10 @@ embed/gen/** text eol=lf
 js/** text eol=lf
 js/materialx/** -text
 
+# libraries/ is unpacked byte for byte from that .data by scripts/build-libraries.mjs
+# and byte-compared in --check; skip EOL conversion so autocrlf cannot break it.
+libraries/** -text
+
 # tutorials/ is committed mkdocs build output, byte-compared against a fresh
 # rebuild by CI. mkdocs writes LF on every platform; force LF here too so a
 # Windows checkout's autocrlf=true can't check these files out as CRLF and

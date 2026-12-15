@@ -15,6 +15,7 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs as nodeParseArgs } from "node:util";
+import { readVersionMeta } from "./lib/version.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -229,13 +230,15 @@ function extractLineComment(xml, lineNumber) {
  * directory), folding in their filename refs (also resolved per-doc) and
  * raw text. Returns unique texture count/bytes and the concatenated text
  * (root doc first, then includes) for renderable/shader extraction. */
-export async function collectDocument(rootPath, rootXml) {
+export async function collectDocument(rootPath, rootXml, mtlxVersion) {
   const seenRefs = new Set();
   const refs = [];
   // Fingerprint of everything this material renders from. A deploy reuses
   // the previously published thumbnail when this is unchanged, so it has
   // to cover the root doc, every include, and every texture byte.
   const hash = createHash("sha256");
+  // The shipped MaterialX version too, so a runtime update re-renders every thumbnail.
+  if (mtlxVersion) hash.update(`materialx ${mtlxVersion}\n`);
   hash.update(normalizeEol(rootXml));
   const pieces = [rootXml];
   const visited = new Set([rootPath]);
@@ -316,10 +319,10 @@ async function listExampleFiles() {
   return files;
 }
 
-async function buildExampleEntry(family, fileName, absPath) {
+async function buildExampleEntry(family, fileName, absPath, mtlxVersion) {
   const xml = await readFile(absPath, "utf8");
   const stats = await stat(absPath);
-  const { textureCount, textureBytes, hash, renderables, shader } = await collectDocument(absPath, xml);
+  const { textureCount, textureBytes, hash, renderables, shader } = await collectDocument(absPath, xml, mtlxVersion);
 
   const id = fileName.replace(/\.mtlx$/, "");
   const familyLabel = FAMILY_LABELS[family] || family;
@@ -353,10 +356,10 @@ async function buildExampleEntry(family, fileName, absPath) {
   return entry;
 }
 
-async function buildPlaygroundEntry(def) {
+async function buildPlaygroundEntry(def, mtlxVersion) {
   const xml = await readFile(def.absPath, "utf8");
   const stats = await stat(def.absPath);
-  const { textureCount, textureBytes, hash, renderables, shader } = await collectDocument(def.absPath, xml);
+  const { textureCount, textureBytes, hash, renderables, shader } = await collectDocument(def.absPath, xml, mtlxVersion);
   const textured = textureCount > 0;
   const familyLabel = "Playground";
 
@@ -394,13 +397,14 @@ async function main() {
     );
   }
   const mxManifest = JSON.parse(await readFile(MATERIALX_MANIFEST_PATH, "utf8"));
+  const { version: mtlxVersion } = await readVersionMeta();
 
   const materials = [];
   for (const { family, fileName, absPath } of await listExampleFiles()) {
-    materials.push(await buildExampleEntry(family, fileName, absPath));
+    materials.push(await buildExampleEntry(family, fileName, absPath, mtlxVersion));
   }
   for (const def of PLAYGROUND_ENTRIES) {
-    materials.push(await buildPlaygroundEntry(def));
+    materials.push(await buildPlaygroundEntry(def, mtlxVersion));
   }
 
   const manifest = {

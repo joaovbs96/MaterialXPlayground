@@ -79,6 +79,7 @@ float mx_ggx_smith_G1(float cosTheta, float alpha)
 // Height-correlated Smith masking-shadowing
 // http://jcgt.org/published/0003/02/03/paper.pdf
 // Equations 72 and 99
+// TODO: Add an anisotropic form to match the PBR specification.
 float mx_ggx_smith_G2(float NdotL, float NdotV, float alpha)
 {
     float alpha2 = mx_square(alpha);
@@ -348,8 +349,8 @@ vec3 mx_fresnel_airy(float cosTheta, FresnelData fd)
     {
         mx_fresnel_conductor_phase_polarized(cosThetaT, eta2, eta3, kappa3, phi23p, phi23s);
     }
-    vec3 r123p = max(sqrt(R12.x*R23p), 0.0);
-    vec3 r123s = max(sqrt(R12.y*R23s), 0.0);
+    vec3 r123p = sqrt(max(R12.x*R23p, 0.0));
+    vec3 r123s = sqrt(max(R12.y*R23s, 0.0));
 
     // Iridescence term
     vec3 I = vec3(0.0);

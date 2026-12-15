@@ -784,16 +784,15 @@
                 }
             }, [narrow]);
 
-            // Warm the MaterialX WASM + environment map on mount, instead of
-            // paying for them on the first drop. Also resolves the version
-            // badge in the shared header right away. onReady/onError are
-            // additive: getMxEnv() still resolves/rejects exactly as before
-            // for every existing (non-embed) caller, which simply never
-            // passed those props.
+            // Warm the WASM + environment map on mount instead of on the first drop. It warms the
+            // version in use (an embed's `version`, else the default), so a non-default embed never
+            // downloads both, and onReady reports what loaded. onReady/onError are embed-only props.
             React.useEffect(() => {
-                getMxEnv()
-                    .then(() => {
-                        if (onReadyRef.current) onReadyRef.current(window.__mtlxVersion || null);
+                getMxEnv(version)
+                    .then((env) => {
+                        let loaded = null;
+                        try { loaded = env.mx.getVersionString(); } catch (e) { /* optional */ }
+                        if (onReadyRef.current) onReadyRef.current(loaded || version || null);
                     })
                     .catch((e) => {
                         if (onErrorRef.current) onErrorRef.current('MaterialX engine failed to load: ' + errMsg(e));
@@ -869,8 +868,8 @@
             const VERSION_POP_W = 144;
 
             // Non-default versions are gitignored and may be absent from a
-            // plain clone, so probe once per version (js/compare-app.jsx's
-            // recipe): undecided counts as unavailable until confirmed.
+            // plain clone, so probe once per version (MtlxAssets.versionAvailable,
+            // shared with Compare): undecided counts as unavailable until confirmed.
             const [versionAvailable, setVersionAvailable] = React.useState({});
             React.useEffect(() => {
                 // Chromeless renders no version picker, so this probe would be
@@ -885,15 +884,10 @@
                 if (chromeless || window.__MTLX_VSCODE__) return undefined;
                 let cancelled = false;
                 mtlxVersions.filter((v) => v !== mtlxDefaultVersion).forEach((v) => {
-                    fetch('js/materialx/' + v + '/JsMaterialXGenShader.js', { method: 'HEAD', cache: 'no-store' })
-                        .then((res) => {
-                            if (cancelled) return;
-                            setVersionAvailable((prev) => Object.assign({}, prev, { [v]: !!(res && res.ok) }));
-                        })
-                        .catch(() => {
-                            if (cancelled) return;
-                            setVersionAvailable((prev) => Object.assign({}, prev, { [v]: false }));
-                        });
+                    window.MtlxAssets.versionAvailable(v).then((ok) => {
+                        if (cancelled) return;
+                        setVersionAvailable((prev) => Object.assign({}, prev, { [v]: ok }));
+                    });
                 });
                 return () => { cancelled = true; };
                 // eslint-disable-next-line react-hooks/exhaustive-deps

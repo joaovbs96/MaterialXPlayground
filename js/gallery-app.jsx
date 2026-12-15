@@ -626,6 +626,7 @@ function MtlxGalleryApp({ active } = {}) {
     const materials = manifest && manifest.materials ? manifest.materials : null;
     const tag = (manifest && manifest.source && manifest.source.tag)
         || (window.MtlxAssets ? window.MtlxAssets.MTLX_TAG : 'v1.39.6');
+    const renderVersion = window.MtlxAssets ? window.MtlxAssets.MTLX_DEFAULT_VERSION : null;
 
     const chips = React.useMemo(() => {
         if (!materials) return [{ id: 'all', label: 'All' }];
@@ -821,6 +822,9 @@ function MtlxGalleryApp({ active } = {}) {
                     <p className="text-fg-muted text-sm sm:text-base max-w-[60em]">
                         Every example material shipped in the MaterialX project repo ({tag}), plus a few playground
                         materials of our own, ready to search, preview and reopen in the Material Viewer or Graph Editor.
+                        {renderVersion
+                            ? ` Thumbnails are rendered with MaterialX ${renderVersion}, the newest version the Playground ships.`
+                            : ' Thumbnails are rendered with the newest MaterialX version the Playground ships.'}
                     </p>
                 </div>
 

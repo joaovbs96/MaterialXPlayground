@@ -53,6 +53,8 @@ test('shadow patch keeps colored transmittance separate from scalar visibility',
   assert.match(patched, /occlusion = mx_shadowVisibility\[mx_face\];/);
 });
 
+// libraries/ is unpacked from the shipped JsMaterialXGenShader.data (scripts/build-libraries.mjs,
+// byte-compared by npm run check), so these read the closures the runtime actually uses.
 test('bundled MaterialX diffuse and specular closures consume scalar visibility once', () => {
   for (const file of ['mx_burley_diffuse_bsdf.glsl', 'mx_dielectric_bsdf.glsl']) {
     const source = fs.readFileSync(path.join(root, 'libraries', 'pbrlib', 'genglsl', file), 'utf8');
