@@ -26,7 +26,9 @@
         // Labels for the sort MtlxSelect's title, keyed by sortKey value.
         const SCOPE_LIST_SORT_LABELS = { graph: 'graph order', name: 'name', type: 'type', category: 'category' };
 
-        function ScopeListRow({ r, hi, selected, onSelect, onOpen, onOpenImpl, rowKey }) {
+        // onExpand(r): true when the row's card was hidden in a minimized backdrop and got expanded. onHover(id|null)
+        // glows the card on the canvas (current-scope rows only).
+        function ScopeListRow({ r, hi, selected, onSelect, onOpen, onOpenImpl, rowKey, onExpand, onHover }) {
             const glyphShape = r.kind === 'input' ? 'rotate-45'
                 : r.kind === 'output' ? 'rounded-sm' : 'rounded-full';
             return (
@@ -38,10 +40,13 @@
                         + (selected ? 'bg-selection/20 text-fg' : (hi ? 'bg-hover/60 text-fg-soft' : 'text-fg-secondary hover:bg-hover/60'))}
                     title={r.kind === 'backdrop' ? 'backdrop' : r.category + (r.type ? ' : ' + r.type : '')}
                     onClick={() => onSelect(r.id)}
+                    onMouseEnter={onHover ? () => onHover(r.id) : undefined}
+                    onMouseLeave={onHover ? () => onHover(null) : undefined}
                     onDoubleClick={() => {
-                        if (rowKey) return; // a result from another scope: the click already went there
-                        if (r.id.indexOf('g:') === 0) onOpen(r.name);
-                        else if (r.implGraph && onOpenImpl) onOpenImpl(r.implGraph, r.id);
+                        // A nodegraph row still enters it; any other hidden card expands its box (rowKey: another scope).
+                        if (!rowKey && r.id.indexOf('g:') === 0) { onOpen(r.name); return; }
+                        if (onExpand && onExpand(r)) return;
+                        if (!rowKey && r.implGraph && onOpenImpl) onOpenImpl(r.implGraph, r.id);
                     }}
                 >
                     <span className={'flex-none w-2 h-2 ' + glyphShape + (r.kind === 'backdrop' ? ' bg-fg-subtle' : '')} style={r.kind === 'backdrop' ? undefined : { background: r.color }} />
@@ -65,14 +70,19 @@
             rows, scope, functional, selectedIds, query, setQuery,
             typeFilter, setTypeFilter, sortKey, setSortKey, sortDir, setSortDir,
             onSelect, onOpen, onOpenImpl, onCollapse, className,
-            elsewhere, onReveal, searchRef, searchHint,
+            elsewhere, onReveal, searchRef, searchHint, onExpand, onHover,
         }) {
             const [hi, setHi] = React.useState(-1);
+            // The keyboard highlight drives the same canvas glow as a hovered row; closing the list clears it.
+            const onHoverRef = React.useRef(onHover);
+            onHoverRef.current = onHover;
+            React.useEffect(() => () => { if (onHoverRef.current) onHoverRef.current(null); }, []);
             const inputRef = React.useRef(null);
             const listRef = React.useRef(null);
             const [groupsOpen, setGroupsOpen] = React.useState(loadScopeListGroups);
 
-            React.useEffect(() => { setHi(-1); }, [query]);
+            // A row the filter drops never gets its mouseleave: a new query clears the glow too.
+            React.useEffect(() => { setHi(-1); if (onHoverRef.current) onHoverRef.current(null); }, [query]);
 
             const toggleGroup = (key) => {
                 setGroupsOpen((prev) => {
@@ -149,6 +159,13 @@
                 return m;
             }, [flat]);
             const pick = (r) => { if (r.scope !== undefined) onReveal(r.scope, r.id); else onSelect(r.id); };
+            const hiShownRef = React.useRef(-1);
+            React.useEffect(() => {
+                if (hiShownRef.current === hi || !onHover) return;
+                hiShownRef.current = hi;
+                const r = hi >= 0 ? flat[hi] : null;
+                onHover(r && r.scope === undefined ? r.id : null);
+            }, [hi]);
 
             const scrollRowIntoView = (id) => {
                 const el = listRef.current && listRef.current.querySelector('[data-row-id="' + CSS.escape(id) + '"]');
@@ -187,11 +204,14 @@
                     onSelect={onSelect}
                     onOpen={onOpen}
                     onOpenImpl={onOpenImpl}
+                    onExpand={onExpand ? (row) => onExpand(undefined, row.id) : undefined}
+                    onHover={onHover}
                 />
             );
             const renderOtherRow = (r) => {
                 const k = scopeFindKey(r.scope, r.id);
-                return <ScopeListRow key={k} rowKey={k} r={r} hi={hi === flatIndexById[k]} selected={false} onSelect={() => pick(r)} />;
+                return <ScopeListRow key={k} rowKey={k} r={r} hi={hi === flatIndexById[k]} selected={false} onSelect={() => pick(r)}
+                    onExpand={onExpand ? () => onExpand(r.scope, r.id) : undefined} />;
             };
             const scopeHeader = (sc, count, current) => (
                 <div key={'h:' + sc} className={SCOPE_FIND_HEADER_CLASS} data-find-group={sc}>

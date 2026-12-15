@@ -2373,6 +2373,8 @@
                     const frameId = pendingFrameRef.current;
                     pendingFrameRef.current = null;
                     if (frameId && built.nodes.some((n) => n.id === frameId)) {
+                        // A card hidden in a minimized box: once the scope's backdrops are read, the box is framed instead.
+                        if (bdLoadedScopeRef.current !== scope && !pendingRevealRef.current) pendingRevealRef.current = { scope, id: frameId, frame: true };
                         focusNode(frameId, false);
                         scheduleViewSettle(() => fitViewSoon({ nodes: [{ id: frameId }], duration: 400, padding: 0.4, maxZoom: 1.2 }));
                     } else if (frameId && frameId.indexOf('b:') === 0) {
@@ -2689,10 +2691,17 @@
             // viewport to it. For programmatic call sites — forces exactly
             // one node selected, unlike onNodeClick's real pointer-click handling.
             const focusNode = (id, pan) => {
-                // A member of a minimized backdrop is hidden: expand the box first. Right after a scope change the
-                // backdrop refs still hold the scope just left, so the pendingRevealRef effect expands it once read.
+                // Navigating never opens a box: a card hidden in a minimized backdrop shows the box (bdPeekAt). Right after
+                // a scope change the backdrop refs still hold the scope just left, so the pendingRevealRef effect peeks.
                 if (id && bdLoadedScopeRef.current !== scopeRef.current) { if (!pendingRevealRef.current) pendingRevealRef.current = { scope: scopeRef.current, id, frame: false }; }
-                else if (id && bdHiddenRef.current.has(id)) backdropsMinimizedFor(bdStateRef.current, id).forEach((nm) => bdEdit(nm, { minimized: false }));
+                else if (id && bdHiddenRef.current.has(id)) {
+                    const boxes = backdropsMinimizedFor(bdStateRef.current, id);
+                    if (boxes.length) { bdPeekAt(boxes[0], id, false); return; }
+                }
+                selectCard(id, pan);
+            };
+            // focusNode without the hidden-card check (an explicit expand selects the card it just showed).
+            const selectCard = (id, pan) => {
                 setSelectedId(id);
                 setSelectedEdgeId(null); // node and edge selection are exclusive
                 setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
@@ -2871,19 +2880,62 @@
                 if (x0 >= 0 && y0 >= 0 && x0 + n.width * vp.zoom <= rect.width && y0 + n.height * vp.zoom <= rect.height) return;
                 inst.setCenter(pos.x + n.width / 2, pos.y + n.height / 2, { zoom: vp.zoom, duration: 300 });
             };
-            // Host select never edits the document: a card hidden in a minimized box selects, flashes and pans to
-            // the box, whose header chip names the card (bdPeek).
-            const bdPeekAt = (box, id) => {
+            // Navigation never edits the document: a card hidden in a minimized box selects, flashes and pans to (frame:
+            // frames) the box, whose header chip names the card (bdPeek).
+            const bdPeekAt = (box, id, frame) => {
                 bdSelectOnly(box);
                 setParamsOpen(true);
                 setPreviewSel((prev) => (prev && prev.id === id && prev.scope === scopeRef.current) ? prev : { scope: scopeRef.current, id });
                 setBdPeek({ scope: scopeRef.current, box, id, name: id.slice(2) });
                 bdFlashPlan([{ join: box, leave: [] }]);
-                panIntoViewIfNeeded('b:' + box);
+                if (frame) scheduleViewSettle(() => fitViewSoon({ nodes: [{ id: 'b:' + box }], duration: 400, padding: 0.4, maxZoom: 1.2 }));
+                else panIntoViewIfNeeded('b:' + box);
             };
-            // R4 revealCard { scope, id }: enter the scope if needed, expand a minimized backdrop holding the card,
-            // select it, then frame it (sidebar search). 'pan' (VS Code host select, keeps the zoom) never expands:
-            // it shows the box instead (bdPeekAt). Unknown targets are ignored. False = no document yet.
+            // The one navigation-side expand, an explicit double-click on a list or search row: opens every minimized box
+            // hiding the card (one undo step), then selects and frames it. False = nothing to expand.
+            const bdExpandTo = (id) => {
+                const boxes = backdropsMinimizedFor(bdStateRef.current, id);
+                if (!boxes.length || scopeLockedRef.current) return false;
+                boxes.forEach((nm) => bdEdit(nm, { minimized: false }));
+                setBdPeek(null);
+                selectCard(id, false);
+                // fitViewSoon retries until the card the expand shows is measured.
+                fitViewSoon({ nodes: [{ id }], duration: 400, padding: 0.4, maxZoom: 1.2 });
+                return true;
+            };
+            // Row double-click: rowScope undefined = the current scope. A pick still entering its scope expands once read.
+            const expandReveal = (rowScope, id) => {
+                const target = rowScope === undefined ? scopeRef.current : String(rowScope || '');
+                if (target !== scopeRef.current || bdLoadedScopeRef.current !== target) {
+                    const r = pendingRevealRef.current;
+                    if (r && r.scope === target && r.id === id) { r.expand = true; return true; }
+                    return false;
+                }
+                const nodes = flowRef.current.nodes || [];
+                let node = nodes.find((n) => n.id === id);
+                if (!node && id.indexOf('d:') === 0) node = nodes.find((n) => n.data && n.data.nodedef === id.slice(2));
+                return !!node && bdHiddenRef.current.has(node.id) && bdExpandTo(node.id);
+            };
+            // Node-list hover glow on the card, or on the minimized box hiding it. Set on the React Flow node element directly
+            // (data-hover-glow, CSS below), so a hover re-renders nothing. id null clears it.
+            const hoverGlowRef = React.useRef(null);
+            const setHoverGlow = (id) => {
+                const host = canvasHostRef.current;
+                let target = null;
+                if (id && host && bdLoadedScopeRef.current === scopeRef.current) {
+                    const boxes = bdHiddenRef.current.has(id) ? backdropsMinimizedFor(bdStateRef.current, id) : null;
+                    target = boxes ? (boxes.length ? 'b:' + boxes[0] : null) : id;
+                }
+                const el = target ? host.querySelector('.react-flow__node[data-id="' + CSS.escape(target) + '"]') : null;
+                const prev = hoverGlowRef.current;
+                if (prev && prev !== el) prev.removeAttribute('data-hover-glow');
+                if (el) el.setAttribute('data-hover-glow', id);
+                hoverGlowRef.current = el;
+            };
+            React.useEffect(() => { setHoverGlow(null); }, [scope, parsed]);
+            // R4 revealCard { scope, id }: enter the scope if needed, select the card, then frame it ('frame', sidebar
+            // search) or pan to it ('pan', VS Code host select, keeps the zoom). A card hidden in a minimized box shows
+            // the box instead (bdPeekAt), never expanding it. Unknown targets are ignored. False = no document yet.
             const revealCard = (detail, how) => {
                 const p = parsedRef.current;
                 if (!p) return false;
@@ -2917,21 +2969,20 @@
                 if (!node) return true;
                 id = node.id;
                 if (!frame && selectedIdRef.current === id && node.selected) return true;
-                if (!frame && bdLoadedScopeRef.current !== scopeRef.current) {
-                    pendingRevealRef.current = { scope: scopeRef.current, id, frame: false, pan: true };
-                } else if (!frame && bdHiddenRef.current.has(id)) {
+                if (bdLoadedScopeRef.current !== scopeRef.current) {
+                    pendingRevealRef.current = { scope: scopeRef.current, id, frame, pan: !frame };
+                } else if (bdHiddenRef.current.has(id)) {
                     const boxes = backdropsMinimizedFor(bdStateRef.current, id);
-                    if (boxes.length) { bdPeekAt(boxes[0], id); return true; }
+                    if (boxes.length) { bdPeekAt(boxes[0], id, frame); return true; }
                 }
-                focusNode(id, false);
-                // fitViewSoon retries until a card just shown by expanding its backdrop is measured.
+                selectCard(id, false);
                 if (frame) fitViewSoon({ nodes: [{ id }], duration: 400, padding: 0.4, maxZoom: 1.2 });
                 else panIntoViewIfNeeded(id);
                 return true;
             };
             const applyHostSelect = (detail) => revealCard(detail, 'pan');
-            // pendingRevealRef: once this scope's backdrops are read (bdLoadedScopeRef), a minimized box holding
-            // the card expands; the rebuild's pendingFrameRef does the framing.
+            // pendingRevealRef: once this scope's backdrops are read (bdLoadedScopeRef), a minimized box holding the
+            // card is shown instead (bdPeekAt, framed for a framing reveal), or expanded after a row double-click.
             React.useEffect(() => {
                 const r = pendingRevealRef.current;
                 if (!r || r.scope !== scopeRef.current || bdLoadedScopeRef.current !== r.scope) return;
@@ -2942,13 +2993,11 @@
                     return;
                 }
                 const boxes = backdropsMinimizedFor(bdState, r.id);
-                if (r.pan) { if (boxes.length) bdPeekAt(boxes[0], r.id); return; }
-                const failed = boxes.filter((nm) => !bdEdit(nm, { minimized: false }));
-                // A view-only scope cannot expand the box: frame the box instead of the hidden card.
-                if (r.frame && failed.length) scheduleViewSettle(() => fitViewSoon({ nodes: [{ id: 'b:' + failed[0] }], duration: 400, padding: 0.4, maxZoom: 1.2 }));
+                if (!boxes.length || (r.expand && bdExpandTo(r.id))) return;
+                bdPeekAt(boxes[0], r.id, !!r.frame);
             }, [bdState]);
             // The chip lasts while its box stays minimized and selected, nothing else selected, in its scope; expanding
-            // the box selects the card it named, like the expanding reveal does.
+            // the box selects the card it named, like a row double-click's expand does.
             React.useEffect(() => {
                 if (!bdPeek) return;
                 const b = bdState.find((x) => x.name === bdPeek.box);
@@ -9755,6 +9804,8 @@
                             + '.gtb-bar.gtb-stack { grid-template-columns: minmax(0, 1fr) !important; row-gap: 4px; } .gtb-stack .gtb-crumb { justify-content: flex-start; } '
                             + '.mtlx-graph-editor-canvas .react-flow__node-backdrop { pointer-events: none !important; } '
                             + '.mtlx-graph-editor-canvas .react-flow__node-backdrop .mtlx-bd-header, .mtlx-graph-editor-canvas .react-flow__node-backdrop .react-flow__resize-control { pointer-events: auto; } '
+                            + '.mtlx-graph-editor-canvas .react-flow__node[data-hover-glow] > div:first-child { border-color: rgb(var(--mtlx-graph-node-selected)) !important; '
+                            + 'box-shadow: 0 0 0 4px rgb(var(--mtlx-graph-node-selected) / calc(115 / 255)) !important; } '
                             + '.mtlx-graph-editor-canvas .react-flow__attribution { margin: 0 ' + (minimapMarginRight + 200 + 8) + 'px 8px 0 !important; }'}</style>
                         <div ref={topRightClusterRef} className="flex items-center gap-1.5 flex-nowrap justify-end min-w-0">
                             {mtlxPaths.length > 1 && (
@@ -9890,6 +9941,8 @@
                                         revealCard({ scope: rowScope, id }, 'frame');
                                         if (id.indexOf('b:') !== 0) notifyHostSelection(id, rowScope);
                                     }}
+                                    onExpand={expandReveal}
+                                    onHover={setHoverGlow}
                                     searchRef={docSearchInputRef}
                                     searchHint={graphMenuKeys('find')}
                                     onOpen={(name) => changeScope(name)}

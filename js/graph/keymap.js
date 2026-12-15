@@ -70,6 +70,7 @@ const GRAPH_KEYMAP = [
     { id: 'bdTitle', group: 'backdrop', gesture: 'Double-click a backdrop title', desc: 'Rename the backdrop' },
     { id: 'bdNote', group: 'backdrop', gesture: 'Double-click a backdrop body', desc: 'Edit its note' },
     { id: 'bdMinimized', group: 'backdrop', gesture: 'Double-click a minimized backdrop', desc: 'Expand it again' },
+    { id: 'bdListExpand', group: 'backdrop', gesture: 'Double-click a node list row inside a minimized backdrop', desc: 'Expand the backdrop and frame the node (a click or a search pick only shows the backdrop)' },
 
     // Document
     { id: 'undo', group: 'doc', keys: [{ key: 'z', mod: true }], cmd: 'undo', prevent: 'always', desc: 'Undo the last document edit' },

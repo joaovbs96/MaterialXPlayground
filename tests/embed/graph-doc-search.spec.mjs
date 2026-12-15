@@ -2,7 +2,7 @@ import { test, expect, WAIT_TIMEOUT } from './lib/test-base.mjs';
 
 // Graph Editor node list search across the whole document (js/graph/doc-index.js, revealCard in graph-app.jsx):
 // results from other scopes are grouped under their name with the current scope first, picking one enters its
-// scope, expands a minimized backdrop holding the card, selects and frames it; Ctrl+F focuses the box.
+// scope and selects and frames the card (or shows the minimized backdrop hiding it); Ctrl+F focuses the box.
 const DOC = [
   '<?xml version="1.0"?>',
   '<materialx version="1.39">',
@@ -103,26 +103,42 @@ test('results are grouped by scope with the current one first, and match names a
   await expect(page.locator('[data-find-scope]')).toHaveCount(0);
 });
 
-test('picking a result enters its scope, expands the minimized backdrop, selects and frames the card', async ({ page, embedURL }) => {
+// Navigating never opens a box: a pick shows the minimized backdrop holding the card (selected, header chip) with
+// no document change; double-clicking the row is the explicit expand, one undo step.
+test('picking a result enters its scope and shows the minimized backdrop; double-clicking the row expands it', async ({ page, embedURL }) => {
   await openGraph(page, embedURL);
+  const xml = () => page.evaluate(() => window.__mtlxGetGraphXml());
+  const flushes = () => page.evaluate(() => window.__mtlxGraphCounters['undo.flush'] || 0);
+  const minimized = async () => /<backdrop[^>]*name="hidden_box"[^>]*minimized="true"/.test(await xml());
+  const before = await xml();
+  const flushesBefore = await flushes();
   await openSearch(page);
   await page.keyboard.type('deep_noise');
   const hit = page.locator('[data-find-scope="NG_rings"][data-row-id$="/n:deep_noise"]');
   await expect(hit).toHaveCount(1);
   await hit.click();
+  const bd = card(page, 'b:hidden_box');
+  await expect(bd).toHaveClass(/selected/, { timeout: WAIT_TIMEOUT });
+  const chip = bd.locator('[data-bd-peek]');
+  await expect(chip).toHaveAttribute('data-bd-peek', 'deep_noise');
   const target = card(page, 'n:deep_noise');
+  await expect(target).toBeHidden();
+  await page.waitForTimeout(1000);
+  expect(await xml()).toBe(before);
+  expect(await flushes()).toBe(flushesBefore);
+  // Inside NG_rings the result is a current-scope row; its double-click expands the box, selects and frames the card.
+  await page.locator('[data-row-id="n:deep_noise"]').dblclick();
   await target.waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
   await expect(target).toHaveClass(/selected/);
-  await expect.poll(async () => {
-    const xml = await page.evaluate(() => window.__mtlxGetGraphXml());
-    return /<backdrop[^>]*name="hidden_box"[^>]*minimized="true"/.test(xml);
-  }).toBe(false);
-  // Framed: the card sits inside the canvas.
+  await expect(chip).toHaveCount(0);
+  await expect.poll(minimized).toBe(false);
   await expect.poll(async () => {
     const pane = await page.locator('.react-flow__pane').boundingBox();
     const b = await target.boundingBox();
     return !!(pane && b && b.x >= pane.x && b.y >= pane.y && b.x + b.width <= pane.x + pane.width && b.y + b.height <= pane.y + pane.height);
   }).toBe(true);
+  await page.waitForTimeout(1000);
+  expect(await flushes()).toBe(flushesBefore + 1);
   // Now inside NG_rings: its own group comes first and the root group follows.
   await box(page).fill('tint');
   await expect(page.locator('[data-find-group]')).toHaveCount(3);
@@ -135,6 +151,59 @@ test('picking a result enters its scope, expands the minimized backdrop, selects
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(card(page, 'n:root_tint')).toHaveClass(/selected/, { timeout: WAIT_TIMEOUT });
+  // One undo step takes the expand back.
+  await blurAll(page);
+  await page.keyboard.press('Control+z');
+  await expect.poll(minimized, { timeout: WAIT_TIMEOUT }).toBe(true);
+});
+
+// Enters NG_rings through a search pick of its visible ring_tint card, then empties the box (the scope's own list).
+const enterRings = async (page) => {
+  await openSearch(page);
+  await page.keyboard.type('ring_tint');
+  await page.locator('[data-find-scope="NG_rings"][data-row-id$="/n:ring_tint"]').click();
+  await expect(card(page, 'n:ring_tint')).toHaveClass(/selected/, { timeout: WAIT_TIMEOUT });
+  await box(page).fill('');
+  await expect(page.locator('[data-row-id="n:deep_noise"]')).toHaveCount(1);
+};
+
+test('a node list click on a card in a minimized backdrop shows the box without editing the document', async ({ page, embedURL }) => {
+  await openGraph(page, embedURL);
+  const xml = () => page.evaluate(() => window.__mtlxGetGraphXml());
+  const flushes = () => page.evaluate(() => window.__mtlxGraphCounters['undo.flush'] || 0);
+  await enterRings(page);
+  const before = await xml();
+  const flushesBefore = await flushes();
+  await page.locator('[data-row-id="n:deep_noise"]').click();
+  const bd = card(page, 'b:hidden_box');
+  await expect(bd).toHaveClass(/selected/, { timeout: WAIT_TIMEOUT });
+  await expect(bd.locator('[data-bd-peek]')).toHaveAttribute('data-bd-peek', 'deep_noise');
+  await expect(card(page, 'n:deep_noise')).toBeHidden();
+  await page.waitForTimeout(1000);
+  expect(await xml()).toBe(before);
+  expect(await flushes()).toBe(flushesBefore);
+});
+
+test('hovering a node list row glows its card, or the minimized backdrop hiding it', async ({ page, embedURL }) => {
+  await openGraph(page, embedURL);
+  await enterRings(page);
+  const glowing = () => page.locator('.react-flow__node[data-hover-glow]');
+  await page.locator('[data-row-id="n:deep_noise"]').hover();
+  await expect(card(page, 'b:hidden_box')).toHaveAttribute('data-hover-glow', 'n:deep_noise');
+  await expect(glowing()).toHaveCount(1);
+  await page.locator('[data-row-id="n:ring_tint"]').hover();
+  await expect(card(page, 'n:ring_tint')).toHaveAttribute('data-hover-glow', 'n:ring_tint');
+  await expect(glowing()).toHaveCount(1);
+  await page.mouse.move(2, 2);
+  await expect(glowing()).toHaveCount(0);
+  // The keyboard highlight glows its row's target too; closing the list clears it.
+  await box(page).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(glowing()).toHaveCount(1);
+  await blurAll(page);
+  await page.keyboard.press('l');
+  await expect(box(page)).toHaveCount(0);
+  await expect(glowing()).toHaveCount(0);
 });
 
 test('renaming a backdrop refreshes its scope in the results of other scopes', async ({ page, embedURL }) => {
