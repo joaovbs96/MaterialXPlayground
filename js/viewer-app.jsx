@@ -868,8 +868,8 @@
             const VERSION_POP_W = 144;
 
             // Non-default versions are gitignored and may be absent from a
-            // plain clone, so probe once per version (js/compare-app.jsx's
-            // recipe): undecided counts as unavailable until confirmed.
+            // plain clone, so probe once per version (MtlxAssets.versionAvailable,
+            // shared with Compare): undecided counts as unavailable until confirmed.
             const [versionAvailable, setVersionAvailable] = React.useState({});
             React.useEffect(() => {
                 // Chromeless renders no version picker, so this probe would be
@@ -884,15 +884,10 @@
                 if (chromeless || window.__MTLX_VSCODE__) return undefined;
                 let cancelled = false;
                 mtlxVersions.filter((v) => v !== mtlxDefaultVersion).forEach((v) => {
-                    fetch('js/materialx/' + v + '/JsMaterialXGenShader.js', { method: 'HEAD', cache: 'no-store' })
-                        .then((res) => {
-                            if (cancelled) return;
-                            setVersionAvailable((prev) => Object.assign({}, prev, { [v]: !!(res && res.ok) }));
-                        })
-                        .catch(() => {
-                            if (cancelled) return;
-                            setVersionAvailable((prev) => Object.assign({}, prev, { [v]: false }));
-                        });
+                    window.MtlxAssets.versionAvailable(v).then((ok) => {
+                        if (cancelled) return;
+                        setVersionAvailable((prev) => Object.assign({}, prev, { [v]: ok }));
+                    });
                 });
                 return () => { cancelled = true; };
                 // eslint-disable-next-line react-hooks/exhaustive-deps
