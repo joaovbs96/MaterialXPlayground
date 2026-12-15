@@ -7952,10 +7952,8 @@
                     else if (n.id.indexOf('i:') === 0) el = mxSafe(() => c.getInput(name), null) || mxSafe(() => c.getChild(name), null);
                     else if (n.id.indexOf('o:') === 0) el = mxSafe(() => c.getOutput(name), null) || mxSafe(() => c.getChild(name), null);
                     if (!el) continue;
-                    const x = Math.round((n.position.x / 240) * 10000) / 10000;
-                    const y = Math.round((n.position.y / 240) * 10000) / 10000;
-                    mxSetAttr(el, 'xpos', String(x));
-                    mxSetAttr(el, 'ypos', String(y));
+                    mxSetAttr(el, 'xpos', String(graphLayoutUnits(n.position.x)));
+                    mxSetAttr(el, 'ypos', String(graphLayoutUnits(n.position.y)));
                     wrote = true;
                 }
                 return wrote;
@@ -9223,11 +9221,11 @@
             const canUngroupSelection = !!parsed && scope === '' && selectedIds.length <= 1
                 && !!displayNode && displayNode.data.kind === 'nodegraph' && !displayNode.data.functional;
 
-            // Align and distribute rows: enabled with 2 (align) or 3 (distribute) movable selected cards.
-            const arrangeCount = parsed && !scopeLocked ? graphArrangeRects(flow.nodes, bdHiddenRef.current, arrangeSizeOf).length : 0;
+            // Align and distribute rows: enabled with 2 (align) or 3 (distribute) movable selected cards. The backdrop
+            // rule is explained once, in the shortcuts help (keymap.js 'arrange').
+            const arrangeCount = parsed && !scopeLocked ? graphArrangeCount(flow.nodes, bdHiddenRef.current, arrangeSizeOf, 3) : 0;
             const arrangeRow = (op, label, title) => ({
-                label, disabled: arrangeCount < graphArrangeMin(op), onSelect: () => arrangeSelectionRef.current(op),
-                title: title + '. Backdrops stay put; a node moved fully into or out of a backdrop joins or leaves it, as when dragged',
+                label, disabled: arrangeCount < graphArrangeMin(op), onSelect: () => arrangeSelectionRef.current(op), title,
             });
             const arrangeRows = [
                 arrangeRow('left', 'Align left', 'Line up the left edges of the selected nodes'),

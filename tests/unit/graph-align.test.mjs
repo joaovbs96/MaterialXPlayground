@@ -13,7 +13,7 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const api = (() => {
   const ctx = {};
   vm.runInNewContext(read('js/graph/backdrops.js') + '\n' + read('js/graph/align.js')
-    + '\nthis.api = { graphArrangeRects, graphAlignRects, graphDistributeRects, graphArrange, graphArrangeMin, backdropsPlanDrop };', ctx);
+    + '\nthis.api = { graphArrangeRects, graphArrangeCount, graphLayoutUnits, graphAlignRects, graphDistributeRects, graphArrange, graphArrangeMin, backdropsPlanDrop };', ctx);
   return ctx.api;
 })();
 const plain = (v) => JSON.parse(JSON.stringify(v));
@@ -44,7 +44,7 @@ test('align needs two cards and a known op; already aligned cards report no move
   assert.equal(api.graphArrangeMin('distribute-vertical'), 3);
 });
 
-test('distribute gives equal gaps, keeps the outer cards and the other axis', () => {
+test('distribute gives equal gaps inside the bounds and keeps the other axis', () => {
   const rects = [R('n:a', 0, 0, 100, 50), R('n:b', 130, 90, 50, 50), R('n:c', 500, 10, 100, 50), R('n:d', 300, 20, 200, 50)];
   // span 0..600, sizes 450, gap 50: a 0, b 150, d 250, c 500
   assert.deepEqual(plain(api.graphDistributeRects(rects, 'horizontal')), { 'n:b': { x: 150, y: 90 }, 'n:d': { x: 250, y: 20 } });
@@ -85,6 +85,28 @@ test('only selected, stored, visible cards take part', () => {
   assert.deepEqual(rects[4], { id: 'n:unmeasured', x: 40, y: 0, w: 240, h: 90 });
   // No hidden set: n:hid takes part; no sizeOf: the unmeasured card is skipped.
   assert.deepEqual(plain(api.graphArrangeRects(nodes, null, null)).map((r) => r.id), ['n:a', 'g:ng', 'i:in1', 'o:out', 'n:hid']);
+  // The menu's count stops at the cap and agrees with the rects below it.
+  const sizeOf = () => ({ w: 240, h: 90 });
+  assert.equal(api.graphArrangeCount(nodes, new Set(['n:hid']), sizeOf, 3), 3);
+  assert.equal(api.graphArrangeCount(nodes, new Set(['n:hid']), sizeOf, 99), 5);
+  assert.equal(api.graphArrangeCount(nodes.slice(4), new Set(['n:hid']), null, 3), 0);
+});
+
+// S2: positions come back from the document on the writer's grid (graphLayoutUnits). Repeating any op on
+// them must report no move at all, so the editor writes nothing and records no undo step.
+test('repeating an op after positions round-trip through the document moves nothing', () => {
+  const trip = (rects) => rects.map((r) => Object.assign({}, r, { x: api.graphLayoutUnits(r.x) * 240, y: api.graphLayoutUnits(r.y) * 240 }));
+  const start = [R('n:a', 13.37, 7.1, 239.99, 131.5), R('n:b', 400.123, 260.77, 263.33, 97.25), R('n:c', 151.9, 611.41, 240, 180.75),
+    R('n:d', 977.7, 95.3, 211.17, 143.33)];
+  const ops = ['left', 'center', 'right', 'top', 'middle', 'bottom', 'distribute-horizontal', 'distribute-vertical'];
+  for (const op of ops) {
+    let rects = start;
+    for (let pass = 0; pass < 4; pass++) {
+      const moves = api.graphArrange(rects, op);
+      if (pass > 0) assert.deepEqual(plain(moves), {}, op + ': pass ' + (pass + 1) + ' after a document round trip');
+      rects = trip(rects.map((r) => (moves[r.id] ? Object.assign({}, r, moves[r.id]) : r)));
+    }
+  }
 });
 
 // Membership as the editor commits it: px rects into position units, the drop rule for moved cards only.
@@ -125,9 +147,11 @@ test('R3: every layout commit goes through commitLayout', () => {
   const src = read('js/graph-app.jsx');
   const count = (re) => (src.match(re) || []).length;
   // commitLayout, and the pin inside duplicate/paste (a structural edit with its own markDirty).
-  assert.equal(count(/writeLayoutToDoc\(/g), 2);
-  assert.equal(count(/bdApplyDrop\(/g), 1, 'the drop rule runs only from commitLayout');
-  assert.equal(count(/commitLayout\(/g), 4, 'auto layout, drag, align and box drag');
+  const fix = ' A new layout writer must go through commitLayout (one markDirty, the drop rule, one undo step);'
+    + ' when it does, raise this count. Only a structural edit with its own markDirty may call the helper directly.';
+  assert.equal(count(/writeLayoutToDoc\(/g), 2, 'writeLayoutToDoc is called from commitLayout and the paste pin only.' + fix);
+  assert.equal(count(/bdApplyDrop\(/g), 1, 'the drop rule runs only from commitLayout.' + fix);
+  assert.equal(count(/commitLayout\(/g), 4, 'commitLayout callers: auto layout, drag, align and box drag.' + fix);
   assert.match(src, /const arrangeSelection = [\s\S]{0,900}commitLayout\(nodes\.map\(at\), \{ moved: ids \}\)/);
   assert.match(read('js/shell.jsx'), /'js\/graph\/align\.js'/);
 });

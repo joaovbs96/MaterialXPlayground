@@ -5,22 +5,41 @@
 const GRAPH_ALIGN_OPS = ['left', 'center', 'right', 'top', 'middle', 'bottom'];
 const GRAPH_DISTRIBUTE_AXES = ['horizontal', 'vertical'];
 const GRAPH_ARRANGE_PREFIXES = ['n:', 'g:', 'i:', 'o:'];
-const GRAPH_ARRANGE_EPS = 1e-6;
+// The document stores xpos/ypos in units of 240 px rounded to 4 decimals (a 0.024 px grid); the editor's
+// writer uses graphLayoutUnits. Moves under two grid steps are no-ops, so a repeat after a round trip is one.
+const GRAPH_LAYOUT_UNIT_PX = 240;
+const graphLayoutUnits = (px) => Math.round((px / GRAPH_LAYOUT_UNIT_PX) * 10000) / 10000;
+const GRAPH_ARRANGE_EPS = (2 * GRAPH_LAYOUT_UNIT_PX) / 10000;
 
-// Selected cards whose position is stored (n:, g:, i:, o:), as rects. Backdrops, hidden members of minimized
-// boxes (hidden: Set or null) and other cards never move. sizeOf(n) gives { w, h } for unmeasured cards.
+// The rect of a selected movable card (n:, g:, i:, o:) or null; backdrops, hidden members of minimized boxes
+// (hidden: Set or null) and other cards never move. i: cards of a nodedef-owned interface move but are not
+// stored (writeLayoutToDoc finds no element for them). sizeOf(n) gives { w, h } for unmeasured cards.
+const graphArrangeRect = (n, hidden, sizeOf) => {
+    if (!n || !n.selected || typeof n.id !== 'string' || !n.position) return null;
+    if (n.type === 'backdrop' || GRAPH_ARRANGE_PREFIXES.indexOf(n.id.slice(0, 2)) === -1) return null;
+    if (n.hidden || (hidden && hidden.has(n.id))) return null;
+    const s = (!n.width || !n.height) && sizeOf ? (sizeOf(n) || {}) : {};
+    const w = n.width || s.w || 0, h = n.height || s.h || 0;
+    if (!(w > 0) || !(h > 0) || !isFinite(n.position.x) || !isFinite(n.position.y)) return null;
+    return { id: n.id, x: n.position.x, y: n.position.y, w, h };
+};
+
 const graphArrangeRects = (nodes, hidden, sizeOf) => {
     const out = [];
     for (const n of nodes || []) {
-        if (!n || !n.selected || typeof n.id !== 'string' || !n.position) continue;
-        if (n.type === 'backdrop' || GRAPH_ARRANGE_PREFIXES.indexOf(n.id.slice(0, 2)) === -1) continue;
-        if (n.hidden || (hidden && hidden.has(n.id))) continue;
-        const s = (!n.width || !n.height) && sizeOf ? (sizeOf(n) || {}) : {};
-        const w = n.width || s.w || 0, h = n.height || s.h || 0;
-        if (!(w > 0) || !(h > 0) || !isFinite(n.position.x) || !isFinite(n.position.y)) continue;
-        out.push({ id: n.id, x: n.position.x, y: n.position.y, w, h });
+        const r = graphArrangeRect(n, hidden, sizeOf);
+        if (r) out.push(r);
     }
     return out;
+};
+
+// How many cards graphArrangeRects would return, stopping at cap (menu enablement needs at most 3).
+const graphArrangeCount = (nodes, hidden, sizeOf, cap) => {
+    let k = 0;
+    for (const n of nodes || []) {
+        if (n && n.selected && graphArrangeRect(n, hidden, sizeOf) && ++k >= cap) break;
+    }
+    return k;
 };
 
 const graphArrangeBounds = (rects) => {
@@ -62,9 +81,9 @@ const graphAlignRects = (rects, op) => {
     return graphArrangeMoves(rects, next);
 };
 
-// Equal gaps between 3 or more rects along one axis, inside their current bounds. Order follows the
-// leading edge (ties: centre, then id), the first card stays and the last ends on the far bound.
-// Cards wider than the span give a negative gap, so they overlap evenly; the other axis never changes.
+// Equal gaps between 3 or more rects along one axis, inside their current bounds. Order follows the leading
+// edge (ties: centre, then id); the first starts on the near bound and the last in order ends on the far one,
+// so it moves when an earlier, wider card reached further. Negative gaps overlap evenly; the other axis stays.
 const graphDistributeRects = (rects, axis) => {
     if (!rects || rects.length < 3 || GRAPH_DISTRIBUTE_AXES.indexOf(axis) === -1) return {};
     const h = axis === 'horizontal';
@@ -96,6 +115,6 @@ const graphArrangeMin = (op) => (typeof op === 'string' && op.indexOf('distribut
 
 if (typeof window !== 'undefined') {
     Object.assign(window, {
-        GRAPH_ALIGN_OPS, GRAPH_DISTRIBUTE_AXES, graphArrangeRects, graphAlignRects, graphDistributeRects, graphArrange, graphArrangeMin,
+        GRAPH_ALIGN_OPS, GRAPH_DISTRIBUTE_AXES, GRAPH_ARRANGE_EPS, graphLayoutUnits, graphArrangeRects, graphArrangeCount, graphAlignRects, graphDistributeRects, graphArrange, graphArrangeMin,
     });
 }
