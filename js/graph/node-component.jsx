@@ -35,6 +35,44 @@
             return [];
         }
 
+        // Swatch fill for a literal color3/color4 value, as written: clamped to [0,1], no colour
+        // management, alpha ignored. null when the string does not parse.
+        function valueSwatchColor(type, value) {
+            const n = type === 'color3' ? 3 : (type === 'color4' ? 4 : 0);
+            if (!n || typeof value !== 'string') return null;
+            const parts = value.split(/[\s,]+/).filter(Boolean);
+            if (parts.length !== n) return null;
+            const c = [];
+            for (let k = 0; k < 3; k++) {
+                const v = Number(parts[k]);
+                if (!Number.isFinite(v)) return null;
+                c.push(Math.round(Math.min(1, Math.max(0, v)) * 255));
+            }
+            if (n === 4 && !Number.isFinite(Number(parts[3]))) return null;
+            return 'rgb(' + c.join(', ') + ')';
+        }
+
+        // Non-interactive glyph left of a literal value: a colour swatch or a boolean box.
+        function ValueGlyph({ type, value }) {
+            if (type === 'boolean') {
+                const v = String(value).trim().toLowerCase();
+                if (v !== 'true' && v !== 'false') return null;
+                return v === 'true' ? (
+                    <span aria-hidden="true" className="flex-none flex items-center justify-center border bg-accent-fill border-accent-base text-on-accent"
+                        style={{ width: 12, height: 12, borderRadius: 3 }}>
+                        <svg width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M1.3 4.2 3.2 6 6.7 2" />
+                        </svg>
+                    </span>
+                ) : (
+                    <span aria-hidden="true" className="flex-none border border-line-strong" style={{ width: 12, height: 12, borderRadius: 3 }} />
+                );
+            }
+            const fill = valueSwatchColor(type, value);
+            if (!fill) return null;
+            return <span aria-hidden="true" className="flex-none border border-line-strong" style={{ width: 12, height: 12, borderRadius: 3, background: fill }} />;
+        }
+
         // Node card: header + one 22px port row each (row height must
         // match nodeHeight() above). Interface input/output GRAPH BOUNDARY
         // pseudo-nodes use a dashed border, darker body, and diamond dot.
@@ -480,10 +518,16 @@
                                     className={inp.connected ? 'mtlx-handle-connected' : undefined}
                                     style={handleStyle(typeColor(inp.type))} />
                                 <span className="text-fg-secondary truncate">{inp.name}</span>
-                                {!inp.connected && inp.value !== '' && (
+                                {!inp.connected && inp.value !== '' && (inp.interfacename || inp.nodename || inp.nodegraph ? (
                                     <span className="ml-auto text-fg-subtle truncate max-w-[7.5rem] text-right"
                                         title={inp.value}>{inp.value}</span>
-                                )}
+                                ) : (
+                                    // Literal value: glyph for colours and booleans; authored values in full-strength text.
+                                    <span className="ml-auto flex items-center gap-1 min-w-0 max-w-[7.5rem]" title={inp.value}>
+                                        <ValueGlyph type={inp.type} value={inp.value} />
+                                        <span className={'truncate text-right ' + (inp.authored === false ? 'text-fg-subtle' : 'text-fg text-[12px]')}>{inp.value}</span>
+                                    </span>
+                                ))}
                                 {inp.connected && (
                                     <span className="ml-auto text-[9px]" style={{ color: typeColor(inp.type) }}>{inp.type}</span>
                                 )}
