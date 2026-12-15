@@ -257,8 +257,6 @@ const VIEW_DEPS = {
             'embed/mtlx-viewer.js',
             'js/graph/mtlx-preview-build.js',
             'js/graph/backdrops.js',
-            // Test-only work counters (graphCount), off unless a spec enables them.
-            'js/graph/graph-counters.js',
         ],
         babelScripts: [
             'js/shared/mtlx-ui.jsx',
@@ -308,8 +306,6 @@ const VIEW_DEPS = {
             'embed/mtlx-viewer.js',
             'js/graph/mtlx-preview-build.js',
             'js/graph/backdrops.js',
-            // Test-only work counters (graphCount), off unless a spec enables them.
-            'js/graph/graph-counters.js',
         ],
         // The docs implementation panel and the Scene Viewer's material panel
         // load this in the webview, where embed/ is not packaged (see
