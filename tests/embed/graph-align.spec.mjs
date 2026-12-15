@@ -55,7 +55,10 @@ const editRow = async (page, name) => {
   await page.getByRole('menuitem', { name: 'Edit' }).click();
   return page.getByRole('menuitem', { name, exact: true });
 };
+const serializes = (page) => page.evaluate(() => window.__mtlxGraphCounters['serialize.calls'] || 0);
+// Resets the counters first, so the flush poll waits for this action and not an earlier one.
 const arrange = async (page, name) => {
+  await resetCounts(page);
   await (await editRow(page, name)).click();
   await expect.poll(() => flushes(page), { timeout: WAIT_TIMEOUT }).toBeGreaterThanOrEqual(1);
   await page.waitForTimeout(400);
@@ -87,8 +90,9 @@ test('align top moves only the y of the others, one undo step restores every pos
   await openGraphWith(page, embedURL, DOC);
   const before = await docState(page);
   await select(page, ['n:c', 'n:d']);
-  await resetCounts(page);
   await arrange(page, 'Align top');
+  await page.waitForTimeout(800);
+  expect(await serializes(page)).toBe(1); // read before docState, which serializes too
   const after = await docState(page);
   expect(after.nodes.d).toEqual({ x: before.nodes.d.x, y: before.nodes.c.y });
   expect(after.nodes.c).toEqual(before.nodes.c);
