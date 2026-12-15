@@ -667,7 +667,8 @@
                     <div className={'mtlx-bd-header relative rounded-lg border font-mono text-[11px] select-none '
                             + (selected ? 'border-graph-node-selected ring-1 ring-graph-node-selected/50' : 'border-graph-node-line')}
                         title={tip || undefined}
-                        style={Object.assign({ width: '100%', height: '100%', boxSizing: 'border-box', pointerEvents: 'auto', cursor: data.locked || ro ? 'default' : 'grab', background: T.rgba('graph-node', 0.9) }, edge)}
+                        style={Object.assign({ width: '100%', height: '100%', boxSizing: 'border-box', pointerEvents: 'auto', cursor: data.locked || ro ? 'default' : 'grab', background: T.rgba('graph-node', 0.9) }, edge,
+                            hl === 'target' && data.peek ? { borderColor: T.var('graph-node-selected'), boxShadow: '0 0 0 4px ' + T.rgba('graph-node-selected', 0.45) } : null)}
                         onClick={ro ? undefined : (e) => act().select && act().select(e, data.name)}
                         onDoubleClick={ro || data.locked ? undefined : (e) => { e.stopPropagation(); act().toggleMinimized(data.name); }}>
                         <div className="h-full box-border overflow-hidden px-2 pt-1 bg-graph-node-header/70 rounded-[7px] leading-tight" style={tint(0.28) || undefined}>
@@ -677,6 +678,15 @@
                                     <InlineRename data={renameData} isIface={false} />
                                 ) : (
                                     <span className="font-semibold text-fg mtlx-node-name min-w-0 truncate" title={data.name}>{data.name}</span>
+                                )}
+                                {/* A host select of a hidden member (graph-app bdPeek): names it until the selection moves on. */}
+                                {data.peek && (
+                                    <span data-bd-peek={data.peek} className="min-w-0 inline-flex items-center gap-1 px-1.5 rounded-full bg-selection/20 text-accent-fg-strong text-[10px]"
+                                        style={{ maxWidth: '60%', height: 14, flexShrink: 1 }}
+                                        title={data.peek + ' is inside this minimized backdrop. Expand the backdrop to show it.'}>
+                                        <MtlxIcon name="arrow-right" className="w-2.5 h-2.5 flex-none" />
+                                        <span className="min-w-0 truncate">{data.peek}</span>
+                                    </span>
                                 )}
                                 <span className="flex-1" />
                                 {countEl}

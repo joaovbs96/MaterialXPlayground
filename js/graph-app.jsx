@@ -436,6 +436,8 @@
             bdEditingRef.current = bdEditing;
             const [bdHl, setBdHl] = React.useState({ t: [], l: [] });
             const bdFlashTimerRef = React.useRef(0);
+            // Host select of a card hidden in a minimized box: { scope, box, id, name }, shown as a header chip. UI only.
+            const [bdPeek, setBdPeek] = React.useState(null);
             const bdApiRef = React.useRef({});
             const bdDragRef = React.useRef(null);
             const bdPendingSelRef = React.useRef(null);
@@ -2869,9 +2871,19 @@
                 if (x0 >= 0 && y0 >= 0 && x0 + n.width * vp.zoom <= rect.width && y0 + n.height * vp.zoom <= rect.height) return;
                 inst.setCenter(pos.x + n.width / 2, pos.y + n.height / 2, { zoom: vp.zoom, duration: 300 });
             };
+            // Host select never edits the document: a card hidden in a minimized box selects, flashes and pans to
+            // the box, whose header chip names the card (bdPeek).
+            const bdPeekAt = (box, id) => {
+                bdSelectOnly(box);
+                setParamsOpen(true);
+                setPreviewSel((prev) => (prev && prev.id === id && prev.scope === scopeRef.current) ? prev : { scope: scopeRef.current, id });
+                setBdPeek({ scope: scopeRef.current, box, id, name: id.slice(2) });
+                bdFlashPlan([{ join: box, leave: [] }]);
+                panIntoViewIfNeeded('b:' + box);
+            };
             // R4 revealCard { scope, id }: enter the scope if needed, expand a minimized backdrop holding the card,
-            // select it, then pan (VS Code host select, keeps the zoom) or frame (sidebar search). Unknown targets
-            // are ignored. False = no document yet.
+            // select it, then frame it (sidebar search). 'pan' (VS Code host select, keeps the zoom) never expands:
+            // it shows the box instead (bdPeekAt). Unknown targets are ignored. False = no document yet.
             const revealCard = (detail, how) => {
                 const p = parsedRef.current;
                 if (!p) return false;
@@ -2887,7 +2899,7 @@
                     // Cards select through the rebuild's pending selection, backdrops once their scope is read.
                     if (!isBd) pendingScopeSelectRef.current = id;
                     if (frame) pendingFrameRef.current = id;
-                    pendingRevealRef.current = { scope: target, id, frame };
+                    pendingRevealRef.current = { scope: target, id, frame, pan: !frame };
                     changeScope(target);
                     return true;
                 }
@@ -2905,6 +2917,12 @@
                 if (!node) return true;
                 id = node.id;
                 if (!frame && selectedIdRef.current === id && node.selected) return true;
+                if (!frame && bdLoadedScopeRef.current !== scopeRef.current) {
+                    pendingRevealRef.current = { scope: scopeRef.current, id, frame: false, pan: true };
+                } else if (!frame && bdHiddenRef.current.has(id)) {
+                    const boxes = backdropsMinimizedFor(bdStateRef.current, id);
+                    if (boxes.length) { bdPeekAt(boxes[0], id); return true; }
+                }
                 focusNode(id, false);
                 // fitViewSoon retries until a card just shown by expanding its backdrop is measured.
                 if (frame) fitViewSoon({ nodes: [{ id }], duration: 400, padding: 0.4, maxZoom: 1.2 });
@@ -2924,10 +2942,20 @@
                     return;
                 }
                 const boxes = backdropsMinimizedFor(bdState, r.id);
+                if (r.pan) { if (boxes.length) bdPeekAt(boxes[0], r.id); return; }
                 const failed = boxes.filter((nm) => !bdEdit(nm, { minimized: false }));
                 // A view-only scope cannot expand the box: frame the box instead of the hidden card.
                 if (r.frame && failed.length) scheduleViewSettle(() => fitViewSoon({ nodes: [{ id: 'b:' + failed[0] }], duration: 400, padding: 0.4, maxZoom: 1.2 }));
             }, [bdState]);
+            // The chip lasts while its box stays minimized and selected, nothing else selected, in its scope; expanding
+            // the box selects the card it named, like the expanding reveal does.
+            React.useEffect(() => {
+                if (!bdPeek) return;
+                const b = bdState.find((x) => x.name === bdPeek.box);
+                const valid = scope === bdPeek.scope && bdLoadedScopeRef.current === scope && b && b.contains.indexOf(bdPeek.name) !== -1;
+                if (valid && !b.minimized) { setBdPeek(null); focusNode(bdPeek.id, false); panIntoViewIfNeeded(bdPeek.id); return; }
+                if (!valid || !b.selected || selectedId || selectedEdgeId || selectedEdgeIds.length) setBdPeek(null);
+            }, [bdPeek, bdState, scope, selectedId, selectedEdgeId, selectedEdgeIds]);
             const applyHostSelectRef = React.useRef(applyHostSelect);
             applyHostSelectRef.current = applyHostSelect;
             React.useEffect(() => {
@@ -3206,6 +3234,8 @@
                 if (!window.__mtlxGraphCounters) return undefined;
                 window.__mtlxGraphTest = {
                     applyParamEdit: (id, input, value) => applyParamEditRef.current(id, input, value),
+                    // The VS Code host select ('mtlx-select' { scope, id }), for specs outside the webview.
+                    hostSelect: (detail) => applyHostSelectRef.current(detail),
                     // Unconnected float inputs of the current scope's nodes, in card order.
                     paramCandidates: () => {
                         const out = [];
@@ -8434,8 +8464,9 @@
                     locked: scopeLocked,
                     editing: bdEditing === b.name, noteEditing: bdNoteEditing === b.name, api: bdApiRef,
                     hl: bdHl.t.indexOf(b.name) !== -1 ? 'target' : (bdHl.l.indexOf(b.name) !== -1 ? 'leaving' : ''),
+                    peek: bdPeek && bdPeek.box === b.name && b.minimized ? bdPeek.name : null,
                 },
-            })), [bdState, bdHl, bdEditing, bdNoteEditing, scopeLocked]);
+            })), [bdState, bdHl, bdEditing, bdNoteEditing, scopeLocked, bdPeek]);
             const rfNodes = React.useMemo(() => {
                 const cards = bdCollapse ? flow.nodes.map((n) => (bdCollapse.hidden.has(n.id) ? Object.assign({}, n, { hidden: true }) : n)) : flow.nodes;
                 return bdNodes.length ? bdNodes.concat(cards) : cards;

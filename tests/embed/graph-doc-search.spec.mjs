@@ -161,3 +161,35 @@ test('renaming a backdrop refreshes its scope in the results of other scopes', a
   await expect(row('moved_box')).toHaveCount(1, { timeout: WAIT_TIMEOUT });
   await expect(row('hidden_box')).toHaveCount(0);
 });
+
+// VS Code host select ('pan', the text caret or Outline) never edits the document: a card hidden in a minimized
+// backdrop selects and shows the box, whose header chip names the card. Expanding the box selects the card.
+test('host select of a card in a minimized backdrop shows the box without editing the document', async ({ page, embedURL }) => {
+  await openGraph(page, embedURL);
+  const xml = () => page.evaluate(() => window.__mtlxGetGraphXml());
+  const flushes = () => page.evaluate(() => window.__mtlxGraphCounters['undo.flush'] || 0);
+  const before = await xml();
+  const flushesBefore = await flushes();
+  await page.evaluate(() => window.__mtlxGraphTest.hostSelect({ scope: 'NG_rings', id: 'n:deep_noise' }));
+  const bd = card(page, 'b:hidden_box');
+  await expect(bd).toHaveClass(/selected/, { timeout: WAIT_TIMEOUT });
+  const chip = bd.locator('[data-bd-peek]');
+  await expect(chip).toHaveAttribute('data-bd-peek', 'deep_noise');
+  await expect(chip).toContainText('deep_noise');
+  await expect(card(page, 'n:deep_noise')).toBeHidden();
+  // No document change and no undo step, after the undo debounce has had time to run.
+  await page.waitForTimeout(1000);
+  expect(await xml()).toBe(before);
+  expect(await flushes()).toBe(flushesBefore);
+  // A host select in the same scope behaves the same; selecting something else clears the chip.
+  await card(page, 'n:ring_tint').click();
+  await expect(chip).toHaveCount(0);
+  await page.evaluate(() => window.__mtlxGraphTest.hostSelect({ scope: 'NG_rings', id: 'n:deep_noise' }));
+  await expect(chip).toHaveAttribute('data-bd-peek', 'deep_noise', { timeout: WAIT_TIMEOUT });
+  expect(await xml()).toBe(before);
+  // Expanding the box (a deliberate edit) shows and selects the card, and the chip goes.
+  await page.getByRole('button', { name: 'Expand', exact: true }).click();
+  await expect(card(page, 'n:deep_noise')).toHaveClass(/selected/, { timeout: WAIT_TIMEOUT });
+  await expect(chip).toHaveCount(0);
+  expect(await xml()).not.toBe(before);
+});
