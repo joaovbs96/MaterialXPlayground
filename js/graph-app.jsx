@@ -8013,7 +8013,7 @@
             const BD_UNIT = BD_PX_UNIT;
             const BD_NO_HL = { t: [], l: [] };
             // How long align/distribute flashes the join/leave highlight on the boxes it changed (owner to tune).
-            const BD_ARRANGE_FLASH_MS = 500;
+            const BD_ARRANGE_FLASH_MS = 800;
             const isBdMember = (n) => !!n && typeof n.id === 'string'
                 && (n.id.indexOf('n:') === 0 || (n.id.indexOf('g:') === 0 && !(n.data && n.data.functional)));
             const nodeRectUnits = (n) => ({
