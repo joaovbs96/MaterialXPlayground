@@ -9261,9 +9261,9 @@
                     arrangeButton('bottom', 'layout-align-bottom', 'Align bottom', 'line up the bottom edges of the selected nodes'),
                 ] },
                 { label: 'Distribute', buttons: [
-                    arrangeButton('distribute-horizontal', 'layout-distribute-horizontal', 'Distribute horizontally',
+                    arrangeButton('distribute-horizontal', 'layout-distribute-vertical', 'Distribute horizontally',
                         'space three or more selected nodes with equal gaps from left to right'),
-                    arrangeButton('distribute-vertical', 'layout-distribute-vertical', 'Distribute vertically',
+                    arrangeButton('distribute-vertical', 'layout-distribute-horizontal', 'Distribute vertically',
                         'space three or more selected nodes with equal gaps from top to bottom'),
                 ] },
             ];

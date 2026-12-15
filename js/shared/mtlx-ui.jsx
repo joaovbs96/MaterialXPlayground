@@ -4205,6 +4205,8 @@ const MtlxMenu = ({
                                             style={{
                                                 color: b.disabled ? MXS_MUTED : (bHi ? MXS_ACCENT_TEXT : MXS_TEXT),
                                                 background: bHi ? MXS_ACCENT_SOFT : undefined,
+                                                // Icon-only: the muted colour alone is too close to enabled at 14px.
+                                                opacity: b.disabled ? 0.45 : undefined,
                                             }}
                                             className={'w-6 h-6 flex-none inline-flex items-center justify-center rounded transition-colors '
                                                 + (b.disabled ? 'cursor-default' : 'cursor-pointer')}
