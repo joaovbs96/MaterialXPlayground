@@ -286,6 +286,7 @@
             // differs forces a teardown+rebuild (see the FIRST-BUILD fallthrough
             // check below) instead of a fast-refresh/APPLY reuse.
             const liveGeomRef = React.useRef(null);
+            const liveMxRef = React.useRef(null);
 
             // Mount-once: disposes whatever view is still live when this
             // component actually UNMOUNTS (not per-docRev — that's handled
@@ -315,7 +316,7 @@
                 (async () => {
                     setError(null); setNotice(null);
                     try {
-                        const env = await getMxEnv();
+                        const env = await graphMxEnv();
                         const { mx, gen, lightData } = env;
                         // Compound implementations are cached by NAME per
                         // GenContext: local nodedefs and the transient compound
@@ -408,6 +409,13 @@
                             // its epoch folded in to tell a model REPLACEMENT
                             // apart from the same model staying selected.
                             const wantGeomKey = wantGeom === 'custom' ? 'custom:' + (customGeom ? customGeom.epoch : 0) : wantGeom;
+                            // A shell built under another MaterialX version cannot take this document.
+                            if (liveViewRef.current && liveMxRef.current !== mx) {
+                                try { liveViewRef.current.dispose(); } catch (e) { /* best-effort */ }
+                                liveViewRef.current = null;
+                                liveGeomRef.current = null;
+                                if (viewRef) viewRef.current = null;
+                            }
                             if (liveViewRef.current && liveGeomRef.current !== wantGeomKey) {
                                 try { liveViewRef.current.dispose(); } catch (e) { /* best-effort */ }
                                 liveViewRef.current = null;
@@ -569,6 +577,7 @@
                             // match promoted-uniform paths under the wrapper.
                             view.__compoundRoot = compoundRoot;
                             liveGeomRef.current = wantGeomKey;
+                            liveMxRef.current = mx;
                             if (viewRef) viewRef.current = view;
                             setViewEpoch((n) => n + 1);
                             setEnvAvail(!!(view.hasEnvBackground && view.hasEnvBackground()));

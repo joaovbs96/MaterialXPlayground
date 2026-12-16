@@ -211,6 +211,8 @@ const VIEW_DEPS = {
             'js/graph/doc-index.js',
             // The issues model behind the card badges and the Issues panel, also unit-tested in Node.
             'js/graph/diagnostics.js',
+            // Clipboard text checks (MaterialX XML on the system clipboard), also unit-tested in Node.
+            'js/graph/clipboard.js',
             // Align and distribute geometry, also unit-tested in Node.
             'js/graph/align.js',
             // Document model + preview builder, shared with the thumbnail worker.

@@ -1485,7 +1485,7 @@ const IN_ELECTRON = !!window.__MTLX_ELECTRON__;
 // First version resolved this session, reused so repeated exports of one
 // document produce identical bytes.
 let exportAttributionVersion = '';
-const exportAttributionLine = async () => {
+const exportAttributionLine = async (engineVersion) => {
     const NL = String.fromCharCode(10);
     let version = exportAttributionVersion;
     try {
@@ -1503,11 +1503,10 @@ const exportAttributionLine = async () => {
         const link = document.querySelector('link[rel="canonical"]');
         if (link && link.href) site = link.href;
     } catch (e) { /* keep the literal */ }
-    // Both export callers go through getMxEnv() with no argument, so the
-    // default engine version is the one that actually wrote this document.
+    // Callers that ran another engine pass it; otherwise the default wrote this document.
     let engine = '';
     try {
-        const v = window.MtlxAssets && window.MtlxAssets.MTLX_DEFAULT_VERSION;
+        const v = engineVersion || (window.MtlxAssets && window.MtlxAssets.MTLX_DEFAULT_VERSION);
         if (v) engine = String(v).replace(/^v/i, '');
     } catch (e) { /* omit rather than state a version we cannot confirm */ }
     const lines = ['<!--', '  Exported by MaterialX Playground' + version, '  ' + site];
@@ -1528,7 +1527,7 @@ const withExportAttribution = (xml, line) => {
         : line + NL + text;
 };
 
-const attributeExportedXml = async (xml) => withExportAttribution(xml, await exportAttributionLine());
+const attributeExportedXml = async (xml, engineVersion) => withExportAttribution(xml, await exportAttributionLine(engineVersion));
 
 // The Export dialog's attribution checkbox, remembered per browser; on
 // unless the user turned it off.
@@ -1579,7 +1578,7 @@ const useViewportControls = (viewRef, viewportRef, getSnapshotBase, initialRotat
 // Hand a document off to the node graph editor: stash it (plus any loose
 // files) where js/graph-app.jsx's 'mtlx-load-document' listener expects
 // it, fire that event, then hash-route to the graph view.
-const openInGraphEditor = ({ xml, name, files, select, implOf, readOnly, readOnlySource, mxsl }) => {
+const openInGraphEditor = ({ xml, name, files, select, implOf, readOnly, readOnlySource, mxsl, version }) => {
     // Drop out of any active fullscreen (native or the CSS-maximize
     // fallback) before leaving this view — the shell keeps the old view
     // mounted (CSS-hidden), so fullscreen would otherwise persist on it.
@@ -1594,9 +1593,11 @@ const openInGraphEditor = ({ xml, name, files, select, implOf, readOnly, readOnl
     // document is loaded.
     // `mxsl`: optional { source, filename } for the .mxsl Original this
     // document was loaded from, carried across so the receiver can keep it.
+    // `version`: optional MaterialX version the document was loaded under; the editor adopts it.
     window.__mtlxPendingImport = {
         xml, name, files: files || null, select: select || null, implOf: implOf || null,
         readOnly: !!readOnly, readOnlySource: readOnlySource || null, mxsl: mxsl || null,
+        version: version || null,
     };
     window.dispatchEvent(new CustomEvent('mtlx-load-document', { detail: window.__mtlxPendingImport }));
     window.location.hash = '#!graph';

@@ -74,6 +74,110 @@
             return <span aria-hidden="true" className="flex-none border border-line-strong" style={{ width: 16, height: 10, borderRadius: 2, background: fill }} />;
         }
 
+        // Zoom detail levels: the canvas root carries data-zoom-level; CSS in graph-preview.css hides detail.
+        const GRAPH_ZOOM_LEVELS = { closeMin: 0.6, middleMin: 0.35 };
+        const zoomLevelOf = (z) => (z >= GRAPH_ZOOM_LEVELS.closeMin ? 'close' : (z >= GRAPH_ZOOM_LEVELS.middleMin ? 'middle' : 'far'));
+        // Inside <ReactFlow>: re-renders only when the bucket string changes, never per zoom tick.
+        function GraphZoomLevel() {
+            const level = useStore((s) => zoomLevelOf(s.transform[2]));
+            const ref = React.useRef(null);
+            React.useLayoutEffect(() => {
+                const host = ref.current && ref.current.closest('.mtlx-graph-editor-canvas');
+                if (host) host.setAttribute('data-zoom-level', level);
+            }, [level]);
+            return <span ref={ref} style={{ display: 'none' }} />;
+        }
+
+        // Float/integer scrub on a card value. One gesture is one undo entry: every update of it
+        // carries the same history tag, which the app coalesces (see applyParamEdit).
+        let __spinSeq = 0;
+        let __spinGesture = null;
+        const spinNum = (v) => { const n = Number(String(v).trim()); return String(v).trim() !== '' && Number.isFinite(n) ? n : null; };
+        const spinBounds = (inp) => {
+            const lo = spinNum(inp.uimin), hi = spinNum(inp.uimax);
+            return { lo: lo === null ? -Infinity : lo, hi: hi === null ? Infinity : hi };
+        };
+        // Value change per pixel: from the soft (else hard) range when both ends exist, else 0.01 / 1.
+        const spinStep = (inp) => {
+            if (inp.type === 'integer') return 1;
+            let a = spinNum(inp.uisoftmin), b = spinNum(inp.uisoftmax);
+            if (a === null || b === null) { a = spinNum(inp.uimin); b = spinNum(inp.uimax); }
+            if (a !== null && b !== null && b > a) {
+                const raw = (b - a) / 200;
+                const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+                return Math.max(1e-6, Math.round(raw / mag) * mag);
+            }
+            return 0.01;
+        };
+        const spinFormat = (inp, v, step) => {
+            const bd = spinBounds(inp);
+            let x = Math.min(bd.hi, Math.max(bd.lo, v));
+            if (inp.type === 'integer') return String(Math.round(x));
+            const dec = Math.min(6, Math.max(0, -Math.floor(Math.log10(step / 10) + 1e-9)));
+            return String(Number(x.toFixed(dec)));
+        };
+        function spinPointerDown(e, data, inp) {
+            if (e.button !== 0 || __spinGesture) return;
+            const start = spinNum(inp.value);
+            if (start === null) return;
+            const step = spinStep(inp);
+            const g = __spinGesture = { x0: e.clientX, start, step, moved: false, last: null, raf: 0, tag: 'param:' + data.id + ':' + inp.name + ':s' + (++__spinSeq) };
+            const send = () => {
+                g.raf = 0;
+                if (g.last !== null && data.onValueEdit) { data.onValueEdit(data.id, inp.name, g.last, g.tag); g.sent = g.last; }
+            };
+            const move = (ev) => {
+                const dx = ev.clientX - g.x0;
+                if (!g.moved && Math.abs(dx) < 3) return;
+                g.moved = true;
+                const fine = ev.shiftKey ? 0.1 : 1;
+                const delta = inp.type === 'integer' ? Math.round(dx / (ev.shiftKey ? 16 : 4)) : dx * step * fine;
+                const val = spinFormat(inp, g.start + delta, step);
+                if (val !== g.sent && val !== g.last) { g.last = val; if (!g.raf) g.raf = requestAnimationFrame(send); }
+            };
+            const up = () => {
+                window.removeEventListener('pointermove', move);
+                window.removeEventListener('pointerup', up);
+                window.removeEventListener('pointercancel', up);
+                if (g.raf) { cancelAnimationFrame(g.raf); send(); }
+                __spinGesture = null;
+            };
+            window.addEventListener('pointermove', move);
+            window.addEventListener('pointerup', up);
+            window.addEventListener('pointercancel', up);
+        }
+        // The value as text, or an input while editing (double-click). Enter or blur commits, Escape cancels.
+        function SpinValueInput({ data, inp, onDone }) {
+            const [draft, setDraft] = React.useState(String(inp.value));
+            const done = React.useRef(false);
+            const finish = (commit) => {
+                if (done.current) return;
+                done.current = true;
+                const n = spinNum(draft);
+                if (commit && n !== null && data.onValueEdit) {
+                    const out = spinFormat(inp, n, spinStep(inp));
+                    if (out !== String(inp.value)) data.onValueEdit(data.id, inp.name, out, 'param:' + data.id + ':' + inp.name + ':t' + (++__spinSeq));
+                }
+                onDone();
+            };
+            return (
+                <input autoFocus spellCheck={false} value={draft}
+                    onFocus={(e) => e.target.select()}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => e.stopPropagation()}
+                    onDoubleClick={(e) => e.stopPropagation()}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onBlur={() => finish(true)}
+                    onKeyDown={(e) => {
+                        e.stopPropagation();
+                        if (e.key === 'Enter') finish(true);
+                        else if (e.key === 'Escape') finish(false);
+                    }}
+                    className="nodrag nopan w-16 bg-surface-sunken border border-line-strong rounded py-0 px-1 text-right text-fg text-[12px] focus:outline-none" />
+            );
+        }
+
         // Node card: header + one 22px port row each (row height must
         // match nodeHeight() above). Interface input/output GRAPH BOUNDARY
         // pseudo-nodes use a dashed border, darker body, and diamond dot.
@@ -361,6 +465,7 @@
                     __mtlxRenderWindowStart = now;
                 }
             }
+            const [spinEdit, setSpinEdit] = React.useState(null);
             const isIface = data.kind === 'input' || data.kind === 'output';
             // A definition card: a bare nodedef ('d:'), or a functional
             // nodegraph implementing one ('g:' with data.functional).
@@ -437,6 +542,12 @@
                     {badgeText}
                 </span>
             ) : null;
+            // Far zoom: a colour constant's whole card takes its colour (CSS reads --mtlx-const-fill).
+            let constFill = null;
+            if (data.category === 'constant') {
+                const cv = (data.allInputs || data.inputs || []).find((i) => i.name === 'value' && !i.connected);
+                if (cv) constFill = valueSwatchColor(cv.type, cv.value);
+            }
             const subtle = isIface ? 'text-fg-disabled italic' : 'text-fg-subtle';
             return (
                 <div
@@ -452,7 +563,8 @@
                                     : (issBadge ? (issErr ? 'border-error-border' : 'border-warning-border')
                                         : ((isIface || isDef) ? 'border-graph-node-line-iface' : 'border-graph-node-line')))}
                     data-issue={issBadge ? (issErr ? 'error' : 'warning') : undefined}
-                    style={{ width: nodeWidth(data) }}>
+                    data-const-fill={constFill ? '1' : undefined}
+                    style={constFill ? { width: nodeWidth(data), '--mtlx-const-fill': constFill } : { width: nodeWidth(data) }}>
                     {(showToggle || showEdit || showImpl) && (
                         // Round chips on the right edge, stacked; each grows to the right into a labelled pill
                         // on hover or keyboard focus (CSS in graph-preview.css). The open chips keep
@@ -529,8 +641,11 @@
                         </div>
                     </div>
                     )}
-                    <div className="py-0.5">
-                        {safePortList(data.inputs, data.id, 'inputs').map((inp) => (
+                    <div className="mtlx-node-rows py-0.5">
+                        {safePortList(data.inputs, data.id, 'inputs').map((inp) => {
+                            const spinOn = !!data.onValueEdit && typeof data.id === 'string' && data.id.indexOf('n:') === 0
+                                && (inp.type === 'float' || inp.type === 'integer') && inp.authored !== false;
+                            return (
                             <div key={'in:' + inp.name}
                                 className={'relative flex items-center gap-1.5 px-2' + (inp.authored === false && !isDef ? ' opacity-50' : '')}
                                 style={{ height: 22 }}
@@ -544,22 +659,33 @@
                                     style={handleStyle(typeColor(inp.type))} />
                                 <span className="text-fg-secondary truncate">{inp.name}</span>
                                 {!inp.connected && inp.value !== '' && (inp.interfacename || inp.nodename || inp.nodegraph ? (
-                                    <span className="ml-auto text-fg-subtle truncate max-w-[7.5rem] text-right"
+                                    <span className="mtlx-val-text ml-auto text-fg-subtle truncate max-w-[7.5rem] text-right"
                                         title={inp.value}>{inp.value}</span>
                                 ) : (
                                     // Literal value: glyph for colours and booleans; authored values in full-strength text.
                                     <span className="ml-auto flex items-center gap-1 min-w-0 max-w-[7.5rem]" title={inp.value}>
                                         <ValueGlyph type={inp.type} value={inp.value} />
-                                        <span className={'truncate text-right ' + (inp.authored === false ? 'text-fg-subtle' : 'text-fg text-[12px]')}>{inp.value}</span>
+                                        {spinOn && spinEdit === inp.name ? (
+                                            <SpinValueInput data={data} inp={inp} onDone={() => setSpinEdit(null)} />
+                                        ) : spinOn && spinNum(inp.value) !== null ? (
+                                            <span data-value-spin={inp.name}
+                                                className="mtlx-val-text nodrag nopan select-none cursor-ew-resize truncate text-right text-fg text-[12px]"
+                                                title={inp.value + '. Drag to scrub (Shift: fine), double-click to type'}
+                                                onPointerDown={(e) => spinPointerDown(e, data, inp)}
+                                                onDoubleClick={(e) => { e.stopPropagation(); setSpinEdit(inp.name); }}>{inp.value}</span>
+                                        ) : (
+                                            <span className={'mtlx-val-text truncate text-right ' + (inp.authored === false ? 'text-fg-subtle' : 'text-fg text-[12px]')}>{inp.value}</span>
+                                        )}
                                     </span>
                                 ))}
                                 {inp.connected && (
                                     <span className="ml-auto text-[9px]" style={{ color: typeColor(inp.type) }}>{inp.type}</span>
                                 )}
                             </div>
-                        ))}
+                            );
+                        })}
                         {data.value !== undefined && data.value !== '' && (
-                            <div className="px-2 text-fg-subtle truncate" style={{ height: 22, lineHeight: '22px' }}
+                            <div className="mtlx-val-text px-2 text-fg-subtle truncate" style={{ height: 22, lineHeight: '22px' }}
                                 title={data.value}>= {data.value}</div>
                         )}
                         {safePortList(data.outputs, data.id, 'outputs').map((out) => (
@@ -772,4 +898,4 @@
         // the nodeTypes object identity changes between renders.
         const NODE_TYPES = { mtlx: MtlxGraphNode, backdrop: BackdropNode };
 
-Object.assign(window, { MtlxGraphNode, BackdropNode, NODE_TYPES });
+Object.assign(window, { MtlxGraphNode, BackdropNode, NODE_TYPES, GraphZoomLevel, GRAPH_ZOOM_LEVELS });

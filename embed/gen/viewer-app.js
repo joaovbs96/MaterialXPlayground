@@ -618,7 +618,8 @@ function MaterialViewerApp({
       xml,
       name,
       files,
-      mxsl
+      mxsl,
+      version: loaded.version
     });
   };
 

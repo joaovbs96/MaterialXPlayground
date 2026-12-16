@@ -326,13 +326,8 @@
       const p = (async () => {
         let w = null;
         try {
-          const env = await G.getMxEnv();
+          const env = await G.getMxEnv(opts.getVersion ? opts.getVersion() : undefined);
           if (ep !== wEpoch) return null;
-          const active = opts.getVersion ? opts.getVersion() : undefined;
-          if (active && env.version && active !== env.version) {
-            disableSession('Thumbnails need the default MaterialX version.');
-            return null;
-          }
           const version = env.version;
           const abs = (rel) => new URL(rel, G.document.baseURI).href;
           let importable = (u) => u;
@@ -1094,6 +1089,9 @@
       stopRunning();
     };
 
+    // The MaterialX version changed: drop the worker and boot a new one under the new version.
+    const restartForVersion = () => { stopRunning(); reconcile(); };
+
     const subscribe = (key, fn) => {
       let set = listeners.get(key);
       if (!set) { set = new Set(); listeners.set(key, set); }
@@ -1119,7 +1117,7 @@
     return {
       noteXml, noteEdit, noteFiles, noteActivity, noteCanvasIdle: noteActivity,
       setScope, setVisible,
-      menuState, toggleMenu, shaderMenuState, toggleShaderMenu, sizeMenuState, toggleMenuSize, sizeOf, setSizeOverride, setSizeOverrides, isEnabled, setOverride, setOverrides, remapNode, remapScope, resetSession,
+      menuState, toggleMenu, shaderMenuState, toggleShaderMenu, sizeMenuState, toggleMenuSize, sizeOf, setSizeOverride, setSizeOverrides, isEnabled, setOverride, setOverrides, remapNode, remapScope, resetSession, restartForVersion,
       subscribe, get, keyOf, dispose,
     };
   }

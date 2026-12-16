@@ -550,7 +550,10 @@
         // retried. The docs are optional: without them there are just no
         // descriptions.
         let slxLibraryPromise = null;
+        let slxLibraryVersion = '';
         const loadSlxLibrary = () => {
+            const ver = activeGraphVersion() || '';
+            if (slxLibraryVersion !== ver) { slxLibraryPromise = null; slxLibraryVersion = ver; }
             if (!slxLibraryPromise) {
                 const docs = fetch('js/gen/nodelib.json')
                     .then((r) => (r.ok ? r.json() : null))

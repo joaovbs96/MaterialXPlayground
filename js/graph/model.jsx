@@ -30,8 +30,15 @@
         // Attaches stdlib via setDataLibrary (referenced, not merged) so
         // nodedef/type resolution and shader gen see it while
         // getNodes()/writeToXmlString stay scoped to the doc's own content.
+        // The graph's one MaterialX version. Every graph caller resolves its runtime through
+        // graphMxEnv(); undefined means the default. Set by the editor's version picker.
+        let activeGraphVersionValue;
+        const activeGraphVersion = () => activeGraphVersionValue;
+        const setActiveGraphVersion = (v) => { activeGraphVersionValue = v || undefined; };
+        const graphMxEnv = () => getMxEnv(activeGraphVersionValue);
+
         const parseMtlxDocument = async (xmlText) => {
-            const { mx, stdlib } = await getMxEnv();
+            const { mx, stdlib } = await graphMxEnv();
             return MtlxPreviewBuild.parseMtlxDocumentWith(mx, stdlib, xmlText);
         };
 
@@ -58,7 +65,7 @@
         const validateMtlxXml = async (xml) => {
             if (!xml) return { kind: 'unavailable' };
             try {
-                const { mx, stdlib } = await getMxEnv();
+                const { mx, stdlib } = await graphMxEnv();
                 if (typeof mx.createDocument !== 'function' || typeof mx.readFromXmlString !== 'function') {
                     return { kind: 'unavailable' };
                 }
@@ -569,7 +576,7 @@
         };
 
 Object.assign(window, {
-    DEFAULT_GRAPH_URL, parseMtlxDocument, validateMtlxXml, serializeDocXml, kindOfNode,
+    DEFAULT_GRAPH_URL, activeGraphVersion, setActiveGraphVersion, graphMxEnv, parseMtlxDocument, validateMtlxXml, serializeDocXml, kindOfNode,
     isSlxGraph,
     resolveVersionedNodeDef,
     collectPorts, storedPos, buildScope, MTLX_PERF_LOG: (window.MTLX_PERF_LOG || MTLX_PERF_LOG), ifaceColorManaged,

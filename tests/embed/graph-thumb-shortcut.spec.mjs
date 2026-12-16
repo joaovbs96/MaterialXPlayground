@@ -29,7 +29,10 @@ const selectCard = (page, id) => card(page, id).click({ position: { x: 12, y: 8 
 const thumb = (page, id) => card(page, id).locator('[data-mtlx-thumb]');
 
 test('V toggles the thumbnail of the selected node, Ctrl+V does not', async ({ page, embedURL }) => {
+  // Ctrl+V reads the system clipboard, which the browser shares across tests: empty it first.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: embedURL });
   await openGraphWith(page, embedURL, DOC);
+  await page.evaluate(() => navigator.clipboard.writeText(''));
   await card(page, 'n:c1').waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
   await expect(thumb(page, 'n:c1')).toHaveCount(0);
 

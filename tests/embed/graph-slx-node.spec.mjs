@@ -75,6 +75,19 @@ const openGraphWith = async (page, embedURL, xml) => {
   }, xml);
 };
 
+// Far zoom levels hide card rows; zoom in over a card until rows show (Ctrl+wheel keeps it under the cursor).
+const zoomCloseOn = async (page, loc) => {
+  await page.waitForTimeout(800); // the load-time fit runs after the first paint
+  for (let i = 0; i < 40; i++) {
+    const lvl = await page.evaluate(() => document.querySelector('.mtlx-graph-editor-canvas').getAttribute('data-zoom-level'));
+    if (lvl === 'close') return;
+    const b = await loc.boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.keyboard.down('Control'); await page.mouse.wheel(0, -60); await page.keyboard.up('Control');
+    await page.waitForTimeout(60);
+  }
+};
+
 const graphXml = (page) => page.evaluate(async () => {
   try { return await window.__mtlxGetGraphXml(); } catch (e) { return ''; }
 });
@@ -214,6 +227,7 @@ test('editing inside a code node\'s graph leaves its code stale until the graph 
   const stale = panel.getByText('stale', { exact: true });
 
   // Double-click the card (outside its code) to open the graph.
+  await zoomCloseOn(page, node.locator('span', { hasText: /^in2$/ }));
   await node.locator('span', { hasText: /^in2$/ }).dblclick();
   const inner = card(page, 'n:var__0');
   await inner.waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
@@ -314,6 +328,7 @@ test('inside a code node\'s graph the code view works on the node\'s code, and l
   const docCode = await panelCode.inputValue();
 
   // Opening the graph shows the node's own code, comment and all.
+  await zoomCloseOn(page, node.locator('span', { hasText: /^in2$/ }));
   await node.locator('span', { hasText: /^in2$/ }).dblclick();
   await card(page, 'n:var__0').waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
   await expect(panelCode).toHaveValue(CODE);
@@ -362,6 +377,7 @@ test('inside a code node\'s graph the code view works on the node\'s code, and l
 
   // Uncompiled code left in the panel is the node's draft on its card,
   // over any edit made inside the graph after it, which leaves it stale.
+  await zoomCloseOn(page, node.locator('span', { hasText: /^in2$/ }));
   await node.locator('span', { hasText: /^in2$/ }).dblclick();
   await card(page, 'n:sum').waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
   await expect(panel.getByText('stale', { exact: true })).toHaveCount(0);
@@ -418,6 +434,7 @@ test('an interface input\'s value set inside a code node\'s graph becomes the co
   await openGraphWith(page, embedURL, WITH_NODE);
   const node = card(page, 'g:NG_brighten');
   await node.waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+  await zoomCloseOn(page, node.locator('span', { hasText: /^in2$/ }));
   await node.locator('span', { hasText: /^in2$/ }).dblclick();
   const gain = card(page, 'i:gain');
   await gain.waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });

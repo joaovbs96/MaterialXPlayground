@@ -98,10 +98,13 @@
         const sigHasOutputType = (sig, type) => !!sig && (sig.type === type
             || (sig.outputs || []).some((o) => o.type === type));
 
-        let nodeCatalogPromise = null;
+        // One catalog per MaterialX version, keyed by the graph's active version.
+        const nodeCatalogPromises = new Map();
         const buildNodeCatalog = () => {
+            const ver = activeGraphVersion() || '';
+            let nodeCatalogPromise = nodeCatalogPromises.get(ver);
             if (!nodeCatalogPromise) {
-                nodeCatalogPromise = getMxEnv().then(({ stdlib }) => {
+                nodeCatalogPromise = graphMxEnv().then(({ stdlib }) => {
                     const byCat = {};
                     for (const def of vecToArray(mxSafe(() => stdlib.getNodeDefs(), []))) {
                         const cat = mxSafe(() => def.getNodeString(), '');
@@ -117,7 +120,8 @@
                         return e;
                     });
                 });
-                nodeCatalogPromise.catch(() => { nodeCatalogPromise = null; }); // allow retry
+                nodeCatalogPromises.set(ver, nodeCatalogPromise);
+                nodeCatalogPromise.catch(() => { nodeCatalogPromises.delete(ver); }); // allow retry
             }
             return nodeCatalogPromise;
         };

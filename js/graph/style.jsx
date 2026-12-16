@@ -215,6 +215,8 @@
                     implGraph: d.implGraph,
                     onTogglePorts: o.onTogglePorts ? () => o.onTogglePorts(d.id) : undefined,
                     onPortAdd: o.onPortAdd,
+                    // Scrub/type a literal value on the card: (nodeId, input, value, undoTag).
+                    onValueEdit: o.onValueEdit,
                     // Inline rename on the card. The `renaming` flag itself is
                     // patched onto one node in place (no rebuild); these are
                     // the bound callbacks the editor commits through.

@@ -30,3 +30,16 @@
 /* A backdrop stays behind the cards while its chips are hovered (its translucent body would tint them). */
 .react-flow__node-backdrop:has(.mtlx-node-act:hover, .mtlx-node-act:focus-visible) { z-index: -1 !important; }
 @media (prefers-reduced-motion: reduce) { .mtlx-node-act { transition: none; } }
+
+/* Zoom detail levels. The editor canvas carries data-zoom-level (close | middle | far), set by
+   GraphZoomLevel from a coarse bucket, so cards never re-render on a zoom tick. Card size,
+   handles, issue bars and borders stay at every level. Thresholds: GRAPH_ZOOM_LEVELS. */
+[data-zoom-level="middle"] .mtlx-val-text,
+[data-zoom-level="far"] .mtlx-val-text { display: none; }
+[data-zoom-level="far"] .mtlx-node-rows { visibility: hidden; }
+/* The emptied body takes the header tint, so a far card reads as one solid block. */
+[data-zoom-level="far"] :has(> .mtlx-node-rows):not([data-const-fill]) { background-color: rgb(var(--mtlx-graph-node-header)); }
+[data-zoom-level="far"] .mtlx-node-rows .react-flow__handle { visibility: visible; }
+[data-zoom-level="far"] .mtlx-node-act { display: none; }
+[data-zoom-level="far"] [data-const-fill] { background: var(--mtlx-const-fill); }
+[data-zoom-level="far"] [data-const-fill] > div:not([data-issue-bar]) { background: transparent; }

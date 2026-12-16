@@ -549,7 +549,7 @@
                 // Carry the .mxsl Original across too, so the editor's Export
                 // dialog keeps offering it instead of losing it on handoff.
                 const mxsl = mxslOriginal ? { source: mxslOriginal.source, filename: mxslOriginal.filename } : null;
-                openInGraphEditor({ xml, name, files, mxsl });
+                openInGraphEditor({ xml, name, files, mxsl, version: loaded.version });
             };
 
             // ShaderExportDialog's `generate()` for the ShadingLanguageX

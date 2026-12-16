@@ -744,7 +744,7 @@
             const [issuesOpen, setIssuesOpen] = React.useState(() => {
                 try { return window.localStorage.getItem(ISSUES_OPEN_STORAGE_KEY) === 'true'; } catch (e) { return false; }
             });
-            const [checkTarget, setCheckTarget] = React.useState(() => {
+            const [checkTargetRaw, setCheckTarget] = React.useState(() => {
                 try { return window.localStorage.getItem(CHECK_AGAINST_STORAGE_KEY) || ''; } catch (e) { return ''; }
             });
             // Export dialog: holds { defaultName, textures } computed once
@@ -920,6 +920,7 @@
                         getPreviewBusy: () => !!((previewViewRef.current && previewViewRef.current.__outdated) || previewBusyRef.current),
                         getCameraActive: () => !!(previewViewRef.current && previewViewRef.current.isInteracting && previewViewRef.current.isInteracting()),
                         isViewActive: () => !!activeRef.current,
+                        getVersion: () => activeGraphVersion(),
                         onProgress: (p) => setThumbProgress(p ? { done: p.done, total: p.total } : null),
                     });
                     const c = thumbClientRef.current;
@@ -1034,6 +1035,25 @@
             // { stack: [{xml, scope, tag}], index, savedIndex }. index === -1
             // means an empty stack (no document loaded yet).
             const undoStateRef = React.useRef({ stack: [], index: -1, savedIndex: -1 });
+            // The MaterialX version this document is parsed under (see activeGraphVersion in
+            // js/graph/model.jsx). Undo entries carry the version they were taken under.
+            const mtlxVersionList = (window.MtlxAssets && window.MtlxAssets.MTLX_VERSIONS) || [];
+            const mtlxDefaultVer = window.MtlxAssets && window.MtlxAssets.MTLX_DEFAULT_VERSION;
+            const [graphVersion, setGraphVersion] = React.useState(() => activeGraphVersion() || mtlxDefaultVer);
+            const graphVersionRef = React.useRef(graphVersion);
+            const [versionAvail, setVersionAvail] = React.useState({});
+            React.useEffect(() => {
+                if (IN_VSCODE || IN_ELECTRON) return undefined;
+                let cancelled = false;
+                mtlxVersionList.filter((v) => v !== mtlxDefaultVer).forEach((v) => {
+                    window.MtlxAssets.versionAvailable(v).then((ok) => {
+                        if (!cancelled) setVersionAvail((prev) => Object.assign({}, prev, { [v]: ok }));
+                    });
+                });
+                return () => { cancelled = true; };
+            }, []);
+            // The Issues panel never checks against the version already in use.
+            const checkTarget = checkTargetRaw === graphVersion ? '' : checkTargetRaw;
             const snapshotTimerRef = React.useRef(null);
             // Transient __pv_* preview nodes can outlive the debounced
             // flush's timer, so a failed serialize RETRIES on the same
@@ -1242,10 +1262,10 @@
                 if (top && tag != null && top.tag === tag) {
                     // Coalesce: replace the top entry (e.g. a slow param drag
                     // collapses into a single undo step).
-                    u.stack[u.index] = { xml, scope: scopeRef.current, tag };
+                    u.stack[u.index] = { xml, scope: scopeRef.current, tag, version: graphVersionRef.current };
                     if (u.savedIndex >= u.index) u.savedIndex = -1;
                 } else {
-                    u.stack.push({ xml, scope: scopeRef.current, tag: tag != null ? tag : null });
+                    u.stack.push({ xml, scope: scopeRef.current, tag: tag != null ? tag : null, version: graphVersionRef.current });
                     if (u.stack.length > UNDO_CAP + 1) {
                         u.stack.shift();
                         if (u.savedIndex >= 0) u.savedIndex--;
@@ -1278,7 +1298,15 @@
                 if (restoringRef.current) return;
                 graphCount('undo.restore');
                 restoringRef.current = true;
+                const prevVersion = graphVersionRef.current;
+                let versionChanged = false;
                 try {
+                    // An entry from another MaterialX version brings that version back first.
+                    if (entry.version && entry.version !== prevVersion) {
+                        await getMxEnv(entry.version);
+                        applyGraphRuntime(entry.version);
+                        versionChanged = true;
+                    }
                     const p = await parseMtlxDocument(entry.xml);
                     p.label = parsedRef.current ? parsedRef.current.label : 'document';
                     const scopeValid = !entry.scope
@@ -1298,7 +1326,10 @@
                     // (restoringRef suppresses it), so hand the xml here.
                     noteDocXml(entry.xml);
                     noteSlxDocXml(entry.xml);
-                    if (thumbClientRef.current) thumbClientRef.current.noteXml(entry.xml);
+                    if (thumbClientRef.current) {
+                        thumbClientRef.current.noteXml(entry.xml);
+                        if (versionChanged) thumbClientRef.current.restartForVersion();
+                    }
                     const u = undoStateRef.current;
                     if (u.index === u.savedIndex) markSaved();
                     else {
@@ -1310,6 +1341,78 @@
                     }
                 } catch (e) {
                     console.error('undo restore failed', e);
+                    if (versionChanged) applyGraphRuntime(prevVersion);
+                    setError(errMsg(e));
+                } finally {
+                    restoringRef.current = false;
+                }
+            };
+
+            // Points every graph consumer at MaterialX version v: the parse/validate/preview env
+            // getter, the node catalog (re-fetched on demand) and the thumbnails (see restartForVersion).
+            const applyGraphRuntime = (v) => {
+                setActiveGraphVersion(v);
+                graphVersionRef.current = v;
+                setGraphVersion(v);
+                setCatalog(null);
+                setPromoteLib(null);
+            };
+
+            // Re-reads the current document under MaterialX version v as one undo entry.
+            const switchGraphVersion = async (v) => {
+                if (!v || v === graphVersionRef.current || restoringRef.current) return;
+                if (!parsedRef.current) {
+                    try { await getMxEnv(v); applyGraphRuntime(v); } catch (e) { setError(errMsg(e)); }
+                    return;
+                }
+                if (snapshotTimerRef.current) {
+                    clearTimeout(snapshotTimerRef.current);
+                    snapshotTimerRef.current = null;
+                    flushUndoSnapshot(null);
+                    if (snapshotTimerRef.current) { clearTimeout(snapshotTimerRef.current); snapshotTimerRef.current = null; }
+                    snapshotRetryRef.current = 0;
+                }
+                const prevVersion = graphVersionRef.current;
+                const prevParsed = parsedRef.current;
+                restoringRef.current = true;
+                let applied = false;
+                try {
+                    setError(null);
+                    await getMxEnv(v);
+                    syncSlxCode(slxNodeEntryRef.current && slxNodeEntryRef.current.name);
+                    const xml = serializeDocXml(prevParsed);
+                    applyGraphRuntime(v);
+                    applied = true;
+                    const p = await parseMtlxDocument(xml);
+                    p.label = prevParsed.label;
+                    const sc = scopeRef.current;
+                    const nextScope = (!sc || (p.nodegraphs && p.nodegraphs.indexOf(sc) !== -1)
+                        || (p.functionalGraphs && p.functionalGraphs.indexOf(sc) !== -1)) ? sc : '';
+                    restorePortModesRef.current = capturePortModes();
+                    thumbKeepRef.current = true;
+                    setParsed(p);
+                    setScope(nextScope);
+                    setDocRev((r) => r + 1);
+                    noteDocXml(xml);
+                    noteSlxDocXml(xml);
+                    if (thumbClientRef.current) {
+                        thumbClientRef.current.noteXml(xml);
+                        thumbClientRef.current.restartForVersion();
+                    }
+                    const u = undoStateRef.current;
+                    u.stack.length = u.index + 1;
+                    if (u.savedIndex > u.index) u.savedIndex = -1;
+                    u.stack.push({ xml, scope: nextScope, tag: null, version: v });
+                    if (u.stack.length > UNDO_CAP + 1) {
+                        u.stack.shift();
+                        if (u.savedIndex >= 0) u.savedIndex--;
+                    }
+                    u.index = u.stack.length - 1;
+                    setDirtyRev((r) => r + 1);
+                    autosaveNoteRef.current(xml, true);
+                } catch (e) {
+                    if (applied) applyGraphRuntime(prevVersion);
+                    setError(errMsg(e));
                 } finally {
                     restoringRef.current = false;
                 }
@@ -1621,7 +1724,7 @@
 
             // Warm the MaterialX WASM on mount (also resolves the header's
             // version badge right away).
-            React.useEffect(() => { getMxEnv().catch(() => {}); }, []);
+            React.useEffect(() => { graphMxEnv().catch(() => {}); }, []);
 
             // Thumbnail feed: the document text the parse used, and the texture files.
             React.useEffect(() => {
@@ -1766,7 +1869,7 @@
                     setStatus(null);
                     if (snapshotTimerRef.current) { clearTimeout(snapshotTimerRef.current); snapshotTimerRef.current = null; }
                     try {
-                        undoStateRef.current = { stack: [{ xml: serializeDocXml(p), scope: '', tag: null }], index: 0, savedIndex: 0 };
+                        undoStateRef.current = { stack: [{ xml: serializeDocXml(p), scope: '', tag: null, version: graphVersionRef.current }], index: 0, savedIndex: 0 };
                     } catch (e) {
                         undoStateRef.current = { stack: [], index: -1, savedIndex: -1 };
                     }
@@ -1815,7 +1918,7 @@
                     setStatus(null);
                     if (snapshotTimerRef.current) { clearTimeout(snapshotTimerRef.current); snapshotTimerRef.current = null; }
                     try {
-                        undoStateRef.current = { stack: [{ xml: serializeDocXml(p), scope: '', tag: null }], index: 0, savedIndex: 0 };
+                        undoStateRef.current = { stack: [{ xml: serializeDocXml(p), scope: '', tag: null, version: graphVersionRef.current }], index: 0, savedIndex: 0 };
                     } catch (e) {
                         undoStateRef.current = { stack: [], index: -1, savedIndex: -1 };
                     }
@@ -2077,7 +2180,7 @@
                 // Fresh undo baseline, exactly like loadDocument's tail.
                 if (snapshotTimerRef.current) { clearTimeout(snapshotTimerRef.current); snapshotTimerRef.current = null; }
                 try {
-                    undoStateRef.current = { stack: [{ xml: serializeDocXml(p), scope: nextScope, tag: null }], index: 0, savedIndex: 0 };
+                    undoStateRef.current = { stack: [{ xml: serializeDocXml(p), scope: nextScope, tag: null, version: graphVersionRef.current }], index: 0, savedIndex: 0 };
                 } catch (e) {
                     undoStateRef.current = { stack: [], index: -1, savedIndex: -1 };
                 }
@@ -2109,11 +2212,21 @@
             // all three back out without running the pending action.
             const closeConfirm = () => { pendingActionRef.current = null; setConfirmCloseOpen(false); };
             useEscapeToClose(closeConfirm, confirmCloseOpen);
-            const guardedIngest = (map, extraOrigins) => {
+            const guardedIngest = (map, extraOrigins, handoffVersion) => {
                 // .mxsl becomes .mtlx once ingest() runs expandMxsl(), so it
                 // must be treated as a replacing document here too.
                 const hasMtlx = Object.keys(map).some((k) => /\.(mtlx|mxsl)$/i.test(k));
-                confirmReplace(hasMtlx, () => ingest(map, undefined, undefined, undefined, extraOrigins));
+                confirmReplace(hasMtlx, async () => {
+                    // A handoff keeps the version it was loaded under; an unavailable one is ignored.
+                    if (handoffVersion && handoffVersion !== graphVersionRef.current && mtlxVersionList.indexOf(handoffVersion) !== -1) {
+                        try {
+                            await getMxEnv(handoffVersion);
+                            applyGraphRuntime(handoffVersion);
+                            if (thumbClientRef.current) thumbClientRef.current.restartForVersion();
+                        } catch (e) { /* stays on the current version */ }
+                    }
+                    ingest(map, undefined, undefined, undefined, extraOrigins);
+                });
             };
             // Kept current every render for the [] -dep drag-drop effect
             // below (same trick as ingestRef).
@@ -2192,7 +2305,7 @@
                         if (parsedRef.current) externalReloadRef.current(map, payload.mxsl || undefined);
                         else ingestRef.current(map, undefined, undefined, undefined, extraOrigins);
                     } else {
-                        guardedIngestRef.current(map, extraOrigins);
+                        guardedIngestRef.current(map, extraOrigins, payload.version || null);
                     }
                 };
                 if (window.__mtlxPendingImport) {
@@ -3330,7 +3443,7 @@
                             const wasTransparent = !!view.isTransparent;
                             let verdict = null;
                             try {
-                                const { mx, gen } = await getMxEnv();
+                                const { mx, gen } = await graphMxEnv();
                                 verdict = await window.checkTargetTransparency({
                                     mx, gen,
                                     buildRenderable: () => window.buildPreviewRenderable(parsed, previewTarget),
@@ -3372,7 +3485,7 @@
             // Write a new literal value onto an input — into the real doc
             // when bindings allow it, always into the on-screen flow. The
             // flow is patched IN PLACE so layout/positions survive.
-            const applyParamEdit = (nodeId, inputName, newValue) => {
+            const applyParamEdit = (nodeId, inputName, newValue, undoTag) => {
                 if (guardLocked()) return;
                 // An edit that RESTORES the nodedef default un-sets the
                 // input (element removed, row stops counting as "set");
@@ -3428,7 +3541,7 @@
                         } else {
                             scheduleTransparencyRecheck(); // fast path skipped regen — transparency verdict may be stale
                         }
-                        markDirty('param:' + nodeId + ':' + inputName);
+                        markDirty(undoTag || ('param:' + nodeId + ':' + inputName));
                     } else console.warn('node-graph: value shown on screen, but the document element could not be written (' + nodeId + '/' + inputName + ')');
                 }
                 setFlow((prev) => ({
@@ -4129,7 +4242,7 @@
                     return false;
                 }
                 const base = nameOverride || defaultExportBase();
-                const exportedXml = attribution ? await attributeExportedXml(xml) : xml;
+                const exportedXml = attribution ? await attributeExportedXml(xml, activeGraphVersion()) : xml;
                 const blob = new Blob([exportedXml], { type: 'application/xml' });
                 if (IN_ELECTRON && window.mtlxDesktop) {
                     try {
@@ -4278,7 +4391,7 @@
 
                 if (!convertTo || convertTo === 'keep') {
                     const rewrittenXml = rewriteFilenameRefs(xml, zipPathByRef, null);
-                    zip.file(name + '.mtlx', attribution ? await attributeExportedXml(rewrittenXml) : rewrittenXml);
+                    zip.file(name + '.mtlx', attribution ? await attributeExportedXml(rewrittenXml, activeGraphVersion()) : rewrittenXml);
                     const seenRefs = new Set();
                     for (const t of (resolvedTextures || [])) {
                         if (seenRefs.has(t.ref)) continue;
@@ -4329,7 +4442,7 @@
                         convertedByRef[zipPath] = result.ext;
                     }
                     const convertedXml = rewriteFilenameRefs(xml, zipPathByRef, (zipPath) => convertedByRef[zipPath]);
-                    zip.file(name + '.mtlx', attribution ? await attributeExportedXml(convertedXml) : convertedXml);
+                    zip.file(name + '.mtlx', attribution ? await attributeExportedXml(convertedXml, activeGraphVersion()) : convertedXml);
                     if (kept.length > 0) {
                         keptNote = kept.length + ' texture(s) could not be converted and were packaged unchanged.';
                     }
@@ -5237,6 +5350,7 @@
                 const slxEditable = slxCompilerAvailable();
                 return Object.assign(base, {
                     onPortAdd: (info) => onPortAddRef.current(info),
+                    onValueEdit: (id, input, value, tag) => applyParamEditRef.current(id, input, value, tag),
                     onRenameStart: (id) => inlineRenameStartRef.current(id),
                     onRenameCommit: (id, nm) => inlineRenameCommitRef.current(id, nm),
                     onRenameCancel: () => inlineRenameCancelRef.current(),
@@ -6352,6 +6466,7 @@
                     portMode: mode,
                     onTogglePorts: () => togglePortsRef.current(id),
                     onPortAdd: (info) => onPortAddRef.current(info),
+                    onValueEdit: (id, input, value, tag) => applyParamEditRef.current(id, input, value, tag),
                 });
                 // Drop position (item A3): when resolving a drag-to-empty
                 // connection, place the node so the handle about to be
@@ -6823,7 +6938,8 @@
             // ---- Copy / paste (in-page clipboard, Ctrl/Cmd+C / Ctrl/Cmd+V) --
             // Snapshots selected real nodes' full param set (collectPorts)
             // plus selected nodegraph instances (name+pos, deep-copied via
-            // copyContentFrom on paste). No system clipboard — in-page only.
+            // copyContentFrom on paste). Copy also writes a <materialx> document to the
+            // system clipboard (below); paste reads one back, else uses this in-page copy.
             const clipboardRef = React.useRef(null);
             // Mirrors "the clipboard holds something" into render state so
             // Edit > Paste can grey out; the ref alone never re-renders.
@@ -6895,6 +7011,7 @@
                 if (!parsed) return;
                 const selected = flow.nodes.filter((n) => n.selected);
                 const ids = selected.filter(isCopyableNode).map((n) => n.id);
+                sysClipRef.current = null; // never let an older copy reach the system clipboard
                 if (!ids.length) {
                     if (selected.some((n) => isCopyableId(n.id) && (n.data.functional || n.data.kind === 'nodedef'))) {
                         setError('Definitions cannot be copied; use New Node Definition instead.');
@@ -6905,6 +7022,65 @@
                 if (entries.length) {
                     clipboardRef.current = { nodes: entries };
                     setClipboardFilled(true);
+                    const xml = clipboardXmlFor(entries);
+                    if (xml) sysClipRef.current = { xml, at: Date.now() };
+                }
+            };
+
+            // Text for the system clipboard, set by copySelection and taken by the copy event (keyboard) or the menu.
+            const sysClipRef = React.useRef(null);
+            const takeSysClip = () => {
+                const c = sysClipRef.current;
+                sysClipRef.current = null;
+                return c && Date.now() - c.at < 2000 ? c.xml : null;
+            };
+            // The copied elements as a self-contained <materialx> document, written by the app's own serializer
+            // and escaping (null when nothing could be written). Positions use the document's xpos/ypos units.
+            const clipboardXmlFor = (entries) => {
+                if (!parsed || !parsed.mx || typeof parsed.mx.createDocument !== 'function') return null;
+                let tmp = null;
+                try {
+                    tmp = parsed.mx.createDocument();
+                    let count = 0;
+                    for (const entry of entries) {
+                        let el = null;
+                        if (entry.kind === 'nodegraph') {
+                            const src = docChild(parsed.doc, entry.name) || mxSafe(() => parsed.doc.getNodeGraph(entry.name), null);
+                            el = src && mxSafe(() => tmp.addNodeGraph(entry.name), null);
+                            if (!el || !mxSafe(() => { el.copyContentFrom(src); return true; }, false)) continue;
+                        } else {
+                            el = mxSafe(() => tmp.addNode(entry.category, entry.name, entry.type), null);
+                            if (!el) continue;
+                            if (entry.nodedef) mxSetAttr(el, 'nodedef', entry.nodedef);
+                            if (entry.version) mxSetAttr(el, 'version', entry.version);
+                            for (const inp of entry.inputs) {
+                                const t = mxSafe(() => el.addInput(inp.name), null);
+                                if (!t) continue;
+                                if (inp.type) mxSetAttr(t, 'type', inp.type);
+                                if (inp.nodename) mxSetAttr(t, 'nodename', inp.nodename);
+                                else if (inp.nodegraph) mxSetAttr(t, 'nodegraph', inp.nodegraph);
+                                else if (inp.value !== '') mxSafe(() => { mxWriteValue(t, inp.value, inp.type); return true; }, false);
+                                if ((inp.nodename || inp.nodegraph) && inp.output) mxSetAttr(t, 'output', inp.output);
+                                if (inp.colorspace) mxSetColorspace(t, inp.colorspace);
+                            }
+                        }
+                        writeFlowPos(el, entry.pos.x, entry.pos.y);
+                        count++;
+                    }
+                    if (!count) return null;
+                    return escapeXmlAttrSpecials(parsed.mx.writeToXmlString(tmp));
+                } catch (e) {
+                    return null;
+                } finally {
+                    if (tmp && typeof tmp.delete === 'function') mxSafe(() => tmp.delete(), null);
+                }
+            };
+            // Menu Copy: the in-page copy plus the system clipboard (no copy event fires for a menu click).
+            const copySelectionMenu = () => {
+                copySelection();
+                const xml = takeSysClip();
+                if (xml && navigator.clipboard && navigator.clipboard.writeText) {
+                    try { navigator.clipboard.writeText(xml).catch(() => {}); } catch (e) { /* denied: in-page copy still works */ }
                 }
             };
 
@@ -6930,7 +7106,7 @@
                         // Look up the ORIGINAL by the name captured at copy
                         // time — if it's gone/renamed since, skip gracefully
                         // (same handling as a missing source in the node path).
-                        const originalGraph = docChild(doc, entry.name) || mxSafe(() => doc.getNodeGraph(entry.name), null);
+                        const originalGraph = entry.srcGraph || docChild(doc, entry.name) || mxSafe(() => doc.getNodeGraph(entry.name), null);
                         if (!originalGraph) continue;
                         let newName = entry.name;
                         if (typeof doc.createValidChildName === 'function') {
@@ -7073,6 +7249,59 @@
                 const clip = clipboardRef.current;
                 if (!clip || !clip.nodes.length || !parsed) return;
                 duplicateEntries(clip.nodes, { mode: 'viewportCenter' });
+            };
+
+            // Entries for a pasted MaterialX document, read by the same parser as file open (parseMtlxDocument,
+            // no includes). null = could not be parsed. Nodegraphs carry their parsed element in srcGraph.
+            const entriesFromClipboardXml = async (text) => {
+                let tmp;
+                try { tmp = await parseMtlxDocument(text); } catch (e) { return null; }
+                const C = window.MtlxGraphClipboard;
+                const entries = [];
+                const posFor = (el) => {
+                    const p = storedPos(el);
+                    return p ? { x: p.x * 240, y: p.y * 240 } : C.gridPos(entries.length);
+                };
+                for (const el of docChildren(tmp.doc)) {
+                    const cat = mxElCat(el), name = mxElName(el);
+                    if (!name || /^__pv_/.test(name)) continue;
+                    if (cat === 'nodegraph') {
+                        if (mxElAttr(el, 'nodedef')) continue;
+                        entries.push({ kind: 'nodegraph', name, pos: posFor(el), srcGraph: el });
+                    } else if (mxSafe(() => tmp.doc.getNode(name), null)) {
+                        const inputs = collectPorts(el, { authoredOnly: true }).inputs
+                            .filter((i) => i.authored !== false)
+                            .map((i) => ({
+                                name: i.name, type: i.type, value: i.value || '', colorspace: i.colorspace || '',
+                                nodename: i.nodename || '', nodegraph: i.nodegraph || '', output: i.output || '',
+                            }));
+                        entries.push({
+                            kind: 'node', name, category: cat, type: mxElType(el),
+                            nodedef: mxElAttr(el, 'nodedef') || '', version: mxElAttr(el, 'version') || '',
+                            pos: posFor(el), inputs,
+                        });
+                    }
+                }
+                return entries;
+            };
+
+            // Paste with clipboard text in hand: a MaterialX document goes in as one undo step, anything else
+            // uses the in-page copy.
+            const pasteFromText = async (text) => {
+                if (!parsed || guardLocked()) return;
+                if (window.MtlxGraphClipboard.looksLikeMaterialX(text)) {
+                    const entries = await entriesFromClipboardXml(text);
+                    if (parsedRef.current !== parsed) return; // the document changed while parsing
+                    if (entries === null) { setError('The clipboard holds a MaterialX document that could not be read.'); return; }
+                    if (entries.length) { duplicateEntries(entries, { mode: 'viewportCenter' }); return; }
+                }
+                pasteClipboard();
+            };
+            // Menu Paste: the system clipboard when readable, else the in-page copy.
+            const pasteFromMenu = async () => {
+                let text = '';
+                try { if (navigator.clipboard && navigator.clipboard.readText) text = await navigator.clipboard.readText(); } catch (e) { text = ''; }
+                await pasteFromText(text);
             };
 
             // Duplicate the selection (or the single selected node) 40 px down-right; no clipboard use.
@@ -7744,6 +7973,15 @@
             copySelectionRef.current = copySelection;
             const pasteClipboardRef = React.useRef(pasteClipboard);
             pasteClipboardRef.current = pasteClipboard;
+            const copyMenuRef = React.useRef(copySelectionMenu);
+            copyMenuRef.current = copySelectionMenu;
+            const pasteFromTextRef = React.useRef(pasteFromText);
+            pasteFromTextRef.current = pasteFromText;
+            const pasteFromMenuRef = React.useRef(pasteFromMenu);
+            pasteFromMenuRef.current = pasteFromMenu;
+            const sysClipTakeRef = React.useRef(takeSysClip);
+            sysClipTakeRef.current = takeSysClip;
+            const pasteEventSeenRef = React.useRef(false);
             const duplicateSelectionRef = React.useRef(duplicateSelection);
             duplicateSelectionRef.current = duplicateSelection;
             const encapsulateSelectionRef = React.useRef(encapsulateSelection);
@@ -8735,7 +8973,12 @@
                     run: () => focusDocSearch(),
                 },
                 copy: () => { copySelectionRef.current(); return true; },
-                paste: () => { pasteClipboardRef.current(); return true; },
+                // The paste event does the work; if none arrives (some webview hosts) fall back to the in-page copy.
+                paste: () => {
+                    pasteEventSeenRef.current = false;
+                    setTimeout(() => { if (!pasteEventSeenRef.current) pasteClipboardRef.current(); }, 80);
+                    return true;
+                },
                 duplicate: () => !!duplicateSelectionRef.current(),
                 group: () => { encapsulateSelectionRef.current(); return true; },
                 ungroup: () => { ungroupRef.current(); return true; },
@@ -8748,6 +8991,32 @@
                     run: () => bdStartRenameRef.current(bdStateRef.current.find((b) => b.selected).name),
                 },
             };
+            // System clipboard events. Editable fields keep their own copy and paste; only stage focus is ours.
+            React.useEffect(() => {
+                const ours = (e) => activeRef.current && !window.MtlxGraphClipboard.isEditableTarget(e.target)
+                    && graphStageFocus(e, panelRef.current);
+                const onCopy = (e) => {
+                    if (!ours(e) || !e.clipboardData) return;
+                    const xml = sysClipTakeRef.current();
+                    if (!xml) return;
+                    e.clipboardData.setData('text/plain', xml);
+                    e.preventDefault();
+                };
+                const onPaste = (e) => {
+                    if (!ours(e)) return;
+                    pasteEventSeenRef.current = true;
+                    e.preventDefault();
+                    let text = '';
+                    try { text = e.clipboardData ? e.clipboardData.getData('text/plain') : ''; } catch (err) { text = ''; }
+                    pasteFromTextRef.current(text);
+                };
+                document.addEventListener('copy', onCopy);
+                document.addEventListener('paste', onPaste);
+                return () => {
+                    document.removeEventListener('copy', onCopy);
+                    document.removeEventListener('paste', onPaste);
+                };
+            }, []);
             React.useEffect(() => {
                 const onKey = (e) => {
                     if (!activeRef.current) return;
@@ -9120,7 +9389,7 @@
                     const id = targets[idx];
                     (async () => {
                         try {
-                            const env = await getMxEnv();
+                            const env = await graphMxEnv();
                             const { mx, gen } = env;
                             // Compound implementations cache by graph name
                             // per context: local definitions and compound taps
@@ -9635,14 +9904,14 @@
                 { label: 'Redo', icon: 'arrow-forward-up', keys: graphMenuKeys('redo'), onSelect: redoDoc, disabled: scopeLocked },
                 { separator: true },
                 {
-                    label: 'Copy', icon: 'copy', keys: graphMenuKeys('copy'), onSelect: () => copySelectionRef.current(),
+                    label: 'Copy', icon: 'copy', keys: graphMenuKeys('copy'), onSelect: () => copyMenuRef.current(),
                     disabled: !parsed || !selectedIds.length || scopeLocked,
-                    title: 'Copy the selected nodes to the in-page clipboard',
+                    title: 'Copy the selected nodes (also as MaterialX text on the system clipboard)',
                 },
                 {
-                    label: 'Paste', icon: 'clipboard', keys: graphMenuKeys('paste'), onSelect: pasteClipboard,
-                    disabled: !parsed || !clipboardFilled || scopeLocked,
-                    title: 'Paste the copied nodes into the current scope',
+                    label: 'Paste', icon: 'clipboard', keys: graphMenuKeys('paste'), onSelect: () => pasteFromMenuRef.current(),
+                    disabled: !parsed || scopeLocked,
+                    title: 'Paste copied nodes, or a MaterialX document from the clipboard, into the current scope',
                 },
                 {
                     label: 'Duplicate', icon: 'copy', keys: graphMenuKeys('duplicate'), onSelect: () => duplicateSelectionRef.current(),
@@ -9821,9 +10090,9 @@
 
             const ctxRowsForNode = () => (selectedIds.length > 1 ? [
                 { label: 'Copy', icon: 'copy', keys: graphMenuKeys('copy'), disabled: !parsed || !selectedIds.length,
-                    onSelect: () => copySelectionRef.current() },
-                { label: 'Paste', icon: 'clipboard', keys: graphMenuKeys('paste'), disabled: !parsed || !clipboardFilled || scopeLocked,
-                    onSelect: () => pasteClipboard() },
+                    onSelect: () => copyMenuRef.current() },
+                { label: 'Paste', icon: 'clipboard', keys: graphMenuKeys('paste'), disabled: !parsed || scopeLocked,
+                    onSelect: () => pasteFromMenuRef.current() },
                 { label: 'Duplicate', icon: 'copy', keys: graphMenuKeys('duplicate'), disabled: !canDuplicate,
                     onSelect: () => duplicateSelectionRef.current() },
                 { label: 'Delete', icon: 'trash', keys: graphMenuKeys('delete'), disabled: !canDelete || scopeLocked,
@@ -9856,9 +10125,9 @@
                     onSelect: () => startInlineRename(ctxNode.id) },
                 { separator: true },
                 { label: 'Copy', icon: 'copy', keys: graphMenuKeys('copy'), disabled: !parsed || !selectedIds.length,
-                    onSelect: () => copySelectionRef.current() },
-                { label: 'Paste', icon: 'clipboard', keys: graphMenuKeys('paste'), disabled: !parsed || !clipboardFilled || scopeLocked,
-                    onSelect: () => pasteClipboard() },
+                    onSelect: () => copyMenuRef.current() },
+                { label: 'Paste', icon: 'clipboard', keys: graphMenuKeys('paste'), disabled: !parsed || scopeLocked,
+                    onSelect: () => pasteFromMenuRef.current() },
                 { label: 'Duplicate', icon: 'copy', keys: graphMenuKeys('duplicate'), disabled: !canDuplicate,
                     onSelect: () => duplicateSelectionRef.current() },
                 { label: 'Delete', icon: 'trash', keys: graphMenuKeys('delete'), disabled: !canDelete || scopeLocked,
@@ -9939,8 +10208,8 @@
                     } },
                 { label: 'New Backdrop…', icon: 'layout-grid', disabled: !parsed || scopeLocked,
                     onSelect: () => bdAddAround({ x: ctxMenu.x, y: ctxMenu.y }) },
-                { label: 'Paste', icon: 'clipboard', keys: graphMenuKeys('paste'), disabled: !parsed || !clipboardFilled || scopeLocked,
-                    onSelect: () => pasteClipboard() },
+                { label: 'Paste', icon: 'clipboard', keys: graphMenuKeys('paste'), disabled: !parsed || scopeLocked,
+                    onSelect: () => pasteFromMenuRef.current() },
                 scope !== '' && {
                     label: 'Add Interface Input/Output…', icon: 'plus', disabled: !parsed || scopeLocked,
                     onSelect: () => {
@@ -10043,6 +10312,24 @@
                             >
                                 <MtlxIcon name="code" className="w-3.5 h-3.5" />
                             </button>
+                            {!IN_VSCODE && !IN_ELECTRON && mtlxVersionList.length > 1 && (
+                                <React.Fragment>
+                                    <div className="w-px h-5 bg-line shrink-0" aria-hidden="true" />
+                                    <MtlxMenu
+                                        label={graphVersion}
+                                        title="MaterialX version used to read, check and preview this document"
+                                        ariaLabel="MaterialX version"
+                                        minWidth={144}
+                                        items={mtlxVersionList.map((v) => ({
+                                            label: v,
+                                            icon: v === graphVersion ? 'check' : null,
+                                            disabled: busy || (v !== mtlxDefaultVer && versionAvail[v] !== true && v !== graphVersion),
+                                            title: (v !== mtlxDefaultVer && versionAvail[v] === false) ? 'MaterialX ' + v + ' is not available in this build.' : undefined,
+                                            onSelect: () => { switchGraphVersion(v); },
+                                        }))}
+                                    />
+                                </React.Fragment>
+                            )}
                         </div>
 
                         {/* Column 2: the breadcrumb. The side columns are
@@ -10322,6 +10609,7 @@
                                     proOptions={{ account: '', hideAttribution: false }}
                                 >
                                     <RfStoreBridge storeRef={rfStoreRef} />
+                                    <GraphZoomLevel />
                                     <Background color={MtlxTheme.get('graph-grid')} gap={18} size={1.5} />
                                     {/* Zoom + fit controls: a custom cluster docked
                                         to the TOP of the Types window instead of
@@ -10597,7 +10885,7 @@
                                 onToggle={() => setIssuesOpenPersist(!issuesOpen)}
                                 onReveal={(i) => revealCard({ scope: i.scope, id: i.id }, 'frame')}
                                 versions={IN_VSCODE || IN_ELECTRON ? null
-                                    : ((window.MtlxAssets && window.MtlxAssets.MTLX_VERSIONS) || []).filter((v) => v !== window.MtlxAssets.MTLX_DEFAULT_VERSION)}
+                                    : mtlxVersionList.filter((v) => v !== graphVersion)}
                                 target={checkTarget}
                                 onTarget={setCheckTargetPersist}
                             />
