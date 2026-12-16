@@ -4,6 +4,12 @@ Notable changes to MaterialX Playground, newest first. Versions are calendar-bas
 
 Full notes for every release, including every fix, are on the [GitHub Releases page](https://github.com/joaovbs96/MaterialXPlayground/releases). This file is a plain-language summary.
 
+## 2026.12.4 (2026-12-16)
+
+### VS Code extension
+- "Filter Node Docs by Current File" now keeps the filter when it opens the Node Documentation panel; before, the panel taking focus cleared it straight away.
+- Released so the extension can be published to the Visual Studio Marketplace.
+
 ## 2026.12.3 (2026-12-16)
 
 ### VS Code extension

@@ -2030,7 +2030,7 @@ async function scenarioContextHeader(ctx) {
 // Lifecycle/UI: docsPanel, newFromExample, actionsView, insertNode, noSidebarSwitch, openViewCommands, lifecycleCloseReopen.
 // editorSession is the one light render check (webview boots, viewer renders a frame).
 const CORE_SCENARIOS = ['editorSession', 'validationWorker', 'hoverDocs', 'languageFeatures', 'formatter', 'completion',
-    'docsPanel', 'newFromExample', 'actionsView', 'insertNode', 'noSidebarSwitch', 'openViewCommands', 'lifecycleCloseReopen'];
+    'docsPanel', 'docsFilter', 'newFromExample', 'actionsView', 'insertNode', 'noSidebarSwitch', 'openViewCommands', 'lifecycleCloseReopen'];
 
 async function run() {
     const fixturesDir = process.env.MTLX_SMOKE_FIXTURES;
