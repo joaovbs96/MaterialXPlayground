@@ -118,7 +118,7 @@ Release zip, fetched at build time only, never committed:
 
 A dependency with `module` loads on demand: `await MtlxVendor.load("example-wasm")` (`js/shared/vendor-runtime.js`).
 
-The diff after `npm run build` touches `scripts/vendor-deps.mjs`, `vendor/vendor-manifest.json`, `vendor/<dir>/**` (unless `fetchOnly`), `js/gen/vendor-deps.js`, `.gitignore` (only when `fetchOnly`), `.vscodeignore` (a new allow line unless `vscode: false`), the build-id stamp, `vscode_extension/media/webview.html`, and `package.json`/`package-lock.json` (npm deps only). The extension packaging checks (`scripts/check-vsix-files.mjs` and the vsix checks in `release.yml`/`publish-marketplace.yml`) read the registry too, so they need no edit: every manifest file of a shipped dep is required, and the folder of every `vscode: false` dep is forbidden.
+The diff after `npm run build` touches `scripts/vendor-deps.mjs`, `vendor/vendor-manifest.json`, `vendor/<dir>/**` (unless `fetchOnly`), `js/gen/vendor-deps.js`, `.gitignore` (only when `fetchOnly`), `.vscodeignore` (a new allow line unless `vscode: false`), the build-id stamp, `vscode_extension/media/webview.html`, and `package.json`/`package-lock.json` (npm deps only). The extension packaging checks (`scripts/check-vsix-files.mjs` and `scripts/check-vsix-package.mjs`, the packaged `.vsix` file rules every workflow that packages or publishes one runs) read the registry too, so they need no edit: every manifest file of a shipped dep is required, and the folder of every `vscode: false` dep is forbidden.
 
 ## MaterialX WASM modules
 
@@ -186,6 +186,8 @@ The blog is an [Eleventy](https://www.11ty.dev/) site in `blog-src/`, served at 
 ## Publishing to the VS Code Marketplace
 
 `.github/workflows/publish-marketplace.yml` is a manual `workflow_dispatch` that publishes the exact `.vsix` GitHub already attached to a release. It never rebuilds anything. Run it with **"Use workflow from"** set to the release's tag (not a branch), and only after `release.yml`'s `upload` job has attached that tag's `.vsix` to the release. The same `verify` job feeds two independent publish jobs, `publish` (Marketplace) and `publish-openvsx` (Open VSX); either can succeed while the other fails, and both can be re-run separately.
+
+**Before tagging a release**: the publish workflow runs the copy of itself stored in the tag, so a check it fails can only be fixed with a new tag. `scripts/check-vsix-package.mjs` holds the file rules of a packaged `.vsix` (what must ship, and what must never ship) and is the one copy `vscode-extension-tests.yml`'s `smoke` job, `release.yml`, `package-prerelease.yml` and `publish-marketplace.yml` all run, so a package the publish would refuse already fails in pull request CI. Before tagging, also run `release.yml` by hand on `main` (Actions, **Run workflow**, with `run_package` ticked) and wait for it to pass: that builds the offline `.vsix` exactly as the release will, with the gallery files, and nothing is attached anywhere.
 
 **One-time setup for the Marketplace** (done once for the whole repo, outside this codebase, in Entra ID and the Marketplace publisher portal):
 

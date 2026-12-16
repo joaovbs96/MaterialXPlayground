@@ -16,6 +16,7 @@ on:
       - 'vendor/**'
       - 'scripts/build-webview.mjs'
       - 'scripts/check-vsix-files.mjs'
+      - 'scripts/check-vsix-package.mjs'
       - 'scripts/vendor-deps.mjs'
       - 'scripts/lib/vendor/**'
       - 'packaging/vsce/**'
@@ -35,6 +36,7 @@ on:
       - 'vendor/**'
       - 'scripts/build-webview.mjs'
       - 'scripts/check-vsix-files.mjs'
+      - 'scripts/check-vsix-package.mjs'
       - 'scripts/vendor-deps.mjs'
       - 'scripts/lib/vendor/**'
       - 'packaging/vsce/**'
@@ -133,6 +135,12 @@ jobs:
           "$RUNNER_TEMP/vsce/node_modules/.bin/vsce" package --no-dependencies \
             --readme-path vscode_extension/MARKETPLACE.md --changelog-path CHANGELOG.md --out "$VSIX"
           unzip -q "$VSIX" -d "$RUNNER_TEMP/vsix-extracted"
+
+      # The same file rules release.yml and the Marketplace publish apply, so a package that breaks one fails here, before a tag.
+      - name: Check the .vsix files
+        run: |
+          unzip -Z1 "$RUNNER_TEMP/materialx-playground-smoke.vsix" > "$RUNNER_TEMP/vsix-files.txt"
+          node scripts/check-vsix-package.mjs < "$RUNNER_TEMP/vsix-files.txt"
 
       - name: Install tests/vscode-host dependencies
         run: npm ci

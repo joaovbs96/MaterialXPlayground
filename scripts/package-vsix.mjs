@@ -56,21 +56,11 @@ const SIGNATURES = [
   "package --no-dependencies",
   "--readme-path vscode_extension/MARKETPLACE.md --changelog-path CHANGELOG.md",
   "--pre-release",
-  "extension/vendor/materialx/manifest.json",
-  "extension/js/gen/mtlx-version.json",
-  "extension/environment_map.mtlx",
-  "extension/vscode_extension/src/extension.js",
+  "node scripts/check-vsix-package.mjs",
   "extension/readme.md",
-  "extension/changelog.md",
-  "extension/LICENSE.txt",
-  "extension/vendor/vendor-manifest.json",
-  "MTLX_VENDOR_DEPS).filter((d)=>d.vscode===false)",
-  "extension/gallery/(manifest\\.json|thumbs/[^/]+\\.jpg)",
-  'grep -qxF "!$p" .vscodeignore',
   'PUB" != "local"',
   "sed -n 1p",
   'Id="Microsoft.VisualStudio.Code.PreRelease" Value="true"',
-  "JsMaterialXGenShader.js JsMaterialXGenShader.wasm JsMaterialXGenShader.data",
 ];
 
 const missing = [];
