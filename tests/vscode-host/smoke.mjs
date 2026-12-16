@@ -79,7 +79,7 @@ async function main() {
     const t0 = Date.now();
     const args = parseArgs(process.argv.slice(2));
     if (!args.extensionDir) {
-        console.error('[smoke] usage: node smoke.mjs --extension-dir <dir> [--vscode stable|x.y.z] [--suite core|full]');
+        console.error('[smoke] usage: node smoke.mjs --extension-dir <dir> [--vscode stable|x.y.z] [--suite core|publish|full]');
         process.exitCode = 1;
         return;
     }

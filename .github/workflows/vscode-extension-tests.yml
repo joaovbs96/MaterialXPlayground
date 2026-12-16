@@ -23,6 +23,7 @@ on:
       - 'scripts/lib/vsce.mjs'
       - 'tests/unit/vscode-*.test.mjs'
       - 'tests/vscode/**'
+      - 'tests/vscode-host/**'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/vscode-extension-tests.yml'
@@ -43,6 +44,7 @@ on:
       - 'scripts/lib/vsce.mjs'
       - 'tests/unit/vscode-*.test.mjs'
       - 'tests/vscode/**'
+      - 'tests/vscode-host/**'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/vscode-extension-tests.yml'
@@ -97,7 +99,7 @@ jobs:
   # not just the dev tree the `test` job above exercises.
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
@@ -152,6 +154,9 @@ jobs:
       - name: Install xvfb
         run: sudo apt-get update -y && sudo apt-get install -y xvfb
 
+      # PRs run the core scenarios; a push to main runs every scenario, so a broken feature shows up before a tag, not in the publish.
       - name: Run the packaged-extension smoke test
+        env:
+          SMOKE_SUITE: ${{ github.event_name == 'push' && 'full' || 'core' }}
         # No GPU on the runner: --software-gl gives VS Code a SwiftShader WebGL2 (blocklisted by default).
-        run: xvfb-run -a node tests/vscode-host/smoke.mjs --extension-dir "$RUNNER_TEMP/vsix-extracted/extension" --vscode stable --software-gl --suite core
+        run: xvfb-run -a node tests/vscode-host/smoke.mjs --extension-dir "$RUNNER_TEMP/vsix-extracted/extension" --vscode stable --software-gl --suite "$SMOKE_SUITE"

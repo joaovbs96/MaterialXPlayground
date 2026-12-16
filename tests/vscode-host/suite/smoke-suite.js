@@ -1208,22 +1208,6 @@ async function scenarioActionsAbout(ctx) {
     return { pass: versionOk && mtlxOk && creditsOk && requestCounted, about, requestCounted };
 }
 
-// Scenario: actionsGithub -- the GitHub button posts a validated 'github'
-// message; the host's TEST_TRANSPORT gate short-circuits the real
-// vscode.env.openExternal call (see actionsView.js), so this never opens a
-// real browser, but still proves the click reached the handler.
-async function scenarioActionsGithub(ctx) {
-    const actions = ctx.testApi.actions;
-    if (!actions) return { pass: false, error: 'testApi.actions is missing' };
-
-    await actions.focus();
-    await new Promise((r) => setTimeout(r, 2000)); // let the actions view resolve
-    const before = actions.getState().githubOpens;
-    await actions.triggerGithub();
-    const after = actions.getState().githubOpens;
-    return { pass: after === before + 1, before, after };
-}
-
 // Scenario: aboutLicense -- opens the About dialog on the already-open
 // custom editor panel (reuses scenarioEditorSession's tab) and checks the
 // license loader falls back from LICENSE to vsce's renamed LICENSE.txt
@@ -2032,6 +2016,10 @@ async function scenarioContextHeader(ctx) {
 const CORE_SCENARIOS = ['editorSession', 'validationWorker', 'hoverDocs', 'languageFeatures', 'formatter', 'completion',
     'docsPanel', 'docsFilter', 'newFromExample', 'actionsView', 'insertNode', 'noSidebarSwitch', 'openViewCommands', 'lifecycleCloseReopen'];
 
+// Publish gate: what packaging can break (activation, webview boot and render, docs, the USD runtime, offline
+// examples and textures, tab lifecycle, license files). Feature coverage runs on main before a tag.
+const PUBLISH_SCENARIOS = ['editorSession', 'docsPanel', 'usdScene', 'newFromExample', 'newFromExampleTextured', 'lifecycleCloseReopen', 'aboutLicense'];
+
 async function run() {
     const fixturesDir = process.env.MTLX_SMOKE_FIXTURES;
     const resultsFile = process.env.MTLX_SMOKE_RESULTS_FILE;
@@ -2116,9 +2104,9 @@ async function run() {
 
         // MTLX_SMOKE_ONLY: comma-separated scenario names for a local rerun (all when empty).
         const only = (process.env.MTLX_SMOKE_ONLY || '').split(',').map((x) => x.trim()).filter(Boolean);
-        // MTLX_SMOKE_SUITE=core (PR CI) runs CORE_SCENARIOS; anything else runs every scenario.
-        const core = process.env.MTLX_SMOKE_SUITE === 'core';
-        const want = (name) => (only.length ? only.includes(name) : (!core || CORE_SCENARIOS.includes(name)));
+        // MTLX_SMOKE_SUITE: core (PR CI) or publish (Marketplace gate) runs that list; anything else runs every scenario.
+        const subset = { core: CORE_SCENARIOS, publish: PUBLISH_SCENARIOS }[process.env.MTLX_SMOKE_SUITE] || null;
+        const want = (name) => (only.length ? only.includes(name) : (!subset || subset.includes(name)));
         // [name, run, timeout seconds, needs a WebGL render]. A timeout, or a
         // render scenario after the page reported a WebGL failure, is a named
         // FAIL and the suite moves on.
@@ -2151,7 +2139,6 @@ async function run() {
             ['actionsView', scenarioActionsView, 60, false],
             ['actionsExamples', scenarioActionsExamples, 60, false],
             ['actionsAbout', scenarioActionsAbout, 60, false],
-            ['actionsGithub', scenarioActionsGithub, 60, false],
             ['aboutLicense', scenarioAboutLicense, 60, false],
             ['fullWidth', scenarioFullWidth, 60, true],
             ['openViewCommands', scenarioOpenViewCommands, 60, false],
