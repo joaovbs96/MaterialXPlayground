@@ -6081,6 +6081,10 @@
                 edgeTargets.forEach(disconnectEdge);
                 setSelectedEdgeIds([]);
                 if (!targets.length) return true;
+                // A card hidden in a minimized box (picked from the list) opens its boxes first, same undo step, so the delete shows.
+                const openBoxes = new Set();
+                targets.forEach((id) => { if (bdHiddenRef.current.has(id)) backdropsMinimizedFor(bdStateRef.current, id).forEach((nm) => openBoxes.add(nm)); });
+                openBoxes.forEach((nm) => bdEdit(nm, { minimized: false }));
                 const hasNodegraph = targets.some((id) => id.indexOf('g:') === 0);
                 if (hasNodegraph) {
                     setActionBusy('Deleting' + '\u2026');

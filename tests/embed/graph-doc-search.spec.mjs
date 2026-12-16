@@ -253,9 +253,21 @@ test('a click peek ends when another row, the empty pane or the box itself is cl
   await expect(card(page, 'n:ring_tint')).toHaveClass(/selected/, { timeout: WAIT_TIMEOUT });
   await expect(chip).toHaveCount(0);
   await expect(bd).not.toHaveClass(/selected/);
-  // The empty pane.
+  // The empty pane: a point checked to hit the pane itself, once the pan to the box has settled.
   await peek();
-  await page.locator('.react-flow__pane').first().click({ position: { x: 5, y: 5 } });
+  await page.waitForTimeout(500);
+  const at = await page.evaluate(() => {
+    const r = document.querySelector('.react-flow__pane').getBoundingClientRect();
+    for (let y = r.top + 10; y < r.bottom - 10; y += 20) {
+      for (let x = r.left + 10; x < r.right - 10; x += 20) {
+        const el = document.elementFromPoint(x, y);
+        if (el && el.classList.contains('react-flow__pane')) return { x, y };
+      }
+    }
+    return null;
+  });
+  expect(at).not.toBeNull();
+  await page.mouse.click(at.x, at.y);
   await expect(chip).toHaveCount(0);
   await expect(bd).not.toHaveClass(/selected/);
   // The box's own row: a plain box selection, no glow.
@@ -278,6 +290,24 @@ test('double-clicking a minimized backdrop row expands the box, one undo step', 
   await blurAll(page);
   await page.keyboard.press('Control+z');
   await expect.poll(minimized, { timeout: WAIT_TIMEOUT }).toBe(true);
+});
+
+test('Delete on a card picked inside a minimized backdrop expands the box and deletes it, one undo step', async ({ page, embedURL }) => {
+  await openGraph(page, embedURL);
+  const xml = () => page.evaluate(() => window.__mtlxGetGraphXml());
+  const minimized = async () => /<backdrop[^>]*name="hidden_box"[^>]*minimized="true"/.test(await xml());
+  const present = async () => /name="deep_noise"/.test(await xml());
+  await enterRings(page);
+  await page.locator('[data-row-id="n:deep_noise"]').click();
+  await expectPeek(page, card(page, 'b:hidden_box'), 'n:deep_noise');
+  await blurAll(page);
+  await page.keyboard.press('Delete');
+  await expect.poll(present, { timeout: WAIT_TIMEOUT }).toBe(false);
+  expect(await minimized()).toBe(false);
+  await page.waitForTimeout(1000);
+  await page.keyboard.press('Control+z');
+  await expect.poll(present, { timeout: WAIT_TIMEOUT }).toBe(true);
+  expect(await minimized()).toBe(true);
 });
 
 test('renaming a backdrop refreshes its scope in the results of other scopes', async ({ page, embedURL }) => {
