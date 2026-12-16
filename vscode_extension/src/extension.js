@@ -147,7 +147,15 @@ function fireActiveMtlxDocumentChangeIfNeeded() {
     if (uri === lastActiveMtlxDocumentUri) return;
     lastActiveMtlxDocumentUri = uri;
     activeMtlxDocumentEmitter.fire(doc);
+    // Focusing the docs panel itself (it takes focus when opened) keeps the filter it is showing.
+    if (!doc && docsPanelIsActiveTab()) return;
     updateDocsFilter(doc, true);
+}
+
+function docsPanelIsActiveTab() {
+    const group = vscode.window.tabGroups.activeTabGroup;
+    const input = group && group.activeTab && group.activeTab.input;
+    return input instanceof vscode.TabInputWebview && /(^|-)materialxPlayground\.docs$/.test(input.viewType);
 }
 
 // Selection sync (E18, materialxPlayground.syncSelection): text cursor moves
