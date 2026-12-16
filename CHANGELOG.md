@@ -4,6 +4,23 @@ Notable changes to MaterialX Playground, newest first. Versions are calendar-bas
 
 Full notes for every release, including every fix, are on the [GitHub Releases page](https://github.com/joaovbs96/MaterialXPlayground/releases). This file is a plain-language summary.
 
+## 2026.12.2 (2026-12-16)
+
+### Node Graph Editor
+- The node list's filter box now searches the whole document, grouped by nodegraph with the current one first. Ctrl+F focuses it, and picking a result opens its nodegraph and frames the node.
+- Nodes inside a minimized backdrop stay reachable without opening it: clicking one in the node list or the search shows it in the side panel and highlights its backdrop, hovering its row names it on the backdrop, and double-clicking the row expands the backdrop. Double-clicking a backdrop's row expands it too, and deleting such a node opens its backdrop first.
+- Align and Distribute for the selected nodes, as icon rows in the Edit menu and the right-click menu.
+- F frames the selection and Shift+F fits the whole graph; Select upstream and Select downstream; wires between selected nodes are highlighted in their type color.
+- Auto Layout keeps each backdrop together: an open backdrop is fitted around its own nodes, and a minimized one is placed like a single node and carries its hidden nodes along.
+- Node inputs show color swatches and checkboxes, and values set in the document read brighter than defaults.
+- Older documents show a bar offering to upgrade them to the current MaterialX version.
+- Dropping or importing only textures binds them without reloading the document, so unsaved edits and undo history are kept.
+- Moving nodes and backdrops saves the exact dropped positions, and box selection is faster on large graphs.
+- Keyboard shortcuts are listed in Help and next to menu items, with Cmd and Option labels on macOS; menus can be used fully from the keyboard.
+
+### VS Code extension
+- The Scene Viewer opens USD scenes in VS Code again (it reported that the USD runtime was not installed).
+
 ## 2026.12.1 (2026-12-15)
 
 ### MaterialX 1.39.6
