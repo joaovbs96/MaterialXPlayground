@@ -27,18 +27,53 @@ const test = base.extend({
   }, { scope: 'worker' }],
 });
 
+// The OpenUSD runtime is fetch-only (npm run vendor), so a clone may lack it.
+const HAS_USD_RUNTIME = fs.existsSync(path.join(REPO_ROOT, 'vendor', 'usd-webview-bindings', 'usdWebViewBindingsModule.wasm'));
+
+// A unit cube bound to a UsdPreviewSurface material.
+const CUBE_USDA = `#usda 1.0
+(
+    defaultPrim = "World"
+    upAxis = "Y"
+    metersPerUnit = 1
+)
+def Xform "World" {
+    def Mesh "Cube" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    ) {
+        uniform token subdivisionScheme = "none"
+        int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
+        int[] faceVertexIndices = [0, 1, 3, 2, 4, 6, 7, 5, 0, 4, 5, 1, 2, 3, 7, 6, 0, 2, 6, 4, 1, 5, 7, 3]
+        point3f[] points = [(-0.5, -0.5, -0.5), (0.5, -0.5, -0.5), (-0.5, 0.5, -0.5), (0.5, 0.5, -0.5), (-0.5, -0.5, 0.5), (0.5, -0.5, 0.5), (-0.5, 0.5, 0.5), (0.5, 0.5, 0.5)]
+        rel material:binding = </World/Looks/Red>
+    }
+    def Scope "Looks" {
+        def Material "Red" {
+            token outputs:surface.connect = </World/Looks/Red/Preview.outputs:surface>
+            def Shader "Preview" {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.8, 0.1, 0.1)
+                float inputs:roughness = 0.4
+                token outputs:surface
+            }
+        }
+    }
+}
+`;
+
 const TEMPLATE = fs.readFileSync(path.join(REPO_ROOT, 'vscode_extension', 'media', 'webview.html'), 'utf8');
 
 // Routes the webview.html request to a substituted copy, placeholders
 // pinned to this harness server's own origin (a real webview uses a
 // vscode-webview:// origin instead; only the same-origin relationship matters here).
-async function routeWebview(page, baseURL, { initialHash, docsOnly }) {
+async function routeWebview(page, baseURL, { initialHash, docsOnly, sceneOnly }) {
   const html = substitutePlaceholders(TEMPLATE, {
     cspSource: baseURL,
     baseUri: baseURL + '/',
     bootstrapUri: baseURL + '/vscode_extension/media/bootstrap.js',
     initialHash,
     docsOnly,
+    sceneOnly,
     extensionVersion: 'test',
     vscodeVersion: 'test',
   });
@@ -50,7 +85,7 @@ async function routeWebview(page, baseURL, { initialHash, docsOnly }) {
 /** Boots the synthesized webview for one view and returns collected
  * diagnostics: console errors, page errors, and failed/missing (404)
  * requests for script/style/document resources. */
-async function bootWebview(page, baseURL, { initialHash, docsOnly, globalName }) {
+async function bootWebview(page, baseURL, { initialHash, docsOnly, sceneOnly, globalName }) {
   const consoleErrors = [];
   const pageErrors = [];
   const badResponses = [];
@@ -74,7 +109,7 @@ async function bootWebview(page, baseURL, { initialHash, docsOnly, globalName })
   });
 
   await page.addInitScript(installFakeVsCodeApi);
-  await routeWebview(page, baseURL, { initialHash, docsOnly });
+  await routeWebview(page, baseURL, { initialHash, docsOnly, sceneOnly });
   await page.goto(baseURL + WEBVIEW_PATH);
 
   // Success: window[globalName] defined, the same condition
@@ -287,6 +322,40 @@ test.describe('VS Code webview simulation', () => {
     await page.evaluate(() => window.__releaseIngest());
     await expect.poll(baseColor, { timeout: 60000, message: 'docA opens on its first material, not mB2\'s slot' }).toBe('0.8,0.2,0.2');
     expect(await page.evaluate(() => window.__mtlxViewerHandle !== window.__mtlxBefore), 'docA gets its own view').toBe(true);
+  });
+
+  // sceneProvider.js opens a .usda as '#!scene' (sceneOnly) and, on 'ready',
+  // posts 'mtlx-open-scene' with webview URLs; the webview's OpenUSD worker is
+  // blob-linked from every import it reaches, so an unshipped one 404s here.
+  test('Scene Viewer opens a .usda sent the way the extension sends it', async ({ page, vscodeServer }) => {
+    test.skip(!HAS_USD_RUNTIME, 'vendor/usd-webview-bindings is fetch-only and absent (run npm run vendor)');
+    test.setTimeout(300000);
+    // Stands in for webview.asWebviewUri(): same origin as the packaged files, outside the whitelist.
+    const sceneUrl = vscodeServer + '/__scene/cube.usda?v=1-' + CUBE_USDA.length;
+    await page.route(vscodeServer + '/__scene/**', (route) => route.fulfill({ status: 200, contentType: 'text/plain; charset=utf-8', body: CUBE_USDA }));
+    const result = await bootWebview(page, vscodeServer, { initialHash: '#!scene', docsOnly: false, sceneOnly: true, globalName: 'SceneViewerApp' });
+    expect(result.errorText).toBeNull();
+    expect(result.outcome, `Scene Viewer never reached ready (console: ${result.consoleErrors.join(' | ')})`).toBe('ready');
+
+    const size = Buffer.byteLength(CUBE_USDA);
+    await page.evaluate((msg) => window.postMessage(msg, '*'), {
+      type: 'mtlx-open-scene', seq: 1, round: 0, name: 'cube.usda', root: 'cube.usda',
+      fileUrls: { 'cube.usda': sceneUrl }, mtimes: { 'cube.usda': 1 }, sizes: { 'cube.usda': size }, totalBytes: size, throttleMs: 0,
+    });
+
+    const status = page.getByTestId('usd-scene-status');
+    await expect(status).toHaveText(/^(rendered|error)$/, { timeout: 240000 });
+    const sceneError = page.getByTestId('usd-scene-error');
+    const shownError = (await sceneError.count()) ? await sceneError.first().textContent() : '';
+    const hostErrors = await page.evaluate(() => window.__mtlxHarness.errors.slice());
+    expect(shownError, 'the scene must load without an error banner').toBe('');
+    await expect(page.getByText('OpenUSD worker could not be prepared', { exact: false })).toHaveCount(0);
+    expect(result.badResponses, 'every .js/.wasm the worker linker fetches must be packaged').toEqual([]);
+    expect(hostErrors, 'no errors forwarded to the host').toEqual([]);
+    await expect(status).toHaveText('rendered');
+    const cubeRow = page.locator('[data-testid="usd-scene-tree-row"][data-path="/World/Cube"]');
+    await expect(cubeRow, 'the hierarchy lists the stage prim').toBeVisible({ timeout: 30000 });
+    await expect(cubeRow).toContainText('Cube');
   });
 
   test('Docs (standalone node-documentation) panel boots', async ({ page, vscodeServer }) => {

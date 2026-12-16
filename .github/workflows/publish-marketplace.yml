@@ -108,8 +108,13 @@ jobs:
           done
           # Vendor dirs that must not ship come from the registry (deps with vscode: false).
           NOSHIP="$(node -e 'globalThis.window={};require(require("path").resolve("js/gen/vendor-deps.js"));console.log(Object.values(window.MTLX_VENDOR_DEPS).filter((d)=>d.vscode===false).map((d)=>d.dir).join("|"))')"
-          if grep -qE "^extension/(node_modules|scripts|tests|electron|docs|embed|gallery|\\.github|vendor/($NOSHIP))/" <<<"$FILES"; then
+          if grep -qE "^extension/(node_modules|scripts|tests|electron|docs|embed|\\.github|vendor/($NOSHIP))/" <<<"$FILES"; then
             echo "::error::$NAME ships directories that must never ship"; exit 1
+          fi
+          # gallery/ ships only the trimmed manifest and thumbnails, the same rule as release.yml's vsix check
+          # and scripts/check-vsix-files.mjs's isForbiddenGalleryPath.
+          if grep -E '^extension/gallery/' <<<"$FILES" | grep -vE '^extension/gallery/(manifest\.json|thumbs/[^/]+\.jpg)$' | grep -q .; then
+            echo "::error::$NAME ships gallery/ files beyond the manifest and thumbnails"; exit 1
           fi
           # Negative: only the six-file keep-list (scripts/check-vsix-files.mjs's MATERIALX_KEEP_LIST) ships
           # from vendor/materialx/. resources/Images/ is the full upstream snapshot and must not leak in.
