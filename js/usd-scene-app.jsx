@@ -2451,6 +2451,8 @@
         // files are being collected or fetched (bootstrap.js progress events).
         const hostLoadRef = React.useRef(null);
         const hostPhaseKeyRef = React.useRef('');
+        // Highest host seq the user cancelled: its late sets and progress must not restart loading.
+        const hostCancelledSeqRef = React.useRef(0);
         const hostGenerationRef = React.useRef(0);
         const adoptHostSeq = (seq) => {
             if (seq === hostSeqRef.current) return;
@@ -2461,6 +2463,7 @@
         loadFromHostRef.current = (payload) => {
             if (!payload || !payload.files || !payload.root) return;
             const host = { seq: Number(payload.seq) || 0, round: Number(payload.round) || 0 };
+            if (host.seq && host.seq <= hostCancelledSeqRef.current) return;
             hostLoadRef.current = host;
             hostPhaseKeyRef.current = host.seq + ':' + host.round;
             adoptHostSeq(host.seq);
@@ -2481,6 +2484,7 @@
             if (!detail || !mountedRef.current) return;
             const seq = Number(detail.seq) || 0;
             const round = Number(detail.round) || 0;
+            if (seq && seq <= hostCancelledSeqRef.current) return; // a cancelled load's late progress
             const loaded = hostLoadRef.current;
             if (loaded && (seq < loaded.seq || (seq === loaded.seq && round <= loaded.round))) return; // already loaded
             const key = seq + ':' + round;
@@ -3147,6 +3151,10 @@
                 // Also stops the host's file collection and the file fetches,
                 // leaving an empty viewport with a Reload action.
                 if (typeof window.__mtlxSceneCancel === 'function') window.__mtlxSceneCancel();
+                const phaseSeq = Number(String(hostPhaseKeyRef.current).split(':')[0]) || 0;
+                // A cancel before mount replays the stashed progress still counts: take its seq too.
+                const stashed = window.__mtlxSceneHostProgress;
+                hostCancelledSeqRef.current = Math.max(hostCancelledSeqRef.current, phaseSeq, hostLoadRef.current ? hostLoadRef.current.seq : 0, stashed ? Number(stashed.seq) || 0 : 0);
                 hostPhaseKeyRef.current = '';
                 if (handleRef.current && handleRef.current.dispose) handleRef.current.dispose();
                 handleRef.current = null; setHandle(null); setStage(null);
