@@ -77,12 +77,15 @@
         // The builder and its pure helpers live in js/graph/mtlx-preview-build.js
         // (shared with the thumbnail worker); the page supplies its settings here.
         const { findDocRenderable, previewNeedsFreshContext } = MtlxPreviewBuild;
-        const buildPreviewRenderable = (parsed, target) => MtlxPreviewBuild.buildPreviewRenderable(parsed, target, {
-            compoundRoot: readGraphCompoundRoot(),
-            emptyNotice: window.__MTLX_VSCODE__
-                ? 'Nothing to preview yet. Add a node with Tab.'
-                : 'Nothing to preview yet. Add a node with Tab or drop a .mtlx file.',
-        });
+        const buildPreviewRenderable = (parsed, target) => {
+            const addKey = window.graphMenuKeys ? window.graphMenuKeys('addNode') : 'Tab';
+            return MtlxPreviewBuild.buildPreviewRenderable(parsed, target, {
+                compoundRoot: readGraphCompoundRoot(),
+                emptyNotice: window.__MTLX_VSCODE__
+                    ? 'Nothing to preview yet. Add a node with ' + addKey + '.'
+                    : 'Nothing to preview yet. Add a node with ' + addKey + ' or drop a .mtlx file.',
+            });
+        };
 
         // Shaderball preview of the current target (selection, else doc
         // default). Only the first mount pays for a full render-view init;
@@ -445,6 +448,7 @@
                                     // H1 guard); a pure uniform refresh needs neither.
                                     live.__outdated = false;
                                     setUpdating(false);
+                                    if (window.graphMark) window.graphMark('preview.ready');
                                     return;
                                 }
     
@@ -495,6 +499,7 @@
                                     mtlxWarn('node-graph preview texture file(s) not found among dropped files:', rep.missing);
                                 }
                                 setUpdating(false);
+                                if (window.graphMark) window.graphMark('preview.ready');
                                 return;
                             }
     
@@ -567,6 +572,7 @@
                             }
                             setLoading(false);
                             setUpdating(false);
+                            if (window.graphMark) window.graphMark('preview.ready');
                         } finally {
                             releaseCtx();
                         }

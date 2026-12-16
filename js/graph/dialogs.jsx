@@ -1,72 +1,18 @@
-// js/graph/dialogs.jsx — the graph view's modal dialogs: keybinds help,
+// js/graph/dialogs.jsx: the graph view's modal dialogs: keybinds help,
 // in-tab docs viewer, raw-XML viewer, validation popup, and export
 // dialog. Shared DialogFrame chrome plus the curated-example picker now
 // live in js/shared/mtlx-ui.jsx instead (also used by the material
 // viewer). Must load after mtlx-ui.jsx (needs its DialogFrame/
-// useEscapeToClose window globals) — see VIEW_DEPS.graph in
+// useEscapeToClose window globals); see VIEW_DEPS.graph in
 // js/shell.jsx. No top-level import/export: self-exports via
 // Object.assign(window, {}) at the bottom.
 
-        // Exhaustive list of every shortcut/gesture — keep in sync with
-        // the editor. `group` picks the popup section; `vscodeOnly` /
-        // `browserOnly` hide a row in the other host (see IN_VSCODE below).
-        const KEYBINDS = [
-            // Mouse & gestures
-            { keys: 'Click', desc: 'Select a node — opens the parameter panel and the preview', group: 'mouse' },
-            { keys: 'Shift/Ctrl/Cmd + Click', desc: 'Toggle a node into/out of the current multi-selection', group: 'mouse' },
-            { keys: 'Click an edge', desc: 'Select it (Delete then disconnects it)', group: 'mouse' },
-            { keys: 'Click empty canvas', desc: 'Clear the selection', group: 'mouse' },
-            { keys: 'Right-click', desc: 'Context menu for the node, selection, edge or empty canvas under the cursor', group: 'mouse' },
-            { keys: 'Drag (empty canvas)', desc: 'Box-select every node inside the marquee', group: 'mouse' },
-            { keys: 'Middle-drag', desc: 'Pan the canvas', group: 'mouse' },
-            { keys: 'Drag a node', desc: 'Move it', group: 'mouse' },
-            { keys: 'Drag a backdrop header', desc: 'Move the backdrop with its nodes (Alt: the backdrop alone). A node dropped fully inside a backdrop joins it, fully outside leaves it', group: 'mouse' },
-            { keys: 'Drag between ports', desc: 'Connect an output to an input', group: 'mouse' },
-            { keys: 'Drag an edge end off', desc: 'Disconnect it', group: 'mouse' },
-            { keys: 'Double-click a port', desc: 'Open the add-node search filtered to compatible nodes and auto-wire the connection', group: 'mouse' },
-            { keys: 'Drag a wire to empty canvas', desc: 'Same filtered add-node search, placed at the drop point', group: 'mouse' },
-            { keys: 'Drag a wire onto a node', desc: 'Pick a compatible port on that node to connect to', group: 'mouse' },
-            { keys: 'Double-click a nodegraph', desc: 'Open (enter) its scope — or click its open ⏎ chip', group: 'mouse' },
-            { keys: 'Double-click a definition card', desc: 'Open its implementation graph; the sidebar edits the nodedef interface', group: 'mouse' },
-            { keys: '+ / − badge on a node', desc: "Show or hide that node's default-valued inputs", group: 'mouse' },
-            { keys: 'Drag & drop files', desc: 'Import a .mtlx / .zip / companion files anywhere on the page', group: 'mouse', browserOnly: true },
-            // Keyboard
-            { keys: 'Delete', desc: 'Delete the selected node(s) and disconnect the selected edge(s)', group: 'keyboard' },
-            { keys: 'Backspace', desc: 'Exit the current nodegraph scope (step up to its parent / document root)', group: 'keyboard' },
-            { keys: 'Esc', desc: 'Close the open search, picker, or dialog (browsers also exit full screen)', group: 'keyboard' },
-            { keys: 'F', desc: 'Fit the whole graph in view', group: 'keyboard' },
-            { keys: 'A', desc: 'Re-run the automatic layout once', group: 'keyboard' },
-            { keys: 'L', desc: 'Toggle the node list sidebar', group: 'keyboard' },
-            { keys: 'Tab', desc: 'Open the add-node search (inside a nodegraph: also add interface inputs/outputs; at the root: also a new node definition or ShadingLanguageX node)', group: 'keyboard' },
-            { keys: '↑ ↓ / Enter', desc: 'Navigate / choose inside the add-node search and port pickers', group: 'keyboard' },
-            { keys: 'Ctrl/Cmd + C', desc: 'Copy the selected node(s)', group: 'keyboard' },
-            { keys: 'Ctrl/Cmd + V', desc: 'Paste the copied node(s)', group: 'keyboard' },
-            { keys: 'Ctrl/Cmd + G', desc: 'Encapsulate the selected nodes into a nodegraph (requires a multi-selection)', group: 'keyboard' },
-            { keys: 'Ctrl/Cmd + Shift + G', desc: 'Ungroup the selected nodegraph (dissolve it, keeping connections) (with a nodegraph selected)', group: 'keyboard' },
-            { keys: 'Ctrl/Cmd + B', desc: 'Add a backdrop around the selected nodes, or an empty one at the cursor (the title is editable at once)', group: 'keyboard' },
-            { keys: 'Ctrl/Cmd + Shift + B', desc: 'Remove the selected backdrop, or the backdrops holding the selected nodes, keeping the nodes', group: 'keyboard' },
-            { keys: 'F2', desc: 'Rename the selected backdrop', group: 'keyboard' },
-            { keys: 'Shift + Delete', desc: 'With a backdrop selected: delete it together with its nodes', group: 'keyboard' },
-            { keys: 'Ctrl/Cmd + Z', desc: 'Undo the last document edit', group: 'keyboard' },
-            { keys: 'Ctrl/Cmd + Shift + Z (or Ctrl/Cmd + Y)', desc: 'Redo', group: 'keyboard' },
-            { keys: 'Ctrl/Cmd + S', desc: 'Save the document back to the open .mtlx file', group: 'keyboard', vscodeOnly: true },
-            // ShadingLanguageX code (the code panel and ShadingLanguageX nodes)
-            { keys: 'Ctrl/Cmd + Click a function', desc: 'Open the documentation for an underlined standard library function', group: 'slx', browserOnly: true },
-            { keys: 'Ctrl/Cmd + Enter', desc: "Compile the code (the code panel's into the whole node graph, a ShadingLanguageX node's into its nodegraph; leaving a node's code compiles it too)", group: 'slx', browserOnly: true },
-            { keys: 'Ctrl/Cmd + Space', desc: 'Show suggestions (they also appear as you type; Enter or Tab inserts one)', group: 'slx', browserOnly: true },
-            { keys: 'Ctrl/Cmd + Shift + Space', desc: 'Show parameter hints for the call around the cursor (Up/Down steps through its signatures)', group: 'slx', browserOnly: true },
-            { keys: 'Tab / Shift + Tab', desc: 'Indent / outdent (every selected line when several are selected)', group: 'slx', browserOnly: true },
-        ];
-
+        // Help & Keybinds: every row comes from the keymap table (js/graph/keymap.js), grouped by
+        // area and filtered to the current host, with Cmd/Option names on macOS.
         function KeybindsHelp({ onClose, active = true }) {
-            // True inside the VS Code webview; gates the Export prose
-            // below and filters KEYBINDS: drops browserOnly rows in
-            // VS Code, vscodeOnly rows everywhere else.
+            // True inside the VS Code webview; gates the Export prose below.
             const IN_VSCODE = !!window.__MTLX_VSCODE__;
-            const keybinds = KEYBINDS.filter((k) => (!k.vscodeOnly || IN_VSCODE) && (!k.browserOnly || !IN_VSCODE));
-            const slxKeybinds = keybinds.filter((k) => k.group === 'slx');
-            const mouseKeybinds = keybinds.filter((k) => k.group === 'mouse');
-            const keyboardKeybinds = keybinds.filter((k) => k.group === 'keyboard');
+            const sections = graphHelpSections();
             useEscapeToClose(onClose, active);
             return (
                 <DialogFrame
@@ -79,61 +25,45 @@
                     <div className="overflow-y-auto custom-scrollbar px-4 py-3">
                         <div className="text-[11px] text-fg-secondary leading-relaxed space-y-2">
                             <p>
-                                Every edit — connecting ports, changing parameters, renaming,
-                                grouping — writes directly to the underlying MaterialX document
+                                Every edit (connecting ports, changing parameters, renaming,
+                                grouping) writes directly to the underlying MaterialX document
                                 and re-renders the 3D preview live. {IN_VSCODE ? (
-                                    "Edits are written back to the open .mtlx file through VS Code's normal save flow (Ctrl/Cmd+S)."
+                                    "Edits are written back to the open .mtlx file through VS Code's normal save flow (" + graphKeysLabel('save') + ")."
                                 ) : (
                                     <React.Fragment>
                                         Nothing leaves your browser: use <strong className="text-fg">Export</strong> to
                                         download the result as <code>.mtlx</code> (or a <code>.zip</code> with textures).
                                     </React.Fragment>
-                                )} Every document edit can be undone with Ctrl/Cmd+Z.
+                                )} Every document edit can be undone with {graphKeysLabel('undo')}.
                             </p>
                             <p>
                                 Select a node to edit its parameters and preview it in the right
-                                panel. Double-click a nodegraph to step inside it; Backspace steps
+                                panel. Double-click a nodegraph to step inside it; {graphKeysLabel('goUp')} steps
                                 back out. The breadcrumb at the top-left always shows where you
                                 are in the document.
                             </p>
                             <p>
                                 The fastest way to build: drag a wire from any port and release it
-                                on empty canvas — the add-node search opens pre-filtered to
+                                on empty canvas. The add-node search opens pre-filtered to
                                 compatible nodes and wires the connection for you.
                             </p>
                         </div>
                         <div className="border-t border-line my-3" />
                         <div className="text-xs font-medium text-fg-muted mb-1.5">Shortcuts & mouse</div>
-                        <table className="w-full text-[11px] font-mono">
+                        <table className="w-full text-[11px] font-mono" data-graph-help>
                             <tbody>
-                                <tr>
-                                    <td colSpan={2} className="pt-1 pb-1.5 text-xs font-medium text-fg-muted">Mouse & gestures</td>
-                                </tr>
-                                {mouseKeybinds.map((k) => (
-                                    <tr key={k.keys} className="align-top">
-                                        <td className="py-1 pr-3 whitespace-nowrap text-accent-fg-strong">{k.keys}</td>
-                                        <td className="py-1 text-fg-secondary">{k.desc}</td>
-                                    </tr>
-                                ))}
-                                <tr>
-                                    <td colSpan={2} className="pt-3 pb-1.5 text-xs font-medium text-fg-muted">Keyboard</td>
-                                </tr>
-                                {keyboardKeybinds.map((k) => (
-                                    <tr key={k.keys} className="align-top">
-                                        <td className="py-1 pr-3 whitespace-nowrap text-accent-fg-strong">{k.keys}</td>
-                                        <td className="py-1 text-fg-secondary">{k.desc}</td>
-                                    </tr>
-                                ))}
-                                {slxKeybinds.length > 0 && (
-                                    <tr>
-                                        <td colSpan={2} className="pt-3 pb-1.5 text-xs font-medium text-fg-muted">ShadingLanguageX</td>
-                                    </tr>
-                                )}
-                                {slxKeybinds.map((k) => (
-                                    <tr key={'slx:' + k.keys} className="align-top">
-                                        <td className="py-1 pr-3 whitespace-nowrap text-accent-fg-strong">{k.keys}</td>
-                                        <td className="py-1 text-fg-secondary">{k.desc}</td>
-                                    </tr>
+                                {sections.map((sec, i) => (
+                                    <React.Fragment key={sec.id}>
+                                        <tr data-help-group={sec.id}>
+                                            <td colSpan={2} className={(i ? 'pt-3' : 'pt-1') + ' pb-1.5 text-xs font-medium text-fg-muted'}>{sec.title}</td>
+                                        </tr>
+                                        {sec.rows.map((k) => (
+                                            <tr key={k.id} data-help-row={k.id} className="align-top">
+                                                <td className="py-1 pr-3 whitespace-nowrap text-accent-fg-strong">{k.keys}</td>
+                                                <td className="py-1 text-fg-secondary">{k.desc}</td>
+                                            </tr>
+                                        ))}
+                                    </React.Fragment>
                                 ))}
                             </tbody>
                         </table>

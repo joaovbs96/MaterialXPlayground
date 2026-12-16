@@ -199,6 +199,18 @@ const VIEW_DEPS = {
             'js/graph/promote-names.js',
             // Keeps backdrop contains/geometry in step with node edits, also unit-tested in Node.
             'js/graph/backdrops.js',
+            // The one keymap table (stage shortcuts, help rows, menu hints), also unit-tested in Node.
+            'js/graph/keymap.js',
+            // Test-only work counters (graphCount), off unless a spec enables them.
+            'js/graph/graph-counters.js',
+            // Edge box-select bounds and sample cache, also unit-tested in Node.
+            'js/graph/box-select.js',
+            // Select upstream / downstream chain walking, also unit-tested in Node.
+            'js/graph/graph-select.js',
+            // The node list's document-wide search index, also unit-tested in Node.
+            'js/graph/doc-index.js',
+            // Align and distribute geometry, also unit-tested in Node.
+            'js/graph/align.js',
             // Document model + preview builder, shared with the thumbnail worker.
             'js/graph/mtlx-preview-build.js',
             // Node thumbnail controller and its queue logic (the worker loads on demand).

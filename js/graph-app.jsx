@@ -393,6 +393,10 @@
             // VS Code host document. docReadOnlySource names the origin
             // for the banner (a scene file name).
             const [docReadOnly, setDocReadOnly] = React.useState(false);
+            // "Opened as 1.38, upgraded to 1.39" bar: { from, to } or null; Dismiss holds until the next load.
+            const [upgradeNotice, setUpgradeNotice] = React.useState(null);
+            const upgradeDismissedRef = React.useRef(false);
+            const noteUpgrade = (p) => setUpgradeNotice(p && p.upgradedFrom && !upgradeDismissedRef.current ? { from: p.upgradedFrom, to: p.upgradedTo } : null);
             const [docReadOnlySource, setDocReadOnlySource] = React.useState('');
             const docReadOnlyRef = React.useRef(false);
             docReadOnlyRef.current = docReadOnly;
@@ -431,9 +435,18 @@
             const bdBodyDblRef = React.useRef(null);
             bdEditingRef.current = bdEditing;
             const [bdHl, setBdHl] = React.useState({ t: [], l: [] });
+            const bdFlashTimerRef = React.useRef(0);
+            // Host select of a card hidden in a minimized box: { scope, box, id, name }, shown as a header chip. UI only.
+            const [bdPeek, setBdPeek] = React.useState(null);
+            const bdPeekRef = React.useRef(null);
+            bdPeekRef.current = bdPeek;
+            // The flash bdPeekAt started, cleared with the peek so a glow never outlives it.
+            const peekFlashRef = React.useRef(null);
             const bdApiRef = React.useRef({});
             const bdDragRef = React.useRef(null);
             const bdPendingSelRef = React.useRef(null);
+            // The scope whose backdrops bdState was last read from (revealCard waits for it after a scope change).
+            const bdLoadedScopeRef = React.useRef(null);
             const bdFreshRef = React.useRef(null);
             const boxSelectingRef = React.useRef(false);
             const lastPointerRef = React.useRef(null);
@@ -610,6 +623,14 @@
             };
             // Node list (left sidebar) filter/sort state.
             const [scopeListQuery, setScopeListQuery] = React.useState('');
+            // The query the document-wide part of the list search runs on, trailing the box by 150 ms.
+            const [docSearchQuery, setDocSearchQuery] = React.useState('');
+            React.useEffect(() => {
+                const q = scopeListQuery.trim();
+                if (!q) { setDocSearchQuery(''); return undefined; }
+                const t = setTimeout(() => setDocSearchQuery(q), 150);
+                return () => clearTimeout(t);
+            }, [scopeListQuery]);
             const [scopeListType, setScopeListType] = React.useState('');
             const [scopeListSort, setScopeListSort] = React.useState('graph');
             const [scopeListDir, setScopeListDir] = React.useState('asc');
@@ -783,9 +804,9 @@
             // host itself sent (handleImport's IN_VSCODE branch); gates
             // the soft externalReload path so it never targets a mismatch.
             const hostDocRef = React.useRef(false);
-            // Lets smartFitView (invoked from the F-key handler's stale
-            // closure, registered once on mount) always see the current
-            // sidebar state instead of the value from first render.
+            // Lets smartFitView (also run from stale closures registered
+            // once on mount) always see the current sidebar state instead
+            // of the value from first render.
             const paramsOpenRef = React.useRef(paramsOpen);
             paramsOpenRef.current = paramsOpen;
             // Same idiom, for the legend-open and narrow-pane states (read
@@ -793,8 +814,7 @@
             // stale-closure sidebar-reserve calc).
             const legendOpenRef = React.useRef(legendOpen);
             legendOpenRef.current = legendOpen;
-            // Same idiom, read by the 'L' keydown handler registered once
-            // on mount and by the narrow-mode stash effect below.
+            // Same idiom, read by the narrow-mode stash effect below.
             const leftOpenRef = React.useRef(leftOpen);
             leftOpenRef.current = leftOpen;
             // Same idiom, for the narrow-mode stash effect below.
@@ -807,6 +827,8 @@
             // without unmounting — undo/parsed/dirty state survive switching.
             const activeRef = React.useRef(active);
             activeRef.current = active;
+            // Command map behind the keymap dispatcher (filled in next to the backdrop refs).
+            const keyCommandsRef = React.useRef({});
             // The live preview's createMtlxRenderView() handle, kept in sync
             // by NodePreview — lets a committed param edit push straight
             // into the view's uniforms instead of forcing a docRev rebuild.
@@ -1114,6 +1136,7 @@
             const flushUndoSnapshot = (tag) => {
                 if (restoringRef.current) return;
                 if (!parsedRef.current) return;
+                graphCount('undo.flush');
                 syncSlxCode(slxNodeEntryRef.current && slxNodeEntryRef.current.name);
                 noteSlxNodeViewStale();
                 let xml;
@@ -1184,6 +1207,7 @@
 
             const restoreSnapshot = async (entry) => {
                 if (restoringRef.current) return;
+                graphCount('undo.restore');
                 restoringRef.current = true;
                 try {
                     const p = await parseMtlxDocument(entry.xml);
@@ -1597,28 +1621,6 @@
             const onPortAddRef = React.useRef(openPortAdd);
             onPortAddRef.current = openPortAdd;
 
-            // Tab, while the graph stage is the focus context, opens the
-            // add-node search. Tab keeps its normal meaning inside inputs
-            // and while keyboard-navigating the header links.
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    if (!parsedLiveRef.current) return;
-                    e.preventDefault();
-                    openAddRef.current();
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
-
             // Double-click anywhere on a nodegraph node opens it, handled
             // natively on the stage so header/ports/body all behave the
             // same; buttons/links inside the card keep their own meaning.
@@ -1650,78 +1652,8 @@
                 return () => host.removeEventListener('dblclick', onDbl);
             }, []);
 
-            // Delete: disconnect the selected edge or delete the selected
-            // node. Backspace: step up out of the current nodegraph scope.
-            // Same focus rules as the Tab handler (inputs keep normal meaning).
+            // Filled in with the delete action further down; the Delete key command calls it.
             const deleteSelectionRef = React.useRef(() => false);
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if (e.key !== 'Delete' && e.key !== 'Backspace') return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    if (e.key === 'Backspace') {
-                        // Backspace steps up one scope level (never
-                        // deletes); always preventDefault to block browser
-                        // back-navigation. Scope change waits behind changeScope's overlay.
-                        goUpScope();
-                        e.preventDefault();
-                        return;
-                    }
-                    if (scopeLockedRef.current) return;
-                    if (deleteSelectionRef.current(e.shiftKey)) e.preventDefault();
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
-
-            // F: fit the whole graph in view. Same focus rules again.
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if ((e.key !== 'f' && e.key !== 'F')
-                        || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    const inst = rfInstRef.current;
-                    if (!inst || typeof inst.fitView !== 'function') return;
-                    e.preventDefault();
-                    smartFitView({ padding: 0.15, duration: 350 });
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
-
-            // V: toggle thumbnails of the selection. Ctrl/Cmd+V stays paste.
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if ((e.key !== 'v' && e.key !== 'V')
-                        || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    const sel = flowRef.current.nodes.filter((n) => n.selected).map((n) => n.id);
-                    const ids = sel.length ? sel : (selectedIdRef.current ? [selectedIdRef.current] : []);
-                    if (toggleThumbsForIds(ids)) e.preventDefault();
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
 
             const loadDocument = async (path, mapArg) => {
                 const map = mapArg || fileMapRef.current;
@@ -1735,12 +1667,15 @@
                     // matching what VS Code's own tier-2 validator checks.
                     noteDocXml(raw);
                     const p = await parseMtlxDocument(resolved);
+                    graphMark('doc.parsed');
                     // A document compiled from .mxsl is labelled with its
                     // original .mxsl name.
                     const mxslOrigin = mxslOriginFor(path);
                     p.label = mxslOrigin ? mxslOrigin.filename : path;
                     resetThumbSession();
                     setParsed(p);
+                    upgradeDismissedRef.current = false;
+                    noteUpgrade(p);
                     // Consume the view-only handoff flag here, the single
                     // point where a newly loaded document actually becomes
                     // the active one. Any load not preceded by handleImport
@@ -1806,6 +1741,7 @@
                     slxSyncedRef.current = new Map();
                     resetThumbSession();
                     setParsed(p);
+                    setUpgradeNotice(null);
                     setScope('');
                     setStatus(null);
                     if (snapshotTimerRef.current) { clearTimeout(snapshotTimerRef.current); snapshotTimerRef.current = null; }
@@ -1834,6 +1770,25 @@
             // `extraOrigins` (optional): a handoff's carried-over .mxsl
             // Original, keyed by the exact .mtlx key it belongs to (see
             // handleImport below), merged in alongside what expandMxsl compiles.
+            const isDirtyNow = () => dirtyRevRef.current !== savedRevRef.current;
+            // True when a dropped file matches an include the loaded text
+            // left unresolved (resolveIncludes marks each with a comment).
+            const dropResolvesMissingInclude = (p, map) => {
+                const re = /<!-- unresolved include: ([\s\S]*?) -->/g;
+                let m;
+                while ((m = re.exec((p && p.sourceText) || '')) !== null) {
+                    if (findFileForRef(map, m[1])) return true;
+                }
+                return false;
+            };
+            // Bind-only drops on a dirty document: store the textures now,
+            // since no edit (and so no autosave flush) may follow the drop.
+            const persistDroppedTextures = () => {
+                if (!AUTOSAVE_ON || !isDirtyNow() || snapshotTimerRef.current) return;
+                const u = undoStateRef.current;
+                const top = u && u.index >= 0 ? u.stack[u.index] : null;
+                if (top && autosaveNoteRef.current) autosaveNoteRef.current(top.xml);
+            };
             const ingest = async (map, rootKey, additive, fromHost, extraOrigins) => {
                 setError(null);
                 const mxslOrigins = {}; // populated below, merged into mxslOriginalsRef after the replace/merge decision
@@ -1870,6 +1825,7 @@
                     mxslOriginalsRef.current = mxslOrigins;
                     resetThumbSession();
                     setParsed(null);
+                    setUpgradeNotice(null);
                     setScope('');
                     setFlow({ nodes: [], edges: [] });
                     if (snapshotTimerRef.current) { clearTimeout(snapshotTimerRef.current); snapshotTimerRef.current = null; }
@@ -1907,6 +1863,18 @@
                     hostDocRef.current = !!fromHost;
                     if (pick) loadPromise = loadDocument(pick, merged);
                     else setStatus('This drop contains several .mtlx files: pick one from the document picker at the top right.' + mxslWarn);
+                } else if (parsedRef.current) {
+                    // Companion files only (textures): the merged map above is
+                    // all the preview and thumbnails need, so the document,
+                    // its undo stack and any unsaved edits stay as they are.
+                    if (chosenMtlx && dropResolvesMissingInclude(parsedRef.current, map)) {
+                        // Re-reading the file is the only way to pull an include in;
+                        // that is lossless only while nothing is unsaved.
+                        if (!isDirtyNow()) loadPromise = loadDocument(chosenMtlx, merged);
+                        else setStatus('Kept your unsaved edits. The dropped include is used the next time this document is opened.' + mxslWarn);
+                    } else {
+                        persistDroppedTextures();
+                    }
                 } else if (chosenMtlx) {
                     loadPromise = loadDocument(chosenMtlx, merged); // includes may now resolve
                 } else {
@@ -1990,6 +1958,9 @@
                     const view = slxStateRef.current;
                     if (!view || view.code == null || view.code === view.baseline) resetCodeView(nextOrigin, p);
                 }
+
+                // Follows the file: a host buffer that is now 1.39 (after an edit or save) clears the bar.
+                noteUpgrade(p);
 
                 // Skip-identical guard: raw text can't be string-compared
                 // to canonical output, so normalize both sides through the
@@ -2406,8 +2377,13 @@
                     const frameId = pendingFrameRef.current;
                     pendingFrameRef.current = null;
                     if (frameId && built.nodes.some((n) => n.id === frameId)) {
+                        // A card hidden in a minimized box: once the scope's backdrops are read, the box is framed instead.
+                        if (bdLoadedScopeRef.current !== scope && !pendingRevealRef.current) pendingRevealRef.current = { scope, id: frameId, frame: true };
                         focusNode(frameId, false);
                         scheduleViewSettle(() => fitViewSoon({ nodes: [{ id: frameId }], duration: 400, padding: 0.4, maxZoom: 1.2 }));
+                    } else if (frameId && frameId.indexOf('b:') === 0) {
+                        // A backdrop picked in the search (revealCard): its node comes from bdState, drawn next render.
+                        scheduleViewSettle(() => fitViewSoon({ nodes: [{ id: frameId }], duration: 400, padding: 0.3 }));
                     } else if (switchedScope || fitRequested) {
                         scheduleViewSettle(() => fitViewSoon({ padding: 0.15, duration: 350 }));
                     }
@@ -2476,9 +2452,8 @@
             // so the layout survives reload/export and marks unsaved.
             const reorganize = () => {
                 if (scopeLockedRef.current) return;
-                // Members of minimized boxes stay where they are; the rest is laid out around them.
                 const hid = bdHiddenRef.current;
-                const descsLike = flow.nodes.filter((n) => !hid.has(n.id)).map((n) => ({
+                const toDesc = (n) => ({
                     id: n.id,
                     inputs: (n.data && n.data.inputs) || [],
                     outputs: (n.data && n.data.outputs) || [],
@@ -2487,8 +2462,56 @@
                     thumbSize: n.data && n.data.thumbSize,
                     value: n.data && n.data.value,
                     pos: null, // ignore stored editor positions: full re-layout
-                }));
-                const posOf = layoutScope(descsLike, flow.edges.filter((e) => !hid.has(e.source) && !hid.has(e.target)));
+                });
+                // Each box is one block in the layout: an open box holds its members laid out on their own,
+                // a minimized box is its header card. Hidden members belong to their minimized box first.
+                const boxes = bdStateRef.current;
+                const blockOf = {};
+                const memberKey = (id) => (BD_MEMBER_PREFIXES.indexOf(id.slice(0, 2)) !== -1 ? id.slice(2) : null);
+                for (const pass of [true, false]) {
+                    for (const b of boxes) {
+                        if (!!b.minimized !== pass) continue;
+                        for (const n of flow.nodes) {
+                            const k = memberKey(n.id);
+                            if (k && !blockOf[n.id] && b.contains.indexOf(k) !== -1 && (pass ? hid.has(n.id) : !hid.has(n.id))) blockOf[n.id] = 'b:' + b.name;
+                        }
+                    }
+                }
+                const padPx = BD_PAD_UNITS * BD_UNIT, headPx = BD_HEADER_UNITS * BD_UNIT;
+                const blocks = boxes.map((b) => {
+                    const id = 'b:' + b.name;
+                    const shown = backdropsShownRect(b);
+                    const block = { id, box: b, w: shown.w * BD_UNIT, h: shown.h * BD_UNIT, local: {} };
+                    if (b.minimized) return block;
+                    const members = flow.nodes.filter((n) => blockOf[n.id] === id).map(toDesc);
+                    if (!members.length) return block;
+                    const ids = new Set(members.map((d) => d.id));
+                    const inner = layoutScope(members, flow.edges.filter((e) => ids.has(e.source) && ids.has(e.target)));
+                    const placed = members.filter((d) => inner[d.id]);
+                    const x0 = Math.min.apply(null, placed.map((d) => inner[d.id].x)), y0 = Math.min.apply(null, placed.map((d) => inner[d.id].y));
+                    let x1 = x0, y1 = y0;
+                    for (const d of placed) {
+                        block.local[d.id] = { x: inner[d.id].x - x0 + padPx, y: inner[d.id].y - y0 + padPx + headPx };
+                        x1 = Math.max(x1, inner[d.id].x + nodeWidth(d)); y1 = Math.max(y1, inner[d.id].y + nodeHeight(d));
+                    }
+                    block.w = x1 - x0 + 2 * padPx; block.h = y1 - y0 + 2 * padPx + headPx;
+                    return block;
+                });
+                const blockById = {};
+                blocks.forEach((bl) => { blockById[bl.id] = bl; });
+                // Top level: free cards plus one stand-in card per block; wires to members attach to their block.
+                const descsLike = flow.nodes.filter((n) => !blockOf[n.id] && !hid.has(n.id)).map(toDesc);
+                const top = descsLike.concat(blocks.map((bl) => ({ id: bl.id, blockW: bl.w, blockH: bl.h })));
+                const endOf = (id) => blockOf[id] || id;
+                const seen = new Set();
+                const topEdges = [];
+                for (const e of flow.edges) {
+                    const s = endOf(e.source), t = endOf(e.target);
+                    if (s === t || seen.has(s + '>' + t) || (!blockById[s] && hid.has(s)) || (!blockById[t] && hid.has(t))) continue;
+                    seen.add(s + '>' + t);
+                    topEdges.push({ source: s, target: t });
+                }
+                const posOf = layoutScope(top, topEdges);
 
                 // Re-stack i:/o: pseudo-nodes so their vertical order
                 // follows descriptor (declaration) order instead of
@@ -2503,37 +2526,34 @@
                 // The restack swaps y between cards of different heights (thumbnails), so push
                 // down anything that now overlaps the card above it in its column.
                 const columns = {};
-                for (const d of descsLike) if (posOf[d.id]) (columns[posOf[d.id].x] = columns[posOf[d.id].x] || []).push(d);
+                for (const d of top) if (posOf[d.id]) (columns[posOf[d.id].x] = columns[posOf[d.id].x] || []).push(d);
                 for (const col of Object.values(columns)) {
                     col.sort((m, k) => posOf[m.id].y - posOf[k.id].y);
                     let floor = -Infinity;
                     for (const d of col) {
                         if (posOf[d.id].y < floor) posOf[d.id] = Object.assign({}, posOf[d.id], { y: floor });
-                        floor = posOf[d.id].y + nodeHeight(d) + 28;
+                        floor = posOf[d.id].y + (d.blockH != null ? d.blockH : nodeHeight(d)) + 28;
                     }
                 }
 
-                const c = scopeContainer();
-                if (c && parsed) {
-                    let wrote = false;
+                // Unpack the blocks: open members sit at their place inside the box, hidden members move with
+                // their minimized box so it expands around them. Boxes get their block's rect exactly.
+                const boxWrites = [];
+                for (const bl of blocks) {
+                    const at = posOf[bl.id];
+                    delete posOf[bl.id];
+                    if (!at) continue;
+                    const dx = at.x - bl.box.rect.x * BD_UNIT, dy = at.y - bl.box.rect.y * BD_UNIT;
                     for (const n of flow.nodes) {
-                        const pos = posOf[n.id];
-                        if (!pos) continue;
-                        const name = n.id.slice(2);
-                        let el = null;
-                        if (n.id.indexOf('n:') === 0) el = mxSafe(() => c.getNode(name), null) || mxSafe(() => c.getChild(name), null);
-                        else if (n.id.indexOf('g:') === 0) el = docChild(parsed.doc, name) || mxSafe(() => parsed.doc.getNodeGraph(name), null);
-                        else if (n.id.indexOf('i:') === 0) el = mxSafe(() => c.getInput(name), null) || mxSafe(() => c.getChild(name), null);
-                        else if (n.id.indexOf('o:') === 0) el = mxSafe(() => c.getOutput(name), null) || mxSafe(() => c.getChild(name), null);
-                        if (!el) continue;
-                        const x = Math.round((pos.x / 240) * 10000) / 10000;
-                        const y = Math.round((pos.y / 240) * 10000) / 10000;
-                        mxSetAttr(el, 'xpos', String(x));
-                        mxSetAttr(el, 'ypos', String(y));
-                        wrote = true;
+                        if (blockOf[n.id] !== bl.id) continue;
+                        if (bl.local[n.id]) posOf[n.id] = { x: at.x + bl.local[n.id].x, y: at.y + bl.local[n.id].y };
+                        else if (bl.box.minimized) posOf[n.id] = { x: n.position.x + dx, y: n.position.y + dy };
                     }
-                    if (wrote) { fitBackdrops(c, flow.nodes.filter((n) => posOf[n.id]).map((n) => Object.assign({}, n, { position: posOf[n.id] }))); setBdRev((r) => r + 1); markDirty(); }
+                    const sized = !bl.box.minimized && Object.keys(bl.local).length;
+                    boxWrites.push(Object.assign({ name: bl.box.name, x: at.x, y: at.y }, sized ? { w: bl.w, h: bl.h } : {}));
                 }
+                commitLayout(flow.nodes.filter((n) => posOf[n.id]).map((n) => Object.assign({}, n, { position: posOf[n.id] })), { boxes: boxWrites });
+                if (boxWrites.length) setBdRev((r) => r + 1);
 
                 setFlow((prev) => ({
                     edges: prev.edges,
@@ -2544,52 +2564,10 @@
                 // frames after a scope-change remount) — retry until it lands.
                 fitViewSoon({ padding: 0.15, duration: 350 });
             };
-            // Kept current every render so the [] -dep 'A' keydown handler
-            // below never calls a stale closure (same trick as
-            // openAddRef/deleteSelectionRef).
+            // Kept current every render so [] -dep effects never call a
+            // stale closure (same trick as openAddRef/deleteSelectionRef).
             const reorganizeRef = React.useRef(reorganize);
             reorganizeRef.current = reorganize;
-
-            // A: re-run the automatic layout once (the old "Arrange" button,
-            // now keyboard-only). Same focus rules as F/Tab.
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if ((e.key !== 'a' && e.key !== 'A')
-                        || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    e.preventDefault();
-                    reorganizeRef.current();
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
-
-            // L: toggle the node list sidebar. Same focus/guard rules as A.
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if ((e.key !== 'l' && e.key !== 'L')
-                        || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    e.preventDefault();
-                    setLeftOpen(!leftOpenRef.current);
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
 
             // Best-effort native "leave site?" prompt for tab/window
             // close — browsers don't allow custom async logic there.
@@ -2723,7 +2701,8 @@
                     || typeof inst.setViewport !== 'function' || typeof inst.getNodes !== 'function') {
                     return typeof inst.fitView === 'function' ? inst.fitView(opts) : false;
                 }
-                const allNodes = inst.getNodes();
+                // Members of minimized boxes are hidden and never measured: leave them out of the fit.
+                const allNodes = inst.getNodes().filter((n) => !n.hidden);
                 const targetNodes = (opts && opts.nodes)
                     ? allNodes.filter((n) => opts.nodes.some((t) => t.id === n.id))
                     : allNodes;
@@ -2774,12 +2753,26 @@
                 if (node.data && node.data.implGraph) openImplGraph(node.data.implGraph, node.id);
             };
 
+            // Set by revealCard on a scope change (and by focusNode before the new scope's backdrops are read).
+            const pendingRevealRef = React.useRef(null);
             // Select a node (panel + ring) and, for jump links, glide the
             // viewport to it. For programmatic call sites — forces exactly
             // one node selected, unlike onNodeClick's real pointer-click handling.
             const focusNode = (id, pan) => {
-                // A member of a minimized backdrop is hidden: expand the box first.
-                if (id && bdHiddenRef.current.has(id)) backdropsMinimizedFor(bdStateRef.current, id).forEach((nm) => bdEdit(nm, { minimized: false }));
+                // Navigating never opens a box: a card hidden in a minimized backdrop shows the box (bdPeekAt). Right after
+                // a scope change the backdrop refs still hold the scope just left, so the pendingRevealRef effect peeks.
+                if (id && bdLoadedScopeRef.current !== scopeRef.current) { if (!pendingRevealRef.current) pendingRevealRef.current = { scope: scopeRef.current, id, frame: false }; }
+                else if (id && bdHiddenRef.current.has(id)) {
+                    const boxes = backdropsMinimizedFor(bdStateRef.current, id);
+                    if (boxes.length) { bdPeekAt(boxes[0], id, false); return; }
+                }
+                selectCard(id, pan);
+            };
+            // focusNode without the hidden-card check (an explicit expand selects the card it just showed).
+            // Like a canvas click on the card: any selected backdrop and the peek chip go.
+            const selectCard = (id, pan) => {
+                bdDeselectAll();
+                setBdPeek(null);
                 setSelectedId(id);
                 setSelectedEdgeId(null); // node and edge selection are exclusive
                 setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
@@ -2805,11 +2798,58 @@
                 }
             };
 
+            // F: frame the selected cards (else the primary one, else selected backdrops); nothing selected fits all.
+            // Cards hidden inside a minimized backdrop have no size, so they are left out.
+            const frameSelection = () => {
+                const hidden = bdHiddenRef.current;
+                let ids = flowRef.current.nodes.filter((n) => n.selected && !hidden.has(n.id)).map((n) => n.id);
+                if (!ids.length && selectedIdRef.current && !hidden.has(selectedIdRef.current)) ids = [selectedIdRef.current];
+                if (!ids.length) ids = bdStateRef.current.filter((b) => b.selected).map((b) => 'b:' + b.name);
+                const all = () => smartFitView({ padding: 0.15, duration: 350 });
+                if (!ids.length) return all();
+                const nodes = ids.map((id) => ({ id }));
+                const ok = smartFitView(ids.length === 1
+                    ? { nodes, duration: 400, padding: 0.4, maxZoom: 1.2 }
+                    : { nodes, duration: 400, padding: 0.3 });
+                return ok === false ? all() : ok;
+            };
+            // Select upstream / downstream (graph-select.js): the whole chain in this scope, backdrops never selected.
+            // seedId null starts from the whole selection (multi-selection menu); add keeps what is selected.
+            const selectChain = (dir, seedId, add) => {
+                const cur = flowRef.current;
+                const known = new Set(cur.nodes.map((n) => n.id));
+                const sel = cur.nodes.filter((n) => n.selected).map((n) => n.id);
+                const seeds = seedId ? [seedId] : sel;
+                if (!seeds.length || !seeds.every((id) => known.has(id))) return;
+                const ids = graphChainSelection(cur.edges, seeds, dir, { known, hidden: bdHiddenRef.current, add: !!add, current: sel });
+                const set = new Set(ids);
+                setFlow((prev) => ({
+                    edges: prev.edges,
+                    nodes: prev.nodes.map((n) => (!!n.selected === set.has(n.id) ? n : Object.assign({}, n, { selected: set.has(n.id) }))),
+                }));
+                if (!add) setBdState((prev) => (prev.some((b) => b.selected) ? prev.map((b) => (b.selected ? Object.assign({}, b, { selected: false }) : b)) : prev));
+                setBdPeek(null);
+                setSelectedId(ids.length === 1 ? ids[0] : null);
+                setSelectedEdgeId(null);
+                setSelectedEdgeIds((cur2) => (cur2.length ? [] : cur2));
+                setParamsOpen(true);
+                if (ids.length === 1) notifyHostSelection(ids[0]);
+            };
+            // Menu rows get no event, so the Shift state of the last press or key stands in for it.
+            const chainShiftRef = React.useRef(false);
+            React.useEffect(() => {
+                const f = (e) => { chainShiftRef.current = !!e.shiftKey; };
+                window.addEventListener('pointerdown', f, true);
+                window.addEventListener('keydown', f, true);
+                return () => { window.removeEventListener('pointerdown', f, true); window.removeEventListener('keydown', f, true); };
+            }, []);
+
             // React Flow's own click handling already updated .selected
             // by the time this fires (plain click vs. Shift/Ctrl toggle);
             // this just updates which node the panel/preview targets.
             const onNodeClick = (evt, node) => {
                 if (node && node.type === 'backdrop') { bdClicked(evt, node); return; }
+                setBdPeek(null);
                 setSelectedId(node.id);
                 setSelectedEdgeId(null);
                 setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
@@ -2836,6 +2876,8 @@
             // Click an edge → select it (Del disconnects); click the pane →
             // drop every selection.
             const selectEdge = (edgeId) => {
+                bdDeselectAll();
+                setBdPeek(null);
                 setSelectedEdgeId(edgeId);
                 setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
                 setSelectedId(null);
@@ -2849,8 +2891,10 @@
                 evt.stopPropagation();
                 selectEdge(edge.id);
             };
+            const bdDeselectAll = () => setBdState((prev) => (prev.some((b) => b.selected) ? prev.map((b) => (b.selected ? Object.assign({}, b, { selected: false }) : b)) : prev));
             const clearSelection = () => {
-                setBdState((prev) => (prev.some((b) => b.selected) ? prev.map((b) => (b.selected ? Object.assign({}, b, { selected: false }) : b)) : prev));
+                bdDeselectAll();
+                setBdPeek(null);
                 setSelectedId(null);
                 setSelectedEdgeId(null);
                 setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
@@ -2864,11 +2908,13 @@
             // ---- Selection sync with the VS Code host (E18, bootstrap.js).
             // Only USER picks are reported (onNodeClick, pane click, node
             // list); host 'mtlx-select' goes through focusNode, which never reports.
-            const notifyHostSelection = (id) => {
+            // inScope: the card's scope when it is not the current one yet (a search pick that changes scope).
+            const notifyHostSelection = (id, inScope) => {
                 if (!IN_VSCODE || typeof window.__mtlxNotifySelection !== 'function') return;
                 const m = id ? /^[nogid]:(.+)$/.exec(id) : null;
                 if (id && !m) return;
-                window.__mtlxNotifySelection(m ? (scopeRef.current ? scopeRef.current + '/' + m[1] : m[1]) : null);
+                const sc = typeof inScope === 'string' ? inScope : scopeRef.current;
+                window.__mtlxNotifySelection(m ? (sc ? sc + '/' + m[1] : m[1]) : null);
             };
             // A click on empty canvas selects the topmost backdrop under it (bodies are click-through). Pointer
             // travel tells a click from a pan or box-select; boxSelectingRef is already set on mousedown.
@@ -2911,20 +2957,111 @@
                 if (x0 >= 0 && y0 >= 0 && x0 + n.width * vp.zoom <= rect.width && y0 + n.height * vp.zoom <= rect.height) return;
                 inst.setCenter(pos.x + n.width / 2, pos.y + n.height / 2, { zoom: vp.zoom, duration: 300 });
             };
-            // Host 'mtlx-select' { scope, id }: enters the scope if needed and
-            // selects the card; unknown targets are ignored. False = no document yet.
-            const applyHostSelect = (detail) => {
+            // Navigation never edits the document: a card hidden in a minimized box is selected for the side panel only
+            // (no canvas flag), while the box glows and is panned to (frame: framed) until the selection moves (bdPeek).
+            const bdPeekAt = (box, id, frame) => {
+                bdSelectOnly(null);
+                setSelectedId(id);
+                setParamsOpen(true);
+                setPreviewSel((prev) => (prev && prev.id === id && prev.scope === scopeRef.current) ? prev : { scope: scopeRef.current, id });
+                setBdPeek({ scope: scopeRef.current, box, id, name: id.slice(2) });
+                peekFlashRef.current = bdFlashPlan([{ join: box, leave: [] }]);
+                if (frame) scheduleViewSettle(() => fitViewSoon({ nodes: [{ id: 'b:' + box }], duration: 400, padding: 0.4, maxZoom: 1.2 }));
+                else panIntoViewIfNeeded('b:' + box);
+            };
+            // The one navigation-side expand, an explicit double-click on a list or search row: opens every minimized box
+            // hiding the card (one undo step), then selects and frames it. False = nothing to expand.
+            const bdExpandTo = (id) => {
+                const boxes = backdropsMinimizedFor(bdStateRef.current, id);
+                if (!boxes.length || scopeLockedRef.current) return false;
+                boxes.forEach((nm) => bdEdit(nm, { minimized: false }));
+                setBdPeek(null);
+                selectCard(id, false);
+                // fitViewSoon retries until the card the expand shows is measured.
+                fitViewSoon({ nodes: [{ id }], duration: 400, padding: 0.4, maxZoom: 1.2 });
+                return true;
+            };
+            // A backdrop row's double-click opens a minimized box (one undo step), selected and framed. False = not minimized.
+            const bdExpandBox = (name) => {
+                const b = bdStateRef.current.find((x) => x.name === name);
+                if (!b || !b.minimized || scopeLockedRef.current || !bdEdit(name, { minimized: false })) return false;
+                bdSelectOnly(name);
+                setParamsOpen(true);
+                fitViewSoon({ nodes: [{ id: 'b:' + name }], duration: 400, padding: 0.3 });
+                return true;
+            };
+            // Row double-click: rowScope undefined = the current scope. A pick still entering its scope expands once read.
+            const expandReveal = (rowScope, id) => {
+                const target = rowScope === undefined ? scopeRef.current : String(rowScope || '');
+                if (target !== scopeRef.current || bdLoadedScopeRef.current !== target) {
+                    const r = pendingRevealRef.current;
+                    if (r && r.scope === target && r.id === id) { r.expand = true; return true; }
+                    return false;
+                }
+                if (id.indexOf('b:') === 0) return bdExpandBox(id.slice(2));
+                const nodes = flowRef.current.nodes || [];
+                let node = nodes.find((n) => n.id === id);
+                if (!node && id.indexOf('d:') === 0) node = nodes.find((n) => n.data && n.data.nodedef === id.slice(2));
+                return !!node && bdHiddenRef.current.has(node.id) && bdExpandTo(node.id);
+            };
+            // Node-list hover glow on the card, or on the minimized box hiding it plus its hover chip (data-hover-peek on
+            // the box and its hidden chip slot, revealed by CSS below). Plain DOM attributes: a hover re-renders nothing.
+            const hoverGlowRef = React.useRef({ el: null, id: null });
+            const hoverMark = (el, id, peek) => {
+                if (id) el.setAttribute('data-hover-glow', id); else el.removeAttribute('data-hover-glow');
+                [el, el.querySelector('[data-bd-hover-slot]')].forEach((x) => {
+                    if (!x) return;
+                    if (peek) x.setAttribute('data-hover-peek', peek); else x.removeAttribute('data-hover-peek');
+                });
+            };
+            const setHoverGlow = (id) => {
+                const host = canvasHostRef.current;
+                let target = null, peek = null;
+                if (id && host && bdLoadedScopeRef.current === scopeRef.current) {
+                    const boxes = bdHiddenRef.current.has(id) ? backdropsMinimizedFor(bdStateRef.current, id) : null;
+                    if (!boxes) target = id;
+                    else if (boxes.length) {
+                        target = 'b:' + boxes[0];
+                        peek = id.slice(2);
+                    }
+                }
+                const el = target ? host.querySelector('.react-flow__node[data-id="' + CSS.escape(target) + '"]') : null;
+                const prev = hoverGlowRef.current.el;
+                if (prev && prev !== el) hoverMark(prev, null, null);
+                if (el) hoverMark(el, id, peek);
+                hoverGlowRef.current = { el, id: el ? id : null };
+            };
+            React.useEffect(() => { setHoverGlow(null); }, [scope, parsed]);
+            // A click peek, an edit, a rename or a delete under a still-hovered row re-aims (or drops) its marks.
+            React.useEffect(() => { if (hoverGlowRef.current.id) setHoverGlow(hoverGlowRef.current.id); }, [bdState, bdPeek, docRev]);
+            // R4 revealCard { scope, id }: enter the scope if needed, select the card, then frame it ('frame', sidebar
+            // search) or pan to it ('pan', VS Code host select, keeps the zoom). A card hidden in a minimized box shows
+            // the box instead (bdPeekAt), never expanding it. Unknown targets are ignored. False = no document yet.
+            const revealCard = (detail, how) => {
                 const p = parsedRef.current;
                 if (!p) return false;
+                const frame = how === 'frame';
                 const target = String(detail.scope || '');
                 let id = String(detail.id || '');
                 if (!id) return true;
                 if (target && !((p.nodegraphs && p.nodegraphs.indexOf(target) !== -1)
                         || (p.functionalGraphs && p.functionalGraphs.indexOf(target) !== -1))) return true;
+                const isBd = id.indexOf('b:') === 0;
                 if (target !== scopeRef.current) {
                     scopeOriginRef.current = null;
-                    pendingScopeSelectRef.current = id;
+                    // Cards select through the rebuild's pending selection, backdrops once their scope is read.
+                    if (!isBd) pendingScopeSelectRef.current = id;
+                    if (frame) pendingFrameRef.current = id;
+                    pendingRevealRef.current = { scope: target, id, frame, pan: !frame };
                     changeScope(target);
+                    return true;
+                }
+                if (isBd) {
+                    if (!bdStateRef.current.some((b) => b.name === id.slice(2))) return true;
+                    bdSelectOnly(id.slice(2));
+                    setParamsOpen(true);
+                    if (frame) fitViewSoon({ nodes: [{ id }], duration: 400, padding: 0.3 });
+                    else panIntoViewIfNeeded(id);
                     return true;
                 }
                 const nodes = flowRef.current.nodes || [];
@@ -2932,11 +3069,44 @@
                 if (!node && id.indexOf('d:') === 0) node = nodes.find((n) => n.data && n.data.nodedef === id.slice(2));
                 if (!node) return true;
                 id = node.id;
-                if (selectedIdRef.current === id && node.selected) return true;
-                focusNode(id, false);
-                panIntoViewIfNeeded(id);
+                if (!frame && selectedIdRef.current === id && node.selected) return true;
+                if (bdLoadedScopeRef.current !== scopeRef.current) {
+                    pendingRevealRef.current = { scope: scopeRef.current, id, frame, pan: !frame };
+                } else if (bdHiddenRef.current.has(id)) {
+                    const boxes = backdropsMinimizedFor(bdStateRef.current, id);
+                    if (boxes.length) { bdPeekAt(boxes[0], id, frame); return true; }
+                }
+                selectCard(id, false);
+                if (frame) fitViewSoon({ nodes: [{ id }], duration: 400, padding: 0.4, maxZoom: 1.2 });
+                else panIntoViewIfNeeded(id);
                 return true;
             };
+            const applyHostSelect = (detail) => revealCard(detail, 'pan');
+            // pendingRevealRef: once this scope's backdrops are read (bdLoadedScopeRef), a minimized box holding the
+            // card is shown instead (bdPeekAt, framed for a framing reveal), or expanded after a row double-click.
+            React.useEffect(() => {
+                const r = pendingRevealRef.current;
+                if (!r || r.scope !== scopeRef.current || bdLoadedScopeRef.current !== r.scope) return;
+                pendingRevealRef.current = null;
+                // A backdrop target: the entered scope may have preselected its first output; the box wins.
+                if (r.id.indexOf('b:') === 0) {
+                    if (r.expand && bdExpandBox(r.id.slice(2))) return;
+                    if (bdState.some((b) => b.name === r.id.slice(2))) { bdSelectOnly(r.id.slice(2)); setParamsOpen(true); }
+                    return;
+                }
+                const boxes = backdropsMinimizedFor(bdState, r.id);
+                if (!boxes.length || (r.expand && bdExpandTo(r.id))) return;
+                bdPeekAt(boxes[0], r.id, !!r.frame);
+            }, [bdState]);
+            // The glow lasts while the hidden card stays the selection and its box stays minimized, in its scope; expanding
+            // the box selects the card on the canvas too, like a row double-click's expand does.
+            React.useEffect(() => {
+                if (!bdPeek) return;
+                const b = bdState.find((x) => x.name === bdPeek.box);
+                const valid = scope === bdPeek.scope && bdLoadedScopeRef.current === scope && b && b.contains.indexOf(bdPeek.name) !== -1;
+                if (valid && !b.minimized) { setBdPeek(null); focusNode(bdPeek.id, false); panIntoViewIfNeeded(bdPeek.id); return; }
+                if (!valid || selectedId !== bdPeek.id || bdState.some((x) => x.selected) || selectedEdgeId || selectedEdgeIds.length) setBdPeek(null);
+            }, [bdPeek, bdState, scope, selectedId, selectedEdgeId, selectedEdgeIds]);
             const applyHostSelectRef = React.useRef(applyHostSelect);
             applyHostSelectRef.current = applyHostSelect;
             React.useEffect(() => {
@@ -3067,6 +3237,7 @@
                         u.value.set.apply(u.value, plain);
                     } else u.value = plain;
                 }
+                graphMark('preview.uniform');
                 return true; // continuous rAF shows it next frame
             };
 
@@ -3205,6 +3376,32 @@
                     }),
                 }));
             };
+
+            // Test-only hooks (counts spec, tests/perf/graph-baseline.mjs), installed
+            // only when a test created window.__mtlxGraphCounters before load.
+            const applyParamEditRef = React.useRef(applyParamEdit);
+            applyParamEditRef.current = applyParamEdit;
+            React.useEffect(() => {
+                if (!window.__mtlxGraphCounters) return undefined;
+                window.__mtlxGraphTest = {
+                    applyParamEdit: (id, input, value) => applyParamEditRef.current(id, input, value),
+                    // The VS Code host select ('mtlx-select' { scope, id }), for specs outside the webview.
+                    hostSelect: (detail) => applyHostSelectRef.current(detail),
+                    // Unconnected float inputs of the current scope's nodes, in card order.
+                    paramCandidates: () => {
+                        const out = [];
+                        for (const n of flowRef.current.nodes) {
+                            if (typeof n.id !== 'string' || n.id.indexOf('n:') !== 0 || !n.data) continue;
+                            for (const i of (n.data.allInputs || n.data.inputs || [])) {
+                                if (i.type !== 'float' || i.connected || i.nodename || i.nodegraph || i.interfacename) continue;
+                                out.push({ id: n.id, input: i.name, value: i.value != null ? i.value : i.defValue });
+                            }
+                        }
+                        return out;
+                    },
+                };
+                return () => { delete window.__mtlxGraphTest; };
+            }, []);
 
             // Names added via registerPickedFile never round-trip through
             // disk, so externalReload's host-resent map can't include them —
@@ -5884,6 +6081,10 @@
                 edgeTargets.forEach(disconnectEdge);
                 setSelectedEdgeIds([]);
                 if (!targets.length) return true;
+                // A card hidden in a minimized box (picked from the list) opens its boxes first, same undo step, so the delete shows.
+                const openBoxes = new Set();
+                targets.forEach((id) => { if (bdHiddenRef.current.has(id)) backdropsMinimizedFor(bdStateRef.current, id).forEach((nm) => openBoxes.add(nm)); });
+                openBoxes.forEach((nm) => bdEdit(nm, { minimized: false }));
                 const hasNodegraph = targets.some((id) => id.indexOf('g:') === 0);
                 if (hasNodegraph) {
                     setActionBusy('Deleting' + '\u2026');
@@ -7378,9 +7579,8 @@
                 })();
             };
 
-            // Kept current every render so the [] -dep Ctrl/Cmd+C / +V / +G
-            // keydown handlers below never call a stale closure (same
-            // trick as openAddRef/deleteSelectionRef).
+            // Kept current every render so menus and [] -dep effects never
+            // call a stale closure (same trick as openAddRef/deleteSelectionRef).
             const copySelectionRef = React.useRef(copySelection);
             copySelectionRef.current = copySelection;
             const pasteClipboardRef = React.useRef(pasteClipboard);
@@ -7392,98 +7592,11 @@
             const ungroupRef = React.useRef(ungroupSelection);
             ungroupRef.current = ungroupSelection;
 
-            // Ctrl/Cmd+C / Ctrl/Cmd+V: copy / paste the selected nodes.
-            // Same focus rules as other global shortcuts — typing in an
-            // input keeps the browser's own copy/paste on the TEXT.
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if ((e.key !== 'c' && e.key !== 'C' && e.key !== 'v' && e.key !== 'V')
-                        || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    if (e.key === 'c' || e.key === 'C') copySelectionRef.current();
-                    else pasteClipboardRef.current();
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
-
-            // Shift+D: duplicate the selection. Same focus rules as the other single-key shortcuts.
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if ((e.key !== 'd' && e.key !== 'D') || !e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    if (duplicateSelectionRef.current()) e.preventDefault();
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
-
-            // Ctrl/Cmd+G: encapsulate the current multi-selection.
-            // Ctrl/Cmd+Shift+G: ungroup instead. preventDefault is required
-            // — the browser binds Ctrl/Cmd+G to "find again" otherwise.
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if ((e.key !== 'g' && e.key !== 'G') || !(e.ctrlKey || e.metaKey) || e.altKey) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    e.preventDefault();
-                    if (e.shiftKey) ungroupRef.current();
-                    else encapsulateSelectionRef.current();
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
-
             // Kept current every render, same trick as copySelectionRef etc.
             const undoDocRef = React.useRef(undoDoc);
             undoDocRef.current = undoDoc;
             const redoDocRef = React.useRef(redoDoc);
             redoDocRef.current = redoDoc;
-
-            // Ctrl/Cmd+Z: undo. Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y: redo. Separate
-            // from the Ctrl+C/V handler above since that one bails out on
-            // e.shiftKey (Ctrl+Shift+Z needs to reach here instead).
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-                    const isUndo = (e.key === 'z' || e.key === 'Z') && !e.shiftKey;
-                    const isRedo = ((e.key === 'z' || e.key === 'Z') && e.shiftKey) || e.key === 'y' || e.key === 'Y';
-                    if (!isUndo && !isRedo) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    e.preventDefault();
-                    if (isUndo) undoDocRef.current();
-                    else redoDocRef.current();
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
 
             // Native desktop menu commands (Electron only): New/Export/Undo/Redo
             // forwarded from main.js via glue.js's onMenuCommand, routed to the
@@ -7810,9 +7923,17 @@
                 ? backdropsCollapse(bdState, flow.nodes.map((n) => n.id), flow.edges) : null), [bdState, flow.nodes, flow.edges]);
             bdHiddenRef.current = bdCollapse ? bdCollapse.hidden : BD_NO_IDS;
             bdReroutedRef.current = bdCollapse ? bdCollapse.rerouted : BD_NO_IDS;
-            const rfEdges = React.useMemo(() => (bdCollapse ? bdCollapse.edges : flow.edges).map((e) =>
-                Object.assign({}, e, { selected: e.id === selectedEdgeId || selectedEdgeIds.indexOf(e.id) !== -1 })),
-                [flow.edges, bdCollapse, selectedEdgeId, selectedEdgeIds, edgeDeselectEpoch]);
+            // Wires between two selected cards are drawn thicker in their own type colour (CSS .mtlx-edge-between).
+            // Keyed by the sorted selection string, so a drag (new flow.nodes, same selection) does not rebuild the edges.
+            const betweenKey = selectedIds.length > 1 ? selectedIds.slice().sort().join('|') : '';
+            const rfEdges = React.useMemo(() => {
+                const between = betweenKey ? new Set(betweenKey.split('|')) : null;
+                return (bdCollapse ? bdCollapse.edges : flow.edges).map((e) =>
+                    Object.assign({}, e, {
+                        selected: e.id === selectedEdgeId || selectedEdgeIds.indexOf(e.id) !== -1,
+                        className: between && between.has(e.source) && between.has(e.target) ? 'mtlx-edge-between' : undefined,
+                    }));
+            }, [flow.edges, bdCollapse, selectedEdgeId, selectedEdgeIds, edgeDeselectEpoch, betweenKey]);
 
             // Geometric edge box-selection. React Flow's box only selects
             // NODES (its every-edge-touching-a-selected-node auto-selection
@@ -7827,39 +7948,43 @@
             // fully contains at least one node, edges must be FULLY
             // inside to count; a box containing no node (an edge-only
             // sweep, however thin) selects on any intersection.
+            const boxSelCacheRef = React.useRef(null);
             const edgesInRect = (rect) => {
                 const nodeInBox = [...document.querySelectorAll('.react-flow__node:not(.react-flow__node-backdrop)')].some((el) => {
                     const r = el.getBoundingClientRect();
                     return r.left >= rect.left && r.right <= rect.right && r.top >= rect.top && r.bottom <= rect.bottom;
                 });
                 const hits = [];
+                let samples = 0;
+                // Bounds skip edges fully outside or inside the box; straddlers test samples
+                // cached in path coordinates for the drag (box-select.js), so zoom stays exact.
+                const cache = boxSelCacheRef.current || boxSelCache();
                 for (const g of document.querySelectorAll('.react-flow__edge')) {
+                    // React Flow stamps the edge id on data-testid="rf__edge-<id>".
+                    const tid = g.getAttribute('data-testid') || '';
+                    if (tid.indexOf('rf__edge-') !== 0) continue;
                     const path = g.querySelector('path');
                     if (!path || !path.getTotalLength) continue;
                     let m = null;
                     try { m = path.getScreenCTM(); } catch (e) { m = null; }
                     if (!m) continue;
-                    const len = path.getTotalLength();
-                    if (!isFinite(len) || len <= 0) continue;
-                    // ~6px sampling, capped so huge zoomed-out paths stay
-                    // cheap; the exact endpoint is always sampled so the
-                    // full-containment test can't miss a protruding tip.
-                    const step = Math.max(6, len / 200);
-                    let anyIn = false, allIn = true;
-                    for (let d = 0; d <= len + step; d += step) {
-                        const p = path.getPointAtLength(Math.min(d, len));
-                        const sxp = m.a * p.x + m.c * p.y + m.e;
-                        const syp = m.b * p.x + m.d * p.y + m.f;
-                        const inside = sxp >= rect.left && sxp <= rect.right && syp >= rect.top && syp <= rect.bottom;
-                        anyIn = anyIn || inside;
-                        allIn = allIn && inside;
-                        if (anyIn && !allIn && !nodeInBox) break; // any-mode already decided
+                    const id = tid.slice('rf__edge-'.length);
+                    const ent = boxSelEntry(cache, id, path.getAttribute('d') || '');
+                    if (ent.bounds) {
+                        const k = boxSelClassify(boxSelMapBounds(ent.bounds, m), rect);
+                        if (k === 'out') continue;
+                        if (k === 'in') { hits.push(id); continue; }
                     }
-                    if (!(nodeInBox ? allIn : anyIn)) continue;
-                    // React Flow stamps the edge id on data-testid="rf__edge-<id>".
-                    const tid = g.getAttribute('data-testid') || '';
-                    if (tid.indexOf('rf__edge-') === 0) hits.push(tid.slice('rf__edge-'.length));
+                    if (!ent.pts) {
+                        ent.pts = boxSelSamplePath(path.getTotalLength(), (d) => path.getPointAtLength(d));
+                        samples += ent.pts.length / 2;
+                    }
+                    if (!ent.pts.length) continue;
+                    const r = boxSelTestPoints(ent.pts, m, rect, nodeInBox);
+                    if (nodeInBox ? r.allIn : r.anyIn) hits.push(id);
                 }
+                graphCount('boxSelect.frames');
+                graphCount('boxSelect.pointSamples', samples);
                 return hits;
             };
             // Replace-only-if-changed so the per-frame live preview below
@@ -7870,7 +7995,9 @@
             const selMoveCleanupRef = React.useRef(null);
             const onSelectionStart = (evt) => {
                 boxSelectingRef.current = true;
+                setBdPeek(null);
                 selStartRef.current = { x: evt.clientX, y: evt.clientY };
+                boxSelCacheRef.current = boxSelCache();
                 // A fresh box supersedes a click-selected edge.
                 setSelectedEdgeId(null);
                 // LIVE preview while the box is being dragged: nodes
@@ -7904,7 +8031,7 @@
                 if (selMoveCleanupRef.current) selMoveCleanupRef.current();
                 const start = selStartRef.current;
                 selStartRef.current = null;
-                if (!start) return;
+                if (!start) { boxSelCacheRef.current = null; return; }
                 const rect = {
                     left: Math.min(start.x, evt.clientX), right: Math.max(start.x, evt.clientX),
                     top: Math.min(start.y, evt.clientY), bottom: Math.max(start.y, evt.clientY),
@@ -7912,9 +8039,11 @@
                 // Degenerate drag (a plain click) — clears, selects nothing.
                 if (rect.right - rect.left < 4 && rect.bottom - rect.top < 4) {
                     setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
+                    boxSelCacheRef.current = null;
                     return;
                 }
                 applyEdgeHits(edgesInRect(rect));
+                boxSelCacheRef.current = null;
             };
 
             // Controlled React Flow needs position changes applied by us
@@ -7927,6 +8056,7 @@
                 const relevant = changes.filter((c) =>
                     c.type === 'position' || c.type === 'dimensions' || c.type === 'select');
                 if (!relevant.length) return;
+                if (relevant.some((c) => c.type === 'position' && c.dragging)) graphCount('drag.moves');
                 setFlow((prev) => ({
                     edges: prev.edges,
                     nodes: RF.applyNodeChanges(relevant, prev.nodes),
@@ -7989,16 +8119,6 @@
                 setBdHl(BD_NO_HL);
                 if (dragMoved(evt, nodes)) onNodeDragStop(nodes);
             };
-            // Grows backdrops of scope container c over their nodes (reorganize); card sizes in position units.
-            const fitBackdrops = (c, nodeList) => {
-                const byName = {};
-                for (const n of nodeList) byName[n.id.slice(2)] = n;
-                backdropsFit(c, (name) => {
-                    const n = byName[name];
-                    if (!n || !n.data) return null;
-                    return mxSafe(() => ({ w: nodeWidth(n.data) / 240, h: nodeHeight(n.data) / 240 }), null);
-                });
-            };
             // Snapshots the given on-screen layout into the document as xpos/ypos; true when anything was written.
             const writeLayoutToDoc = (nodeList) => {
                 const c = scopeContainer();
@@ -8012,32 +8132,66 @@
                     else if (n.id.indexOf('i:') === 0) el = mxSafe(() => c.getInput(name), null) || mxSafe(() => c.getChild(name), null);
                     else if (n.id.indexOf('o:') === 0) el = mxSafe(() => c.getOutput(name), null) || mxSafe(() => c.getChild(name), null);
                     if (!el) continue;
-                    const x = Math.round((n.position.x / 240) * 10000) / 10000;
-                    const y = Math.round((n.position.y / 240) * 10000) / 10000;
-                    mxSetAttr(el, 'xpos', String(x));
-                    mxSetAttr(el, 'ypos', String(y));
+                    mxSetAttr(el, 'xpos', String(graphLayoutUnits(n.position.x)));
+                    mxSetAttr(el, 'ypos', String(graphLayoutUnits(n.position.y)));
                     wrote = true;
                 }
                 return wrote;
             };
+            // R3: the one layout commit (drag, align, distribute, box drag, auto layout): every card of nodeList, then
+            // opts.boxes ([{ name, x, y, w?, h? }] px), then the drop rule for opts.moved ids (opts.flash: show its
+            // join/leave briefly). One markDirty: one serialize, one undo step.
+            const commitLayout = (nodeList, opts) => {
+                const o = opts || {};
+                if (scopeLockedRef.current) return false;
+                let wrote = writeLayoutToDoc(nodeList);
+                const c = scopeContainer();
+                (o.boxes || []).forEach((b) => {
+                    const el = c && backdropByName(c, b.name);
+                    if (el) { backdropsWrite(el, { x: b.x / BD_UNIT, y: b.y / BD_UNIT, w: b.w != null ? b.w / BD_UNIT : undefined, h: b.h != null ? b.h / BD_UNIT : undefined }); wrote = true; }
+                });
+                const plan = o.moved && o.moved.length ? bdApplyDrop(o.moved, nodeList) : null;
+                if (plan && o.flash) bdFlashPlan(plan);
+                if (wrote || plan) markDirty();
+                return !!(wrote || plan);
+            };
             const onNodeDragStop = (dropped) => {
                 thumbActivity();
-                if (scopeLockedRef.current) return;
-                const list = dropped || [];
-                let wrote = writeLayoutToDoc(flow.nodes);
-                const c = scopeContainer();
+                const list = (dropped || []).filter(Boolean);
+                // React Flow hands over the dropped positions; flow.nodes can be a render behind the last move.
+                const at = {};
+                list.forEach((n) => { if (n.position) at[n.id] = n.position; });
+                const nodes = flow.nodes.map((n) => (at[n.id] ? Object.assign({}, n, { position: { x: at[n.id].x, y: at[n.id].y } }) : n));
                 // A box dragged along with a multi-selection (without its members) keeps its new spot.
-                list.filter((n) => n && n.type === 'backdrop').forEach((n) => {
-                    const el = c && backdropByName(c, n.id.slice(2));
-                    if (el) { backdropsWrite(el, { x: n.position.x / BD_UNIT, y: n.position.y / BD_UNIT }); wrote = true; }
+                commitLayout(nodes, {
+                    boxes: list.filter((n) => n.type === 'backdrop').map((n) => ({ name: n.id.slice(2), x: n.position.x, y: n.position.y })),
+                    moved: list.filter((n) => n.type !== 'backdrop').map((n) => n.id),
                 });
-                const moved = bdApplyDrop(list.filter((n) => n && n.type !== 'backdrop').map((n) => n.id));
-                if (wrote || moved) markDirty();
             };
+            // A6: align or distribute the selected cards (align.js). Committed like a drag of the cards that moved:
+            // one undo step, the drop rule for them only; backdrops and hidden members never move.
+            const arrangeSizeOf = (n) => mxSafe(() => ({ w: nodeWidth(n.data), h: nodeHeight(n.data) }), null);
+            const arrangeSelection = (op) => {
+                if (scopeLockedRef.current || !parsedLiveRef.current) return false;
+                const nodes = flowRef.current.nodes;
+                const rects = graphArrangeRects(nodes, bdHiddenRef.current, arrangeSizeOf);
+                if (rects.length < graphArrangeMin(op)) return false;
+                const pos = graphArrange(rects, op);
+                const ids = Object.keys(pos);
+                if (!ids.length) return false;
+                thumbActivity();
+                const at = (n) => (pos[n.id] ? Object.assign({}, n, { position: { x: pos[n.id].x, y: pos[n.id].y } }) : n);
+                setFlow((prev) => ({ edges: prev.edges, nodes: prev.nodes.map(at) }));
+                return commitLayout(nodes.map(at), { moved: ids, flash: true });
+            };
+            const arrangeSelectionRef = React.useRef(arrangeSelection);
+            arrangeSelectionRef.current = arrangeSelection;
 
             // ---- Backdrops: drawing, membership on drop, create/remove/rename ----------------------------
             const BD_UNIT = BD_PX_UNIT;
             const BD_NO_HL = { t: [], l: [] };
+            // How long align/distribute flashes the join/leave highlight on the boxes it changed (owner to tune).
+            const BD_ARRANGE_FLASH_MS = 800;
             const isBdMember = (n) => !!n && typeof n.id === 'string'
                 && (n.id.indexOf('n:') === 0 || (n.id.indexOf('g:') === 0 && !(n.data && n.data.functional)));
             const nodeRectUnits = (n) => ({
@@ -8048,30 +8202,56 @@
             const bdBoxes = (override) => bdStateRef.current.map((b) => ({
                 name: b.name, rect: (override && override[b.name]) || backdropsShownRect(b), contains: b.contains, z: b.index + (b.selected ? 1000 : 0),
             }));
-            const bdItemsFor = (ids) => {
+            const bdItemsFor = (ids, source) => {
                 const set = ids ? new Set(ids) : null;
-                return flowRef.current.nodes.filter((n) => isBdMember(n) && !bdHiddenRef.current.has(n.id) && (!set || set.has(n.id)))
+                return (source || flowRef.current.nodes).filter((n) => isBdMember(n) && !bdHiddenRef.current.has(n.id) && (!set || set.has(n.id)))
                     .map((n) => ({ name: n.id.slice(2), rect: nodeRectUnits(n) }));
             };
-            const bdUpdateHighlight = (ids) => {
-                if (!bdStateRef.current.length) return;
-                const plan = backdropsPlanDrop(bdBoxes(), bdItemsFor(ids));
+            const bdPlanHl = (plan) => {
                 const t = [], l = [];
                 plan.forEach((p) => {
                     if (p.join && t.indexOf(p.join) === -1) t.push(p.join);
                     p.leave.forEach((x) => { if (l.indexOf(x) === -1) l.push(x); });
                 });
+                return { t, l };
+            };
+            const bdUpdateHighlight = (ids) => {
+                if (!bdStateRef.current.length) return;
+                const { t, l } = bdPlanHl(backdropsPlanDrop(bdBoxes(), bdItemsFor(ids)));
                 setBdHl((cur) => (cur.t.join() + '|' + cur.l.join() === t.join() + '|' + l.join() ? cur : { t, l }));
             };
-            // Applies the drop rule to the given card ids; true when a `contains` list changed.
-            const bdApplyDrop = (ids) => {
+            // Align/distribute: the drag's join/leave highlight for BD_ARRANGE_FLASH_MS. A drag that starts meanwhile
+            // owns the highlight, so the timer only clears the flash it set.
+            const bdFlashPlan = (plan) => {
+                const hl = bdPlanHl(plan);
+                clearTimeout(bdFlashTimerRef.current);
+                setBdHl(hl);
+                bdFlashTimerRef.current = setTimeout(() => setBdHl((cur) => (cur === hl ? BD_NO_HL : cur)), BD_ARRANGE_FLASH_MS);
+                return hl;
+            };
+            // A peek that ends takes its flash with it; a scope change, document load or undo drops every flash and peek.
+            React.useEffect(() => {
+                const hl = peekFlashRef.current;
+                if (bdPeek || !hl) return;
+                peekFlashRef.current = null;
+                setBdHl((cur) => (cur === hl ? BD_NO_HL : cur));
+            }, [bdPeek]);
+            React.useEffect(() => {
+                clearTimeout(bdFlashTimerRef.current);
+                peekFlashRef.current = null;
+                setBdHl((cur) => (cur.t.length || cur.l.length ? BD_NO_HL : cur));
+                setBdPeek(null);
+            }, [scope, parsed]);
+            // Applies the drop rule to the given card ids, rects from source (default: the live cards); returns the plan
+            // when a `contains` list changed, else null. Callers pass the nodes they just positioned (flowRef lags).
+            const bdApplyDrop = (ids, source) => {
                 const c = scopeContainer();
-                if (!c || !bdStateRef.current.length) return false;
-                const plan = backdropsPlanDrop(bdBoxes(), bdItemsFor(ids));
-                if (!plan.length) return false;
+                if (!c || !bdStateRef.current.length) return null;
+                const plan = backdropsPlanDrop(bdBoxes(), bdItemsFor(ids, source));
+                if (!plan.length) return null;
                 backdropsApplyPlan(c, plan);
                 setBdRev((r) => r + 1);
-                return true;
+                return plan;
             };
             const bdApplyChanges = (chs) => {
                 setBdState((prev) => prev.map((b) => {
@@ -8144,10 +8324,12 @@
                 const c = scopeContainer();
                 const el = c && backdropByName(c, d.name);
                 if (!el) return;
-                // Moving a box never changes membership: only positions are written.
-                backdropsWrite(el, { x: node.position.x / BD_UNIT, y: node.position.y / BD_UNIT });
-                writeLayoutToDoc(flowRef.current.nodes);
-                markDirty();
+                // Moving a box never changes membership: only positions are written. Members get the drag's own start
+                // positions plus the box delta (as onNodeDragLive), since flowRef can be a move behind the drop.
+                const dx = node.position.x - d.x, dy = node.position.y - d.y;
+                const nodes = flowRef.current.nodes.map((n) => (d.byId[n.id]
+                    ? Object.assign({}, n, { position: { x: d.byId[n.id].x + dx, y: d.byId[n.id].y + dy } }) : n));
+                commitLayout(nodes, { boxes: [{ name: d.name, x: node.position.x, y: node.position.y }] });
             };
             const bdEdit = (name, attrs, undoTag) => {
                 if (scopeLockedRef.current) return false;
@@ -8173,7 +8355,9 @@
                 setBdRev((r) => r + 1);
                 markDirty();
             };
+            // A plain box selection: never a peek (bdPeekAt sets its own right after).
             const bdSelectOnly = (name) => {
+                setBdPeek(null);
                 setBdState((prev) => prev.map((b) => (b.selected === (b.name === name) ? b : Object.assign({}, b, { selected: b.name === name }))));
                 setFlow((prev) => (prev.nodes.some((n) => n.selected) ? {
                     edges: prev.edges,
@@ -8199,6 +8383,7 @@
                     nodes: prev.nodes.map((n) => (!!n.selected === set.has(n.id) ? n : Object.assign({}, n, { selected: set.has(n.id) }))),
                 }));
                 setBdState((prev) => (prev.some((x) => x.selected) ? prev.map((x) => (x.selected ? Object.assign({}, x, { selected: false }) : x)) : prev));
+                setBdPeek(null);
                 setSelectedId(ids.length === 1 ? ids[0] : null);
                 setSelectedEdgeId(null);
                 setSelectedEdgeIds((cur) => (cur.length ? [] : cur));
@@ -8349,44 +8534,91 @@
             bdRemoveForSelectionRef.current = bdRemoveForSelection;
             const bdStartRenameRef = React.useRef(bdStartRename);
             bdStartRenameRef.current = bdStartRename;
+            // Stage shortcuts: one listener and focus guard over js/graph/keymap.js rows, commands rebuilt every
+            // render. 'handled' rows return true when they acted; 'ready' rows are { ready, run }, prevented
+            // between the two like the old handlers. Hidden keep-alive views never react.
+            // Ctrl+F and View > Search Nodes: focus the node list's search box, opening the list first if hidden.
+            const docSearchInputRef = React.useRef(null);
+            const docSearchFocusPendingRef = React.useRef(false);
+            const focusDocSearch = () => {
+                const el = docSearchInputRef.current;
+                if (leftOpenRef.current && el) { el.focus(); el.select(); return; }
+                docSearchFocusPendingRef.current = true;
+                setLeftOpen(true);
+            };
+            React.useEffect(() => {
+                const el = docSearchInputRef.current;
+                if (!leftOpen || !docSearchFocusPendingRef.current || !el) return;
+                docSearchFocusPendingRef.current = false;
+                el.focus();
+                el.select();
+            }, [leftOpen]);
+            keyCommandsRef.current = {
+                addNode: { ready: () => !!parsedLiveRef.current, run: () => openAddRef.current() },
+                goUp: () => { goUpScope(); return true; },
+                deleteSel: (e) => !scopeLockedRef.current && !!deleteSelectionRef.current(e.shiftKey),
+                fitAll: {
+                    ready: () => !!(rfInstRef.current && typeof rfInstRef.current.fitView === 'function'),
+                    run: () => smartFitView({ padding: 0.15, duration: 350 }),
+                },
+                frameSel: {
+                    ready: () => !!(rfInstRef.current && typeof rfInstRef.current.fitView === 'function'),
+                    run: () => frameSelection(),
+                },
+                toggleThumbs: () => {
+                    const sel = flowRef.current.nodes.filter((n) => n.selected).map((n) => n.id);
+                    return !!toggleThumbsForIds(sel.length ? sel : (selectedIdRef.current ? [selectedIdRef.current] : []));
+                },
+                autoLayout: () => { reorganizeRef.current(); return true; },
+                toggleList: () => { setLeftOpen(!leftOpenRef.current); return true; },
+                find: {
+                    ready: () => !!parsedRef.current,
+                    run: () => focusDocSearch(),
+                },
+                copy: () => { copySelectionRef.current(); return true; },
+                paste: () => { pasteClipboardRef.current(); return true; },
+                duplicate: () => !!duplicateSelectionRef.current(),
+                group: () => { encapsulateSelectionRef.current(); return true; },
+                ungroup: () => { ungroupRef.current(); return true; },
+                undo: () => { undoDocRef.current(); return true; },
+                redo: () => { redoDocRef.current(); return true; },
+                bdAdd: () => { bdAddAroundRef.current(); return true; },
+                bdRemove: () => { bdRemoveForSelectionRef.current(); return true; },
+                bdRename: {
+                    ready: () => bdStateRef.current.filter((b) => b.selected).length === 1 && !flowRef.current.nodes.some((n) => n.selected),
+                    run: () => bdStartRenameRef.current(bdStateRef.current.find((b) => b.selected).name),
+                },
+            };
+            React.useEffect(() => {
+                const onKey = (e) => {
+                    if (!activeRef.current) return;
+                    const row = graphKeyMatch(e);
+                    if (!row || !graphStageFocus(e, panelRef.current)) return;
+                    const fn = keyCommandsRef.current[row.cmd];
+                    if (!fn) return;
+                    if (row.prevent === 'ready') {
+                        if (!fn.ready()) return;
+                        e.preventDefault();
+                        fn.run(e);
+                        return;
+                    }
+                    if (row.prevent === 'always') e.preventDefault();
+                    if (fn(e) === true && row.prevent === 'handled') e.preventDefault();
+                };
+                window.addEventListener('keydown', onKey);
+                return () => window.removeEventListener('keydown', onKey);
+            }, []);
             React.useEffect(() => {
                 const c = parsed ? scopeContainer() : null;
                 const list = c ? backdropsRead(c) : [];
                 const pending = bdPendingSelRef.current;
                 bdPendingSelRef.current = null;
+                bdLoadedScopeRef.current = parsed ? scope : null;
                 setBdState((prev) => {
                     const sel = new Set(prev.filter((b) => b.selected).map((b) => b.name));
                     return list.map((b) => Object.assign({}, b, { selected: pending ? b.name === pending : sel.has(b.name) }));
                 });
             }, [parsed, scope, docRev, bdRev]);
-            // Ctrl/Cmd+B adds a backdrop, Ctrl/Cmd+Shift+B removes it (nodes stay); F2 renames the selected one.
-            // Same focus guard as Ctrl+G above.
-            React.useEffect(() => {
-                const onKey = (e) => {
-                    if (!activeRef.current) return;
-                    const isB = (e.key === 'b' || e.key === 'B') && (e.ctrlKey || e.metaKey) && !e.altKey;
-                    const isF2 = e.key === 'F2' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
-                    if (!isB && !isF2) return;
-                    const t = e.target;
-                    const tag = ((t && t.tagName) || '').toLowerCase();
-                    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-                    if (t && t.isContentEditable) return;
-                    const inStage = t === document.body
-                        || (panelRef.current && t instanceof Node && panelRef.current.contains(t));
-                    if (!inStage) return;
-                    if (isF2) {
-                        const sel = bdStateRef.current.filter((b) => b.selected);
-                        const nodesSel = flowRef.current.nodes.some((n) => n.selected);
-                        if (sel.length === 1 && !nodesSel) { e.preventDefault(); bdStartRenameRef.current(sel[0].name); }
-                        return;
-                    }
-                    e.preventDefault();
-                    if (e.shiftKey) bdRemoveForSelectionRef.current();
-                    else bdAddAroundRef.current();
-                };
-                window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
-            }, []);
             // Shared node geometry (backdrops.js) plus the editor's live state; data.api makes the box interactive.
             const bdNodes = React.useMemo(() => bdState.map((b) => backdropFlowNode(b, {
                 selected: !!b.selected, selectable: true, focusable: undefined, dragHandle: '.mtlx-bd-header', draggable: !scopeLocked,
@@ -8394,8 +8626,9 @@
                     locked: scopeLocked,
                     editing: bdEditing === b.name, noteEditing: bdNoteEditing === b.name, api: bdApiRef,
                     hl: bdHl.t.indexOf(b.name) !== -1 ? 'target' : (bdHl.l.indexOf(b.name) !== -1 ? 'leaving' : ''),
+                    peek: bdPeek && bdPeek.box === b.name && b.minimized ? bdPeek.name : null,
                 },
-            })), [bdState, bdHl, bdEditing, bdNoteEditing, scopeLocked]);
+            })), [bdState, bdHl, bdEditing, bdNoteEditing, scopeLocked, bdPeek]);
             const rfNodes = React.useMemo(() => {
                 const cards = bdCollapse ? flow.nodes.map((n) => (bdCollapse.hidden.has(n.id) ? Object.assign({}, n, { hidden: true }) : n)) : flow.nodes;
                 return bdNodes.length ? bdNodes.concat(cards) : cards;
@@ -8840,6 +9073,18 @@
                 id: 'b:' + b.name, kind: 'backdrop', name: b.name, category: 'backdrop', type: '', outTypes: [],
                 color: '', implGraph: null, count: b.contains.length, minimized: b.minimized, selected: b.selected,
             }))), [flow.nodes, bdState]);
+            // Document-wide search (doc-index.js): built only while the box holds text, then once per document change.
+            const docSearching = !!docSearchQuery;
+            const docIndex = React.useMemo(() => (docSearching && parsed
+                ? graphDocIndex(parsed, { nodedefFor: (g) => resolveNodedefFor(parsed.doc, g) }) : null), [docSearching, parsed, docRev, bdRev]);
+            const docSearch = React.useMemo(() => {
+                if (!docIndex) return null;
+                const res = graphDocSearch(docIndex, docSearchQuery, { scope, typeFilter: scopeListType, filter: searchFilter });
+                const color = (r) => (r.kind === 'input' || r.kind === 'output' ? typeColor(r.type)
+                    : getNodeColor({ kind: r.kind === 'graph' ? 'nodegraph' : (r.kind === 'def' ? 'nodedef' : r.kind), type: r.type }));
+                res.groups.forEach((g) => { g.rows = g.rows.map((r) => Object.assign({}, r, { color: r.kind === 'backdrop' ? '' : color(r) })); });
+                return res;
+            }, [docIndex, docSearchQuery, scope, scopeListType]);
             const functional = !!(parsed && parsed.functionalGraphs && parsed.functionalGraphs.indexOf(scope) !== -1);
             // This pin's position among its siblings of the same kind, in
             // document child order (== flow.nodes' array order): drives the
@@ -8975,6 +9220,7 @@
                 () => (displayNode ? flow.edges.filter((e) => e.source === displayNode.id) : []),
                 [flow.edges, displayNode]
             );
+            const hasUpChain = React.useMemo(() => (displayNode ? graphHasChain(flow.edges, displayNode.id, 'up') : false), [flow.edges, displayNode]);
             // One ParamRow, shared by the ungrouped list and every
             // folder so markup doesn't drift — only called once displayNode
             // is known truthy (both call sites are inside that branch).
@@ -9144,7 +9390,7 @@
                 },
                 !IN_VSCODE && { separator: true },
                 (IN_ELECTRON || IN_VSCODE) && {
-                    label: 'Save', icon: 'file-download', keys: 'Ctrl+S', disabled: !parsed || docReadOnly,
+                    label: 'Save', icon: 'file-download', keys: graphMenuKeys('save'), disabled: !parsed || docReadOnly,
                     onSelect: () => {
                         if (IN_VSCODE) { if (window.__mtlxRequestGraphSave) window.__mtlxRequestGraphSave(); return; }
                         doSaveInApp(false);
@@ -9152,7 +9398,7 @@
                     title: docReadOnly ? 'View only: export a copy instead' : 'Save the current document to its file (or choose a location if it has none yet)',
                 },
                 IN_ELECTRON && {
-                    label: 'Save As…', icon: 'file-download', keys: 'Ctrl+Shift+S', disabled: !parsed || docReadOnly,
+                    label: 'Save As…', icon: 'file-download', keys: graphMenuKeys('saveAs'), disabled: !parsed || docReadOnly,
                     onSelect: () => doSaveInApp(true),
                     title: docReadOnly ? 'View only: export a copy instead' : 'Save the current document to a new file',
                 },
@@ -9194,28 +9440,52 @@
             const canUngroupSelection = !!parsed && scope === '' && selectedIds.length <= 1
                 && !!displayNode && displayNode.data.kind === 'nodegraph' && !displayNode.data.functional;
 
+            // Align and distribute icon rows (Edit menu and selection right-click menu): a button is enabled with 2 (align)
+            // or 3 (distribute) movable selected cards. The backdrop rule is explained once, in keymap.js 'arrange'.
+            const arrangeCount = parsed && !scopeLocked ? graphArrangeCount(flow.nodes, bdHiddenRef.current, arrangeSizeOf, 3) : 0;
+            const arrangeButton = (op, icon, name, tip) => ({
+                icon, ariaLabel: name, title: name + ': ' + tip,
+                disabled: arrangeCount < graphArrangeMin(op), onSelect: () => arrangeSelectionRef.current(op),
+            });
+            const arrangeRows = [
+                { label: 'Align', buttons: [
+                    arrangeButton('left', 'layout-align-left', 'Align left', 'line up the left edges of the selected nodes'),
+                    arrangeButton('center', 'layout-align-center', 'Align centre', 'line up the selected nodes on a vertical centre line'),
+                    arrangeButton('right', 'layout-align-right', 'Align right', 'line up the right edges of the selected nodes'),
+                    arrangeButton('top', 'layout-align-top', 'Align top', 'line up the top edges of the selected nodes'),
+                    arrangeButton('middle', 'layout-align-middle', 'Align middle', 'line up the selected nodes on a horizontal centre line'),
+                    arrangeButton('bottom', 'layout-align-bottom', 'Align bottom', 'line up the bottom edges of the selected nodes'),
+                ] },
+                { label: 'Distribute', buttons: [
+                    arrangeButton('distribute-horizontal', 'layout-distribute-vertical', 'Distribute horizontally',
+                        'space three or more selected nodes with equal gaps from left to right'),
+                    arrangeButton('distribute-vertical', 'layout-distribute-horizontal', 'Distribute vertically',
+                        'space three or more selected nodes with equal gaps from top to bottom'),
+                ] },
+            ];
+
             const editMenuItems = [
-                { label: 'Undo', icon: 'arrow-back-up', keys: 'Ctrl+Z', onSelect: undoDoc, disabled: scopeLocked },
-                { label: 'Redo', icon: 'arrow-forward-up', keys: 'Ctrl+Shift+Z', onSelect: redoDoc, disabled: scopeLocked },
+                { label: 'Undo', icon: 'arrow-back-up', keys: graphMenuKeys('undo'), onSelect: undoDoc, disabled: scopeLocked },
+                { label: 'Redo', icon: 'arrow-forward-up', keys: graphMenuKeys('redo'), onSelect: redoDoc, disabled: scopeLocked },
                 { separator: true },
                 {
-                    label: 'Copy', icon: 'copy', keys: 'Ctrl+C', onSelect: () => copySelectionRef.current(),
+                    label: 'Copy', icon: 'copy', keys: graphMenuKeys('copy'), onSelect: () => copySelectionRef.current(),
                     disabled: !parsed || !selectedIds.length || scopeLocked,
                     title: 'Copy the selected nodes to the in-page clipboard',
                 },
                 {
-                    label: 'Paste', icon: 'clipboard', keys: 'Ctrl+V', onSelect: pasteClipboard,
+                    label: 'Paste', icon: 'clipboard', keys: graphMenuKeys('paste'), onSelect: pasteClipboard,
                     disabled: !parsed || !clipboardFilled || scopeLocked,
                     title: 'Paste the copied nodes into the current scope',
                 },
                 {
-                    label: 'Duplicate', icon: 'copy', keys: 'Shift+D', onSelect: () => duplicateSelectionRef.current(),
+                    label: 'Duplicate', icon: 'copy', keys: graphMenuKeys('duplicate'), onSelect: () => duplicateSelectionRef.current(),
                     disabled: !canDuplicate,
                     title: 'Duplicate the selected nodes next to the originals',
                 },
                 { separator: true },
                 {
-                    label: 'Auto Layout', icon: 'reorder', keys: 'A', disabled: !parsed || scopeLocked, onSelect: () => reorganize(),
+                    label: 'Auto Layout', icon: 'reorder', keys: graphMenuKeys('autoLayout'), disabled: !parsed || scopeLocked, onSelect: () => reorganize(),
                     title: 'Re-run the automatic layout once',
                 },
                 {
@@ -9224,13 +9494,15 @@
                     title: 'Show every input on every node, defaults included, instead of only the set ones',
                 },
                 { separator: true },
+                ...arrangeRows,
+                { separator: true },
                 {
-                    label: 'Group into Nodegraph', icon: 'cube', keys: 'Ctrl+G', disabled: !canGroupSelection || scopeLocked,
+                    label: 'Group into Nodegraph', icon: 'cube', keys: graphMenuKeys('group'), disabled: !canGroupSelection || scopeLocked,
                     onSelect: encapsulateSelection,
                     title: 'Collapse the selected nodes into a new nodegraph',
                 },
                 {
-                    label: 'Ungroup Nodegraph', icon: 'cube-off', keys: 'Ctrl+Shift+G', disabled: !canUngroupSelection || scopeLocked,
+                    label: 'Ungroup Nodegraph', icon: 'cube-off', keys: graphMenuKeys('ungroup'), disabled: !canUngroupSelection || scopeLocked,
                     onSelect: () => { if (canUngroupSelection) ungroupNodegraph(displayNode.data.name); },
                     title: 'Dissolve the selected nodegraph back into its nodes, keeping every connection',
                 },
@@ -9262,8 +9534,13 @@
                 : { checked: false, disabled: true, title: '' };
             const viewMenuItems = [
                 {
-                    label: 'Node List', icon: 'list-details', keys: 'L', checked: leftOpen,
+                    label: 'Node List', icon: 'list-details', keys: graphMenuKeys('toggleList'), checked: leftOpen,
                     onSelect: () => setLeftOpen((o) => !o),
+                },
+                {
+                    label: 'Search Nodes', icon: 'search', keys: graphMenuKeys('find'), disabled: !parsed,
+                    onSelect: () => focusDocSearch(),
+                    title: 'Search every node in the document from the node list',
                 },
                 ...(CODE_VIEW_ON ? [{
                     label: 'ShadingLanguageX', icon: 'code', checked: codeViewOpen,
@@ -9328,12 +9605,12 @@
                 });
                 const label = multi ? 'Show Thumbnails' : 'Show Thumbnail';
                 if (!elig.length) {
-                    return { label, icon: 'color-swatch', keys: 'V', disabled: true, title: 'Thumbnails are available for pattern, data, shader and material nodes' };
+                    return { label, icon: 'color-swatch', keys: graphMenuKeys('toggleThumbs'), disabled: true, title: 'Thumbnails are available for pattern, data, shader and material nodes' };
                 }
                 const kindOf = (id) => ((flow.nodes.find((n2) => n2.id === id) || {}).data || {}).thumbKind || 'pattern';
                 const allOn = elig.every((id) => c.isEnabled(scope, id, true, kindOf(id)));
                 return {
-                    label, icon: 'color-swatch', keys: 'V', checked: allOn, disabled: thumbMenu.disabled,
+                    label, icon: 'color-swatch', keys: graphMenuKeys('toggleThumbs'), checked: allOn, disabled: thumbMenu.disabled,
                     onSelect: () => { toggleThumbsForIds(elig); },
                 };
             })();
@@ -9359,25 +9636,36 @@
                 };
             })();
 
-            const ctxBackdropAddRow = { label: 'Add backdrop around selection', icon: 'layout-grid', keys: 'Ctrl+B', disabled: !parsed || scopeLocked,
+            const ctxBackdropAddRow = { label: 'Add backdrop around selection', icon: 'layout-grid', keys: graphMenuKeys('bdAdd'), disabled: !parsed || scopeLocked,
                 onSelect: () => bdAddAroundRef.current() };
-            const ctxBackdropRemoveRow = { label: 'Remove backdrop, keep nodes', icon: 'layout-grid', keys: 'Ctrl+Shift+B',
+            const ctxBackdropRemoveRow = { label: 'Remove backdrop, keep nodes', icon: 'layout-grid', keys: graphMenuKeys('bdRemove'),
                 disabled: scopeLocked || !bdState.some((b) => b.contains.some((m) => selectedIds.indexOf('n:' + m) !== -1 || selectedIds.indexOf('g:' + m) !== -1 || selectedId === 'n:' + m || selectedId === 'g:' + m)),
                 onSelect: () => bdRemoveForSelectionRef.current() };
 
+            // Select upstream / downstream rows; a direction with no wire is disabled. Shift adds to the selection.
+            const ctxChainRows = (seedId) => ['up', 'down'].map((dir) => {
+                const sel = seedId ? [seedId] : selectedIds;
+                return {
+                    label: dir === 'up' ? 'Select upstream' : 'Select downstream', icon: dir === 'up' ? 'arrow-left' : 'arrow-right',
+                    title: 'Select the whole chain in this graph. Hold Shift to add it to the current selection',
+                    disabled: !sel.some((id) => graphHasChain(flow.edges, id, dir)),
+                    onSelect: () => selectChain(dir, seedId, chainShiftRef.current),
+                };
+            });
+
             const ctxRowsForNode = () => (selectedIds.length > 1 ? [
-                { label: 'Copy', icon: 'copy', keys: 'Ctrl+C', disabled: !parsed || !selectedIds.length,
+                { label: 'Copy', icon: 'copy', keys: graphMenuKeys('copy'), disabled: !parsed || !selectedIds.length,
                     onSelect: () => copySelectionRef.current() },
-                { label: 'Paste', icon: 'clipboard', keys: 'Ctrl+V', disabled: !parsed || !clipboardFilled || scopeLocked,
+                { label: 'Paste', icon: 'clipboard', keys: graphMenuKeys('paste'), disabled: !parsed || !clipboardFilled || scopeLocked,
                     onSelect: () => pasteClipboard() },
-                { label: 'Duplicate', icon: 'copy', keys: 'Shift+D', disabled: !canDuplicate,
+                { label: 'Duplicate', icon: 'copy', keys: graphMenuKeys('duplicate'), disabled: !canDuplicate,
                     onSelect: () => duplicateSelectionRef.current() },
-                { label: 'Delete', icon: 'trash', keys: 'Del', disabled: !canDelete || scopeLocked,
+                { label: 'Delete', icon: 'trash', keys: graphMenuKeys('delete'), disabled: !canDelete || scopeLocked,
                     onSelect: () => deleteSelectionRef.current() },
                 { separator: true },
                 // Disabled rather than omitted: inside a nodegraph the title
                 // explains why grouping is unavailable.
-                { label: 'Group into Nodegraph', icon: 'cube', keys: 'Ctrl+G', disabled: !canGroupSelection || scopeLocked,
+                { label: 'Group into Nodegraph', icon: 'cube', keys: graphMenuKeys('group'), disabled: !canGroupSelection || scopeLocked,
                     title: canGroupSelection ? undefined : 'Grouping is only available at the document root',
                     onSelect: encapsulateSelection },
                 ctxThumbRow,
@@ -9385,7 +9673,11 @@
                 { separator: true },
                 ctxBackdropAddRow,
                 ctxBackdropRemoveRow,
-                { label: 'Frame Selection', icon: 'zoom-in-area',
+                { separator: true },
+                // Only with something to line up, so a mixed selection of one card and a backdrop gets no dead rows.
+                ...(arrangeCount >= 2 ? [...arrangeRows, { separator: true }] : []),
+                ...ctxChainRows(null),
+                { label: 'Frame Selection', icon: 'zoom-in-area', keys: graphMenuKeys('frameSel'),
                     onSelect: () => smartFitView({ nodes: selectedIds.map((id) => ({ id })), duration: 400, padding: 0.3 }) },
             ] : [
                 ctxNode && ctxNode.data.kind === 'nodegraph' && {
@@ -9397,13 +9689,13 @@
                 { label: 'Rename…', icon: 'id', disabled: !ctxNode || !nameEditable,
                     onSelect: () => startInlineRename(ctxNode.id) },
                 { separator: true },
-                { label: 'Copy', icon: 'copy', keys: 'Ctrl+C', disabled: !parsed || !selectedIds.length,
+                { label: 'Copy', icon: 'copy', keys: graphMenuKeys('copy'), disabled: !parsed || !selectedIds.length,
                     onSelect: () => copySelectionRef.current() },
-                { label: 'Paste', icon: 'clipboard', keys: 'Ctrl+V', disabled: !parsed || !clipboardFilled || scopeLocked,
+                { label: 'Paste', icon: 'clipboard', keys: graphMenuKeys('paste'), disabled: !parsed || !clipboardFilled || scopeLocked,
                     onSelect: () => pasteClipboard() },
-                { label: 'Duplicate', icon: 'copy', keys: 'Shift+D', disabled: !canDuplicate,
+                { label: 'Duplicate', icon: 'copy', keys: graphMenuKeys('duplicate'), disabled: !canDuplicate,
                     onSelect: () => duplicateSelectionRef.current() },
-                { label: 'Delete', icon: 'trash', keys: 'Del', disabled: !canDelete || scopeLocked,
+                { label: 'Delete', icon: 'trash', keys: graphMenuKeys('delete'), disabled: !canDelete || scopeLocked,
                     onSelect: () => deleteSelectionRef.current() },
                 (ctxHasDefaults || canUngroupSelection || !!ctxThumbRow) && { separator: true },
                 ctxHasDefaults && {
@@ -9412,7 +9704,7 @@
                 ctxThumbRow,
                 ctxSizeRow,
                 canUngroupSelection && {
-                    label: 'Ungroup Nodegraph', icon: 'cube-off', keys: 'Ctrl+Shift+G', disabled: scopeLocked,
+                    label: 'Ungroup Nodegraph', icon: 'cube-off', keys: graphMenuKeys('ungroup'), disabled: scopeLocked,
                     onSelect: () => ungroupNodegraph(displayNode.data.name) },
                 canUngroupSelection && {
                     label: 'Convert to Node Definition', icon: 'cube', disabled: scopeLocked || panelSlx,
@@ -9420,7 +9712,9 @@
                 { separator: true },
                 ctxBackdropAddRow,
                 ctxBackdropRemoveRow,
-                ctxNode && { label: 'Frame Node', icon: 'zoom-in-area',
+                { separator: true },
+                ...ctxChainRows(ctxNode ? ctxNode.id : null),
+                ctxNode && { label: 'Frame Node', icon: 'zoom-in-area', keys: graphMenuKeys('frameSel'),
                     onSelect: () => smartFitView({ nodes: [{ id: ctxNode.id }], duration: 400, padding: 0.4, maxZoom: 1.2 }) },
                 canOpenDocs && { label: 'About this Node', icon: 'help', onSelect: openNodeDocs },
             ]);
@@ -9429,7 +9723,7 @@
                 const name = ctxMenu.name;
                 const b = bdState.find((q) => q.name === name);
                 return [
-                    { label: 'Rename', icon: 'id', keys: 'F2', disabled: scopeLocked, onSelect: () => bdStartRename(name) },
+                    { label: 'Rename', icon: 'id', keys: graphMenuKeys('bdRename'), disabled: scopeLocked, onSelect: () => bdStartRename(name) },
                     { label: 'Edit note', icon: 'file-text', disabled: scopeLocked, onSelect: () => bdFocusNote(name) },
                     { separator: true },
                     { label: 'Select contents', icon: 'focus-2', disabled: !b || !b.contains.length, onSelect: () => bdSelectContents(name) },
@@ -9437,14 +9731,14 @@
                     { label: b && b.minimized ? 'Expand' : 'Minimize', icon: b && b.minimized ? 'chevron-down' : 'chevron-up', disabled: scopeLocked,
                         onSelect: () => bdToggleMinimized(name) },
                     { separator: true },
-                    { label: 'Delete backdrop, keep nodes', icon: 'trash', keys: 'Del', disabled: scopeLocked, onSelect: () => bdRemove([name], false) },
-                    { label: 'Delete backdrop and its nodes', icon: 'trash', keys: 'Shift+Del', disabled: scopeLocked, onSelect: () => bdRemove([name], true) },
+                    { label: 'Delete backdrop, keep nodes', icon: 'trash', keys: graphMenuKeys('delete'), disabled: scopeLocked, onSelect: () => bdRemove([name], false) },
+                    { label: 'Delete backdrop and its nodes', icon: 'trash', keys: graphMenuKeys('bdDeleteAll'), disabled: scopeLocked, onSelect: () => bdRemove([name], true) },
                 ];
             };
 
             const ctxRowsForEdge = () => [
                 { label: ctxEdgeIds.length > 1 ? 'Disconnect ' + ctxEdgeIds.length + ' Edges' : 'Disconnect',
-                    icon: 'plug', keys: 'Del', disabled: !ctxEdge || scopeLocked || ctxEdgeIds.every((id) => bdReroutedRef.current.has(id)),
+                    icon: 'plug', keys: graphMenuKeys('delete'), disabled: !ctxEdge || scopeLocked || ctxEdgeIds.every((id) => bdReroutedRef.current.has(id)),
                     // Edge-only by construction: deleteSelectionRef would also
                     // delete selected NODES caught by the same box-select.
                     onSelect: () => {
@@ -9459,7 +9753,7 @@
             ];
 
             const ctxRowsForPane = () => [
-                { label: 'Add Node…', icon: 'share', keys: 'Tab', disabled: !parsed || scopeLocked,
+                { label: 'Add Node…', icon: 'share', keys: graphMenuKeys('addNode'), disabled: !parsed || scopeLocked,
                     onSelect: () => {
                         addAtPointRef.current = { x: ctxMenu.x, y: ctxMenu.y };
                         openAddSearch();
@@ -9479,7 +9773,7 @@
                     } },
                 { label: 'New Backdrop…', icon: 'layout-grid', disabled: !parsed || scopeLocked,
                     onSelect: () => bdAddAround({ x: ctxMenu.x, y: ctxMenu.y }) },
-                { label: 'Paste', icon: 'clipboard', keys: 'Ctrl+V', disabled: !parsed || !clipboardFilled || scopeLocked,
+                { label: 'Paste', icon: 'clipboard', keys: graphMenuKeys('paste'), disabled: !parsed || !clipboardFilled || scopeLocked,
                     onSelect: () => pasteClipboard() },
                 scope !== '' && {
                     label: 'Add Interface Input/Output…', icon: 'plus', disabled: !parsed || scopeLocked,
@@ -9488,19 +9782,19 @@
                         openAddSearch();
                     } },
                 { separator: true },
-                { label: 'Auto Layout', icon: 'reorder', keys: 'A', disabled: !parsed || scopeLocked,
+                { label: 'Auto Layout', icon: 'reorder', keys: graphMenuKeys('autoLayout'), disabled: !parsed || scopeLocked,
                     onSelect: () => reorganize() },
                 { label: 'Show All Inputs', icon: 'code', checked: globalPorts === 'all', disabled: !parsed,
                     onSelect: () => setAllPorts(globalPorts === 'all' ? 'authored' : 'all') },
-                { label: 'Fit Graph in View', icon: 'zoom-in-area', keys: 'F', disabled: !parsed,
+                { label: 'Fit Graph in View', icon: 'zoom-in-area', keys: graphMenuKeys('fitAll'), disabled: !parsed,
                     onSelect: () => smartFitView({ padding: 0.15, duration: 350 }) },
                 scope !== '' && { separator: true },
                 scope !== '' && {
-                    label: 'Exit Nodegraph', icon: 'chevrons-left', keys: 'Backspace',
+                    label: 'Exit Nodegraph', icon: 'chevrons-left', keys: graphMenuKeys('goUp'),
                     onSelect: goUpScope },
                 { separator: true },
-                { label: 'Undo', icon: 'arrow-back-up', keys: 'Ctrl+Z', onSelect: undoDoc, disabled: scopeLocked },
-                { label: 'Redo', icon: 'arrow-forward-up', keys: 'Ctrl+Shift+Z', onSelect: redoDoc, disabled: scopeLocked },
+                { label: 'Undo', icon: 'arrow-back-up', keys: graphMenuKeys('undo'), onSelect: undoDoc, disabled: scopeLocked },
+                { label: 'Redo', icon: 'arrow-forward-up', keys: graphMenuKeys('redo'), onSelect: redoDoc, disabled: scopeLocked },
             ];
 
             const ctxMenuItems = !ctxMenu ? []
@@ -9559,7 +9853,7 @@
                                 path and the menu carries the discoverability. */}
                             <button
                                 onClick={undoDoc}
-                                title="Undo (Ctrl+Z)"
+                                title={'Undo (' + graphMenuKeys('undo') + ')'}
                                 aria-label="Undo"
                                 className={BTN_MENUBAR}
                             >
@@ -9567,7 +9861,7 @@
                             </button>
                             <button
                                 onClick={redoDoc}
-                                title="Redo (Ctrl+Shift+Z)"
+                                title={'Redo (' + graphMenuKeys('redo') + ')'}
                                 aria-label="Redo"
                                 className={BTN_MENUBAR}
                             >
@@ -9623,6 +9917,9 @@
                             + '.gtb-bar.gtb-stack { grid-template-columns: minmax(0, 1fr) !important; row-gap: 4px; } .gtb-stack .gtb-crumb { justify-content: flex-start; } '
                             + '.mtlx-graph-editor-canvas .react-flow__node-backdrop { pointer-events: none !important; } '
                             + '.mtlx-graph-editor-canvas .react-flow__node-backdrop .mtlx-bd-header, .mtlx-graph-editor-canvas .react-flow__node-backdrop .react-flow__resize-control { pointer-events: auto; } '
+                            + '.mtlx-graph-editor-canvas .react-flow__node[data-hover-glow] > div:first-child { box-shadow: 0 0 0 4px rgb(var(--mtlx-graph-node-selected) / calc(89 / 255)) !important; } '
+                            + '.mtlx-graph-editor-canvas [data-bd-hover-slot][data-hover-peek] { display: inline-flex !important; } '
+                            + '.mtlx-graph-editor-canvas [data-bd-hover-slot]::after { content: attr(data-hover-peek); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } '
                             + '.mtlx-graph-editor-canvas .react-flow__attribution { margin: 0 ' + (minimapMarginRight + 200 + 8) + 'px 8px 0 !important; }'}</style>
                         <div ref={topRightClusterRef} className="flex items-center gap-1.5 flex-nowrap justify-end min-w-0">
                             {mtlxPaths.length > 1 && (
@@ -9645,12 +9942,12 @@
                                     onClick={openAddSearch}
                                     disabled={scopeLocked}
                                     aria-label="Add Node"
-                                    title={scopeLocked ? 'View only' : 'Add a node from the standard library (shortcut: Tab)'}
+                                    title={scopeLocked ? 'View only' : 'Add a node from the standard library (shortcut: ' + graphKeysLabel('addNode') + ')'}
                                     className={BTN_MENUBAR + (scopeLocked ? ' opacity-50 cursor-not-allowed' : '')}
                                 >
                                     <MtlxIcon name="share" className="w-3.5 h-3.5" />
                                     <span className="gtb-label">Add Node</span>
-                                    <span className="gtb-label inline-block text-[9px] text-fg-subtle border border-line-strong rounded px-1 leading-tight">Tab</span>
+                                    <span className="gtb-label inline-block text-[9px] text-fg-subtle border border-line-strong rounded px-1 leading-tight">{graphMenuKeys('addNode')}</span>
                                 </button>
                             )}
                             {parsed && (
@@ -9665,7 +9962,7 @@
                                 >
                                     <MtlxIcon name="trash" className="w-3.5 h-3.5" />
                                     <span className="gtb-label">Delete Nodes</span>
-                                    <span className="gtb-label inline-block text-[9px] text-fg-subtle border border-line-strong rounded px-1 leading-tight">Del</span>
+                                    <span className="gtb-label inline-block text-[9px] text-fg-subtle border border-line-strong rounded px-1 leading-tight">{graphMenuKeys('delete')}</span>
                                 </button>
                             )}
                             {parsed && (
@@ -9740,7 +10037,7 @@
                                     rows={scopeRows}
                                     scope={scope}
                                     functional={functional}
-                                    selectedIds={selectedIds}
+                                    selectedIds={bdPeek && bdPeek.id === selectedId && selectedIds.indexOf(selectedId) === -1 ? selectedIds.concat(selectedId) : selectedIds}
                                     query={scopeListQuery}
                                     setQuery={setScopeListQuery}
                                     typeFilter={scopeListType}
@@ -9753,6 +10050,15 @@
                                         if (id.indexOf('b:') === 0) { bdSelectOnly(id.slice(2)); setParamsOpen(true); panIntoViewIfNeeded(id); return; }
                                         focusNode(id, true); notifyHostSelection(id);
                                     }}
+                                    elsewhere={docSearch}
+                                    onReveal={(rowScope, id) => {
+                                        revealCard({ scope: rowScope, id }, 'frame');
+                                        if (id.indexOf('b:') !== 0) notifyHostSelection(id, rowScope);
+                                    }}
+                                    onExpand={expandReveal}
+                                    onHover={setHoverGlow}
+                                    searchRef={docSearchInputRef}
+                                    searchHint={graphMenuKeys('find')}
                                     onOpen={(name) => changeScope(name)}
                                     onOpenImpl={(implGraph, id) => openImplGraph(implGraph, id)}
                                     onCollapse={() => setLeftOpen(false)}
@@ -9925,8 +10231,10 @@
                             {/* View-only notice: inset strip above the HUD, which
                                 sits below its measured height (hudTop); min-w-0
                                 lets the text wrap instead of overflowing. */}
+                            {(scopeLocked || upgradeNotice) && (
+                                <div ref={lockBannerRef} className="absolute top-2 left-2 right-2 z-20 flex flex-col gap-1.5">
                             {scopeLocked && (
-                                <div ref={lockBannerRef} className="absolute top-2 left-2 right-2 z-20 flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 bg-warning-bg/30 border border-warning-border/50 rounded-md text-[11px] text-warning-text backdrop-blur">
+                                <div className="flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 bg-warning-bg/30 border border-warning-border/50 rounded-md text-[11px] text-warning-text backdrop-blur">
                                     <MtlxIcon name="lock" className="w-3.5 h-3.5 shrink-0" />
                                     {docReadOnly ? (
                                         <>
@@ -9952,6 +10260,23 @@
                                     ) : (
                                         <span className="min-w-0">View only: {scope} is part of the standard library and cannot be edited.</span>
                                     )}
+                                </div>
+                            )}
+                            {upgradeNotice && (
+                                <div role="status" className="flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 bg-chrome/80 border border-line-strong/50 rounded-md text-[11px] text-fg-secondary backdrop-blur">
+                                    <MtlxIcon name="info-circle" className="w-3.5 h-3.5 shrink-0" />
+                                    <span className="min-w-0">
+                                        {'Opened as MaterialX ' + upgradeNotice.from + ' and upgraded to ' + upgradeNotice.to + ' in the editor. '
+                                            + (IN_VSCODE ? 'Editing or saving writes ' + upgradeNotice.to + ' to the file.' : 'Saving or exporting writes ' + upgradeNotice.to + '.')}
+                                    </span>
+                                    <button
+                                        onClick={() => { upgradeDismissedRef.current = true; setUpgradeNotice(null); }}
+                                        className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium bg-hover/70 hover:bg-hover text-fg transition-colors"
+                                    >
+                                        Dismiss
+                                    </button>
+                                </div>
+                            )}
                                 </div>
                             )}
 
@@ -9993,7 +10318,7 @@
                                         <div className="flex flex-[1_1_8rem] max-w-max min-w-0">
                                         <button
                                             onClick={goUpScope}
-                                            title={'Leave ' + scope + ' (Backspace)'}
+                                            title={'Leave ' + scope + ' (' + graphMenuKeys('goUp') + ')'}
                                             className={HUD_PILL + ' w-full min-w-0'}
                                         >
                                             <MtlxIcon name="arrow-left" className="w-3.5 h-3.5 shrink-0" />
@@ -10109,7 +10434,7 @@
                             className={'flex-none w-1.5 cursor-col-resize transition-colors '
                                 + (sidebarDragging ? 'bg-accent-base/70' : 'bg-transparent hover:bg-accent-base/50')}
                         />
-                        <aside
+                        <aside data-panel-node={displayNode ? displayNode.id : undefined}
                             style={{ width: sidebarWidth }}
                             className="flex-none max-w-[70%] flex flex-col bg-surface-raised/95 border-l border-line-strong overflow-hidden font-mono">
                             {/* The preview target on a shaderball — same
@@ -10367,7 +10692,7 @@
                                     <div className="text-[11px] text-fg-muted py-2 space-y-1.5">
                                         <div>{selectedIds.length} nodes selected.</div>
                                         <div className="text-fg-subtle">
-                                            Ctrl/Cmd+C to copy {'·'} Ctrl/Cmd+V to paste {'·'} Ctrl/Cmd+G to encapsulate {'·'} Del removes them all.
+                                            {graphMenuKeys('copy', { both: true })} to copy {'·'} {graphMenuKeys('paste', { both: true })} to paste {'·'} {graphMenuKeys('group', { both: true })} to encapsulate {'·'} {graphMenuKeys('delete')} removes them all.
                                         </div>
                                         {scope === '' && (
                                             <button
@@ -10375,7 +10700,7 @@
                                                 title="Collapse the selected nodes into a new nodegraph"
                                                 className="h-7 text-[11px] px-2 rounded border bg-control/80 border-line-strong text-fg-secondary hover:bg-hover/80 transition-colors"
                                             >
-                                                Encapsulate into nodegraph (Ctrl+G)
+                                                Encapsulate into nodegraph ({graphMenuKeys('group')})
                                             </button>
                                         )}
                                     </div>
@@ -10405,7 +10730,7 @@
                                                     title="Dissolve this nodegraph back into its nodes, keeping every connection"
                                                     className="w-full min-w-0 h-7 text-[11px] px-1 whitespace-nowrap rounded border bg-control/80 border-line-strong text-fg-secondary hover:bg-hover/80 transition-colors"
                                                 >
-                                                    Ungroup (Ctrl+Shift+G)
+                                                    Ungroup ({graphMenuKeys('ungroup')})
                                                 </button>
                                                 {/* A code node's interior comes from its code: converting is disabled, as in the menus. */}
                                                 <div className={'min-w-0' + (panelSlx ? ' cursor-not-allowed' : '')}
@@ -10623,6 +10948,21 @@
                                                 </div>
                                             );
                                         })
+                                    ),
+                                    // Select the whole chain feeding or fed by this element (Shift adds to the selection).
+                                    (hasUpChain || downstreamEdges.length > 0) && (
+                                        <div key="chain" className="mt-2 flex items-center gap-1.5">
+                                            <button type="button" disabled={!hasUpChain} onClick={(e) => selectChain('up', displayNode.id, e.shiftKey)}
+                                                title="Select every node feeding this one in this graph. Hold Shift to add to the current selection"
+                                                className={PILL_PAGE_SM}>
+                                                <MtlxIcon name="arrow-left" className="w-3 h-3" />Select upstream
+                                            </button>
+                                            <button type="button" disabled={downstreamEdges.length === 0} onClick={(e) => selectChain('down', displayNode.id, e.shiftKey)}
+                                                title="Select every node fed by this one in this graph. Hold Shift to add to the current selection"
+                                                className={PILL_PAGE_SM}>
+                                                <MtlxIcon name="arrow-right" className="w-3 h-3" />Select downstream
+                                            </button>
+                                        </div>
                                     ),
                                     // Downstream Connections: links to the
                                     // nodes this element's outputs feed —
