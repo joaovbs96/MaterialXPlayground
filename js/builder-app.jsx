@@ -1051,6 +1051,26 @@ function BuilderApp({ active } = {}) {
         geometryUrl, theme, accent, surface, text, radius, width, height, sizing, material, camera,
         wheelZoom, version, poster, eager, displacement, subdivision,
     } = settings;
+    // Same probe and treatment as the Viewer and Compare: a non-default version whose WASM is not on
+    // this host stays listed but disabled (still-probing ones disabled with no title yet).
+    const [versionAvailable, setVersionAvailable] = React.useState({});
+    React.useEffect(() => {
+        let cancelled = false;
+        BUILDER_VERSIONS.filter((v) => v !== BUILDER_DEFAULT_VERSION).forEach((v) => {
+            window.MtlxAssets.versionAvailable(v).then((ok) => {
+                if (cancelled) return;
+                setVersionAvailable((prev) => Object.assign({}, prev, { [v]: ok }));
+            });
+        });
+        return () => { cancelled = true; };
+    }, []);
+    const versionDisabledOptions = {};
+    const versionTitles = {};
+    BUILDER_VERSIONS.forEach((v) => {
+        if (v === BUILDER_DEFAULT_VERSION || versionAvailable[v] === true) return;
+        versionDisabledOptions[v] = true;
+        if (versionAvailable[v] === false) versionTitles[v] = 'MaterialX ' + v + ' is not available in this build.';
+    });
     // HUD colors of theme codes (saved or pasted) come from the engine, as the embed derives its HUD from the full theme.
     const [codeSwatches, setCodeSwatches] = React.useState({});
     const [pasteText, setPasteText] = React.useState('');
@@ -1635,6 +1655,8 @@ function BuilderApp({ active } = {}) {
                         <MtlxSelect
                             value={version}
                             options={BUILDER_VERSIONS}
+                            disabledOptions={versionDisabledOptions}
+                            titles={versionTitles}
                             onChange={(v) => patch({ version: v })}
                             defValue={BUILDER_DEFAULT_VERSION || null}
                             size="lg"

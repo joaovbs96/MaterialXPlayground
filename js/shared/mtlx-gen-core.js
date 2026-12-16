@@ -4017,9 +4017,9 @@ const generatePreviewSourcesUnlocked = ({ mx, gen, genContext, renderable, label
                 mx.ShaderInterfaceType.SHADER_INTERFACE_COMPLETE;
         }
     } catch (e) { /* default interface */ }
-    // Premultiplied BSDF-add sums throughputs as t1 + t2 - 1, which under 1.39.5
-    // (opaque throughput 0) erased the substrate of layered materials such as the
-    // ceramic/Lion graphs; 1.39.6 opaque throughput is 1 - weight. Kept off for both.
+    // Premultiplied BSDF-add sums throughputs as t1 + t2 - 1: under 1.39.5 (opaque throughput 0)
+    // it erased the substrate of layered graphs such as ceramic/Lion. 1.39.6 uses 1 - weight, where
+    // off stays correct and leaves every shader patch trace unchanged, so it is kept off for both.
     try { genContext.getOptions().premultipliedBsdfAdd = false; } catch (e) { /* option absent in older bindings */ }
     // Specular environment method. The setter takes the EMBIND ENUM VALUE,
     // not an integer: assigning 0/1/2 is silently ignored, which is what

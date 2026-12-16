@@ -53,3 +53,21 @@ test('collectDocument LF hash matches the pre-normalization algorithm (plain sha
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('collectDocument folds the MaterialX version into the fingerprint', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'mtlx-gallery-hash-'));
+  try {
+    const xml = '<materialx version="1.39">\n  <standard_surface name="s" type="surfaceshader"/>\n</materialx>\n';
+    const docPath = path.join(dir, 'doc.mtlx');
+    await writeFile(docPath, xml, 'utf8');
+
+    const a = await collectDocument(docPath, xml, '1.39.5');
+    const b = await collectDocument(docPath, xml, '1.39.6');
+    const again = await collectDocument(docPath, xml, '1.39.6');
+
+    assert.notEqual(a.hash, b.hash, 'a MaterialX update must invalidate the published thumbnail');
+    assert.equal(again.hash, b.hash, 'the same version must keep reusing it');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

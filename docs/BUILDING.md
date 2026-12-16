@@ -9,7 +9,7 @@
 - `npm ci`: install dependencies.
 - `npm run build`: run every build step.
 - `npm run check`: verify every step's output, read-only.
-- `npm run build:<step>`: run one step (`vendor`, `nodelib`, `embed`, `embeddocs`, `tutorials`, `buildid`, `webview`).
+- `npm run build:<step>`: run one step (`libraries`, `vendor`, `nodelib`, `embed`, `embeddocs`, `tutorials`, `buildid`, `webview`).
 - `npm run vendor`: same as `build:vendor`.
 - `npm run vendor:versions`: fetch non-default MaterialX WASM versions for Compare.
 - `npm run vendor:offline` (`vendor.mjs --with-materialx`): snapshot MaterialX spec/examples into gitignored `vendor/materialx/`, zero-network mode.
@@ -20,14 +20,15 @@
 
 1. **version** (`scripts/extract-mtlx-version.mjs`) - loads the vendored WASM under Node and reads its version. `JsMaterialXGenShader.wasm` is the single source of truth; this step writes `js/gen/mtlx-version.json` and stamps the literal into `js/mtlx-engine.js` (`MTLX_DEFAULT_VERSION`), `js/site-header.js`, `js/mtlx-assets.js`, `README.md`, and this file (see `STAMP_TABLE` in `scripts/lib/version.mjs`). Never hand-edit those stamped literals.
 2. **versions** (`scripts/fetch-mtlx-versions.mjs`, check-only) - verifies the byte size of any non-default `js/materialx/<version>/` directory present against `scripts/lib/mtlx-versions.mjs`. A missing directory is fine. To populate one, run `npm run vendor:versions`.
-3. **vendor** (`scripts/vendor.mjs`) - collects `scripts/vendor-deps.mjs` (`VENDOR_DEPS`) into `vendor/`, `vendor/vendor-manifest.json`, and `js/gen/vendor-deps.js`. `npm run vendor:offline` also adds gitignored `vendor/materialx/` for zero-network mode.
-4. **nodelib** (`scripts/build-nodelib.mjs`) - pre-parses the node library into `js/gen/nodelib.json` and `js/gen/nodelib-index.json`. The docs view never parses MaterialX live.
-5. **embed** (`scripts/build-embed.mjs`) - precompiles `js/mtlx-engine.js`, `js/shared/mtlx-ui.jsx`, `js/viewer-app.jsx` into `embed/gen/*.js` so the embed ships no Babel. Also enforces that `embed/viewer.html` carries every `vendor/three/**`/`js/vendor/**` script tag `index.html` loads.
-6. **embeddocs** (`scripts/build-embed-docs.mjs`) - renders `docs/EMBEDDING.md` into `js/gen/embedding-docs.html`. Fails on any dangling internal anchor.
-7. **tutorials** (`scripts/build-tutorials.mjs`) - builds the MkDocs subsite into `/tutorials/`. Only runs when `tutorials-src/mkdocs.yml` exists.
-8. **render** (`scripts/check-render-parity.mjs`) - anti-drift guard for `js/shared/render-settings.js`, the store every render/quality toggle routes through. Checks the manifest shape, that storage keys appear only in `render-settings.js` (plus a small allow list), the embed attribute and payload-budget contracts, and regenerates the committed `docs/RENDER-FEATURES.md` surface-parity table.
-9. **buildid** (`scripts/lib/build-id.mjs`) - hashes `index.html`, `js/**` (except `js/materialx/` and `js/gen/build-id.json`), and `vendor/vendor-manifest.json` into `js/gen/build-id.json` and the `window.__MTLX_BUILD` stamp in `index.html`. Merge conflicts on either file: take either side and rerun `npm run build`.
-10. **webview** (`scripts/build-webview.mjs`) - splices `vscode_extension/media/webview.html` from `index.html`.
+3. **libraries** (`scripts/build-libraries.mjs`) - unpacks the root `libraries/` mirror byte for byte from the default version's `JsMaterialXGenShader.data`, using the file table in its loader, so the mirror always matches what the runtime ships.
+4. **vendor** (`scripts/vendor.mjs`) - collects `scripts/vendor-deps.mjs` (`VENDOR_DEPS`) into `vendor/`, `vendor/vendor-manifest.json`, and `js/gen/vendor-deps.js`. `npm run vendor:offline` also adds gitignored `vendor/materialx/` for zero-network mode.
+5. **nodelib** (`scripts/build-nodelib.mjs`) - pre-parses the node library into `js/gen/nodelib.json` and `js/gen/nodelib-index.json`. The docs view never parses MaterialX live.
+6. **embed** (`scripts/build-embed.mjs`) - precompiles `js/mtlx-engine.js`, `js/shared/mtlx-ui.jsx`, `js/viewer-app.jsx` into `embed/gen/*.js` so the embed ships no Babel. Also enforces that `embed/viewer.html` carries every `vendor/three/**`/`js/vendor/**` script tag `index.html` loads.
+7. **embeddocs** (`scripts/build-embed-docs.mjs`) - renders `docs/EMBEDDING.md` into `js/gen/embedding-docs.html`. Fails on any dangling internal anchor.
+8. **tutorials** (`scripts/build-tutorials.mjs`) - builds the MkDocs subsite into `/tutorials/`. Only runs when `tutorials-src/mkdocs.yml` exists.
+9. **render** (`scripts/check-render-parity.mjs`) - anti-drift guard for `js/shared/render-settings.js`, the store every render/quality toggle routes through. Checks the manifest shape, that storage keys appear only in `render-settings.js` (plus a small allow list), the embed attribute and payload-budget contracts, and regenerates the committed `docs/RENDER-FEATURES.md` surface-parity table.
+10. **buildid** (`scripts/lib/build-id.mjs`) - hashes `index.html`, `js/**` (except `js/materialx/` and `js/gen/build-id.json`), and `vendor/vendor-manifest.json` into `js/gen/build-id.json` and the `window.__MTLX_BUILD` stamp in `index.html`. Merge conflicts on either file: take either side and rerun `npm run build`.
+11. **webview** (`scripts/build-webview.mjs`) - splices `vscode_extension/media/webview.html` from `index.html`.
 
 ## CI
 
@@ -43,9 +44,9 @@
 | App code (`js/**.jsx`, CSS, HTML) | nothing, reload the browser |
 | `js/mtlx-engine.js`, `js/shared/mtlx-gen-core.js`, `js/shared/mtlx-three-material.js`, `js/shared/mtlx-scene-assembly.js`, `js/viewer-app.jsx`, or `js/shared/mtlx-ui.jsx` | `npm run build:embed` |
 | A pinned dependency in `package.json`, or an entry in `scripts/vendor-deps.mjs` | `npm install && npm run build` |
-| Vendored WASM modules (`js/materialx/<version>/JsMaterialX*`) | `npm run build` |
+| Vendored WASM modules (`js/materialx/<version>/JsMaterialX*`) | `npm run build` (also refreshes `libraries/`) |
 | Want a non-default MaterialX version locally (Compare) | `npm run vendor:versions` |
-| `libraries/` or anything affecting node docs | `npm run build:nodelib` |
+| Anything affecting node docs | `npm run build:nodelib` |
 | Tutorial content (`tutorials-src/`) | `npm run build:tutorials` |
 | Blog posts or templates (`blog-src/`) | nothing for the build; preview with `npm run blog:build` or `npm run blog:serve` |
 | `js/shared/render-settings.js` (rows, codecs, embed attrs) | `npm run build:render` (or `npm run build`), so `docs/RENDER-FEATURES.md` does not go stale |
@@ -125,7 +126,7 @@ The diff after `npm run build` touches `scripts/vendor-deps.mjs`, `vendor/vendor
 - `JsMaterialXGenShader*` (`.js`/`.wasm`/`.data`, v1.39.6) is the only module anything loads. The `.data` is the packed standard library.
 - `JsMaterialXCore.{js,wasm}` is unused (GenShader is a strict superset), and ships no `.data`.
 - `JsMaterialX{Core,GenShader}-<version>.js` are byte-identical duplicates kept only to mirror the upstream zip.
-- `libraries/` vendors the MaterialX standard library (stdlib, pbrlib, bxdf, cmlib, lights, nprlib, targets) the WASM resolves node definitions against.
+- `libraries/` mirrors the MaterialX standard library (stdlib, pbrlib, bxdf, cmlib, lights, nprlib, targets) packed in the default version's `.data`, for the VS Code completions and Insert Node, the node docs counts and unit tests. Never edit it by hand: `npm run build:libraries` unpacks it from the `.data` (skipping `CMakeLists.txt`) and `npm run check` byte-compares it.
 - `models/` ships `shaderball.glb` and `shaderball_simple.glb` (committed, no download step); the generated material applies only to the mesh named `material_surface`.
 
 **`vendor/materialx/`** is the full offline snapshot from `npm run vendor:offline` (spec docs, example `.mtlx` files, reference images; see the `vendor` build step above), gitignored and produced on demand. Only a small, explicit set of those files are actually reachable from the VS Code extension (the webview's viewer, graph editor, and docs views, the extension host's spec parser, and the curated upstream examples the "New Material from Example" command offers via `vscode_extension/src/exampleCatalog.js`), so `.vscodeignore` lists just those explicit `vendor/materialx/...` paths instead of allowlisting the whole folder; `scripts/check-vsix-files.mjs`'s `MATERIALX_KEEP_LIST` requires exactly that same set and forbids every other `vendor/materialx/` path (in particular `resources/Images/`) from leaking into the `.vsix`. The two lists (`.vscodeignore`'s allowlist and `MATERIALX_KEEP_LIST`) must stay in sync by hand; `check-vsix-files.mjs` is what actually enforces that they match. Adding another curated example needs a coordinated edit to `exampleCatalog.js`, `MATERIALX_KEEP_LIST`, and `.vscodeignore`. The website's separate offline release zip (`.github/workflows/release.yml`) still ships the complete snapshot, since the web app itself can reach all of it.

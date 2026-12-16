@@ -40,6 +40,7 @@
     "vendor:offline": "node scripts/vendor.mjs --with-materialx",
     "vendor:versions": "node scripts/fetch-mtlx-versions.mjs",
     "build": "node scripts/build.mjs",
+    "build:libraries": "node scripts/build.mjs libraries",
     "build:vendor": "node scripts/build.mjs vendor",
     "build:nodelib": "node scripts/build.mjs nodelib",
     "build:theme": "node scripts/build.mjs theme",
