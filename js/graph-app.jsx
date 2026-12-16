@@ -2957,10 +2957,11 @@
                 if (x0 >= 0 && y0 >= 0 && x0 + n.width * vp.zoom <= rect.width && y0 + n.height * vp.zoom <= rect.height) return;
                 inst.setCenter(pos.x + n.width / 2, pos.y + n.height / 2, { zoom: vp.zoom, duration: 300 });
             };
-            // Navigation never edits the document: a card hidden in a minimized box selects, flashes and pans to (frame:
-            // frames) the box, whose header chip names the card (bdPeek).
+            // Navigation never edits the document: a card hidden in a minimized box is selected for the side panel only
+            // (no canvas flag), while the box glows and is panned to (frame: framed) until the selection moves (bdPeek).
             const bdPeekAt = (box, id, frame) => {
-                bdSelectOnly(box);
+                bdSelectOnly(null);
+                setSelectedId(id);
                 setParamsOpen(true);
                 setPreviewSel((prev) => (prev && prev.id === id && prev.scope === scopeRef.current) ? prev : { scope: scopeRef.current, id });
                 setBdPeek({ scope: scopeRef.current, box, id, name: id.slice(2) });
@@ -2980,6 +2981,15 @@
                 fitViewSoon({ nodes: [{ id }], duration: 400, padding: 0.4, maxZoom: 1.2 });
                 return true;
             };
+            // A backdrop row's double-click opens a minimized box (one undo step), selected and framed. False = not minimized.
+            const bdExpandBox = (name) => {
+                const b = bdStateRef.current.find((x) => x.name === name);
+                if (!b || !b.minimized || scopeLockedRef.current || !bdEdit(name, { minimized: false })) return false;
+                bdSelectOnly(name);
+                setParamsOpen(true);
+                fitViewSoon({ nodes: [{ id: 'b:' + name }], duration: 400, padding: 0.3 });
+                return true;
+            };
             // Row double-click: rowScope undefined = the current scope. A pick still entering its scope expands once read.
             const expandReveal = (rowScope, id) => {
                 const target = rowScope === undefined ? scopeRef.current : String(rowScope || '');
@@ -2988,6 +2998,7 @@
                     if (r && r.scope === target && r.id === id) { r.expand = true; return true; }
                     return false;
                 }
+                if (id.indexOf('b:') === 0) return bdExpandBox(id.slice(2));
                 const nodes = flowRef.current.nodes || [];
                 let node = nodes.find((n) => n.id === id);
                 if (!node && id.indexOf('d:') === 0) node = nodes.find((n) => n.data && n.data.nodedef === id.slice(2));
@@ -3011,9 +3022,7 @@
                     if (!boxes) target = id;
                     else if (boxes.length) {
                         target = 'b:' + boxes[0];
-                        // The same node already peeked by a click keeps its own chip.
-                        const p = bdPeekRef.current;
-                        if (!(p && p.box === boxes[0] && p.id === id)) peek = id.slice(2);
+                        peek = id.slice(2);
                     }
                 }
                 const el = target ? host.querySelector('.react-flow__node[data-id="' + CSS.escape(target) + '"]') : null;
@@ -3081,6 +3090,7 @@
                 pendingRevealRef.current = null;
                 // A backdrop target: the entered scope may have preselected its first output; the box wins.
                 if (r.id.indexOf('b:') === 0) {
+                    if (r.expand && bdExpandBox(r.id.slice(2))) return;
                     if (bdState.some((b) => b.name === r.id.slice(2))) { bdSelectOnly(r.id.slice(2)); setParamsOpen(true); }
                     return;
                 }
@@ -3088,14 +3098,14 @@
                 if (!boxes.length || (r.expand && bdExpandTo(r.id))) return;
                 bdPeekAt(boxes[0], r.id, !!r.frame);
             }, [bdState]);
-            // The chip lasts while its box stays minimized and selected, nothing else selected, in its scope; expanding
-            // the box selects the card it named, like a row double-click's expand does.
+            // The glow lasts while the hidden card stays the selection and its box stays minimized, in its scope; expanding
+            // the box selects the card on the canvas too, like a row double-click's expand does.
             React.useEffect(() => {
                 if (!bdPeek) return;
                 const b = bdState.find((x) => x.name === bdPeek.box);
                 const valid = scope === bdPeek.scope && bdLoadedScopeRef.current === scope && b && b.contains.indexOf(bdPeek.name) !== -1;
                 if (valid && !b.minimized) { setBdPeek(null); focusNode(bdPeek.id, false); panIntoViewIfNeeded(bdPeek.id); return; }
-                if (!valid || !b.selected || selectedId || selectedEdgeId || selectedEdgeIds.length) setBdPeek(null);
+                if (!valid || selectedId !== bdPeek.id || bdState.some((x) => x.selected) || selectedEdgeId || selectedEdgeIds.length) setBdPeek(null);
             }, [bdPeek, bdState, scope, selectedId, selectedEdgeId, selectedEdgeIds]);
             const applyHostSelectRef = React.useRef(applyHostSelect);
             applyHostSelectRef.current = applyHostSelect;
@@ -9906,7 +9916,6 @@
                             + '.mtlx-graph-editor-canvas .react-flow__node[data-hover-glow] > div:first-child { box-shadow: 0 0 0 4px rgb(var(--mtlx-graph-node-selected) / calc(89 / 255)) !important; } '
                             + '.mtlx-graph-editor-canvas [data-bd-hover-slot][data-hover-peek] { display: inline-flex !important; } '
                             + '.mtlx-graph-editor-canvas [data-bd-hover-slot]::after { content: attr(data-hover-peek); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } '
-                            + '.mtlx-graph-editor-canvas .react-flow__node[data-hover-peek] [data-bd-peek] { display: none !important; } '
                             + '.mtlx-graph-editor-canvas .react-flow__attribution { margin: 0 ' + (minimapMarginRight + 200 + 8) + 'px 8px 0 !important; }'}</style>
                         <div ref={topRightClusterRef} className="flex items-center gap-1.5 flex-nowrap justify-end min-w-0">
                             {mtlxPaths.length > 1 && (
@@ -10024,7 +10033,7 @@
                                     rows={scopeRows}
                                     scope={scope}
                                     functional={functional}
-                                    selectedIds={selectedIds}
+                                    selectedIds={bdPeek && bdPeek.id === selectedId && selectedIds.indexOf(selectedId) === -1 ? selectedIds.concat(selectedId) : selectedIds}
                                     query={scopeListQuery}
                                     setQuery={setScopeListQuery}
                                     typeFilter={scopeListType}
@@ -10421,7 +10430,7 @@
                             className={'flex-none w-1.5 cursor-col-resize transition-colors '
                                 + (sidebarDragging ? 'bg-accent-base/70' : 'bg-transparent hover:bg-accent-base/50')}
                         />
-                        <aside
+                        <aside data-panel-node={displayNode ? displayNode.id : undefined}
                             style={{ width: sidebarWidth }}
                             className="flex-none max-w-[70%] flex flex-col bg-surface-raised/95 border-l border-line-strong overflow-hidden font-mono">
                             {/* The preview target on a shaderball — same

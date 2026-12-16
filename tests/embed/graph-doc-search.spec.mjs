@@ -103,7 +103,15 @@ test('results are grouped by scope with the current one first, and match names a
   await expect(page.locator('[data-find-scope]')).toHaveCount(0);
 });
 
-// Navigating never opens a box: a pick shows the minimized backdrop holding the card (selected, header chip) with
+// A pick of a card hidden in a minimized backdrop: the side panel shows the card, the box glows (data-bd-peek), not selected.
+const expectPeek = async (page, bd, id) => {
+  await expect(bd.locator('[data-bd-peek]')).toHaveAttribute('data-bd-peek', id.slice(2), { timeout: WAIT_TIMEOUT });
+  await expect(page.locator('aside[data-panel-node]')).toHaveAttribute('data-panel-node', id);
+  await expect(bd).not.toHaveClass(/selected/);
+  await expect(page.locator('[data-row-id="' + id + '"]')).toHaveClass(/bg-selection/);
+};
+
+// Navigating never opens a box: a pick selects the hidden card for the side panel and glows its minimized backdrop, with
 // no document change; double-clicking the row is the explicit expand, one undo step.
 test('picking a result enters its scope and shows the minimized backdrop; double-clicking the row expands it', async ({ page, embedURL }) => {
   await openGraph(page, embedURL);
@@ -118,9 +126,10 @@ test('picking a result enters its scope and shows the minimized backdrop; double
   await expect(hit).toHaveCount(1);
   await hit.click();
   const bd = card(page, 'b:hidden_box');
-  await expect(bd).toHaveClass(/selected/, { timeout: WAIT_TIMEOUT });
   const chip = bd.locator('[data-bd-peek]');
-  await expect(chip).toHaveAttribute('data-bd-peek', 'deep_noise');
+  await expect(chip).toHaveAttribute('data-bd-peek', 'deep_noise', { timeout: WAIT_TIMEOUT });
+  await expect(page.locator('aside[data-panel-node]')).toHaveAttribute('data-panel-node', 'n:deep_noise');
+  await expect(bd).not.toHaveClass(/selected/);
   const target = card(page, 'n:deep_noise');
   await expect(target).toBeHidden();
   await page.waitForTimeout(1000);
@@ -167,7 +176,7 @@ const enterRings = async (page) => {
   await expect(page.locator('[data-row-id="n:deep_noise"]')).toHaveCount(1);
 };
 
-test('a node list click on a card in a minimized backdrop shows the box without editing the document', async ({ page, embedURL }) => {
+test('a node list click on a card in a minimized backdrop shows the card in the side panel and glows the box, without editing the document', async ({ page, embedURL }) => {
   await openGraph(page, embedURL);
   const xml = () => page.evaluate(() => window.__mtlxGetGraphXml());
   const flushes = () => page.evaluate(() => window.__mtlxGraphCounters['undo.flush'] || 0);
@@ -176,8 +185,7 @@ test('a node list click on a card in a minimized backdrop shows the box without 
   const flushesBefore = await flushes();
   await page.locator('[data-row-id="n:deep_noise"]').click();
   const bd = card(page, 'b:hidden_box');
-  await expect(bd).toHaveClass(/selected/, { timeout: WAIT_TIMEOUT });
-  await expect(bd.locator('[data-bd-peek]')).toHaveAttribute('data-bd-peek', 'deep_noise');
+  await expectPeek(page, bd, 'n:deep_noise');
   await expect(card(page, 'n:deep_noise')).toBeHidden();
   await page.waitForTimeout(1000);
   expect(await xml()).toBe(before);
@@ -220,14 +228,16 @@ test('hovering the row of a card in a minimized backdrop shows the chip on the b
   await page.mouse.move(2, 2);
   await expect(bd).not.toHaveAttribute('data-hover-peek', /./);
   await expect(slot).toBeHidden();
-  // A click peek of the same node keeps its own chip; the hover adds none.
+  // A click shows no chip of its own: the box glows, and the still-hovered row keeps its hover chip.
   await page.locator('[data-row-id="n:deep_noise"]').click();
-  await expect(bd.locator('[data-bd-peek]')).toHaveAttribute('data-bd-peek', 'deep_noise', { timeout: WAIT_TIMEOUT });
-  await expect(bd).not.toHaveAttribute('data-hover-peek', /./);
-  await expect(bd.locator('[data-bd-peek]')).toBeVisible();
+  await expectPeek(page, bd, 'n:deep_noise');
+  await expect(slot).toBeVisible();
+  await page.mouse.move(2, 2);
+  await expect(slot).toBeHidden();
+  await expect(bd.locator('[data-bd-peek]')).toHaveAttribute('data-bd-peek', 'deep_noise');
 });
 
-// Any focus change ends a click peek: the chip goes and the box is no longer selected.
+// Any focus change ends a click peek: the glow goes.
 test('a click peek ends when another row, the empty pane or the box itself is clicked', async ({ page, embedURL }) => {
   await openGraph(page, embedURL);
   await enterRings(page);
@@ -235,8 +245,7 @@ test('a click peek ends when another row, the empty pane or the box itself is cl
   const chip = bd.locator('[data-bd-peek]');
   const peek = async () => {
     await page.locator('[data-row-id="n:deep_noise"]').click();
-    await expect(bd).toHaveClass(/selected/, { timeout: WAIT_TIMEOUT });
-    await expect(chip).toHaveAttribute('data-bd-peek', 'deep_noise');
+    await expectPeek(page, bd, 'n:deep_noise');
   };
   // Another row: its card is selected alone, like a canvas click on it.
   await peek();
@@ -249,11 +258,26 @@ test('a click peek ends when another row, the empty pane or the box itself is cl
   await page.locator('.react-flow__pane').first().click({ position: { x: 5, y: 5 } });
   await expect(chip).toHaveCount(0);
   await expect(bd).not.toHaveClass(/selected/);
-  // The box's own row: a plain box selection, no chip.
+  // The box's own row: a plain box selection, no glow.
   await peek();
   await page.locator('[data-row-id="b:hidden_box"]').click();
   await expect(chip).toHaveCount(0);
   await expect(bd).toHaveClass(/selected/);
+});
+
+test('double-clicking a minimized backdrop row expands the box, one undo step', async ({ page, embedURL }) => {
+  await openGraph(page, embedURL);
+  const xml = () => page.evaluate(() => window.__mtlxGetGraphXml());
+  const minimized = async () => /<backdrop[^>]*name="hidden_box"[^>]*minimized="true"/.test(await xml());
+  await enterRings(page);
+  expect(await minimized()).toBe(true);
+  await page.locator('[data-row-id="b:hidden_box"]').dblclick();
+  await expect.poll(minimized, { timeout: WAIT_TIMEOUT }).toBe(false);
+  await expect(card(page, 'n:deep_noise')).toBeVisible({ timeout: WAIT_TIMEOUT });
+  await expect(card(page, 'b:hidden_box')).toHaveClass(/selected/);
+  await blurAll(page);
+  await page.keyboard.press('Control+z');
+  await expect.poll(minimized, { timeout: WAIT_TIMEOUT }).toBe(true);
 });
 
 test('renaming a backdrop refreshes its scope in the results of other scopes', async ({ page, embedURL }) => {
@@ -282,7 +306,7 @@ test('renaming a backdrop refreshes its scope in the results of other scopes', a
 });
 
 // VS Code host select ('pan', the text caret or Outline) never edits the document: a card hidden in a minimized
-// backdrop selects and shows the box, whose header chip names the card. Expanding the box selects the card.
+// backdrop shows the card in the side panel and glows the box. Expanding the box selects the card.
 test('host select of a card in a minimized backdrop shows the box without editing the document', async ({ page, embedURL }) => {
   await openGraph(page, embedURL);
   const xml = () => page.evaluate(() => window.__mtlxGetGraphXml());
@@ -291,10 +315,10 @@ test('host select of a card in a minimized backdrop shows the box without editin
   const flushesBefore = await flushes();
   await page.evaluate(() => window.__mtlxGraphTest.hostSelect({ scope: 'NG_rings', id: 'n:deep_noise' }));
   const bd = card(page, 'b:hidden_box');
-  await expect(bd).toHaveClass(/selected/, { timeout: WAIT_TIMEOUT });
   const chip = bd.locator('[data-bd-peek]');
-  await expect(chip).toHaveAttribute('data-bd-peek', 'deep_noise');
-  await expect(chip).toContainText('deep_noise');
+  await expect(chip).toHaveAttribute('data-bd-peek', 'deep_noise', { timeout: WAIT_TIMEOUT });
+  await expect(page.locator('aside[data-panel-node]')).toHaveAttribute('data-panel-node', 'n:deep_noise');
+  await expect(bd).not.toHaveClass(/selected/);
   await expect(card(page, 'n:deep_noise')).toBeHidden();
   // No document change and no undo step, after the undo debounce has had time to run.
   await page.waitForTimeout(1000);
