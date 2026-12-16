@@ -413,6 +413,16 @@
                     {issErr ? iss.errors : iss.warnings}
                 </span>
             ) : null;
+            // Diagnostics bar: a solid strip across the card top with the first message, readable at low zoom.
+            const issBar = issBadge ? (
+                <div data-issue-bar={issErr ? 'error' : 'warning'} title={iss.first}
+                    className={'flex items-center gap-1 px-2 rounded-t-[6px] text-[10px] leading-none font-semibold '
+                        + (issErr ? 'bg-error-fill text-on-accent' : 'bg-warning-bg text-warning-text-strong')}
+                    style={{ height: 16 }}>
+                    <MtlxIcon name="alert-triangle" className="w-3 h-3 flex-none" />
+                    <span className="truncate">{iss.first}</span>
+                </div>
+            ) : null;
             const nameRow = (
                 <div className="flex items-center gap-1.5 min-w-0" style={{ height: 18 }}>
                     {dotEl}
@@ -436,7 +446,7 @@
                             ? (data.slx ? 'ShadingLanguageX node. Double-click to open its nodegraph'
                                 : 'Double-click to open this nodegraph')
                             : undefined)}
-                    className={'relative rounded-lg border font-mono text-[11px] '
+                    className={'relative rounded-lg font-mono text-[11px] ' + (issBadge && !selected ? 'border-2 ' : 'border ')
                         + (isIface ? 'border-dashed bg-graph-node-header/70 ' : (isDef ? 'border-dashed bg-graph-node shadow-md ' : 'bg-graph-node shadow-md '))
                         + (selected ? 'border-graph-node-selected ring-1 ring-graph-node-selected/50'
                                     : (issBadge ? (issErr ? 'border-error-border' : 'border-warning-border')
@@ -489,10 +499,11 @@
                             )}
                         </div>
                     )}
+                    {issBar}
                     {hasThumb && !smallThumb && <NodeThumb thumbKey={data.thumbKey} store={data.thumbStore} isIface={isIface} rowH={thumbRowH(data)} center={!!data.slx} />}
                     {smallThumb ? (
                         // Small preview: it fills the header's full height at the left end, three fixed rows to its right.
-                        <div className={'flex border-b leading-tight rounded-t-lg overflow-hidden '
+                        <div className={'flex border-b leading-tight overflow-hidden ' + (issBar ? '' : 'rounded-t-lg ')
                                 + (isIface ? 'border-line/60 border-dashed bg-transparent' : 'border-line bg-graph-node-header/70')}
                             style={{ height: THUMB_SMALL + 1 }}>
                             <NodeThumb thumbKey={data.thumbKey} store={data.thumbStore} isIface={isIface} small />
@@ -506,7 +517,7 @@
                             </div>
                         </div>
                     ) : (
-                    <div className={'px-2 py-1 border-b leading-tight ' + (hasThumb ? '' : 'rounded-t-lg ')
+                    <div className={'px-2 py-1 border-b leading-tight ' + (hasThumb || issBar ? '' : 'rounded-t-lg ')
                             + (isIface ? 'border-line/60 border-dashed bg-transparent'
                                        : 'border-line bg-graph-node-header/70')}>
                         {nameRow}
