@@ -4498,9 +4498,9 @@ const MtlxMenuBar = ({
 const MTLX_MENU_MIN_W = 200,
   MTLX_MENU_ROW_H = 28; // ROW_H: measurement fallback only, see reposition()
 
-// `items`: [{ label, icon, keys, onSelect, disabled, checked, title,
-// keepOpen } | { separator: true }]. `checked` makes a row a toggle;
-// `keys` renders a right-aligned shortcut hint.
+// `items`: [{ label, icon, keys, onSelect, disabled, checked, title, keepOpen } | { separator: true } | { label, icon, title,
+// buttons: [{ icon, title, ariaLabel, disabled, onSelect }] }]. `checked` makes a row a toggle, `keys` a shortcut hint,
+// `buttons` an icon strip after the label (ArrowLeft/Right pick a button, Enter/Space runs it).
 //
 // Two anchoring modes. By default it renders its own menu-bar trigger and
 // hangs the popover under it. Pass `anchorPoint` {x, y} in CLIENT coords
@@ -4540,6 +4540,12 @@ const MtlxMenu = ({
   };
   const [pos, setPos] = React.useState(null);
   const [hi, setHi] = React.useState(-1);
+  const [hiBtn, setHiBtn] = React.useState(-1);
+  // Roving focus for icon strips: keyed 'row:button'; kbdMoveRef marks a keyboard move, restoreFocusRef
+  // holds what had focus before the first strip button took it.
+  const stripBtnRefs = React.useRef({});
+  const kbdMoveRef = React.useRef(false);
+  const restoreFocusRef = React.useRef(null);
   const [ambient, setAmbient] = React.useState(null);
   const [triggerHover, setTriggerHover] = React.useState(false);
   const btnRef = React.useRef(null);
@@ -4555,7 +4561,17 @@ const MtlxMenu = ({
   const hasKeys = rows.some(r => r.keys);
   const selectable = i => {
     const r = rows[i];
-    return !!r && !r.separator && !r.disabled;
+    return !!r && !r.separator && !r.disabled && (!r.buttons || r.buttons.some(b => b && !b.disabled));
+  };
+  // Next enabled button of a buttons row from index `from`, or null.
+  const findBtn = (row, from, dir) => {
+    const bs = row && row.buttons || [];
+    for (let j = from + dir; j >= 0 && j < bs.length; j += dir) if (bs[j] && !bs[j].disabled) return j;
+    return null;
+  };
+  const firstBtn = i => {
+    const j = findBtn(rows[i], -1, 1);
+    return j == null ? -1 : j;
   };
   const findEnabled = (from, dir) => {
     let i = from;
@@ -4632,6 +4648,11 @@ const MtlxMenu = ({
     if (row.onSelect) row.onSelect();
     if (!row.keepOpen) setOpen(false);
   };
+  const commitButton = b => {
+    if (!b || b.disabled) return;
+    if (b.onSelect) b.onSelect();
+    setOpen(false);
+  };
   React.useEffect(() => {
     if (!open) return undefined;
     const onDown = e => {
@@ -4672,10 +4693,48 @@ const MtlxMenu = ({
     return undefined;
   }, [hi, open]);
 
+  // A keyboard move onto a strip button focuses it (its aria-label is announced); a move onto a text row
+  // gives focus back to what held it before, so text rows keep their old focus behaviour.
+  React.useEffect(() => {
+    if (!open || !kbdMoveRef.current) return;
+    kbdMoveRef.current = false;
+    const el = rows[hi] && rows[hi].buttons && hiBtn >= 0 ? stripBtnRefs.current[hi + ':' + hiBtn] : null;
+    const active = document.activeElement;
+    if (el) {
+      if (active === el) return;
+      if (!restoreFocusRef.current) restoreFocusRef.current = active;
+      el.focus({
+        preventScroll: true
+      });
+    } else if (restoreFocusRef.current && popRef.current && popRef.current.contains(active)) {
+      const prev = restoreFocusRef.current;
+      restoreFocusRef.current = null;
+      if (prev && prev.isConnected && prev.focus) prev.focus({
+        preventScroll: true
+      });else active.blur();
+    }
+  }, [hi, hiBtn, open]);
+  // Closing after strip focus: hand focus back unless the command moved it somewhere on purpose.
+  React.useEffect(() => {
+    if (open) return;
+    const prev = restoreFocusRef.current;
+    restoreFocusRef.current = null;
+    const a = document.activeElement;
+    if (prev && prev.isConnected && prev.focus && (!a || a === document.body)) prev.focus({
+      preventScroll: true
+    });
+  }, [open]);
+
   // CAPTURE phase so Escape closes only this menu and never reaches the
   // canvas keybinds or a surrounding dialog.
   React.useEffect(() => {
     if (!open) return undefined;
+    // Marks a keyboard highlight change so the roving-focus effect above follows it.
+    const move = (n, b) => {
+      if (n !== hi || b !== hiBtn) kbdMoveRef.current = true;
+      setHi(n);
+      setHiBtn(b);
+    };
     const onKey = e => {
       if (e.key === 'Escape') {
         e.stopPropagation();
@@ -4684,36 +4743,45 @@ const MtlxMenu = ({
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
         e.stopPropagation();
-        setHi(h => {
-          const n = findEnabled(h < 0 ? -1 : h, 1);
-          return n == null ? h : n;
-        });
+        const n = findEnabled(hi < 0 ? -1 : hi, 1);
+        if (n != null) move(n, firstBtn(n));
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         e.stopPropagation();
-        setHi(h => {
-          const n = findEnabled(h < 0 ? rows.length : h, -1);
-          return n == null ? h : n;
-        });
+        const n = findEnabled(hi < 0 ? rows.length : hi, -1);
+        if (n != null) move(n, firstBtn(n));
       } else if (e.key === 'Home') {
         e.preventDefault();
         e.stopPropagation();
         const n = findEnabled(-1, 1);
-        if (n != null) setHi(n);
+        if (n != null) move(n, firstBtn(n));
       } else if (e.key === 'End') {
         e.preventDefault();
         e.stopPropagation();
         const n = findEnabled(rows.length, -1);
-        if (n != null) setHi(n);
+        if (n != null) move(n, firstBtn(n));
+      } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && rows[hi] && rows[hi].buttons) {
+        e.preventDefault();
+        e.stopPropagation();
+        const j = findBtn(rows[hi], hiBtn, e.key === 'ArrowRight' ? 1 : -1);
+        if (j != null) move(hi, j);
       } else if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         e.stopPropagation();
-        commitItem(rows[hi]);
+        if (rows[hi] && rows[hi].buttons) commitButton(rows[hi].buttons[hiBtn]);else commitItem(rows[hi]);
       }
     };
+    // keydown above already ran the command: a focused button must not also click on Space's keyup.
+    const onKeyUp = e => {
+      if (e.key === ' ') e.preventDefault();
+    };
     window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [open, hi, rows]);
+    window.addEventListener('keyup', onKeyUp, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+    };
+  }, [open, hi, hiBtn, rows]);
 
   // Menu-bar chrome: nothing at rest, edge and fill revealed on hover or
   // while open. The border is always declared, only its colour changes,
@@ -4766,6 +4834,69 @@ const MtlxMenu = ({
           borderColor: MXS_BORDER
         }
       });
+    }
+    if (row.buttons) {
+      const live = row.buttons.some(b => b && !b.disabled);
+      // A label plus an icon strip; py-0.5 keeps the 24px buttons on the plain row height.
+      return /*#__PURE__*/React.createElement("div", {
+        key: 'btns:' + i,
+        ref: el => {
+          rowRefs.current[i] = el;
+        },
+        role: "group",
+        "aria-label": row.label,
+        title: row.title,
+        style: {
+          color: live ? MXS_TEXT : MXS_MUTED
+        },
+        className: "w-full flex items-center gap-2 px-2.5 py-0.5"
+      }, hasIcons && /*#__PURE__*/React.createElement("span", {
+        className: "w-3.5 flex-none"
+      }, row.icon ? /*#__PURE__*/React.createElement(MtlxIcon, {
+        name: row.icon,
+        className: "w-3.5 h-3.5"
+      }) : null), /*#__PURE__*/React.createElement("span", {
+        className: "flex-1 whitespace-nowrap"
+      }, row.label), /*#__PURE__*/React.createElement("span", {
+        className: "flex-none pl-6 inline-flex items-center gap-0.5"
+      }, row.buttons.map((b, j) => {
+        if (!b) return null;
+        const bHi = i === hi && j === hiBtn && !b.disabled;
+        return /*#__PURE__*/React.createElement("button", {
+          key: 'btn:' + j,
+          ref: el => {
+            stripBtnRefs.current[i + ':' + j] = el;
+          },
+          type: "button",
+          role: "menuitem",
+          "aria-label": b.ariaLabel || b.title,
+          "aria-disabled": b.disabled || undefined,
+          title: b.title,
+          onMouseEnter: () => {
+            if (!b.disabled) {
+              setHi(i);
+              setHiBtn(j);
+            }
+          },
+          onFocus: () => {
+            if (!b.disabled) {
+              setHi(i);
+              setHiBtn(j);
+            }
+          },
+          onClick: () => commitButton(b),
+          style: {
+            color: b.disabled ? MXS_MUTED : bHi ? MXS_ACCENT_TEXT : MXS_TEXT,
+            background: bHi ? MXS_ACCENT_SOFT : undefined,
+            // Icon-only: the muted colour alone is too close to enabled at 14px.
+            opacity: b.disabled ? 0.45 : undefined
+          },
+          className: 'w-6 h-6 flex-none inline-flex items-center justify-center rounded transition-colors ' + (b.disabled ? 'cursor-default' : 'cursor-pointer')
+        }, /*#__PURE__*/React.createElement(MtlxIcon, {
+          name: b.icon,
+          className: "w-3.5 h-3.5"
+        }));
+      })));
     }
     const isHi = i === hi && !row.disabled;
     const rowStyle = {

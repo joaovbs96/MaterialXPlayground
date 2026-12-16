@@ -35,6 +35,45 @@
             return [];
         }
 
+        // Swatch fill for a literal color3/color4 value, as written: clamped to [0,1], no colour
+        // management, alpha ignored. null when the string does not parse.
+        function valueSwatchColor(type, value) {
+            const n = type === 'color3' ? 3 : (type === 'color4' ? 4 : 0);
+            if (!n || typeof value !== 'string') return null;
+            const parts = value.split(/[\s,]+/).filter(Boolean);
+            if (parts.length !== n) return null;
+            const c = [];
+            for (let k = 0; k < 3; k++) {
+                const v = Number(parts[k]);
+                if (!Number.isFinite(v)) return null;
+                c.push(Math.round(Math.min(1, Math.max(0, v)) * 255));
+            }
+            if (n === 4 && !Number.isFinite(Number(parts[3]))) return null;
+            return 'rgb(' + c.join(', ') + ')';
+        }
+
+        // Non-interactive glyph left of a literal value: a colour swatch or a boolean box.
+        function ValueGlyph({ type, value }) {
+            if (type === 'boolean') {
+                const v = String(value).trim().toLowerCase();
+                if (v !== 'true' && v !== 'false') return null;
+                return v === 'true' ? (
+                    <span aria-hidden="true" className="flex-none flex items-center justify-center border bg-accent-fill border-accent-base text-on-accent"
+                        style={{ width: 12, height: 12, borderRadius: 3 }}>
+                        <svg width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M1.3 4.2 3.2 6 6.7 2" />
+                        </svg>
+                    </span>
+                ) : (
+                    <span aria-hidden="true" className="flex-none border border-line-strong" style={{ width: 12, height: 12, borderRadius: 3 }} />
+                );
+            }
+            const fill = valueSwatchColor(type, value);
+            if (!fill) return null;
+            // Wider than tall, so a white swatch never reads as the square unticked checkbox.
+            return <span aria-hidden="true" className="flex-none border border-line-strong" style={{ width: 16, height: 10, borderRadius: 2, background: fill }} />;
+        }
+
         // Node card: header + one 22px port row each (row height must
         // match nodeHeight() above). Interface input/output GRAPH BOUNDARY
         // pseudo-nodes use a dashed border, darker body, and diamond dot.
@@ -226,7 +265,7 @@
                                 onMouseDown={(e) => e.preventDefault()}
                                 onClick={compile}
                                 disabled={busy || !dirty}
-                                title="Compile the code (Ctrl+Enter)"
+                                title={'Compile the code (' + (window.graphMenuKeys ? window.graphMenuKeys('slxCompile') : 'Ctrl+Enter') + ')'}
                                 className="ml-auto flex-none text-[10px] px-1.5 py-px rounded border border-accent-base/50 text-accent-fg-bright hover:bg-accent-wash/20 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
                             >Compile</button>
                         )}
@@ -309,6 +348,7 @@
         }
 
         function MtlxGraphNode({ data, selected }) {
+            if (window.graphCount) window.graphCount('card.render');
             if (MTLX_PERF_LOG) {
                 const now = performance.now();
                 if (!__mtlxRenderWindowStart) __mtlxRenderWindowStart = now;
@@ -479,10 +519,16 @@
                                     className={inp.connected ? 'mtlx-handle-connected' : undefined}
                                     style={handleStyle(typeColor(inp.type))} />
                                 <span className="text-fg-secondary truncate">{inp.name}</span>
-                                {!inp.connected && inp.value !== '' && (
+                                {!inp.connected && inp.value !== '' && (inp.interfacename || inp.nodename || inp.nodegraph ? (
                                     <span className="ml-auto text-fg-subtle truncate max-w-[7.5rem] text-right"
                                         title={inp.value}>{inp.value}</span>
-                                )}
+                                ) : (
+                                    // Literal value: glyph for colours and booleans; authored values in full-strength text.
+                                    <span className="ml-auto flex items-center gap-1 min-w-0 max-w-[7.5rem]" title={inp.value}>
+                                        <ValueGlyph type={inp.type} value={inp.value} />
+                                        <span className={'truncate text-right ' + (inp.authored === false ? 'text-fg-subtle' : 'text-fg text-[12px]')}>{inp.value}</span>
+                                    </span>
+                                ))}
                                 {inp.connected && (
                                     <span className="ml-auto text-[9px]" style={{ color: typeColor(inp.type) }}>{inp.type}</span>
                                 )}
@@ -620,8 +666,10 @@
                 return (
                     <div className={'mtlx-bd-header relative rounded-lg border font-mono text-[11px] select-none '
                             + (selected ? 'border-graph-node-selected ring-1 ring-graph-node-selected/50' : 'border-graph-node-line')}
-                        title={tip || undefined}
-                        style={Object.assign({ width: '100%', height: '100%', boxSizing: 'border-box', pointerEvents: 'auto', cursor: data.locked || ro ? 'default' : 'grab', background: T.rgba('graph-node', 0.9) }, edge)}
+                        title={tip || undefined} data-bd-peek={data.peek || undefined}
+                        style={Object.assign({ width: '100%', height: '100%', boxSizing: 'border-box', pointerEvents: 'auto', cursor: data.locked || ro ? 'default' : 'grab', background: T.rgba('graph-node', 0.9) }, edge,
+                            // A selected hidden member (graph-app bdPeek): a steady glow, brighter while its flash runs.
+                            data.peek ? { borderColor: T.var('graph-node-selected'), boxShadow: '0 0 0 ' + (hl === 'target' ? 4 : 2) + 'px ' + T.rgba('graph-node-selected', hl === 'target' ? 0.45 : 0.3) } : null)}
                         onClick={ro ? undefined : (e) => act().select && act().select(e, data.name)}
                         onDoubleClick={ro || data.locked ? undefined : (e) => { e.stopPropagation(); act().toggleMinimized(data.name); }}>
                         <div className="h-full box-border overflow-hidden px-2 pt-1 bg-graph-node-header/70 rounded-[7px] leading-tight" style={tint(0.28) || undefined}>
@@ -632,6 +680,11 @@
                                 ) : (
                                     <span className="font-semibold text-fg mtlx-node-name min-w-0 truncate" title={data.name}>{data.name}</span>
                                 )}
+                                {/* The node-list hover chip: graph-app sets data-hover-peek here, CSS shows it with the name. */}
+                                <span data-bd-hover-slot="" aria-hidden="true" className="min-w-0 items-center gap-1 px-1.5 rounded-full bg-selection/20 text-accent-fg-strong text-[10px]"
+                                    style={{ display: 'none', maxWidth: '60%', height: 14, flexShrink: 1 }}>
+                                    <MtlxIcon name="arrow-right" className="w-2.5 h-2.5 flex-none" />
+                                </span>
                                 <span className="flex-1" />
                                 {countEl}
                             </div>

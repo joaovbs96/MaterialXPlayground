@@ -105,6 +105,7 @@
         // .transient error so the caller can retry or skip this round.
         const serializeDocXml = (parsed) => {
             if (!parsed) throw new Error('no document');
+            if (window.graphCount) window.graphCount('serialize.calls');
             const hasTransients = vecToArray(mxSafe(() => parsed.doc.getNodes(), []))
                 .some((n) => /^__pv_/.test(mxElName(n)))
                 // Preview of a definition also stamps root-level __pv_

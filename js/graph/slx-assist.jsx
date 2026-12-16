@@ -180,7 +180,7 @@
                     {fn && fn.description && <div className="mt-1 line-clamp-4">{fn.description}</div>}
                     <div className={body ? 'mt-1 text-fg-subtle' : ''}>
                         {!body && <span className="font-mono text-fg">{name}: </span>}
-                        Ctrl/Cmd + click to open its documentation
+                        {window.graphModLabel ? window.graphModLabel({ both: true }) : 'Ctrl/Cmd'} + click to open its documentation
                     </div>
                 </div>
             );

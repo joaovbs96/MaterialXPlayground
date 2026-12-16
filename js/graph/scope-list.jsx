@@ -1,6 +1,6 @@
-// js/graph/scope-list.jsx: left sidebar: a searchable, sortable, read-only
-// list of every card in the current scope. Self-exports via
-// Object.assign(window, {}); no top-level import/export.
+// js/graph/scope-list.jsx: left sidebar: a sortable, read-only list of every card in the current scope.
+// Its search box also lists matches from the rest of the document, grouped by scope (doc-index.js).
+// Self-exports via Object.assign(window, {}); no top-level import/export.
 
         const SCOPE_LIST_GROUPS_KEY = 'mtlxGraphScopeListGroups';
         // The list body has no side padding (rows add their own), so the
@@ -8,6 +8,9 @@
         const SCOPE_GROUP_HEADER_CLASS = GROUP_HEADER_CLASS
             .replace('w-[calc(100%+1.25rem)]', 'w-full')
             .replace('-mx-2.5 ', '');
+        // Scope headers of the document-wide results: same strip, not a toggle.
+        const SCOPE_FIND_HEADER_CLASS = SCOPE_GROUP_HEADER_CLASS.replace(/hover:\S+ ?/g, '');
+        const scopeFindKey = (scope, id) => 'find:' + scope + '/' + id;
         const loadScopeListGroups = () => {
             try {
                 const raw = window.localStorage.getItem(SCOPE_LIST_GROUPS_KEY);
@@ -23,20 +26,27 @@
         // Labels for the sort MtlxSelect's title, keyed by sortKey value.
         const SCOPE_LIST_SORT_LABELS = { graph: 'graph order', name: 'name', type: 'type', category: 'category' };
 
-        function ScopeListRow({ r, hi, selected, onSelect, onOpen, onOpenImpl }) {
+        // onExpand(r): true when the row's card was hidden in a minimized backdrop and got expanded. onHover(id|null)
+        // glows the card on the canvas, or the minimized box hiding it with a hover chip (current-scope rows only).
+        function ScopeListRow({ r, hi, selected, onSelect, onOpen, onOpenImpl, rowKey, onExpand, onHover }) {
             const glyphShape = r.kind === 'input' ? 'rotate-45'
                 : r.kind === 'output' ? 'rounded-sm' : 'rounded-full';
             return (
                 <button
                     type="button"
-                    data-row-id={r.id}
+                    data-row-id={rowKey || r.id}
+                    data-find-scope={rowKey ? r.scope : undefined}
                     className={'w-full flex items-center gap-2 px-2 py-1 rounded text-[12px] font-mono text-left transition-colors '
                         + (selected ? 'bg-selection/20 text-fg' : (hi ? 'bg-hover/60 text-fg-soft' : 'text-fg-secondary hover:bg-hover/60'))}
                     title={r.kind === 'backdrop' ? 'backdrop' : r.category + (r.type ? ' : ' + r.type : '')}
                     onClick={() => onSelect(r.id)}
+                    onMouseEnter={onHover ? () => onHover(r.id) : undefined}
+                    onMouseLeave={onHover ? () => onHover(null) : undefined}
                     onDoubleClick={() => {
-                        if (r.id.indexOf('g:') === 0) onOpen(r.name);
-                        else if (r.implGraph && onOpenImpl) onOpenImpl(r.implGraph, r.id);
+                        // A nodegraph row still enters it; any other hidden card expands its box (rowKey: another scope).
+                        if (!rowKey && r.id.indexOf('g:') === 0) { onOpen(r.name); return; }
+                        if (onExpand && onExpand(r)) return;
+                        if (!rowKey && r.implGraph && onOpenImpl) onOpenImpl(r.implGraph, r.id);
                     }}
                 >
                     <span className={'flex-none w-2 h-2 ' + glyphShape + (r.kind === 'backdrop' ? ' bg-fg-subtle' : '')} style={r.kind === 'backdrop' ? undefined : { background: r.color }} />
@@ -60,13 +70,19 @@
             rows, scope, functional, selectedIds, query, setQuery,
             typeFilter, setTypeFilter, sortKey, setSortKey, sortDir, setSortDir,
             onSelect, onOpen, onOpenImpl, onCollapse, className,
+            elsewhere, onReveal, searchRef, searchHint, onExpand, onHover,
         }) {
             const [hi, setHi] = React.useState(-1);
+            // The keyboard highlight drives the same canvas glow as a hovered row; closing the list clears it.
+            const onHoverRef = React.useRef(onHover);
+            onHoverRef.current = onHover;
+            React.useEffect(() => () => { if (onHoverRef.current) onHoverRef.current(null); }, []);
             const inputRef = React.useRef(null);
             const listRef = React.useRef(null);
             const [groupsOpen, setGroupsOpen] = React.useState(loadScopeListGroups);
 
-            React.useEffect(() => { setHi(-1); }, [query]);
+            // A row the filter drops never gets its mouseleave: a new query or type filter clears the glow and chip too.
+            React.useEffect(() => { setHi(-1); if (onHoverRef.current) onHoverRef.current(null); }, [query, typeFilter]);
 
             const toggleGroup = (key) => {
                 setGroupsOpen((prev) => {
@@ -110,21 +126,46 @@
 
             // Flattened, in visual order, respecting collapsed groups: the
             // sequence ArrowUp/ArrowDown walks.
-            const flat = React.useMemo(() => {
-                if (!scope) return sorted;
-                const out = [];
-                if (groupsOpen.inputs) out.push(...inputRows);
-                if (groupsOpen.nodes) out.push(...nodeRows);
-                if (groupsOpen.outputs) out.push(...outputRows);
-                if (groupsOpen.backdrops) out.push(...backdropRows);
-                return out;
-            }, [scope, sorted, groupsOpen, inputRows, nodeRows, outputRows, backdropRows]);
+            // Matches in the other scopes (only while the box holds text), each group sorted like the list.
+            const otherGroups = React.useMemo(() => {
+                if (!query || !query.trim() || !elsewhere || !elsewhere.groups.length) return [];
+                return elsewhere.groups.map((g) => {
+                    const list = g.rows.slice();
+                    if (sortKey === 'name') list.sort((a, b) => a.name.localeCompare(b.name));
+                    else if (sortKey === 'category') list.sort((a, b) => a.category.localeCompare(b.category));
+                    else if (sortKey === 'type') list.sort((a, b) => (a.type || '').localeCompare(b.type || '') || a.name.localeCompare(b.name));
+                    if (sortDir === 'desc') list.reverse();
+                    return { scope: g.scope, total: g.total, rows: list };
+                });
+            }, [query, elsewhere, sortKey, sortDir]);
 
+            const flat = React.useMemo(() => {
+                const out = [];
+                if (!scope) out.push(...sorted);
+                else {
+                    if (groupsOpen.inputs) out.push(...inputRows);
+                    if (groupsOpen.nodes) out.push(...nodeRows);
+                    if (groupsOpen.outputs) out.push(...outputRows);
+                    if (groupsOpen.backdrops) out.push(...backdropRows);
+                }
+                otherGroups.forEach((g) => out.push(...g.rows));
+                return out;
+            }, [scope, sorted, groupsOpen, inputRows, nodeRows, outputRows, backdropRows, otherGroups]);
+
+            const rowKeyOf = (r) => (r.scope !== undefined ? scopeFindKey(r.scope, r.id) : r.id);
             const flatIndexById = React.useMemo(() => {
                 const m = {};
-                flat.forEach((r, i) => { m[r.id] = i; });
+                flat.forEach((r, i) => { m[rowKeyOf(r)] = i; });
                 return m;
             }, [flat]);
+            const pick = (r) => { if (r.scope !== undefined) onReveal(r.scope, r.id); else onSelect(r.id); };
+            const hiShownRef = React.useRef(-1);
+            React.useEffect(() => {
+                if (hiShownRef.current === hi || !onHover) return;
+                hiShownRef.current = hi;
+                const r = hi >= 0 ? flat[hi] : null;
+                onHover(r && r.scope === undefined ? r.id : null);
+            }, [hi]);
 
             const scrollRowIntoView = (id) => {
                 const el = listRef.current && listRef.current.querySelector('[data-row-id="' + CSS.escape(id) + '"]');
@@ -136,18 +177,18 @@
                     e.preventDefault();
                     setHi((cur) => {
                         const next = Math.min(flat.length - 1, cur + 1);
-                        if (flat[next]) scrollRowIntoView(flat[next].id);
+                        if (flat[next]) scrollRowIntoView(rowKeyOf(flat[next]));
                         return next;
                     });
                 } else if (e.key === 'ArrowUp') {
                     e.preventDefault();
                     setHi((cur) => {
                         const next = Math.max(0, cur - 1);
-                        if (flat[next]) scrollRowIntoView(flat[next].id);
+                        if (flat[next]) scrollRowIntoView(rowKeyOf(flat[next]));
                         return next;
                     });
                 } else if (e.key === 'Enter') {
-                    if (hi >= 0 && flat[hi]) { e.preventDefault(); onSelect(flat[hi].id); }
+                    if (hi >= 0 && flat[hi]) { e.preventDefault(); pick(flat[hi]); }
                 } else if (e.key === 'Escape') {
                     setQuery('');
                     if (inputRef.current) inputRef.current.blur();
@@ -163,8 +204,26 @@
                     onSelect={onSelect}
                     onOpen={onOpen}
                     onOpenImpl={onOpenImpl}
+                    onExpand={onExpand ? (row) => onExpand(undefined, row.id) : undefined}
+                    onHover={onHover}
                 />
             );
+            const renderOtherRow = (r) => {
+                const k = scopeFindKey(r.scope, r.id);
+                return <ScopeListRow key={k} rowKey={k} r={r} hi={hi === flatIndexById[k]} selected={false} onSelect={() => pick(r)}
+                    onExpand={onExpand ? () => onExpand(r.scope, r.id) : undefined} />;
+            };
+            const scopeHeader = (sc, count, current) => (
+                <div key={'h:' + sc} className={SCOPE_FIND_HEADER_CLASS} data-find-group={sc}>
+                    <span className="w-2 h-2 rounded-full flex-none" style={{ background: typeColor('nodegraph') }} />
+                    <span className="font-mono normal-case tracking-normal text-fg-soft truncate">{sc || 'Document'}</span>
+                    {current && <span className="flex-none text-[9px] text-fg-subtle normal-case tracking-normal">current</span>}
+                    <span className="ml-auto text-[9px] text-fg-subtle normal-case tracking-normal">{count}</span>
+                </div>
+            );
+            const hasOther = otherGroups.length > 0;
+            const otherShown = otherGroups.reduce((n, g) => n + g.rows.length, 0);
+            const otherTotal = elsewhere && hasOther ? elsewhere.total : 0;
 
             const groupHeader = (key, title, count) => (
                 <button type="button" className={SCOPE_GROUP_HEADER_CLASS} onClick={() => toggleGroup(key)}>
@@ -204,7 +263,9 @@
                             <div className="relative flex-1 min-w-0">
                                 <MtlxIcon name="search" className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-fg-subtle pointer-events-none" />
                                 <input
-                                    ref={inputRef}
+                                    ref={(el) => { inputRef.current = el; if (searchRef) searchRef.current = el; }}
+                                    title={'Search every node in the document by name or category' + (searchHint ? ' (' + searchHint + ')' : '')}
+                                    data-graph-search=""
                                     className="w-full bg-surface-sunken pl-7 pr-2 py-1.5 text-[12px] font-mono text-fg placeholder-fg-subtle focus:outline-none"
                                     placeholder="Filter nodes"
                                     value={query}
@@ -266,7 +327,8 @@
                         className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-0 [scrollbar-gutter:auto] py-1"
                         onKeyDown={handleNavKey}
                     >
-                        {sorted.length === 0 && <div className="text-[11px] text-fg-subtle py-2 px-2.5">No matches.</div>}
+                        {sorted.length === 0 && !hasOther && <div className="text-[11px] text-fg-subtle py-2 px-2.5">No matches.</div>}
+                        {sorted.length > 0 && hasOther && scopeHeader(scope, sorted.length, true)}
                         {sorted.length > 0 && !scope && <div className="px-2.5">{sorted.map((r) => renderRow(r))}</div>}
                         {sorted.length > 0 && scope && (
                             <React.Fragment>
@@ -279,6 +341,17 @@
                                 {backdropRows.length > 0 && groupHeader('backdrops', 'Backdrops', backdropRows.length)}
                                 {backdropRows.length > 0 && groupsOpen.backdrops && <div className="px-2.5">{backdropRows.map((r) => renderRow(r))}</div>}
                             </React.Fragment>
+                        )}
+                        {otherGroups.map((g) => (
+                            <React.Fragment key={'g:' + g.scope}>
+                                {scopeHeader(g.scope, g.total, false)}
+                                <div className="px-2.5">{g.rows.map((r) => renderOtherRow(r))}</div>
+                            </React.Fragment>
+                        ))}
+                        {otherTotal > otherShown && (
+                            <div className="text-[11px] text-fg-subtle py-2 px-2.5" data-find-more="">
+                                {otherTotal - otherShown} more matches in other graphs. Type more to narrow the search.
+                            </div>
                         )}
                     </div>
                 </div>

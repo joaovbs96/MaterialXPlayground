@@ -1385,7 +1385,7 @@
                                     type="button"
                                     onClick={onCompile}
                                     disabled={!!busy || loading}
-                                    title="Compile the code (Ctrl+Enter)"
+                                    title={'Compile the code (' + (window.graphMenuKeys ? window.graphMenuKeys('slxCompile') : 'Ctrl+Enter') + ')'}
                                     className={BTN_PRIMARY + ' flex-1 gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none'}
                                 >
                                     <span>{busy === 'compile' ? 'Compiling…' : 'Compile'}</span>
