@@ -157,26 +157,11 @@ jobs:
       - name: Sanity-check vsix contents
         env:
           VERSION: ${{ steps.pkg.outputs.version }}
-          MTLX_DEFAULT_VERSION: ${{ steps.pkg.outputs.mtlx_default_version }}
         run: |
           VSIX="$RUNNER_TEMP/${{ steps.pkg.outputs.vsix_name }}.vsix"
-          L="$(unzip -l "$VSIX")"
-          echo "$L" | grep -q 'extension/vendor/materialx/manifest.json' || { echo "::error::vendor/materialx missing, vsix would not be offline"; exit 1; }
-          echo "$L" | grep -q 'extension/js/gen/mtlx-version.json' || { echo "::error::js/gen missing (specDocs.js requires it)"; exit 1; }
-          echo "$L" | grep -q 'extension/environment_map.mtlx' || { echo "::error::environment_map.mtlx missing (light-rig fetch)"; exit 1; }
-          echo "$L" | grep -q 'extension/vscode_extension/src/extension.js' || { echo "::error::extension sources missing"; exit 1; }
-          echo "$L" | grep -q 'extension/readme.md' || { echo "::error::readme missing, --readme-path did not apply"; exit 1; }
-          echo "$L" | grep -q 'extension/changelog.md' || { echo "::error::changelog missing, --changelog-path did not apply"; exit 1; }
-          echo "$L" | grep -q 'extension/LICENSE.txt' || { echo "::error::LICENSE missing"; exit 1; }
-          echo "$L" | grep -q 'extension/vendor/vendor-manifest.json' || { echo "::error::vendor/vendor-manifest.json missing"; exit 1; }
-          # Vendor dirs that must not ship come from the registry (deps with vscode: false).
-          NOSHIP="$(node -e 'globalThis.window={};require(require("path").resolve("js/gen/vendor-deps.js"));console.log(Object.values(window.MTLX_VENDOR_DEPS).filter((d)=>d.vscode===false).map((d)=>d.dir).join("|"))')"
-          if echo "$L" | grep -qE "extension/(node_modules|scripts|tests|electron|docs|embed|\\.github|vendor/($NOSHIP))/"; then echo "::error::ignored dirs leaked into the vsix"; exit 1; fi
-          if echo "$L" | grep -E '^extension/gallery/' | grep -vE '^extension/gallery/(manifest\.json|thumbs/[^/]+\.jpg)$' | grep -q .; then echo "::error::unexpected gallery/ file leaked into the vsix"; exit 1; fi
-          # Only the vendor/materialx keep list ships: every packaged file there must be allowlisted by name
-          # in .vscodeignore (generated from scripts/check-vsix-files.mjs's MATERIALX_KEEP_LIST).
-          STRAY="$(echo "$L" | grep -oE 'extension/vendor/materialx/[^ ]+$' | sed 's#^extension/##' | while read -r p; do grep -qxF "!$p" .vscodeignore || echo "$p"; done)"
-          [ -z "$STRAY" ] || { echo "::error::vendor/materialx files outside the keep list leaked into the vsix: $STRAY"; exit 1; }
+          # The file rules every offline .vsix meets, shared with release.yml and the Marketplace publish.
+          unzip -Z1 "$VSIX" > "$RUNNER_TEMP/vsix-files.txt"
+          node scripts/check-vsix-package.mjs < "$RUNNER_TEMP/vsix-files.txt"
 
           PKG="$(unzip -p "$VSIX" extension/package.json)"
           PUB="$(jq -r .publisher <<<"$PKG")"
@@ -189,16 +174,6 @@ jobs:
 
           MANIFEST="$(unzip -p "$VSIX" extension.vsixmanifest)"
           grep -q 'Id="Microsoft.VisualStudio.Code.PreRelease" Value="true"' <<<"$MANIFEST" || { echo "::error::.vsix is not flagged pre-release"; exit 1; }
-
-          DEFAULT_DIR="extension/js/materialx/$MTLX_DEFAULT_VERSION"
-          for F in JsMaterialXGenShader.js JsMaterialXGenShader.wasm JsMaterialXGenShader.data; do
-            echo "$L" | grep -q "$DEFAULT_DIR/$F" || { echo "::error::$DEFAULT_DIR/$F missing, vsix would not load MaterialX"; exit 1; }
-          done
-          # Non-default MaterialX versions are never fetched in this workflow
-          # (vendor:versions is the offline-zip-only step), so any other
-          # js/materialx/<version>/ directory would mean a packaging bug.
-          LEAKED="$(echo "$L" | grep -oE "extension/js/materialx/[^/]+/" | sort -u | grep -vF "$DEFAULT_DIR/" || true)"
-          [ -z "$LEAKED" ] || { echo "::error::unexpected MaterialX version directories in the vsix: $LEAKED"; exit 1; }
 
       - name: Write step summary
         env:

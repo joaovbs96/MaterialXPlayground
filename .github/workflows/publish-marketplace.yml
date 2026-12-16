@@ -46,6 +46,8 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /package.json
+            /.vscodeignore
+            /scripts/check-vsix-package.mjs
             /js/gen/build-id.json
             /js/gen/vendor-deps.js
             /js/gen/mtlx-version.json
@@ -98,29 +100,8 @@ jobs:
         run: |
           VSIX="$RUNNER_TEMP/vsix/$NAME"
           FILES="$(unzip -Z1 "$VSIX")"
-          MTLX="$(jq -r .version js/gen/mtlx-version.json)"
-          for F in extension.vsixmanifest extension/package.json extension/readme.md extension/changelog.md extension/LICENSE.txt \
-                   extension/vscode_extension/src/extension.js extension/vscode_extension/media/webview.html \
-                   extension/vscode_extension/media/bootstrap.js extension/vendor/materialx/manifest.json extension/js/gen/build-id.json \
-                   "extension/js/materialx/$MTLX/JsMaterialXGenShader.js" "extension/js/materialx/$MTLX/JsMaterialXGenShader.wasm" \
-                   "extension/js/materialx/$MTLX/JsMaterialXGenShader.data"; do
-            grep -qxF "$F" <<<"$FILES" || { echo "::error::$F is missing from $NAME"; exit 1; }
-          done
-          # Vendor dirs that must not ship come from the registry (deps with vscode: false).
-          NOSHIP="$(node -e 'globalThis.window={};require(require("path").resolve("js/gen/vendor-deps.js"));console.log(Object.values(window.MTLX_VENDOR_DEPS).filter((d)=>d.vscode===false).map((d)=>d.dir).join("|"))')"
-          if grep -qE "^extension/(node_modules|scripts|tests|electron|docs|embed|\\.github|vendor/($NOSHIP))/" <<<"$FILES"; then
-            echo "::error::$NAME ships directories that must never ship"; exit 1
-          fi
-          # gallery/ ships only the trimmed manifest and thumbnails, the same rule as release.yml's vsix check
-          # and scripts/check-vsix-files.mjs's isForbiddenGalleryPath.
-          if grep -E '^extension/gallery/' <<<"$FILES" | grep -vE '^extension/gallery/(manifest\.json|thumbs/[^/]+\.jpg)$' | grep -q .; then
-            echo "::error::$NAME ships gallery/ files beyond the manifest and thumbnails"; exit 1
-          fi
-          # Negative: only the six-file keep-list (scripts/check-vsix-files.mjs's MATERIALX_KEEP_LIST) ships
-          # from vendor/materialx/. resources/Images/ is the full upstream snapshot and must not leak in.
-          if grep -q '^extension/vendor/materialx/resources/Images/' <<<"$FILES"; then
-            echo "::error::$NAME ships vendor/materialx/resources/Images"; exit 1
-          fi
+          # The file rules every offline .vsix meets, shared with the PR packaging job and release.yml.
+          node scripts/check-vsix-package.mjs <<<"$FILES"
 
           PKG="$(unzip -p "$VSIX" extension/package.json)"
           PUB="$(jq -r .publisher <<<"$PKG")"; EXT="$(jq -r .name <<<"$PKG")"; VERSION="$(jq -r .version <<<"$PKG")"

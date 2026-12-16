@@ -375,25 +375,9 @@ jobs:
           PRERELEASE: ${{ github.event.release.prerelease }}
         run: |
           VSIX="$RUNNER_TEMP/${{ steps.pkg.outputs.vsix_name }}.vsix"
-          L="$(unzip -l "$VSIX")"
-          echo "$L" | grep -q 'extension/vendor/materialx/manifest.json' || { echo "::error::vendor/materialx missing — vsix would not be offline"; exit 1; }
-          echo "$L" | grep -q 'extension/js/gen/mtlx-version.json' || { echo "::error::js/gen missing (specDocs.js requires it)"; exit 1; }
-          echo "$L" | grep -q 'extension/environment_map.mtlx' || { echo "::error::environment_map.mtlx missing (light-rig fetch)"; exit 1; }
-          echo "$L" | grep -q 'extension/vscode_extension/src/extension.js' || { echo "::error::extension sources missing"; exit 1; }
-          echo "$L" | grep -q 'extension/readme.md' || { echo "::error::readme missing, --readme-path did not apply"; exit 1; }
-          echo "$L" | grep -q 'extension/changelog.md' || { echo "::error::changelog missing, --changelog-path did not apply"; exit 1; }
-          echo "$L" | grep -q 'extension/LICENSE.txt' || { echo "::error::LICENSE missing"; exit 1; }
-          echo "$L" | grep -q 'extension/vendor/vendor-manifest.json' || { echo "::error::vendor/vendor-manifest.json missing"; exit 1; }
-          # Vendor dirs that must not ship come from the registry (deps with vscode: false).
-          NOSHIP="$(node -e 'globalThis.window={};require(require("path").resolve("js/gen/vendor-deps.js"));console.log(Object.values(window.MTLX_VENDOR_DEPS).filter((d)=>d.vscode===false).map((d)=>d.dir).join("|"))')"
-          if echo "$L" | grep -qE "extension/(node_modules|scripts|tests|electron|docs|embed|\\.github|vendor/($NOSHIP))/"; then echo "::error::ignored dirs leaked into the vsix"; exit 1; fi
-          # gallery/ is allowed only as the trimmed manifest plus original-resolution
-          # thumbnails (see .vscodeignore, scripts/check-vsix-files.mjs's isForbiddenGalleryPath).
-          if echo "$L" | grep -E '^extension/gallery/' | grep -vE '^extension/gallery/(manifest\.json|thumbs/[^/]+\.jpg)$' | grep -q .; then echo "::error::unexpected gallery/ file leaked into the vsix"; exit 1; fi
-          # Only the vendor/materialx keep list ships: every packaged file there must be allowlisted by name
-          # in .vscodeignore (generated from scripts/check-vsix-files.mjs's MATERIALX_KEEP_LIST).
-          STRAY="$(echo "$L" | grep -oE 'extension/vendor/materialx/[^ ]+$' | sed 's#^extension/##' | while read -r p; do grep -qxF "!$p" .vscodeignore || echo "$p"; done)"
-          [ -z "$STRAY" ] || { echo "::error::vendor/materialx files outside the keep list leaked into the vsix: $STRAY"; exit 1; }
+          # The file rules every offline .vsix meets, shared with the PR packaging job and the Marketplace publish.
+          unzip -Z1 "$VSIX" > "$RUNNER_TEMP/vsix-files.txt"
+          node scripts/check-vsix-package.mjs < "$RUNNER_TEMP/vsix-files.txt"
 
           PKG="$(unzip -p "$VSIX" extension/package.json)"
           PUB="$(jq -r .publisher <<<"$PKG")"
@@ -407,23 +391,6 @@ jobs:
           WANT_PRE=$([ "$PRERELEASE" = "true" ] && echo true || echo false)
           [ "$PRE" = "$WANT_PRE" ] || { echo "::error::.vsix pre-release=$PRE but the release's prerelease flag is $PRERELEASE"; exit 1; }
           echo "Marketplace channel: $([ "$PRE" = true ] && echo pre-release || echo release)" | tee -a "$GITHUB_STEP_SUMMARY"
-
-          # Positive: the default version's WASM path just moved under
-          # js/materialx/<version>/ — a silent miss here would ship a
-          # structurally valid but completely broken extension (no
-          # MaterialX engine at all).
-          DEFAULT_DIR="extension/js/materialx/${{ steps.pkg.outputs.mtlx_default_version }}"
-          for F in JsMaterialXGenShader.js JsMaterialXGenShader.wasm JsMaterialXGenShader.data; do
-            echo "$L" | grep -q "$DEFAULT_DIR/$F" || { echo "::error::$DEFAULT_DIR/$F missing — vsix would not load MaterialX"; exit 1; }
-          done
-
-          # Negative: only the default version ships, since the .vscodeignore allowlist names only its files (Compare,
-          # the one view that needs other versions, is not in the webview nav; see js/site-header.js:276-282).
-          for V in ${{ steps.pkg.outputs.mtlx_versions }}; do
-            if [ "$V" != "${{ steps.pkg.outputs.mtlx_default_version }}" ]; then
-              if echo "$L" | grep -q "extension/js/materialx/$V/"; then echo "::error::non-default MaterialX version $V leaked into the vsix"; exit 1; fi
-            fi
-          done
 
           ls -lh "$VSIX" | tee -a "$GITHUB_STEP_SUMMARY"
 
