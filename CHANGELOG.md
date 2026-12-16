@@ -4,6 +4,11 @@ Notable changes to MaterialX Playground, newest first. Versions are calendar-bas
 
 Full notes for every release, including every fix, are on the [GitHub Releases page](https://github.com/joaovbs96/MaterialXPlayground/releases). This file is a plain-language summary.
 
+## 2026.12.3 (2026-12-16)
+
+### VS Code extension
+- Same contents as 2026.12.2, released again so the extension can be published to the Visual Studio Marketplace. The 2026.12.2 package was held back by an over-strict publish check, which is now fixed.
+
 ## 2026.12.2 (2026-12-16)
 
 ### Node Graph Editor
