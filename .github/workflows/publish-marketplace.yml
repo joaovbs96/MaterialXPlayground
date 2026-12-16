@@ -46,6 +46,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /package.json
+            /.vscodeignore
             /js/gen/build-id.json
             /js/gen/vendor-deps.js
             /js/gen/mtlx-version.json
@@ -116,11 +117,10 @@ jobs:
           if grep -E '^extension/gallery/' <<<"$FILES" | grep -vE '^extension/gallery/(manifest\.json|thumbs/[^/]+\.jpg)$' | grep -q .; then
             echo "::error::$NAME ships gallery/ files beyond the manifest and thumbnails"; exit 1
           fi
-          # Negative: only the six-file keep-list (scripts/check-vsix-files.mjs's MATERIALX_KEEP_LIST) ships
-          # from vendor/materialx/. resources/Images/ is the full upstream snapshot and must not leak in.
-          if grep -q '^extension/vendor/materialx/resources/Images/' <<<"$FILES"; then
-            echo "::error::$NAME ships vendor/materialx/resources/Images"; exit 1
-          fi
+          # vendor/materialx/ ships only its keep list (the gallery's .mtlx files and textures included): every
+          # packaged file there must be allowlisted by name in .vscodeignore, the same rule as release.yml's vsix check.
+          STRAY="$(grep -oE '^extension/vendor/materialx/.+$' <<<"$FILES" | sed 's#^extension/##' | while read -r p; do grep -qxF "!$p" .vscodeignore || echo "$p"; done)"
+          [ -z "$STRAY" ] || { echo "::error::$NAME ships vendor/materialx files outside the keep list: $STRAY"; exit 1; }
 
           PKG="$(unzip -p "$VSIX" extension/package.json)"
           PUB="$(jq -r .publisher <<<"$PKG")"; EXT="$(jq -r .name <<<"$PKG")"; VERSION="$(jq -r .version <<<"$PKG")"
