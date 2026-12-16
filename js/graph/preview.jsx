@@ -90,7 +90,7 @@
         // Shaderball preview of the current target (selection, else doc
         // default). Only the first mount pays for a full render-view init;
         // later docRev changes reuse the shell (fast refresh or APPLY swap).
-        function NodePreview({ parsed, target, docRev, fileMap, viewRef, busyRef, active = true, overlay, controlSlots }) {
+        function NodePreview({ parsed, target, docRev, fileMap, viewRef, busyRef, active = true, overlay, controlSlots, onError }) {
             const canvasRef = React.useRef(null);
             // The viewport CONTAINER (not the canvas) goes fullscreen, so
             // the overlaid ViewportControls stay visible — same contract as
@@ -101,6 +101,14 @@
             const activeRef = React.useRef(active);
             activeRef.current = active;
             const [error, setError] = React.useState(null);
+            // Reports a build error with the target it was built for (null clears), for the Issues panel.
+            const errTargetRef = React.useRef(target);
+            const onErrorRef = React.useRef(onError);
+            onErrorRef.current = onError;
+            React.useEffect(() => {
+                if (onErrorRef.current) onErrorRef.current(error ? errTargetRef.current : null, error);
+            }, [error]);
+            React.useEffect(() => () => { if (onErrorRef.current) onErrorRef.current(null, null); }, []);
             const [notice, setNotice] = React.useState(null);
             const [loading, setLoading] = React.useState(true);
             const [label, setLabel] = React.useState('');
@@ -303,6 +311,7 @@
                 // busyRef (optional): true while any build run is in flight. A run
                 // counter keeps a superseded run's exit from clearing a newer one.
                 if (busyRef) { busyRef.__runs = (busyRef.__runs || 0) + 1; busyRef.current = true; }
+                errTargetRef.current = target;
                 (async () => {
                     setError(null); setNotice(null);
                     try {

@@ -209,6 +209,8 @@ const VIEW_DEPS = {
             'js/graph/graph-select.js',
             // The node list's document-wide search index, also unit-tested in Node.
             'js/graph/doc-index.js',
+            // The issues model behind the card badges and the Issues panel, also unit-tested in Node.
+            'js/graph/diagnostics.js',
             // Align and distribute geometry, also unit-tested in Node.
             'js/graph/align.js',
             // Document model + preview builder, shared with the thumbnail worker.

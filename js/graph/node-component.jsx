@@ -403,10 +403,21 @@
                     {data.name}
                 </span>
             );
+            // Diagnostics: header badge (icon + count) in the right corner; the border below follows it.
+            const iss = data.issues;
+            const issErr = !!(iss && iss.errors > 0);
+            const issBadge = iss && (iss.errors > 0 || iss.warnings > 0) ? (
+                <span data-issue-badge={issErr ? 'error' : 'warning'} title={iss.first}
+                    className={'ml-auto flex-none inline-flex items-center gap-0.5 text-[10px] leading-none ' + (issErr ? 'text-error-text' : 'text-warning-text')}>
+                    <MtlxIcon name="alert-triangle" className="w-3 h-3" />
+                    {issErr ? iss.errors : iss.warnings}
+                </span>
+            ) : null;
             const nameRow = (
                 <div className="flex items-center gap-1.5 min-w-0" style={{ height: 18 }}>
                     {dotEl}
                     {nameEl}
+                    {issBadge}
                 </div>
             );
             // DEFINITION / INTERFACE / OUTPUT, right-aligned on the type row.
@@ -428,7 +439,9 @@
                     className={'relative rounded-lg border font-mono text-[11px] '
                         + (isIface ? 'border-dashed bg-graph-node-header/70 ' : (isDef ? 'border-dashed bg-graph-node shadow-md ' : 'bg-graph-node shadow-md '))
                         + (selected ? 'border-graph-node-selected ring-1 ring-graph-node-selected/50'
-                                    : ((isIface || isDef) ? 'border-graph-node-line-iface' : 'border-graph-node-line'))}
+                                    : (issBadge ? (issErr ? 'border-error-border' : 'border-warning-border')
+                                        : ((isIface || isDef) ? 'border-graph-node-line-iface' : 'border-graph-node-line')))}
+                    data-issue={issBadge ? (issErr ? 'error' : 'warning') : undefined}
                     style={{ width: nodeWidth(data) }}>
                     {(showToggle || showEdit || showImpl) && (
                         // Round chips on the right edge, stacked; each grows to the right into a labelled pill

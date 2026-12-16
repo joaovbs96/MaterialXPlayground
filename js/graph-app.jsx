@@ -350,6 +350,63 @@
         // The code view's open state (its width is kept by
         // js/graph/code-view.jsx itself).
         const CODE_VIEW_OPEN_STORAGE_KEY = 'mtlxGraphCodeViewOpen';
+        // Issues panel: open state and the "Check against" MaterialX version ('' = off).
+        const ISSUES_OPEN_STORAGE_KEY = 'mtlxGraphIssuesOpen';
+        const CHECK_AGAINST_STORAGE_KEY = 'mtlxGraphCheckAgainst';
+        const ISSUE_ICON = { error: ['alert-triangle', 'text-error-text'], warning: ['alert-triangle', 'text-warning-text'], note: ['info-circle', 'text-fg-subtle'] };
+        // Bottom panel of the canvas column (IDE "Problems" style): a header row that is always there, a list when open.
+        function IssuesPanel({ issues, open, onToggle, onReveal, versions, target, onTarget }) {
+            const c = window.MtlxGraphDiagnostics.counts(issues);
+            const chip = (sev, n) => (n > 0 ? (
+                <span key={sev} data-issue-count={sev} className={'inline-flex items-center gap-0.5 text-[11px] ' + ISSUE_ICON[sev][1]}>
+                    <MtlxIcon name={ISSUE_ICON[sev][0]} className="w-3 h-3" />{n}
+                </span>
+            ) : null);
+            return (
+                <div id="mtlx-graph-issues" data-open={open ? 'true' : 'false'} className="flex-none flex flex-col border-t border-line-strong bg-chrome/70 font-mono">
+                    <div className="flex items-center gap-2 px-2 h-7">
+                        <button type="button" onClick={onToggle} data-issues-toggle
+                            title={open ? 'Hide the issues list' : 'Show the issues list'}
+                            className="flex items-center gap-1.5 min-w-0 text-[12px] text-fg-secondary hover:text-fg transition-colors">
+                            <MtlxIcon name={open ? 'chevron-down' : 'chevron-right'} className="w-3 h-3" />
+                            <span>Issues</span>
+                            {chip('error', c.errors)}{chip('warning', c.warnings)}{chip('note', c.notes)}
+                        </button>
+                        {versions && versions.length > 0 && (
+                            <div className="ml-auto flex items-center gap-1.5 flex-none" data-issues-check>
+                                <span className="text-[11px] text-fg-subtle">Check against</span>
+                                <MtlxSelect
+                                    value={target}
+                                    options={versions}
+                                    emptyOption="Off"
+                                    defValue={null}
+                                    onChange={(v) => onTarget(v || '')}
+                                    commitFocus="none"
+                                    title="Flag nodes and color spaces that an older MaterialX version does not have"
+                                    size="sm"
+                                />
+                            </div>
+                        )}
+                    </div>
+                    {open && (
+                        <div className="overflow-y-auto custom-scrollbar border-t border-line px-1 py-1" style={{ height: 160 }} data-issues-list>
+                            {issues.length === 0 && <div className="px-2 py-1 text-[12px] text-fg-subtle">No issues.</div>}
+                            {issues.map((i, k) => (
+                                <button key={k} type="button" data-issue-row={i.severity}
+                                    className={'w-full flex items-center gap-2 px-2 py-1 rounded text-[12px] text-left transition-colors text-fg-secondary hover:bg-hover/60 '
+                                        + (i.id ? '' : 'cursor-default')}
+                                    onClick={() => { if (i.id) onReveal(i); }}>
+                                    <MtlxIcon name={ISSUE_ICON[i.severity][0]} className={'w-3 h-3 flex-none ' + ISSUE_ICON[i.severity][1]} />
+                                    {i.node && <span className="flex-none text-fg">{i.node}</span>}
+                                    {i.scope && <span className="flex-none text-[10px] text-fg-subtle">{i.scope}</span>}
+                                    <span className="truncate" title={i.message}>{i.message}</span>
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            );
+        }
         // What of a document's XML its decompiled code depends on: without
         // code nodes' own code (left out of the decompile), positions (not
         // in the code) and formatting.
@@ -678,6 +735,18 @@
             // button pre-click. Opening the dialog forces an immediate refresh.
             const [validateOpen, setValidateOpen] = React.useState(false);
             const [validateStatus, setValidateStatus] = React.useState(null);
+            // Issues model (js/graph/diagnostics.js): background sources, the preview's build error, panel prefs.
+            const [diagIssues, setDiagIssuesRaw] = React.useState([]);
+            // An unchanged list keeps its identity, so a re-validation that finds the same issues renders nothing.
+            const issuesKey = (list) => list.map((i) => i.severity + '|' + i.source + '|' + i.scope + '|' + i.id + '|' + i.message).join('\n');
+            const setDiagIssues = (list) => setDiagIssuesRaw((prev) => (issuesKey(prev) === issuesKey(list) ? prev : list));
+            const [previewErr, setPreviewErr] = React.useState(null);
+            const [issuesOpen, setIssuesOpen] = React.useState(() => {
+                try { return window.localStorage.getItem(ISSUES_OPEN_STORAGE_KEY) === 'true'; } catch (e) { return false; }
+            });
+            const [checkTarget, setCheckTarget] = React.useState(() => {
+                try { return window.localStorage.getItem(CHECK_AGAINST_STORAGE_KEY) || ''; } catch (e) { return ''; }
+            });
             // Export dialog: holds { defaultName, textures } computed once
             // when opened (openExportDialog below), or null while closed —
             // same "computed once, not per render" contract as xmlDialogXml.
@@ -4306,14 +4375,11 @@
             const exportZipRef = React.useRef(exportZip);
             exportZipRef.current = exportZip;
 
-            // Scan the WHOLE document (root + every nodegraph's nodes)
-            // for authored `filename` inputs and resolve each against
-            // fileMapRef.current — run when opening the Export dialog.
-            const scanExportTextures = () => {
-                const resolved = [];
-                const unresolved = [];
-                if (!parsed) return { resolved, unresolved };
-                const seenRefs = new Set();
+            // Walks the WHOLE document (root + every nodegraph's nodes) for authored
+            // `filename` inputs and calls visit(ref, scope, cardId, cardName) for each,
+            // no dedupe. Shared by the export scan and the Issues panel.
+            const walkTextureRefs = (visit) => {
+                if (!parsed) return;
                 const docPrefix = mxElAttr(parsed.doc, 'fileprefix') || '';
                 const refOf = (el, prefix) => {
                     if (el && typeof el.getResolvedValueString === 'function') {
@@ -4323,30 +4389,23 @@
                     const v = mxSafe(() => (el && el.getValueString ? el.getValueString() : ''), '');
                     return v ? prefix + v : '';
                 };
-                const note = (ref) => {
-                    if (!ref || seenRefs.has(ref)) return;
-                    seenRefs.add(ref);
-                    // UDIM references expand to one entry per tile so the zip
-                    // carries every tile under its concrete path.
-                    const hits = findFilesForRef(fileMapRef.current, ref);
-                    if (hits.length) hits.forEach((hit) => resolved.push({ ref: hit.ref, key: hit.key }));
-                    else unresolved.push(ref);
-                };
-                const scanNode = (n, prefix, pinByName) => {
+                const scanNode = (n, prefix, pinByName, sc) => {
                     for (const i of collectPorts(n, { authoredOnly: true }).inputs) {
                         if (i.type !== 'filename') continue;
+                        const nm = mxElName(n);
                         if (i.interfacename) {
                             const pin = pinByName ? pinByName[i.interfacename] : null;
-                            if (pin) note(refOf(pin, prefix));
+                            if (pin) visit(refOf(pin, prefix), sc, 'n:' + nm, nm);
                         } else if (i.value) {
-                            note(refOf(i.el, prefix));
+                            visit(refOf(i.el, prefix), sc, 'n:' + nm, nm);
                         }
                     }
                 };
-                for (const n of vecToArray(mxSafe(() => parsed.doc.getNodes(), []))) scanNode(n, docPrefix, null);
+                for (const n of vecToArray(mxSafe(() => parsed.doc.getNodes(), []))) scanNode(n, docPrefix, null, '');
                 for (const g of docChildren(parsed.doc).filter((el) => mxElCat(el) === 'nodegraph')) {
+                    const gName = mxElName(g);
                     const prefix = docPrefix + (mxElAttr(g, 'fileprefix') || '');
-                    const isFunctional = !!(parsed.functionalGraphs && parsed.functionalGraphs.indexOf(mxElName(g)) !== -1);
+                    const isFunctional = !!(parsed.functionalGraphs && parsed.functionalGraphs.indexOf(gName) !== -1);
                     const pinByName = {};
                     if (isFunctional) {
                         // A functional graph's interfacename inputs resolve
@@ -4362,11 +4421,26 @@
                     } else {
                         for (const pin of vecToArray(mxSafe(() => g.getInputs(), []))) {
                             pinByName[mxElName(pin)] = pin;
-                            if (mxElType(pin) === 'filename') note(refOf(pin, prefix));
+                            if (mxElType(pin) === 'filename') visit(refOf(pin, prefix), gName, 'i:' + mxElName(pin), mxElName(pin));
                         }
                     }
-                    for (const n of vecToArray(mxSafe(() => g.getNodes(), []))) scanNode(n, prefix, pinByName);
+                    for (const n of vecToArray(mxSafe(() => g.getNodes(), []))) scanNode(n, prefix, pinByName, gName);
                 }
+            };
+            // The export dialog's scan: each distinct reference resolved against fileMapRef.current.
+            const scanExportTextures = () => {
+                const resolved = [];
+                const unresolved = [];
+                const seenRefs = new Set();
+                walkTextureRefs((ref) => {
+                    if (!ref || seenRefs.has(ref)) return;
+                    seenRefs.add(ref);
+                    // UDIM references expand to one entry per tile so the zip
+                    // carries every tile under its concrete path.
+                    const hits = findFilesForRef(fileMapRef.current, ref);
+                    if (hits.length) hits.forEach((hit) => resolved.push({ ref: hit.ref, key: hit.key }));
+                    else unresolved.push(ref);
+                });
                 return { resolved, unresolved };
             };
             // ref-trampoline (item 13): canSave()/exportForUser are wired
@@ -4854,7 +4928,7 @@
                         // while this validation was in flight — drop this
                         // result; the superseding effect run applies its own.
                         if (docXmlRef.current.rev !== rev) return;
-                        setValidateStatus(res);
+                        setValidateStatus(Object.assign({}, res, { rev }));
                     });
                 }, VALIDATE_DEBOUNCE_MS);
                 return () => clearTimeout(t);
@@ -4869,9 +4943,91 @@
                 if (!xml) { setValidateStatus(null); return; }
                 validateMtlxXml(xml).then((res) => {
                     if (docXmlRef.current.rev !== rev) return;
-                    setValidateStatus(res);
+                    setValidateStatus(Object.assign({}, res, { rev }));
                 });
             }, [validateOpen]);
+
+            // Issues: rebuilt from each fresh validation result (same docXmlRev gate), so a clean document costs
+            // a document walk. The check-against runtime loads lazily; the notes and values are never changed.
+            const diagTargetNamesRef = React.useRef(new Map());
+            const loadDiagTarget = (version) => {
+                const cache = diagTargetNamesRef.current;
+                if (!cache.has(version)) {
+                    cache.set(version, getMxEnv(version)
+                        .then(({ stdlib }) => new Set(vecToArray(mxSafe(() => stdlib.getNodeDefs(), [])).map(mxElName)))
+                        .catch(() => null));
+                }
+                return cache.get(version);
+            };
+            React.useEffect(() => {
+                const D = window.MtlxGraphDiagnostics;
+                const p = parsedRef.current;
+                if (!validateStatus || !p || !D) { setDiagIssues([]); return undefined; }
+                if (validateStatus.rev !== docXmlRef.current.rev) return undefined;
+                let live = true;
+                const resolve = (el) => MtlxPreviewBuild.resolveVersionedNodeDef(el);
+                const base = [];
+                if (validateStatus.kind === 'invalid') {
+                    base.push(...(validateStatus.located || (validateStatus.issues || []).map((m) => D.issue('error', 'validation', '', null, '', m))));
+                }
+                base.push(...D.missingDefinitions(p.doc, resolve));
+                const seen = new Set();
+                walkTextureRefs((ref, sc, id, nm) => {
+                    if (!ref || /^https?:\/\//i.test(ref)) return;
+                    const key = sc + '|' + id + '|' + ref;
+                    if (seen.has(key)) return;
+                    seen.add(key);
+                    if (!findFilesForRef(fileMapRef.current, ref).length) base.push(D.textureIssue(ref, sc, id, nm));
+                });
+                base.push(...D.notes(p.doc, typeof ALL_COLORSPACES !== 'undefined' ? ALL_COLORSPACES : []));
+                setDiagIssues(base);
+                if (!checkTarget || IN_VSCODE || IN_ELECTRON) return undefined;
+                loadDiagTarget(checkTarget).then((names) => {
+                    if (!live || docXmlRef.current.rev !== validateStatus.rev) return;
+                    setDiagIssues(base.concat(names
+                        ? D.versionIssues(p.doc, {
+                            version: checkTarget, names, resolve, isLocal: isDocLocal,
+                            since1396: typeof COLORSPACES_SINCE_1396 !== 'undefined' ? COLORSPACES_SINCE_1396 : null,
+                        })
+                        : [D.issue('note', 'version', '', null, '', 'Couldn\'t load MaterialX ' + checkTarget + ' to check against it.')]));
+                });
+                return () => { live = false; };
+            }, [validateStatus, fileMap, checkTarget]);
+            const allIssues = React.useMemo(() => {
+                const D = window.MtlxGraphDiagnostics;
+                if (!D) return [];
+                // A node with no definition always fails to preview: one row for that cause, not two.
+                const explained = previewErr && diagIssues.some((i) => i.source === 'definition' && i.scope === previewErr.scope && i.id === previewErr.id);
+                return D.sortIssues(previewErr && !explained ? diagIssues.concat([D.previewIssue(previewErr.scope, previewErr.id, previewErr.text)]) : diagIssues);
+            }, [diagIssues, previewErr]);
+            // Card data per id for the current scope; entries keep identity while their content is unchanged.
+            const cardIssueRef = React.useRef(new Map());
+            const cardIssues = React.useMemo(() => {
+                const D = window.MtlxGraphDiagnostics;
+                const prev = cardIssueRef.current;
+                const next = new Map();
+                if (D) {
+                    D.cardSummary(allIssues, scope).forEach((v, id) => {
+                        const k = v.errors + '|' + v.warnings + '|' + v.first;
+                        const old = prev.get(id);
+                        next.set(id, old && old.k === k ? old : { k, v });
+                    });
+                }
+                cardIssueRef.current = next;
+                return next;
+            }, [allIssues, scope]);
+            const onPreviewError = (t, text) => setPreviewErr((prev) => {
+                const next = t && text ? { scope: t.scope || '', id: t.id, text } : null;
+                return prev && next && prev.scope === next.scope && prev.id === next.id && prev.text === next.text ? prev : next;
+            });
+            const setIssuesOpenPersist = (v) => {
+                setIssuesOpen(v);
+                try { window.localStorage.setItem(ISSUES_OPEN_STORAGE_KEY, String(v)); } catch (e) { /* private mode */ }
+            };
+            const setCheckTargetPersist = (v) => {
+                setCheckTarget(v);
+                try { window.localStorage.setItem(CHECK_AGAINST_STORAGE_KEY, v); } catch (e) { /* private mode */ }
+            };
 
             // ---- Graph editing: connect / disconnect / delete ------------
             // Same contract as applyParamEdit: every edit writes into the
@@ -8633,9 +8789,16 @@
                 },
             })), [bdState, bdHl, bdEditing, bdNoteEditing, scopeLocked, bdPeek]);
             const rfNodes = React.useMemo(() => {
-                const cards = bdCollapse ? flow.nodes.map((n) => (bdCollapse.hidden.has(n.id) ? Object.assign({}, n, { hidden: true }) : n)) : flow.nodes;
+                let cards = bdCollapse ? flow.nodes.map((n) => (bdCollapse.hidden.has(n.id) ? Object.assign({}, n, { hidden: true }) : n)) : flow.nodes;
+                // Cards with issues get data.issues; the others keep their data object untouched.
+                if (cardIssues.size) {
+                    cards = cards.map((n) => {
+                        const e = cardIssues.get(n.id);
+                        return e && n.data && n.data.issues !== e.v ? Object.assign({}, n, { data: Object.assign({}, n.data, { issues: e.v }) }) : n;
+                    });
+                }
                 return bdNodes.length ? bdNodes.concat(cards) : cards;
-            }, [bdNodes, flow.nodes, bdCollapse]);
+            }, [bdNodes, flow.nodes, bdCollapse, cardIssues]);
 
             // Shift/Ctrl+press on a node never reaches React Flow. Shift+click adds, Ctrl+click removes;
             // Shift+drag past DRAG_SLOP_PX duplicates once (the node, or its selection) on the spot and
@@ -10095,7 +10258,8 @@
                             none of the four callbacks below fire on. The params
                             sidebar is a SIBLING, so its inputs keep the native
                             menu. */}
-                        <div ref={canvasHostRef} className="mtlx-graph-editor-canvas relative flex-1 min-w-0"
+                        <div className="flex-1 min-w-0 flex flex-col">
+                        <div ref={canvasHostRef} className="mtlx-graph-editor-canvas relative flex-1 min-w-0 min-h-0"
                             onPointerMove={(e) => { lastPointerRef.current = { x: e.clientX, y: e.clientY }; }}
                             onPointerDownCapture={onCanvasPointerDownCapture}
                             onMouseDownCapture={onCanvasPointerDownCapture}
@@ -10426,6 +10590,19 @@
                             </button>
                             )}
                         </div>
+                        {parsed && window.MtlxGraphDiagnostics && (
+                            <IssuesPanel
+                                issues={allIssues}
+                                open={issuesOpen}
+                                onToggle={() => setIssuesOpenPersist(!issuesOpen)}
+                                onReveal={(i) => revealCard({ scope: i.scope, id: i.id }, 'frame')}
+                                versions={IN_VSCODE || IN_ELECTRON ? null
+                                    : ((window.MtlxAssets && window.MtlxAssets.MTLX_VERSIONS) || []).filter((v) => v !== window.MtlxAssets.MTLX_DEFAULT_VERSION)}
+                                target={checkTarget}
+                                onTarget={setCheckTargetPersist}
+                            />
+                        )}
+                        </div>
                         {parsed && paramsOpen && (
                         <React.Fragment>
                         {/* Sidebar resize handle: a thin strip flush against
@@ -10443,7 +10620,7 @@
                             {/* The preview target on a shaderball — same
                                 render pipeline as the docs page. Re-renders
                                 on every committed param edit and target change. */}
-                            <GraphNodePreview parsed={parsed} target={previewTarget} docRev={docRev} fileMap={fileMap} viewRef={previewViewRef} busyRef={previewBusyRef} active={active}
+                            <GraphNodePreview parsed={parsed} target={previewTarget} docRev={docRev} fileMap={fileMap} viewRef={previewViewRef} busyRef={previewBusyRef} active={active} onError={onPreviewError}
                                 overlay={
                                     <button
                                         onClick={() => setPinnedTarget(pinnedTarget ? null : previewTarget)}

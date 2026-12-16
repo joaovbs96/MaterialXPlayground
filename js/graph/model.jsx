@@ -94,7 +94,10 @@
                 // (build variance) — fall back to a generic issue so the
                 // dialog is never empty.
                 if (!issues.length) issues.push('The document failed validation.');
-                return { kind: 'invalid', issues };
+                // Per-node attribution for the Issues panel; the dialog keeps the flat list above.
+                const D = window.MtlxGraphDiagnostics;
+                const located = D ? mxSafe(() => D.attributeValidation(doc, issues), []) : [];
+                return { kind: 'invalid', issues, located };
             } catch (e) {
                 return { kind: 'unavailable' };
             }
