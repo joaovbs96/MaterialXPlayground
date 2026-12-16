@@ -4190,8 +4190,11 @@
                     setError('Export failed: ' + error);
                     return false;
                 }
-                if (!window.JSZip) {
-                    setError('Export failed: the JSZip library is not loaded, reload the page and try again.');
+                let JSZip;
+                try {
+                    JSZip = await loadJsZip();
+                } catch (e) {
+                    setError('Export failed: ' + errMsg(e));
                     return false;
                 }
                 const zip = new JSZip();

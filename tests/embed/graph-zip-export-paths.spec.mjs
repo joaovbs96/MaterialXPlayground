@@ -30,16 +30,21 @@ const openGraphEditor = async (page, embedURL) => {
 test('ZIP export relocates a texture ref that escapes the zip root, no ".." entries', async ({ page, embedURL }) => {
   await openGraphEditor(page, embedURL);
 
-  // Captures the exported blob instead of driving a real download, and
-  // unpacks it in-page (window.JSZip is already loaded there).
+  // Captures the download link's blob (downloadBlob is a const, so it cannot be
+  // replaced from window) and unpacks it in-page with the loaded window.JSZip.
   await page.evaluate(() => {
     window.__zipExportResult = new Promise((resolve) => {
-      window.downloadBlob = async (blob, filename) => {
+      const click = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () {
+        if (!this.download || !this.download.endsWith('.zip')) return click.call(this);
+        const filename = this.download;
+        fetch(this.href).then((r) => r.blob()).then(async (blob) => {
         const zip = await window.JSZip.loadAsync(blob);
         const names = Object.keys(zip.files).filter((n) => !zip.files[n].dir);
         const mtlxName = names.find((n) => n.endsWith('.mtlx'));
         const mtlxText = await zip.files[mtlxName].async('text');
         resolve({ filename, names, mtlxText });
+        });
       };
     });
   });

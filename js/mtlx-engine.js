@@ -764,6 +764,13 @@ const readDroppedItems = async (dataTransfer) => {
     return map;
 };
 
+// JSZip loads on demand through the vendor registry; the embed has no registry and no zip paths.
+const loadJsZip = async () => {
+    if (window.JSZip) return window.JSZip;
+    if (window.MtlxVendor) return window.MtlxVendor.load('jszip');
+    throw new Error('the JSZip library is not available here');
+};
+
 // Expand any .zip files in the map into their contents (in place).
 const expandZips = async (map) => {
     let skipped = 0;
@@ -771,9 +778,7 @@ const expandZips = async (map) => {
         if (!/\.zip$/i.test(key)) continue;
         const file = map[key];
         delete map[key];
-        if (!window.JSZip) {
-            throw new Error('The JSZip library is not loaded: .zip files can\'t be expanded. Reload the page and try again.');
-        }
+        const JSZip = await loadJsZip();
         const zip = await JSZip.loadAsync(file);
         const names = Object.keys(zip.files);
         for (const name of names) {
@@ -5827,7 +5832,7 @@ Object.assign(window, {
     mxSetAttr, mxRemoveAttr, mxSetColorspace, nextFrame,
     findConvertChain, ensureTypedInput, stripValuesFromConnectedInputs,
     listDocRenderables,
-    normPath, joinRefPath, readDroppedItems, expandZips, isHiddenSideFile, findFileForRef, findFilesForRef, preferKtx2Sibling, resolveIncludes, readMtlxText, readMtlxXml,
+    normPath, joinRefPath, readDroppedItems, loadJsZip, expandZips, isHiddenSideFile, findFileForRef, findFilesForRef, preferKtx2Sibling, resolveIncludes, readMtlxText, readMtlxXml,
     isExportAttribution, splitXmlEnvelope, withXmlEnvelope, escapeXmlAttrSpecials, preserveSourceFormatting,
     TEXTURE_CACHE, TEXTURE_SOURCES, textureCacheKey, textureCacheKeyAsync, hasBlobIdentity, samplerCacheKey, normalizeSamplerAddressMode, collectImageSamplerModes, annotateFilenameSamplerModes, bindDroppedTextures, createTextureSession, createUdimVariantUniforms,
     loadExrTexture, loadHdrTexture, loadTifTexture, loadTgaTexture, loadKtx2Texture, capKtx2MipLevels,

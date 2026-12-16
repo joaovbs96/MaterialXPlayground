@@ -1220,8 +1220,11 @@ function ShaderExportDialog({ open, onClose, renderables, initialIndex = 0, gene
             downloadBlob(new Blob([codeOf(readyStages[0])], { type: 'text/plain' }), base + (target.ext[readyStages[0].id] || '.txt'));
             return;
         }
-        if (!window.JSZip) {
-            setError('Export failed: the JSZip library is not loaded. Reload the page and try again.');
+        let JSZip;
+        try {
+            JSZip = await loadJsZip();
+        } catch (e) {
+            setError('Export failed: ' + ((e && e.message) || e));
             return;
         }
         const zip = new JSZip();
