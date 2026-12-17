@@ -4,6 +4,12 @@ Notable changes to MaterialX Playground, newest first. Versions are calendar-bas
 
 Full notes for every release, including every fix, are on the [GitHub Releases page](https://github.com/joaovbs96/MaterialXPlayground/releases). This file is a plain-language summary.
 
+## 2026.12.5 (2026-12-17)
+
+### VS Code extension
+- Scene Viewer: pressing Cancel right after opening a scene now stays cancelled and offers Reload; before, the loading overlay could come back on its own.
+- Released so the extension can be published to the Visual Studio Marketplace. Publishing now uses Marketplace Trusted Publishing, with no stored credentials.
+
 ## 2026.12.4 (2026-12-16)
 
 ### VS Code extension
