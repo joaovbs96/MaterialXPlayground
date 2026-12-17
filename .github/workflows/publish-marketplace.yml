@@ -1,6 +1,6 @@
 # Manual Marketplace and Open VSX publish of the .vsix attached to a GitHub release, byte for byte.
 # Run it with "Use workflow from" set to the release tag. Setup and failure modes: docs/BUILDING.md.
-# Only the publish jobs reach their credentials (Azure identity, Open VSX token), and neither runs project code.
+# Only the publish jobs reach their credentials (Marketplace Trusted Publishing, Open VSX token), and neither runs project code.
 
 name: Publish VS Code extension
 
@@ -173,7 +173,7 @@ jobs:
       url: https://marketplace.visualstudio.com/items?itemName=MaterialXPlayground.materialx-playground
     permissions:
       contents: read # sparse checkout of packaging/vsce/ only
-      id-token: write # GitHub OIDC token for the Entra ID federated login
+      id-token: write # GitHub OIDC token, exchanged by vsce under the publisher's Trusted Publishing policy
     steps:
       - name: Checkout the vsce lockfile only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -203,43 +203,24 @@ jobs:
           ACTUAL="$(sha256sum "$RUNNER_TEMP/vsix/$NAME" | cut -d' ' -f1)"
           [ -n "$EXPECTED" ] && [ "$ACTUAL" = "$EXPECTED" ] || { echo "::error::SHA-256 mismatch: verify saw '$EXPECTED', publish got '$ACTUAL'"; exit 1; }
 
-      # Installed before the login, from the lockfile, with install scripts off.
+      # From the lockfile, with install scripts off. Trusted Publishing needs vsce 4.0.0 or later.
       - name: Install vsce from the lockfile
         working-directory: packaging/vsce
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           ./node_modules/.bin/vsce --version
 
-      - name: Azure login (OIDC, no third-party action)
-        env:
-          CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-        run: |
-          for V in CLIENT_ID TENANT_ID SUBSCRIPTION_ID; do
-            [ -n "${!V}" ] || { echo "::error::AZURE_$V is empty. Add it as a secret of the github-marketplace environment."; exit 1; }
-          done
-          TOKEN="$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" | jq -r .value)"
-          if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then echo "::error::GitHub did not issue an OIDC token."; exit 1; fi
-          echo "::add-mask::$TOKEN"
-          az login --service-principal -u "$CLIENT_ID" -t "$TENANT_ID" --federated-token "$TOKEN" --allow-no-subscriptions > /dev/null
-          az account set -s "$SUBSCRIPTION_ID"
-
-      # No AZURE_* env here: vsce's credential chain would try them before the az CLI session. No --skip-duplicate.
+      # Trusted Publishing: vsce trades this job's GitHub OIDC token for a 15-minute Marketplace credential.
+      # The publisher's policy names this repo, this workflow file and the github-marketplace environment. No --skip-duplicate.
       - name: Publish
         env:
           NAME: ${{ needs.verify.outputs.vsix_name }}
           PRERELEASE: ${{ needs.verify.outputs.prerelease }}
         run: |
-          ARGS=(publish --packagePath "$RUNNER_TEMP/vsix/$NAME" --azure-credential)
+          ARGS=(publish --packagePath "$RUNNER_TEMP/vsix/$NAME" --oidc)
           if [ "$PRERELEASE" = "true" ]; then ARGS+=(--pre-release); fi
           packaging/vsce/node_modules/.bin/vsce "${ARGS[@]}"
           echo "Published \`$NAME\` to the $([ "$PRERELEASE" = true ] && echo pre-release || echo release) channel." >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Azure logout
-        if: always()
-        run: az logout || true
 
   publish-openvsx:
     needs: verify

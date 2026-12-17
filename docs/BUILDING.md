@@ -189,12 +189,11 @@ The blog is an [Eleventy](https://www.11ty.dev/) site in `blog-src/`, served at 
 
 **Before tagging a release**: the publish workflow runs the copy of itself stored in the tag, so a check it fails can only be fixed with a new tag. `scripts/check-vsix-package.mjs` holds the file rules of a packaged `.vsix` (what must ship, and what must never ship) and is the one copy `vscode-extension-tests.yml`'s `smoke` job, `release.yml`, `package-prerelease.yml` and `publish-marketplace.yml` all run, so a package the publish would refuse already fails in pull request CI. Before tagging, also run `release.yml` by hand on `main` (Actions, **Run workflow**, with `run_package` ticked) and wait for it to pass: that builds the offline `.vsix` exactly as the release will, with the gallery files, and nothing is attached anywhere.
 
-**One-time setup for the Marketplace** (done once for the whole repo, outside this codebase, in Entra ID and the Marketplace publisher portal):
+**One-time setup for the Marketplace** (done once for the whole repo, outside this codebase, in the Marketplace publisher portal). The `publish` job uses Marketplace **Trusted Publishing**: `vsce publish --oidc` trades the job's GitHub OIDC token for a 15-minute Marketplace credential, so there is no stored secret and no Azure identity.
 
-- Create a federated credential on an Entra ID app registration with issuer `https://token.actions.githubusercontent.com`, subject `repo:joaovbs96/MaterialXPlayground:environment:github-marketplace`, and audience `api://AzureADTokenExchange`. This is what lets the `publish` job log in without a stored secret.
-- Add `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID` as **environment secrets** of the `github-marketplace` environment, not repository secrets. The environment's tag policy is what keeps this identity scoped to a real release.
-- Add that app registration's identity as a **Contributor member of the MaterialXPlayground publisher** in the Marketplace publisher management page, and confirm `az account set -s <subscription>` actually resolves for it. The identity also needs a role on the subscription itself, not just publisher membership.
-- Consider a **required reviewer** on the `github-marketplace` environment so the run pauses after `verify` and before the Azure login, giving a human a chance to read the verify job's step summary first.
+- In the publisher management page of **MaterialXPlayground** (the publisher must be owned by your account), open **Trusted Publishing** and add a policy: repository owner `joaovbs96`, repository `MaterialXPlayground`, workflow `publish-marketplace.yml`, environment `github-marketplace`. The environment's tag policy is what keeps publishing scoped to a real release.
+- Nothing else: no app registration, no `AZURE_*` secrets, no subscription. It needs `@vscode/vsce` 4.0.0 or later (pinned in `packaging/vsce/`) and Node 22 or later.
+- Consider a **required reviewer** on the `github-marketplace` environment so the run pauses after `verify` and before publishing, giving a human a chance to read the verify job's step summary first.
 
 **One-time setup for Open VSX** (done once for the whole repo, outside this codebase, on open-vsx.org):
 
@@ -208,11 +207,10 @@ The blog is an [Eleventy](https://www.11ty.dev/) site in `blog-src/`, served at 
 
 **Failure modes**:
 
-- Missing or draft release, or its `.vsix` asset not uploaded yet: the `verify` job's "Check the GitHub release" step fails before touching Azure or Open VSX.
+- Missing or draft release, or its `.vsix` asset not uploaded yet: the `verify` job's "Check the GitHub release" step fails before touching the Marketplace or Open VSX.
 - The tag isn't `v<major>.<minor>.<patch>`, or the workflow was dispatched from a branch instead of a tag: fails immediately in "Check the ref is a release tag".
 - The `.vsix` publisher is still `local`, or its build id or extension sources differ from the tag's commit: the `inspect` step fails, usually because the tag was cut before the publisher change landed, or the release was built from a different commit than the tag points at.
-- Empty `AZURE_*` secrets: the `publish` job's Azure login step fails with a named error instead of a generic Azure CLI stack trace.
-- `az account set` fails: the identity has the federated credential but no role assignment on the subscription. Grant it one and re-dispatch.
+- `vsce publish --oidc` fails at the token exchange: the Trusted Publishing policy is missing, or one of its fields (owner, repository, workflow file name, environment) does not match this run exactly. Fix the policy and re-dispatch.
 - `vsce publish` itself fails (for example the version is already published): read the Marketplace error directly. This workflow does not retry or pass `--skip-duplicate`.
 - Empty `OVSX_PAT`: `publish-openvsx` posts an `::warning::` with the one-time setup steps above and skips its install and publish steps without failing the run, so a run started before Open VSX is set up still leaves the Marketplace publish untouched.
 - `ovsx publish` itself fails (for example the version is already published): read the Open VSX error directly; this job does not retry either.
