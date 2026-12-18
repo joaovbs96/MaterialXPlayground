@@ -38,6 +38,7 @@ const GRAPH_KEYMAP = [
     // Nodes and wires
     { id: 'addNode', group: 'edit', keys: [{ key: 'Tab' }], cmd: 'addNode', prevent: 'ready', desc: 'Open the add-node search (inside a nodegraph also interface inputs and outputs; at the root also a new node definition or ShadingLanguageX node)' },
     { id: 'moveNode', group: 'edit', gesture: 'Drag a node', desc: 'Move it' },
+    { id: 'insertOnWire', group: 'edit', gesture: 'Drag a node onto a wire', desc: 'Insert it into the wire: the wire lights up while the node is over it, and the drop feeds the node from the old source and the old input from the node. Only for a node with no wires yet and an input and output of the wire\'s type; one undo step ({Alt}: just move it)' },
     { id: 'shiftDrag', group: 'edit', gesture: 'Shift + Drag a node', desc: 'Duplicate the node, or the selection, and drop the copies where you release' },
     { id: 'duplicate', group: 'edit', keys: [{ key: 'd', shift: true }], cmd: 'duplicate', prevent: 'handled', desc: 'Duplicate the selection next to it' },
     { id: 'copy', group: 'edit', keys: [{ key: 'c', mod: true }], cmd: 'copy', prevent: 'never', desc: 'Copy the selected nodes' },

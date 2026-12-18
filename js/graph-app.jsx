@@ -350,46 +350,71 @@
         // The code view's open state (its width is kept by
         // js/graph/code-view.jsx itself).
         const CODE_VIEW_OPEN_STORAGE_KEY = 'mtlxGraphCodeViewOpen';
-        // Issues panel: open state and the "Check against" MaterialX version ('' = off).
-        const ISSUES_OPEN_STORAGE_KEY = 'mtlxGraphIssuesOpen';
+        // Bottom bar: the open tab ('' = collapsed, 'issues', 'disclaimer') and the
+        // "Must also work in" MaterialX version ('' = current version only).
+        const BOTTOM_TAB_STORAGE_KEY = 'mtlxGraphBottomTab';
+        const ISSUES_OPEN_STORAGE_KEY = 'mtlxGraphIssuesOpen'; // pre-tab key, read once as a fallback
         const CHECK_AGAINST_STORAGE_KEY = 'mtlxGraphCheckAgainst';
+        const CHECK_AGAINST_TIP = 'Lists anything in this graph that an older MaterialX version can\'t load. Your file isn\'t changed.';
         const ISSUE_ICON = { error: ['alert-triangle', 'text-error-text'], warning: ['alert-triangle', 'text-warning-text'], note: ['info-circle', 'text-fg-subtle'] };
-        // Bottom panel of the canvas column (IDE "Problems" style): a header row that is always there, a list when open.
-        function IssuesPanel({ issues, open, onToggle, onReveal, versions, target, onTarget }) {
-            const c = window.MtlxGraphDiagnostics.counts(issues);
+        // One bar along the bottom of the canvas column (IDE panel tabs): Issues and, on the web, the site
+        // Disclaimer, which this view shows instead of the footer strip. A tab click opens its drawer.
+        function GraphBottomPanel({ issues, tab, onTab, onReveal, versions, target, onTarget, disclaimerHtml, bleedLeft, bleedRight }) {
+            const hasIssues = !!issues;
+            const shown = (tab === 'issues' && hasIssues) || (tab === 'disclaimer' && disclaimerHtml) ? tab : '';
+            const lastRef = React.useRef('issues');
+            if (shown) lastRef.current = shown;
+            const reopen = lastRef.current === 'disclaimer' || !hasIssues ? (disclaimerHtml ? 'disclaimer' : 'issues') : 'issues';
+            const c = hasIssues ? window.MtlxGraphDiagnostics.counts(issues) : null;
             const chip = (sev, n) => (n > 0 ? (
                 <span key={sev} data-issue-count={sev} className={'inline-flex items-center gap-0.5 text-[11px] ' + ISSUE_ICON[sev][1]}>
                     <MtlxIcon name={ISSUE_ICON[sev][0]} className="w-3 h-3" />{n}
                 </span>
             ) : null);
+            const tabButton = (id, label, extra, more) => (
+                <button key={id} type="button" role="tab" aria-selected={shown === id} data-bottom-tab={id} {...more}
+                    onClick={() => onTab(shown === id ? '' : id)}
+                    title={shown === id ? 'Hide ' + label : 'Show ' + label}
+                    className={'relative h-full flex items-center gap-1.5 px-2 text-[12px] transition-colors '
+                        + (shown === id ? 'text-fg' : 'text-fg-secondary hover:text-fg')}>
+                    <span>{label}</span>
+                    {extra}
+                    {shown === id && <span aria-hidden="true" className="absolute left-1 right-1 bottom-0 h-0.5 rounded-full bg-accent-base" />}
+                </button>
+            );
             return (
-                <div id="mtlx-graph-issues" data-open={open ? 'true' : 'false'} className="flex-none flex flex-col border-t border-line-strong bg-chrome/70 font-mono">
-                    <div className="flex items-center gap-2 px-2 h-7">
-                        <button type="button" onClick={onToggle} data-issues-toggle
-                            title={open ? 'Hide the issues list' : 'Show the issues list'}
-                            className="flex items-center gap-1.5 min-w-0 text-[12px] text-fg-secondary hover:text-fg transition-colors">
-                            <MtlxIcon name={open ? 'chevron-down' : 'chevron-right'} className="w-3 h-3" />
-                            <span>Issues</span>
-                            {chip('error', c.errors)}{chip('warning', c.warnings)}{chip('note', c.notes)}
-                        </button>
-                        {versions && versions.length > 0 && (
-                            <div className="ml-auto flex items-center gap-1.5 flex-none" data-issues-check>
-                                <span className="text-[11px] text-fg-subtle">Check against</span>
+                <div id="mtlx-graph-issues" data-open={shown === 'issues' ? 'true' : 'false'} data-bottom-open={shown || 'none'}
+                    className="relative flex-none flex flex-col bg-chrome/70 font-mono">
+                    {/* The top line runs on under the 6 px resize handles on either side, up to the sidebars' own borders. */}
+                    <span aria-hidden="true" className="pointer-events-none absolute top-0 h-px bg-line-strong"
+                        style={{ left: bleedLeft ? -6 : 0, right: bleedRight ? -6 : 0 }} />
+                    <div role="tablist" className="flex items-center gap-1 pl-1 pr-1 h-7">
+                        {hasIssues && tabButton('issues', 'Issues', <React.Fragment>{chip('error', c.errors)}{chip('warning', c.warnings)}{chip('note', c.notes)}</React.Fragment>, { 'data-issues-toggle': true })}
+                        {disclaimerHtml && tabButton('disclaimer', 'Disclaimer', null, null)}
+                        {hasIssues && versions && versions.length > 0 && (
+                            <div className="flex items-center gap-1.5 flex-none ml-1 pl-2.5 h-4 border-l border-line-strong" data-issues-check title={CHECK_AGAINST_TIP}>
+                                <span className="text-[11px] text-fg-subtle">Must also work in:</span>
                                 <MtlxSelect
                                     value={target}
-                                    options={versions}
-                                    emptyOption="Off"
+                                    options={versions.map((v) => ({ value: v, label: 'MaterialX ' + v }))}
+                                    emptyOption="Current version only"
                                     defValue={null}
                                     onChange={(v) => onTarget(v || '')}
                                     commitFocus="none"
-                                    title="Flag nodes and color spaces that an older MaterialX version does not have"
+                                    title={CHECK_AGAINST_TIP}
+                                    ariaLabel="Must also work in"
                                     size="sm"
                                 />
                             </div>
                         )}
+                        <button type="button" onClick={() => onTab(shown ? '' : reopen)} data-bottom-chevron
+                            title={shown ? 'Collapse the panel' : 'Expand the panel'}
+                            className="ml-auto w-6 h-6 flex items-center justify-center rounded text-fg-secondary hover:bg-hover hover:text-fg transition-colors">
+                            <MtlxIcon name={shown ? 'chevron-down' : 'chevron-up'} className="w-3.5 h-3.5" />
+                        </button>
                     </div>
-                    {open && (
-                        <div className="overflow-y-auto custom-scrollbar border-t border-line px-1 py-1" style={{ height: 160 }} data-issues-list>
+                    {shown === 'issues' && (
+                        <div role="tabpanel" className="overflow-y-auto custom-scrollbar border-t border-line px-1 py-1" style={{ height: 160 }} data-issues-list>
                             {issues.length === 0 && <div className="px-2 py-1 text-[12px] text-fg-subtle">No issues.</div>}
                             {issues.map((i, k) => (
                                 <button key={k} type="button" data-issue-row={i.severity}
@@ -402,6 +427,12 @@
                                     <span className="truncate" title={i.message}>{i.message}</span>
                                 </button>
                             ))}
+                        </div>
+                    )}
+                    {shown === 'disclaimer' && (
+                        // Same source and paragraph classes as the site footer (js/site-header.js), left-aligned here.
+                        <div role="tabpanel" className="overflow-y-auto custom-scrollbar border-t border-line font-sans" style={{ height: 160 }} data-bottom-disclaimer>
+                            <div className="mtlx-footer-inner" style={{ maxWidth: 'none', margin: 0 }} dangerouslySetInnerHTML={{ __html: disclaimerHtml }} />
                         </div>
                     )}
                 </div>
@@ -741,8 +772,12 @@
             const issuesKey = (list) => list.map((i) => i.severity + '|' + i.source + '|' + i.scope + '|' + i.id + '|' + i.message).join('\n');
             const setDiagIssues = (list) => setDiagIssuesRaw((prev) => (issuesKey(prev) === issuesKey(list) ? prev : list));
             const [previewErr, setPreviewErr] = React.useState(null);
-            const [issuesOpen, setIssuesOpen] = React.useState(() => {
-                try { return window.localStorage.getItem(ISSUES_OPEN_STORAGE_KEY) === 'true'; } catch (e) { return false; }
+            const [bottomTab, setBottomTab] = React.useState(() => {
+                try {
+                    const t = window.localStorage.getItem(BOTTOM_TAB_STORAGE_KEY);
+                    if (t !== null) return t;
+                    return window.localStorage.getItem(ISSUES_OPEN_STORAGE_KEY) === 'true' ? 'issues' : '';
+                } catch (e) { return ''; }
             });
             const [checkTargetRaw, setCheckTarget] = React.useState(() => {
                 try { return window.localStorage.getItem(CHECK_AGAINST_STORAGE_KEY) || ''; } catch (e) { return ''; }
@@ -5133,10 +5168,19 @@
                 const next = t && text ? { scope: t.scope || '', id: t.id, text } : null;
                 return prev && next && prev.scope === next.scope && prev.id === next.id && prev.text === next.text ? prev : next;
             });
-            const setIssuesOpenPersist = (v) => {
-                setIssuesOpen(v);
-                try { window.localStorage.setItem(ISSUES_OPEN_STORAGE_KEY, String(v)); } catch (e) { /* private mode */ }
+            const setBottomTabPersist = (v) => {
+                setBottomTab(v);
+                try { window.localStorage.setItem(BOTTOM_TAB_STORAGE_KEY, v); } catch (e) { /* private mode */ }
             };
+            // The bottom bar's Disclaimer tab (web only) stands in for the site footer strip, so the
+            // footer hides while this view is active and comes back on leaving it (views are keep-alive).
+            const DISCLAIMER_HTML = !IN_VSCODE && !IN_ELECTRON ? (window.SITE_DISCLAIMER_HTML || '') : '';
+            React.useEffect(() => {
+                const el = active && DISCLAIMER_HTML ? document.getElementById('site-footer') : null;
+                if (!el) return undefined;
+                el.style.display = 'none';
+                return () => { el.style.display = ''; };
+            }, [active, DISCLAIMER_HTML]);
             const setCheckTargetPersist = (v) => {
                 setCheckTarget(v);
                 try { window.localStorage.setItem(CHECK_AGAINST_STORAGE_KEY, v); } catch (e) { /* private mode */ }
@@ -8323,14 +8367,19 @@
             // Wires between two selected cards are drawn thicker in their own type colour (CSS .mtlx-edge-between).
             // Keyed by the sorted selection string, so a drag (new flow.nodes, same selection) does not rebuild the edges.
             const betweenKey = selectedIds.length > 1 ? selectedIds.slice().sort().join('|') : '';
+            // B3: the wire a dragged card would be inserted into on drop (CSS .mtlx-edge-insert, wire-insert.js).
+            const [wireInsertId, setWireInsertId] = React.useState(null);
             const rfEdges = React.useMemo(() => {
                 const between = betweenKey ? new Set(betweenKey.split('|')) : null;
-                return (bdCollapse ? bdCollapse.edges : flow.edges).map((e) =>
-                    Object.assign({}, e, {
+                return (bdCollapse ? bdCollapse.edges : flow.edges).map((e) => {
+                    const cls = [between && between.has(e.source) && between.has(e.target) ? 'mtlx-edge-between' : '',
+                        e.id === wireInsertId ? 'mtlx-edge-insert' : ''].filter(Boolean).join(' ');
+                    return Object.assign({}, e, {
                         selected: e.id === selectedEdgeId || selectedEdgeIds.indexOf(e.id) !== -1,
-                        className: between && between.has(e.source) && between.has(e.target) ? 'mtlx-edge-between' : undefined,
-                    }));
-            }, [flow.edges, bdCollapse, selectedEdgeId, selectedEdgeIds, edgeDeselectEpoch, betweenKey]);
+                        className: cls || undefined,
+                    });
+                });
+            }, [flow.edges, bdCollapse, selectedEdgeId, selectedEdgeIds, edgeDeselectEpoch, betweenKey, wireInsertId]);
 
             // Geometric edge box-selection. React Flow's box only selects
             // NODES (its every-edge-touching-a-selected-node auto-selection
@@ -8475,10 +8524,120 @@
                 (nodes || []).forEach((n) => { if (n && n.position) m[n.id] = { x: n.position.x, y: n.position.y }; });
                 return m;
             };
+            // ---- B3: insert a dragged node onto a wire (wire-insert.js) ------------------------------------
+            // A single card with no wires lights up the compatible wire it crosses nearest the cursor; the drop
+            // splices it in (layout and both connections in one undo step). Alt drags without inserting.
+            const wireInsertRef = React.useRef(null);
+            // Ports for the splice; uniform inputs (nodedef or nodegraph interface) never take a node output.
+            const wireInsertPorts = (n) => {
+                const c = scopeContainer();
+                const name = n.id.slice(2);
+                const isNode = n.id.indexOf('n:') === 0;
+                const el = !c ? null : isNode ? mxSafe(() => c.getNode(name), null) : graphByName(name);
+                const def = isNode && el ? (resolveVersionedNodeDef(el) || mxSafe(() => el.getNodeDef(), null) || mxSafe(() => el.getNodeDef(''), null)) : null;
+                const owner = isNode ? def : el;
+                const uniform = (nm) => {
+                    const p = owner && (mxSafe(() => owner.getActiveInput(nm), null) || mxSafe(() => owner.getInput(nm), null));
+                    return !!p && mxElAttr(p, 'uniform') === 'true';
+                };
+                return {
+                    inputs: (n.data.allInputs || n.data.inputs || []).map((i) => ({ name: i.name, type: i.type, defIndex: i.defIndex, uniform: uniform(i.name) })),
+                    outputs: n.data.outputs || [],
+                };
+            };
+            const wireInsertBegin = (node, nodes) => {
+                wireInsertEnd();
+                const list = nodes && nodes.length ? nodes : [node];
+                if (!node || list.length !== 1 || list[0].id !== node.id || scopeLockedRef.current || !parsed) return;
+                const cur = flowRef.current;
+                const live = cur.nodes.find((n) => n.id === node.id);
+                if (!live || bdHiddenRef.current.has(live.id) || !wireInsertEligible(live, cur.edges)) return;
+                wireInsertRef.current = {
+                    id: live.id, ports: wireInsertPorts(live), edges: new Map(cur.edges.map((e) => [e.id, e])),
+                    plans: new Map(), cache: boxSelCache(), raf: 0, edgeId: null, node: null, client: null, alt: false,
+                };
+            };
+            // The splice for one wire, cached for the drag; null for a wire it cannot take (rerouted onto a
+            // minimized backdrop, hidden, or no type-compatible input and output).
+            const wireInsertPlanFor = (s, id) => {
+                if (s.plans.has(id)) return s.plans.get(id);
+                const e = s.edges.get(id);
+                const plan = e && !e.hidden && !bdReroutedRef.current.has(id)
+                    ? wireInsertPlan(e, s.ports, s.id, isValidConnection, flowPortType) : null;
+                s.plans.set(id, plan);
+                return plan;
+            };
+            // Hit test in flow coordinates (edge paths are drawn in them): the card's rect against each wire.
+            const wireInsertFind = (s) => {
+                const host = canvasHostRef.current;
+                const n = s.node;
+                if (!host || !n) return null;
+                const pos = n.positionAbsolute || n.position;
+                if (!pos) return null;
+                const w = n.width || nodeWidth(n.data), h = n.height || nodeHeight(n.data);
+                const rect = { left: pos.x, top: pos.y, right: pos.x + w, bottom: pos.y + h };
+                const at = (s.client && viewportCenterFlow(rfInstRef.current, host, s.client)) || { x: pos.x + w / 2, y: pos.y + h / 2 };
+                let best = null, bestD = Infinity;
+                for (const g of host.querySelectorAll('.react-flow__edge')) {
+                    const tid = g.getAttribute('data-testid') || '';
+                    if (tid.indexOf('rf__edge-') !== 0) continue;
+                    const id = tid.slice('rf__edge-'.length);
+                    const path = g.querySelector('path.react-flow__edge-path') || g.querySelector('path');
+                    if (!path || !path.getTotalLength) continue;
+                    const ent = boxSelEntry(s.cache, id, path.getAttribute('d') || '');
+                    if (ent.bounds && boxSelClassify(ent.bounds, rect) === 'out') continue;
+                    if (!wireInsertPlanFor(s, id)) continue;
+                    if (!ent.pts) ent.pts = boxSelSamplePath(path.getTotalLength(), (d) => path.getPointAtLength(d));
+                    const d2 = wireInsertHit(ent.pts, rect, at);
+                    if (d2 >= 0 && d2 < bestD) { bestD = d2; best = id; }
+                }
+                graphCount('wireInsert.frames');
+                return best;
+            };
+            const wireInsertMove = (evt, node) => {
+                const s = wireInsertRef.current;
+                if (!s || !node || node.id !== s.id) return;
+                s.node = node;
+                s.alt = !!(evt && evt.altKey);
+                s.client = evt && typeof evt.clientX === 'number' ? { x: evt.clientX, y: evt.clientY } : null;
+                if (s.raf) return;
+                s.raf = requestAnimationFrame(() => {
+                    s.raf = 0;
+                    if (wireInsertRef.current !== s) return;
+                    const id = s.alt ? null : wireInsertFind(s);
+                    if (id !== s.edgeId) { s.edgeId = id; setWireInsertId(id); }
+                });
+            };
+            // Ends the drag's highlight; returns { nodeId, edgeId } when the drop should splice.
+            const wireInsertEnd = (evt) => {
+                const s = wireInsertRef.current;
+                wireInsertRef.current = null;
+                if (!s) return null;
+                if (s.raf) cancelAnimationFrame(s.raf);
+                if (s.edgeId) setWireInsertId(null);
+                return s.edgeId && !(evt && evt.altKey) ? { nodeId: s.id, edgeId: s.edgeId } : null;
+            };
+            // Re-checks the rule on the live flow, then wires output into the old target and old source into
+            // the input through onConnect, so the type checks, literals and edge styling are the usual ones.
+            const wireInsertSplice = (hit) => {
+                if (!hit || scopeLockedRef.current || !parsed) return false;
+                const cur = flowRef.current;
+                const node = cur.nodes.find((n) => n.id === hit.nodeId);
+                const edge = cur.edges.find((e) => e.id === hit.edgeId);
+                if (!node || !edge || edge.hidden || bdReroutedRef.current.has(edge.id) || !wireInsertEligible(node, cur.edges)) return false;
+                const plan = wireInsertPlan(edge, wireInsertPorts(node), node.id, isValidConnection, flowPortType);
+                if (!plan) return false;
+                plan.connections.forEach((c) => onConnect(c));
+                graphCount('wireInsert.splices');
+                return true;
+            };
+            // A scope change, document load or undo never keeps a stale highlight.
+            React.useEffect(() => { wireInsertEnd(); }, [scope, parsed]);
             const onNodeDragStart = (evt, node, nodes) => {
                 thumbActivity();
                 bdDragBegin(evt, node);
                 dragStartPosRef.current = dragPositions(nodes && nodes.length ? nodes : [node]);
+                wireInsertBegin(node, nodes);
             };
             const onSelectionDragStart = (evt, nodes) => {
                 thumbActivity();
@@ -8505,10 +8664,11 @@
                 return false;
             };
             const onNodeDragStopMoved = (evt, node, nodes) => {
+                const insert = wireInsertEnd(evt);
                 if (node && node.type === 'backdrop') { bdDragEnd(evt, node); return; }
                 setBdHl(BD_NO_HL);
                 const list = nodes && nodes.length ? nodes : [node];
-                if (dragMoved(evt, list)) { onNodeDragStop(list); return; }
+                if (dragMoved(evt, list)) { onNodeDragStop(list); if (insert) wireInsertSplice(insert); return; }
                 // d3-drag swallows the click after any pointer travel, so a jittery click selects here.
                 if (node && pointerTravel(evt) > 0) onNodeClick(evt, node);
             };
@@ -8695,6 +8855,7 @@
                     return;
                 }
                 bdUpdateHighlight((nodes && nodes.length ? nodes : [node]).filter((n) => n && n.type !== 'backdrop').map((n) => n.id));
+                wireInsertMove(evt, node);
             };
             const onSelectionDragLive = (evt, nodes) => {
                 bdUpdateHighlight((nodes || []).filter((n) => n && n.type !== 'backdrop').map((n) => n.id));
@@ -10371,6 +10532,7 @@
                             + '.mtlx-graph-editor-canvas .react-flow__node-backdrop { pointer-events: none !important; } '
                             + '.mtlx-graph-editor-canvas .react-flow__node-backdrop .mtlx-bd-header, .mtlx-graph-editor-canvas .react-flow__node-backdrop .react-flow__resize-control { pointer-events: auto; } '
                             + '.mtlx-graph-editor-canvas .react-flow__node[data-hover-glow] > div:first-child { box-shadow: 0 0 0 4px rgb(var(--mtlx-graph-node-selected) / calc(89 / 255)) !important; } '
+                            + '.mtlx-graph-editor-canvas .react-flow__edge.mtlx-edge-insert .react-flow__edge-path { stroke: rgb(var(--mtlx-graph-edge-draft)) !important; stroke-width: 3.5px !important; } '
                             + '.mtlx-graph-editor-canvas [data-bd-hover-slot][data-hover-peek] { display: inline-flex !important; } '
                             + '.mtlx-graph-editor-canvas [data-bd-hover-slot]::after { content: attr(data-hover-peek); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } '
                             + '.mtlx-graph-editor-canvas .react-flow__attribution { margin: 0 ' + (minimapMarginRight + 200 + 8) + 'px 8px 0 !important; }'}</style>
@@ -10878,16 +11040,19 @@
                             </button>
                             )}
                         </div>
-                        {parsed && window.MtlxGraphDiagnostics && (
-                            <IssuesPanel
-                                issues={allIssues}
-                                open={issuesOpen}
-                                onToggle={() => setIssuesOpenPersist(!issuesOpen)}
+                        {((parsed && window.MtlxGraphDiagnostics) || DISCLAIMER_HTML) && (
+                            <GraphBottomPanel
+                                issues={parsed && window.MtlxGraphDiagnostics ? allIssues : null}
+                                tab={bottomTab}
+                                onTab={setBottomTabPersist}
                                 onReveal={(i) => revealCard({ scope: i.scope, id: i.id }, 'frame')}
                                 versions={IN_VSCODE || IN_ELECTRON ? null
                                     : mtlxVersionList.filter((v) => v !== graphVersion)}
                                 target={checkTarget}
                                 onTarget={setCheckTargetPersist}
+                                disclaimerHtml={DISCLAIMER_HTML}
+                                bleedLeft={!!parsed && (leftOpen || (CODE_VIEW_ON && codeViewOpen))}
+                                bleedRight={!!parsed && paramsOpen}
                             />
                         )}
                         </div>

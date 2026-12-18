@@ -205,6 +205,8 @@ const VIEW_DEPS = {
             'js/graph/graph-counters.js',
             // Edge box-select bounds and sample cache, also unit-tested in Node.
             'js/graph/box-select.js',
+            // Insert a dragged node onto a wire: eligibility, port choice, hit test; also unit-tested in Node.
+            'js/graph/wire-insert.js',
             // Select upstream / downstream chain walking, also unit-tested in Node.
             'js/graph/graph-select.js',
             // The node list's document-wide search index, also unit-tested in Node.
