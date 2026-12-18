@@ -113,19 +113,19 @@
     // opts: { version, names (Set of the target's stdlib nodedef names), resolve(el), isLocal(def), since1396 (Set) }.
     const versionIssues = (doc, opts) => {
         const issues = [];
-        const msg = 'Not in MaterialX ' + opts.version;
+        const head = 'Not available in MaterialX ' + opts.version + ': ';
         for (const s of scopesOf(doc)) {
             for (const n of nodesOf(s.container)) {
                 const def = safe(() => opts.resolve(n), null);
                 if (!def || (opts.isLocal && opts.isLocal(def))) continue;
                 const dn = nameOf(def);
-                if (dn && !opts.names.has(dn)) issues.push(issue('warning', 'version', s.scope, 'n:' + nameOf(n), nameOf(n), msg));
+                if (dn && !opts.names.has(dn)) issues.push(issue('warning', 'version', s.scope, 'n:' + nameOf(n), nameOf(n), head + 'node ' + catOf(n)));
             }
         }
         if (olderThan1396(opts.version) && opts.since1396) {
             const flag = (el, scope, id, node) => {
                 const cs = attrOf(el, 'colorspace');
-                if (cs && opts.since1396.has(cs)) issues.push(issue('warning', 'version', scope, id, node, 'Color space "' + cs + '" is not in MaterialX ' + opts.version + '.'));
+                if (cs && opts.since1396.has(cs)) issues.push(issue('warning', 'version', scope, id, node, head + 'color space ' + cs));
             };
             flag(doc, '', null, '');
             for (const s of scopesOf(doc)) {

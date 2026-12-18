@@ -68,7 +68,7 @@ test('target version flags missing nodedefs and newer color spaces', () => {
   const names = new Set(['ND_add']);
   const resolve = (n) => def(n.getCategory() === 'add' ? 'ND_add' : 'ND_shiny');
   const res = plain(D.versionIssues(doc, { version: '1.39.4', names, resolve, since1396: new Set(['lin_ap0_scene']) }));
-  assert.deepEqual(res.map((i) => i.message), ['Not in MaterialX 1.39.4', 'Color space "lin_ap0_scene" is not in MaterialX 1.39.4.']);
+  assert.deepEqual(res.map((i) => i.message), ['Not available in MaterialX 1.39.4: node shiny', 'Not available in MaterialX 1.39.4: color space lin_ap0_scene']);
   const newer = plain(D.versionIssues(doc, { version: '1.39.6', names, resolve, since1396: new Set(['lin_ap0_scene']) }));
   assert.equal(newer.length, 1);
 });

@@ -1,8 +1,8 @@
 import { test, expect, WAIT_TIMEOUT } from './lib/test-base.mjs';
 
-// Graph Editor diagnostics (js/graph/diagnostics.js, IssuesPanel in graph-app.jsx): card badges and borders for
+// Graph Editor diagnostics (js/graph/diagnostics.js, GraphBottomPanel in graph-app.jsx): card badges and borders for
 // errors and warnings, the Issues panel with one row per issue (notes list only), row click frames the node,
-// and the "Check against" target version.
+// the bottom bar tabs (Issues, Disclaimer) and the "Must also work in" target version.
 const DOC = [
   '<?xml version="1.0"?>',
   '<materialx version="1.39">',
@@ -32,7 +32,7 @@ const openGraph = async (page, embedURL, doc = DOC, target = '', firstId = 'n:m1
   await page.addInitScript((t) => {
     try {
       localStorage.setItem('mtlxGraphThumbnails', 'false');
-      localStorage.setItem('mtlxGraphIssuesOpen', 'true');
+      localStorage.setItem('mtlxGraphBottomTab', 'issues');
       localStorage.setItem('mtlxGraphCheckAgainst', t);
     } catch (e) { /* storage blocked */ }
   }, target);
@@ -74,15 +74,15 @@ test('clicking a row selects and frames the node, including one inside a nodegra
   await expect(card(page, 'n:wide_mix').locator('[data-issue-badge]')).toHaveCount(0);
 });
 
-test('the panel collapses and remembers it', async ({ page, embedURL }) => {
+test('the Issues tab collapses and remembers it', async ({ page, embedURL }) => {
   await openGraph(page, embedURL);
   await expect(page.locator('#mtlx-graph-issues [data-issues-list]')).toBeVisible();
   await page.locator('#mtlx-graph-issues [data-issues-toggle]').click();
   await expect(page.locator('#mtlx-graph-issues [data-issues-list]')).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem('mtlxGraphIssuesOpen'))).toBe('false');
+  expect(await page.evaluate(() => localStorage.getItem('mtlxGraphBottomTab'))).toBe('');
 });
 
-test('Check against 1.39.5 lists nodes that version does not have', async ({ page, embedURL, request }) => {
+test('Must also work in 1.39.5 lists nodes that version does not have', async ({ page, embedURL, request }) => {
   const probe = await request.get(embedURL + '/js/materialx/1.39.5/JsMaterialXGenShader.js');
   test.skip(!probe.ok(), 'js/materialx/1.39.5/ is not served here');
   // mincomponent first shipped in MaterialX 1.39.6.
@@ -95,7 +95,7 @@ test('Check against 1.39.5 lists nodes that version does not have', async ({ pag
     '  </mincomponent>',
     '</materialx>',
   ].join('\n'), '1.39.5', 'n:a1');
-  await expect(rows(page).filter({ hasText: 'Not in MaterialX 1.39.5' })).toHaveCount(1, { timeout: WAIT_TIMEOUT });
+  await expect(rows(page).filter({ hasText: 'Not available in MaterialX 1.39.5: node mincomponent' })).toHaveCount(1, { timeout: WAIT_TIMEOUT });
   await expect(card(page, 'n:mc').locator('[data-issue-badge="warning"]')).toHaveCount(1);
   await expect(card(page, 'n:a1').locator('[data-issue-badge]')).toHaveCount(0);
 });
