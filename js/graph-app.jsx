@@ -418,16 +418,19 @@
                     {shown === id && <span aria-hidden="true" className="absolute left-1 right-1 bottom-0 h-0.5 rounded-full bg-accent-base" />}
                 </button>
             );
-            const message = (text, more) => <div className="px-2 py-1 text-[12px] text-fg-subtle" {...more}>{text}</div>;
+            // Panel texts never truncate: they wrap, breaking long paths anywhere if they must.
+            const WRAP = { overflowWrap: 'anywhere' };
+            const message = (text, more) => <div className="px-2 py-1 text-[12px] leading-4 text-fg-subtle" style={WRAP} {...more}>{text}</div>;
+            // Hanging indent: icon, node and scope sit on the first line, the message wraps in the width left.
             const issueRows = (list) => list.map((i, k) => (
                 <button key={k} type="button" data-issue-row={i.severity}
-                    className={'w-full flex items-center gap-2 px-2 py-1 rounded text-[12px] text-left transition-colors text-fg-secondary hover:bg-hover/60 '
+                    className={'w-full flex items-start gap-2 px-2 py-1 rounded text-[12px] leading-4 text-left transition-colors text-fg-secondary hover:bg-hover/60 '
                         + (i.id ? '' : 'cursor-default')}
                     onClick={() => { if (i.id) onReveal(i); }}>
-                    <MtlxIcon name={ISSUE_ICON[i.severity][0]} className={'w-3 h-3 flex-none ' + ISSUE_ICON[i.severity][1]} />
-                    {i.node && <span className="flex-none text-fg">{i.node}</span>}
-                    {i.scope && <span className="flex-none text-[10px] text-fg-subtle">{i.scope}</span>}
-                    <span className="truncate" title={i.message}>{i.message}</span>
+                    <MtlxIcon name={ISSUE_ICON[i.severity][0]} className={'w-3 h-3 mt-0.5 flex-none ' + ISSUE_ICON[i.severity][1]} />
+                    {i.node && <span className="flex-none text-fg" style={{ maxWidth: '40%', ...WRAP }} data-issue-node>{i.node}</span>}
+                    {i.scope && <span className="flex-none text-[10px] text-fg-subtle" data-issue-scope>{i.scope}</span>}
+                    <span className="flex-1 min-w-0" style={WRAP} data-issue-message>{i.message}</span>
                 </button>
             ));
             let compatBody;
@@ -473,8 +476,8 @@
                     {shown === 'compat' && (
                         <div role="tabpanel" className="flex flex-col border-t border-line" style={{ height: 160 }} data-compat-panel>
                             {!noOtherVersion && !(versionsPending && !target) && (
-                                <div className="flex-none flex items-center gap-1.5 min-w-0 px-4 pt-1.5 pb-1" data-issues-check title={CHECK_AGAINST_TIP}>
-                                    <span className="truncate text-[11px] text-fg-subtle">Check against:</span>
+                                <div className="flex-none flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0 px-4 pt-1.5 pb-1" data-issues-check title={CHECK_AGAINST_TIP}>
+                                    <span className="flex-none whitespace-nowrap text-[11px] text-fg-subtle" data-check-label>Check against:</span>
                                     <MtlxSelect
                                         value={target}
                                         options={(versions || []).map((v) => ({ value: v, label: 'MaterialX ' + v }))}

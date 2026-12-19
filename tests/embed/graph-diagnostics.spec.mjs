@@ -203,3 +203,43 @@ test('a narrow tab row shortens Version compatibility, then shows only its badge
   await page.setViewportSize({ width: 1600, height: 800 });
   await expect(compat).toHaveAttribute('data-tab-fit', 'full');
 });
+
+const LONG = NEW_NODE.replace('</materialx>', [
+  '  <image name="img" type="color3" xpos="0" ypos="4">',
+  '    <input name="file" type="filename" value="textures/a_rather_long_folder_name/missing_texture_basecolor.png" />',
+  '  </image>',
+  '</materialx>',
+].join('\n'));
+// Every element passed is fully shown: nothing clipped sideways, nothing ellipsized.
+const unclipped = (loc) => loc.evaluateAll((els) => els.map((e) => ({ text: e.textContent, ok: e.scrollWidth <= e.clientWidth && getComputedStyle(e).textOverflow !== 'ellipsis', lines: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)) })));
+
+test('a narrow panel wraps issue messages and the Check against row instead of truncating them', async ({ page, embedURL, request }) => {
+  await skipWithout1395(request, embedURL);
+  await page.setViewportSize({ width: 920, height: 800 });
+  await openGraph(page, embedURL, LONG, '1.39.5', 'n:a1', 'issues');
+  const panel = page.locator('#mtlx-graph-issues');
+  const issueMsg = panel.locator('[data-issues-list] [data-issue-message]').filter({ hasText: 'missing_texture_basecolor.png' });
+  await expect(issueMsg).toHaveCount(1, { timeout: WAIT_TIMEOUT });
+  const [im] = await unclipped(issueMsg);
+  expect(im.ok).toBe(true);
+  expect(im.lines).toBeGreaterThan(1);
+  await panel.locator('[data-bottom-tab="compat"]').click();
+  const compatMsg = panel.locator('[data-compat-list] [data-issue-message]');
+  await expect(compatMsg).toContainText('Not available in MaterialX 1.39.5: node mincomponent', { timeout: WAIT_TIMEOUT });
+  const [cm] = await unclipped(compatMsg);
+  expect(cm.ok).toBe(true);
+  expect(cm.lines).toBeGreaterThan(1);
+  const [label] = await unclipped(panel.locator('[data-check-label]'));
+  expect(label).toMatchObject({ text: 'Check against:', ok: true, lines: 1 });
+  // The dropdown drops under the label rather than squeezing it, and shows its whole value.
+  const trigger = panel.locator('[data-issues-check] button').first();
+  await expect(trigger).toContainText('MaterialX 1.39.5');
+  // MtlxSelect keeps a truncate class on its label as a guard; only an actual overflow would clip it.
+  const clipped = await trigger.locator('span').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));
+  expect(clipped).toEqual([]);
+  const lb = await panel.locator('[data-check-label]').boundingBox();
+  const tb = await trigger.boundingBox();
+  const pb = await panel.boundingBox();
+  expect(tb.y).toBeGreaterThanOrEqual(lb.y + lb.height - 0.5);
+  expect(tb.x + tb.width).toBeLessThanOrEqual(pb.x + pb.width + 0.5);
+});
