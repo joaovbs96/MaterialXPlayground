@@ -522,6 +522,9 @@
     const LEVEL_DEFAULTS = { viewer: 'default', compare: 'default', docs: 'performance', graph: 'performance', embed: 'performance', scene: 'default' };
     const LEVEL_OVERRIDES = {}; // embed levels are in-memory only, never persisted
 
+    // The level a surface starts at before anything is picked (Settings > Rendering's reset).
+    const getDefaultLevel = (surface) => LEVEL_DEFAULTS[surface] || 'default';
+
     const getLevel = (surface) => {
         if (LEVEL_OVERRIDES[surface] !== undefined) return LEVEL_OVERRIDES[surface];
         const storageKey = LEVEL_KEYS[surface];
@@ -753,7 +756,7 @@
 
     window.MtlxRenderSettings = {
         SURFACES, PROFILE_OF, LEVELS, ROWS, GROUPS,
-        get, set, apply, getLevel, getStoredLevel, setLevel, markLevel, rowUi, canPersist,
+        get, set, apply, getLevel, getDefaultLevel, getStoredLevel, setLevel, markLevel, rowUi, canPersist,
         rowsFor, subscribe, storageKeys,
     };
 })();

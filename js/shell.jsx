@@ -1476,7 +1476,7 @@ function Shell() {
     React.useEffect(() => {
         if (!IN_ELECTRON) return;
         if (window.location.hash !== '#!home') return;
-        if (!window.MtlxAutosave || !window.MtlxAutosave.available()) return;
+        if (!window.MtlxAutosave || !window.MtlxAutosave.available() || !window.MtlxAutosave.enabled()) return;
         if (window.MtlxAutosave.offerable(null, null).length > 0) {
             window.location.hash = '#!graph';
         }

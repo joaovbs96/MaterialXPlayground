@@ -307,7 +307,7 @@ function LicenseRef() {
         const el = document.getElementById('rug-license');
         if (!el) return;
         let smooth = true;
-        try { smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* default to smooth */ }
+        try { smooth = !(window.MtlxMotion ? window.MtlxMotion.reduced() : window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { /* default to smooth */ }
         el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
         el.focus();
     };

@@ -475,7 +475,7 @@ const ABOUT_DECK_CSS = `
 `;
 
 const aboutReducedMotion = () => {
-    try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+    try { return (window.MtlxMotion ? window.MtlxMotion.reduced() : window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
 };
 function useAboutMedia(query, initial) {
     const [hit, setHit] = React.useState(() => { try { return window.matchMedia(query).matches; } catch (e) { return initial; } });
@@ -1100,7 +1100,7 @@ function AboutStage({ active, idx, slide, geom: wantGeom, mine, light, probe, to
     React.useEffect(() => {
         let mql = null;
         try { mql = window.matchMedia('(prefers-reduced-motion: reduce)'); } catch (e) { return undefined; }
-        const onChange = () => setReduced(mql.matches);
+        const onChange = () => setReduced(aboutReducedMotion());
         if (mql.addEventListener) mql.addEventListener('change', onChange);
         return () => { if (mql.removeEventListener) mql.removeEventListener('change', onChange); };
     }, []);
