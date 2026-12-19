@@ -161,3 +161,45 @@ test('checking against 1.39.5 lists the nodes it lacks in Version compatibility,
   await expect(rows(page).filter({ hasText: 'Not available in MaterialX' })).toHaveCount(0);
   await expect(panel.locator('[data-bottom-tab="issues"] [data-issue-count]')).toHaveCount(0);
 });
+
+test('a narrow tab row shortens Version compatibility, then shows only its badge, keeping Disclaimer and the chevron', async ({ page, embedURL }) => {
+  await openGraph(page, embedURL, CLEAN, '', 'n:a1');
+  const panel = page.locator('#mtlx-graph-issues');
+  const compat = panel.locator('[data-bottom-tab="compat"]');
+  const state = () => panel.evaluate((p) => {
+    const r = (el) => el.getBoundingClientRect();
+    const list = r(p.querySelector('[role="tablist"]'));
+    const c = p.querySelector('[data-bottom-tab="compat"]');
+    const d = r(p.querySelector('[data-bottom-tab="disclaimer"]'));
+    const chev = r(p.querySelector('[data-bottom-chevron]'));
+    return { row: list.width, fit: c.dataset.tabFit, text: c.textContent, aria: c.getAttribute('aria-label'), title: c.title,
+      discInside: d.right <= list.right + 0.5, chevInside: chev.left >= r(p).left && chev.right <= r(p).right + 0.5 };
+  });
+  const seen = [];
+  for (const w of [1600, 1280, 1100, 1000, 960, 920, 880]) {
+    await page.setViewportSize({ width: w, height: 800 });
+    await page.waitForTimeout(150);
+    seen.push(await state());
+  }
+  // The label steps down in order as the row narrows, and each step comes up.
+  const order = ['full', 'short', 'badge'];
+  const fits = seen.map((s) => order.indexOf(s.fit));
+  expect(fits).toEqual([...fits].sort((x, y) => x - y));
+  expect(new Set(seen.map((s) => s.fit))).toEqual(new Set(order));
+  for (const s of seen) {
+    expect(s.chevInside).toBe(true);
+    expect(s.title).toBe('Show Version compatibility');
+    if (s.fit === 'full') expect(s.text).toBe('Version compatibility');
+    if (s.fit === 'short') { expect(s.text).toBe('Compatibility'); expect(s.aria).toBe('Version compatibility'); }
+    if (s.fit === 'badge') { expect(s.text).toBe(''); expect(s.aria).toBe('Version compatibility'); }
+    if (s.fit !== 'badge') expect(s.discInside).toBe(true);
+  }
+  // Without a count to show, the badge-only tab keeps an icon, still clickable.
+  await page.setViewportSize({ width: 920, height: 800 });
+  await expect(compat).toHaveAttribute('data-tab-fit', 'badge');
+  await expect(compat.locator('svg')).toHaveCount(1);
+  await compat.click();
+  await expect(panel).toHaveAttribute('data-bottom-open', 'compat');
+  await page.setViewportSize({ width: 1600, height: 800 });
+  await expect(compat).toHaveAttribute('data-tab-fit', 'full');
+});

@@ -372,19 +372,48 @@
             const compatList = hasIssues && compat && compat.version === target && compat.list && !compat.failed ? compat.list : null;
             const cc = compatList ? D.counts(compatList) : null;
             const noOtherVersion = !versionsPending && (!versions || versions.length === 0);
-            const chip = (sev, n) => (n > 0 ? (
-                <span key={sev} data-issue-count={sev} className={'inline-flex items-center gap-0.5 text-[11px] ' + ISSUE_ICON[sev][1]}>
+            const chip = (sev, n, probe) => (n > 0 ? (
+                <span key={sev} data-issue-count={probe ? undefined : sev} className={'inline-flex items-center gap-0.5 text-[11px] ' + ISSUE_ICON[sev][1]}>
                     <MtlxIcon name={ISSUE_ICON[sev][0]} className="w-3 h-3" />{n}
                 </span>
             ) : null);
-            const chips = (k) => k && <React.Fragment>{chip('error', k.errors)}{chip('warning', k.warnings)}{chip('note', k.notes)}</React.Fragment>;
-            const tabButton = (id, label, extra, more, cls) => (
+            const chips = (k, probe) => k && <React.Fragment>{chip('error', k.errors, probe)}{chip('warning', k.warnings, probe)}{chip('note', k.notes, probe)}</React.Fragment>;
+            // The tab row's own width picks the compat label: full, "Compatibility", then its badge alone.
+            // An unseen copy of the tabs measures each variant, so the choice follows the row, not the window.
+            const rowRef = React.useRef(null);
+            const probeRef = React.useRef(null);
+            const [fit, setFit] = React.useState('full');
+            React.useLayoutEffect(() => {
+                const row = rowRef.current, probe = probeRef.current;
+                if (!row || !probe || typeof ResizeObserver !== 'function') return undefined;
+                const measure = () => {
+                    const w = (k) => { const el = probe.querySelector('[data-tab-probe="' + k + '"]'); return el ? el.offsetWidth : 0; };
+                    const gap = 4;
+                    const rest = w('issues') + gap + (disclaimerHtml ? w('disclaimer') + gap : 0);
+                    const room = row.clientWidth;
+                    const next = rest + w('full') <= room ? 'full' : rest + w('short') <= room ? 'short' : 'badge';
+                    setFit((f) => (f === next ? f : next));
+                };
+                const ro = new ResizeObserver(measure);
+                ro.observe(row);
+                ro.observe(probe);
+                measure();
+                return () => ro.disconnect();
+            }, [!!disclaimerHtml]);
+            const COMPAT_NAME = 'Version compatibility';
+            const compatLabel = fit === 'full' ? COMPAT_NAME : fit === 'short' ? 'Compatibility' : null;
+            const tabProbe = (k, label, extra) => (
+                <span key={k} data-tab-probe={k} className="flex-none flex items-center gap-1.5 px-2 text-[12px]">
+                    {label && <span>{label}</span>}{extra}
+                </span>
+            );
+            const tabButton = (id, label, extra, more, cls, name) => (
                 <button key={id} type="button" role="tab" aria-selected={shown === id} data-bottom-tab={id} {...more}
                     onClick={() => onTab(shown === id ? '' : id)}
-                    title={shown === id ? 'Hide ' + label : 'Show ' + label}
+                    title={shown === id ? 'Hide ' + (name || label) : 'Show ' + (name || label)}
                     className={'relative flex-none h-full flex items-center gap-1.5 px-2 text-[12px] transition-colors '
                         + (shown === id ? 'text-fg' : 'text-fg-secondary hover:text-fg') + (cls ? ' ' + cls : '')}>
-                    <span>{label}</span>
+                    {label && <span>{label}</span>}
                     {extra}
                     {shown === id && <span aria-hidden="true" className="absolute left-1 right-1 bottom-0 h-0.5 rounded-full bg-accent-base" />}
                 </button>
@@ -414,10 +443,19 @@
                 <div id="mtlx-graph-issues" data-open={shown === 'issues' ? 'true' : 'false'} data-bottom-open={shown || 'none'}
                     className="relative z-10 flex-none min-w-0 flex flex-col bg-chrome/70 border-t border-line-strong font-mono"
                     style={{ marginLeft: bleedLeft ? -BOTTOM_PANEL_BLEED : 0, marginRight: bleedRight ? -BOTTOM_PANEL_BLEED : 0 }}>
+                    <div ref={probeRef} aria-hidden="true" className="flex items-center gap-1 font-mono"
+                        style={{ position: 'absolute', left: 0, top: 0, width: 'max-content', visibility: 'hidden', pointerEvents: 'none' }}>
+                        {tabProbe('issues', 'Issues', chips(c, true))}
+                        {tabProbe('full', COMPAT_NAME, chips(cc, true))}
+                        {tabProbe('short', 'Compatibility', chips(cc, true))}
+                        {disclaimerHtml && tabProbe('disclaimer', 'Disclaimer', null)}
+                    </div>
                     <div className="flex items-center gap-1 px-2 h-7 min-w-0">
-                        <div role="tablist" className="flex-1 min-w-0 h-full flex items-center gap-1 overflow-hidden">
+                        <div ref={rowRef} role="tablist" className="flex-1 min-w-0 h-full flex items-center gap-1 overflow-hidden">
                             {tabButton('issues', 'Issues', chips(c), { 'data-issues-toggle': true })}
-                            {tabButton('compat', 'Version compatibility', chips(cc), null)}
+                            {tabButton('compat', compatLabel,
+                                compatLabel || (cc && cc.errors + cc.warnings + cc.notes > 0) ? chips(cc) : <MtlxIcon name="compare" className="w-3.5 h-3.5" />,
+                                { 'data-tab-fit': fit, 'aria-label': compatLabel === COMPAT_NAME ? undefined : COMPAT_NAME }, null, COMPAT_NAME)}
                             {disclaimerHtml && tabButton('disclaimer', 'Disclaimer', null, null, 'ml-auto')}
                         </div>
                         <button type="button" onClick={() => onTab(shown ? '' : reopen)} data-bottom-chevron
