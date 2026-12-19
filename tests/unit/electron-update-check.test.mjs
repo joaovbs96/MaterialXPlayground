@@ -50,6 +50,15 @@ test('frequency: never is never due, launch always, daily and weekly by elapsed 
   assert.equal(U.normalizeFrequency('weekly'), 'weekly');
 });
 
+test('"Never" stops automatic checks only: a manual check is its own consent', () => {
+  assert.equal(U.shouldRunCheck('never', false), false);
+  assert.equal(U.shouldRunCheck('never', true), true);
+  assert.equal(U.shouldRunCheck('daily', false), true);
+  assert.equal(U.shouldRunCheck('launch', true), true);
+  assert.equal(U.shouldRunCheck('bogus', false), true, 'unknown frequency reads as daily');
+  assert.equal(U.shouldRunCheck('never', 'yes'), true, 'any truthy manual flag');
+});
+
 test('stored state is sanitized and notices show once per version, never when skipped', () => {
   const s = U.sanitizeUpdateState({ frequency: 'x', lastCheckedAt: 'yesterday', lastNotifiedVersion: '2026.12.6', skippedVersion: '<script>', lastResult: { status: 'pwned' } });
   assert.deepEqual(s, { frequency: 'daily', lastCheckedAt: null, lastResult: null, lastNotifiedVersion: '2026.12.6', skippedVersion: null });

@@ -830,7 +830,7 @@ function DesktopUpdateCheckRow() {
                 <span>
                     <span className="block text-[12px] text-fg-soft">Check for Updates</span>
                     <span className="block text-[11px] text-fg-muted">
-                        Asks GitHub (api.github.com) for the latest release. Nothing is downloaded or installed. "Never" sends no request at all.
+                        Asks GitHub (api.github.com) for the latest release. Nothing is downloaded or installed. "Never" turns automatic checks off; Check now still asks once.
                     </span>
                 </span>
                 <MtlxSelect
@@ -851,8 +851,7 @@ function DesktopUpdateCheckRow() {
                 </span>
                 <button
                     type="button"
-                    disabled={checking || frequency === 'never'}
-                    title={frequency === 'never' ? 'Update checks are turned off' : undefined}
+                    disabled={checking}
                     onClick={checkNow}
                     className="h-7 shrink-0 inline-flex items-center justify-center text-[11px] px-2.5 rounded-md border bg-control/80 border-line-strong text-fg-secondary hover:bg-hover/80 transition-colors disabled:opacity-50"
                 >Check now</button>

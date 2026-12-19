@@ -93,6 +93,12 @@ function isCheckDue(frequency, lastCheckedAt, now) {
     return now - lastCheckedAt >= (freq === 'weekly' ? 7 * DAY_MS : DAY_MS);
 }
 
+// Whether a check may send its request: a manual one always (the click is the
+// consent, even with "Never"), an automatic one unless the frequency is "Never".
+function shouldRunCheck(frequency, manual) {
+    return !!manual || normalizeFrequency(frequency) !== 'never';
+}
+
 function cleanVersion(value) {
     const p = parseVersion(value);
     return p && p.dev === null ? versionString(p) : null;
@@ -204,5 +210,5 @@ function fetchLatestRelease(request, currentVersion, opts) {
 module.exports = {
     API_URL, UPDATE_PARTITION, isAllowedUpdateRequest, RELEASES_PREFIX, USER_AGENT, TIMEOUT_MS, MAX_RESPONSE_BYTES, FREQUENCIES, DEFAULT_FREQUENCY,
     parseVersion, isNewerRelease, releaseUrlFor, isAllowedReleaseUrl, validateRelease,
-    normalizeFrequency, isCheckDue, sanitizeUpdateState, shouldNotify, fetchLatestRelease,
+    normalizeFrequency, isCheckDue, shouldRunCheck, sanitizeUpdateState, shouldNotify, fetchLatestRelease,
 };

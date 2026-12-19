@@ -1395,7 +1395,7 @@ function currentAppVersion() {
     return process.env.MTLX_DEV_VERSION || app.getVersion();
 }
 
-// Created on the first check only, so "Never" leaves no exception at all.
+// Created on the first check only, so "Never" with no manual check leaves no exception at all.
 // Its blocker admits only the exact API URL while a check is in flight.
 function getUpdateSession() {
     if (updateSession) return updateSession;
@@ -1432,12 +1432,13 @@ function showUpdateNotice(version, targets) {
     targets.forEach((win) => sendNotice(win, notice));
 }
 
-// One check at a time; concurrent callers share it. "Never" means no request
-// at all, manual included. Manual checks force the notice unless skipped.
+// One check at a time; concurrent callers share it. "Never" stops automatic
+// checks only: a manual check is explicit consent for that one request.
+// Manual checks force the notice unless skipped.
 function runUpdateCheck(opts) {
     const manual = !!(opts && opts.manual);
     if (updateCheckPromise) return updateCheckPromise;
-    if (updateState.frequency === 'never') return Promise.resolve(null);
+    if (!updateCheck.shouldRunCheck(updateState.frequency, manual)) return Promise.resolve(null);
     const { net } = require('electron');
     const sess = getUpdateSession();
     updateRequestInFlight = true;
@@ -1470,10 +1471,7 @@ function runUpdateCheck(opts) {
 async function checkForUpdatesFromMenu(win) {
     const result = await runUpdateCheck({ manual: true });
     const target = win && !win.isDestroyed() ? win : BrowserWindow.getFocusedWindow();
-    if (!result) {
-        sendNotice(target, { kind: 'update-check', level: 'info', text: 'Update checks are turned off. Choose a frequency in Settings to check.' });
-        return;
-    }
+    if (!result) return;
     if (result.status === 'up-to-date') {
         sendNotice(target, { kind: 'update-check', level: 'info', text: 'MaterialX Playground is up to date (' + currentAppVersion() + ').' });
     } else if (result.status === 'error') {
