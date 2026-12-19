@@ -594,6 +594,22 @@ const applyHeightToNormalTexel = (fs, notices, introspected) => {
     return fs;
 };
 
+// fileTextureVerticalFlip flips hextile coords before the hex lattice, so tile
+// placement and random rotation differ from MDL, OSL and Hydra. This keeps the
+// lattice in true UV space and flips only the three tile lookups.
+const HEXTILE_COORD_RE = /vec2 coord = mx_transform_uv\(tex_coord, tiling, vec2\(0\.0\)\);(\s*HextileData tile_data = mx_hextile_coord\([^;]*\);)/g;
+const patchHextileVerticalFlip = (fs) => {
+    if (fs.indexOf('HextileData') === -1 || !/return vec2\(uv\.x, 1\.0 - uv\.y\);/.test(fs)) return fs;
+    const arrays = fs.indexOf('vec2 coords[3];') !== -1;
+    let flips = '';
+    for (let k = 0; k < 3; k++) {
+        const f = (n) => 'tile_data.' + (arrays ? n + '[' + k + ']' : n + (k + 1));
+        const c = f(arrays ? 'coords' : 'coord');
+        flips += '\n    ' + c + '.y = 1.0 - ' + c + '.y; ' + f('ddx') + '.y = -' + f('ddx') + '.y; ' + f('ddy') + '.y = -' + f('ddy') + '.y;';
+    }
+    return fs.replace(HEXTILE_COORD_RE, (m, call) => 'vec2 coord = tex_coord * tiling;' + call + flips);
+};
+
 // Hair helper pbrlib nodes pull in the full BSDF/lighting include chain,
 // which the generator only emits for LIT shaders, leaving an unlit
 // preview referencing undefined symbols; this patches in no-op stubs.
@@ -4152,6 +4168,7 @@ const generatePreviewSourcesUnlocked = ({ mx, gen, genContext, renderable, label
         }
     }
     fs = patchUnlitLightingRefs(fs);
+    fs = patchHextileVerticalFlip(fs);
     fs = patchScenePhysicalLightFalloff(fs, sceneRgbt);
     fs = patchSceneThinWalledTransmission(fs, rgbtPayload, notices);
     const outDeclMatch = fs.match(/\bout\s+vec4\s+(\w+)\s*;/);
@@ -4773,6 +4790,7 @@ const MtlxGenCoreApi = {
     CHANNEL_EXTRACT_FN_RE,
     traceHeightSource,
     applyHeightToNormalTexel,
+    patchHextileVerticalFlip,
     patchUnlitLightingRefs,
     patchScenePhysicalLightFalloff,
     TONE_CURVE_GLSL,
