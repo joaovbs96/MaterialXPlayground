@@ -2,7 +2,7 @@ import { test, expect, WAIT_TIMEOUT } from './lib/test-base.mjs';
 
 // Graph Editor diagnostics (js/graph/diagnostics.js, GraphBottomPanel in graph-app.jsx): card badges and borders for
 // errors and warnings, the Issues panel with one row per issue (notes list only), row click frames the node,
-// the bottom bar tabs (Issues, Disclaimer) and the "Must also work in" target version.
+// the bottom bar tabs (Issues, Version compatibility, Disclaimer) and the compatibility check against another version.
 const DOC = [
   '<?xml version="1.0"?>',
   '<materialx version="1.39">',
@@ -28,14 +28,14 @@ const DOC = [
 const card = (page, id) => page.locator('.react-flow__node[data-id="' + id + '"]');
 const rows = (page) => page.locator('#mtlx-graph-issues [data-issue-row]');
 
-const openGraph = async (page, embedURL, doc = DOC, target = '', firstId = 'n:m1') => {
-  await page.addInitScript((t) => {
+const openGraph = async (page, embedURL, doc = DOC, target = '', firstId = 'n:m1', tab = 'issues') => {
+  await page.addInitScript(([t, b]) => {
     try {
       localStorage.setItem('mtlxGraphThumbnails', 'false');
-      localStorage.setItem('mtlxGraphBottomTab', 'issues');
+      localStorage.setItem('mtlxGraphBottomTab', b);
       localStorage.setItem('mtlxGraphCheckAgainst', t);
     } catch (e) { /* storage blocked */ }
-  }, target);
+  }, [target, tab]);
   await page.goto(embedURL + '/index.html#!graph');
   await page.waitForSelector('.gtb-bar', { timeout: WAIT_TIMEOUT });
   await page.waitForFunction(() => typeof window.parseMtlxDocument === 'function', null, { timeout: WAIT_TIMEOUT });
@@ -82,44 +82,82 @@ test('the Issues tab collapses and remembers it', async ({ page, embedURL }) => 
   expect(await page.evaluate(() => localStorage.getItem('mtlxGraphBottomTab'))).toBe('');
 });
 
-test('a clean document keeps the version control and the Disclaimer tab, and the chevron reopens the last tab', async ({ page, embedURL }) => {
-  await openGraph(page, embedURL, [
-    '<?xml version="1.0"?>',
-    '<materialx version="1.39">',
-    '  <add name="a1" type="color3" xpos="0" ypos="0" />',
-    '</materialx>',
-  ].join('\n'), '', 'n:a1');
+const CLEAN = [
+  '<?xml version="1.0"?>',
+  '<materialx version="1.39">',
+  '  <add name="a1" type="color3" xpos="0" ypos="0" />',
+  '</materialx>',
+].join('\n');
+// mincomponent first shipped in MaterialX 1.39.6.
+const NEW_NODE = [
+  '<?xml version="1.0"?>',
+  '<materialx version="1.39">',
+  '  <add name="a1" type="color3" xpos="0" ypos="0" />',
+  '  <mincomponent name="mc" type="float" xpos="4" ypos="0">',
+  '    <input name="in" type="color3" value="0.2, 0.4, 0.6" />',
+  '  </mincomponent>',
+  '</materialx>',
+].join('\n');
+const skipWithout1395 = async (request, embedURL) => {
+  const probe = await request.get(embedURL + '/js/materialx/1.39.5/JsMaterialXGenShader.js');
+  test.skip(!probe.ok(), 'js/materialx/1.39.5/ is not served here');
+};
+
+test('the tab row is Issues, Version compatibility, then Disclaimer at the far end, and the chevron reopens the last tab', async ({ page, embedURL }) => {
+  await openGraph(page, embedURL, CLEAN, '', 'n:a1');
   const panel = page.locator('#mtlx-graph-issues');
   await expect(panel.locator('[data-issues-list]')).toContainText('No issues.', { timeout: WAIT_TIMEOUT });
-  await expect(panel.locator('[data-issues-check]')).toBeVisible();
+  await expect(panel.locator('[data-issues-check]')).toHaveCount(0);
+  const ids = await panel.locator('[data-bottom-tab]').evaluateAll((els) => els.map((e) => e.dataset.bottomTab));
+  expect(ids).toEqual(['issues', 'compat', 'disclaimer']);
+  // Disclaimer sits at the far end, next to the chevron, well apart from the other two.
+  const compatBox = await panel.locator('[data-bottom-tab="compat"]').boundingBox();
+  const discBox = await panel.locator('[data-bottom-tab="disclaimer"]').boundingBox();
+  const chev = await panel.locator('[data-bottom-chevron]').boundingBox();
+  expect(discBox.x - (compatBox.x + compatBox.width)).toBeGreaterThan(40);
+  expect(chev.x - (discBox.x + discBox.width)).toBeLessThan(16);
+  await panel.locator('[data-bottom-tab="compat"]').click();
+  await expect(panel.locator('[data-compat-panel]')).toBeVisible();
+  await panel.locator('[data-bottom-chevron]').click();
+  await expect(panel).toHaveAttribute('data-bottom-open', 'none');
+  await panel.locator('[data-bottom-chevron]').click();
+  await expect(panel).toHaveAttribute('data-bottom-open', 'compat');
   await panel.locator('[data-bottom-tab="disclaimer"]').click();
   await expect(panel.locator('[data-bottom-disclaimer]')).toBeVisible();
-  await expect(panel.locator('[data-issues-check]')).toBeVisible();
   await panel.locator('[data-bottom-chevron]').click();
   await expect(panel).toHaveAttribute('data-bottom-open', 'none');
   await panel.locator('[data-bottom-chevron]').click();
   await expect(panel.locator('[data-bottom-disclaimer]')).toBeVisible();
   // Flush with the canvas column, chevron inside the panel's own box.
   const box = await panel.boundingBox();
-  const chev = await panel.locator('[data-bottom-chevron]').boundingBox();
   expect(chev.x + chev.width).toBeLessThanOrEqual(box.x + box.width);
   expect(chev.x).toBeGreaterThanOrEqual(box.x);
 });
 
-test('Must also work in 1.39.5 lists nodes that version does not have', async ({ page, embedURL, request }) => {
-  const probe = await request.get(embedURL + '/js/materialx/1.39.5/JsMaterialXGenShader.js');
-  test.skip(!probe.ok(), 'js/materialx/1.39.5/ is not served here');
-  // mincomponent first shipped in MaterialX 1.39.6.
-  await openGraph(page, embedURL, [
-    '<?xml version="1.0"?>',
-    '<materialx version="1.39">',
-    '  <add name="a1" type="color3" xpos="0" ypos="0" />',
-    '  <mincomponent name="mc" type="float" xpos="4" ypos="0">',
-    '    <input name="in" type="color3" value="0.2, 0.4, 0.6" />',
-    '  </mincomponent>',
-    '</materialx>',
-  ].join('\n'), '1.39.5', 'n:a1');
-  await expect(rows(page).filter({ hasText: 'Not available in MaterialX 1.39.5: node mincomponent' })).toHaveCount(1, { timeout: WAIT_TIMEOUT });
+test('Version compatibility asks for a version, then reports a compatible document', async ({ page, embedURL, request }) => {
+  await skipWithout1395(request, embedURL);
+  await openGraph(page, embedURL, CLEAN, '', 'n:a1', 'compat');
+  const panel = page.locator('#mtlx-graph-issues');
+  await expect(panel.locator('[data-compat-state="none"]')).toContainText('Pick a MaterialX version to check this document against', { timeout: WAIT_TIMEOUT });
+  await panel.locator('[data-issues-check] button').first().click();
+  await page.getByRole('option', { name: 'MaterialX 1.39.5' }).click();
+  await expect(panel.locator('[data-compat-state="compatible"]')).toContainText('Compatible: no issues in MaterialX 1.39.5', { timeout: WAIT_TIMEOUT });
+  expect(await page.evaluate(() => localStorage.getItem('mtlxGraphCheckAgainst'))).toBe('1.39.5');
+});
+
+test('checking against 1.39.5 lists the nodes it lacks in Version compatibility, not in Issues', async ({ page, embedURL, request }) => {
+  await skipWithout1395(request, embedURL);
+  await openGraph(page, embedURL, NEW_NODE, '1.39.5', 'n:a1', 'compat');
+  const panel = page.locator('#mtlx-graph-issues');
+  const compatRows = panel.locator('[data-compat-list] [data-issue-row]');
+  await expect(compatRows.filter({ hasText: 'Not available in MaterialX 1.39.5: node mincomponent' })).toHaveCount(1, { timeout: WAIT_TIMEOUT });
+  await expect(panel.locator('[data-bottom-tab="compat"] [data-issue-count="warning"]')).toContainText('1');
   await expect(card(page, 'n:mc').locator('[data-issue-badge="warning"]')).toHaveCount(1);
   await expect(card(page, 'n:a1').locator('[data-issue-badge]')).toHaveCount(0);
+  await compatRows.first().click();
+  await expect(card(page, 'n:mc')).toHaveClass(/selected/, { timeout: WAIT_TIMEOUT });
+  await panel.locator('[data-bottom-tab="issues"]').click();
+  await expect(panel.locator('[data-issues-list]')).toBeVisible();
+  await expect(rows(page).filter({ hasText: 'Not available in MaterialX' })).toHaveCount(0);
+  await expect(panel.locator('[data-bottom-tab="issues"] [data-issue-count]')).toHaveCount(0);
 });

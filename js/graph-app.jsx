@@ -350,64 +350,75 @@
         // The code view's open state (its width is kept by
         // js/graph/code-view.jsx itself).
         const CODE_VIEW_OPEN_STORAGE_KEY = 'mtlxGraphCodeViewOpen';
-        // Bottom bar: the open tab ('' = collapsed, 'issues', 'disclaimer') and the
-        // "Must also work in" MaterialX version ('' = current version only).
+        // Bottom bar: the open tab ('' = collapsed, 'issues', 'compat', 'disclaimer') and the
+        // Version compatibility target ('' = none chosen).
         const BOTTOM_TAB_STORAGE_KEY = 'mtlxGraphBottomTab';
         const ISSUES_OPEN_STORAGE_KEY = 'mtlxGraphIssuesOpen'; // pre-tab key, read once as a fallback
         const CHECK_AGAINST_STORAGE_KEY = 'mtlxGraphCheckAgainst';
-        const CHECK_AGAINST_TIP = 'Lists anything in this graph that an older MaterialX version can\'t load. Your file isn\'t changed.';
+        const CHECK_AGAINST_TIP = 'Lists anything in this graph that the chosen MaterialX version can\'t load. Your file isn\'t changed.';
         const ISSUE_ICON = { error: ['alert-triangle', 'text-error-text'], warning: ['alert-triangle', 'text-warning-text'], note: ['info-circle', 'text-fg-subtle'] };
-        // One bar along the bottom of the canvas column (IDE panel tabs): Issues and the site Disclaimer, in
-        // every host. It runs on under the 6 px resize handles beside it, so it meets the sidebars' borders.
+        // One bar along the bottom of the canvas column (IDE panel tabs): Issues, Version compatibility and the
+        // site Disclaimer, in every host. It runs on under the 6 px resize handles beside it, to the sidebars' borders.
         const BOTTOM_PANEL_BLEED = 6;
-        function GraphBottomPanel({ issues, tab, onTab, onReveal, versions, target, onTarget, disclaimerHtml, bleedLeft, bleedRight }) {
+        const BOTTOM_TABS = ['issues', 'compat', 'disclaimer'];
+        function GraphBottomPanel({ issues, compat, tab, onTab, onReveal, versions, versionsPending, docVersion, target, onTarget, disclaimerHtml, bleedLeft, bleedRight }) {
             const hasIssues = !!issues;
-            const shown = tab === 'issues' || (tab === 'disclaimer' && disclaimerHtml) ? tab : '';
+            const shown = BOTTOM_TABS.includes(tab) && (tab !== 'disclaimer' || disclaimerHtml) ? tab : '';
             const lastRef = React.useRef(shown || 'issues');
             if (shown) lastRef.current = shown;
-            const reopen = lastRef.current === 'disclaimer' && disclaimerHtml ? 'disclaimer' : 'issues';
-            const c = hasIssues ? window.MtlxGraphDiagnostics.counts(issues) : null;
-            const noOtherVersion = !versions || versions.length === 0;
+            const reopen = lastRef.current !== 'disclaimer' || disclaimerHtml ? lastRef.current : 'issues';
+            const D = window.MtlxGraphDiagnostics;
+            const c = hasIssues ? D.counts(issues) : null;
+            const compatList = hasIssues && compat && compat.version === target && compat.list && !compat.failed ? compat.list : null;
+            const cc = compatList ? D.counts(compatList) : null;
+            const noOtherVersion = !versionsPending && (!versions || versions.length === 0);
             const chip = (sev, n) => (n > 0 ? (
                 <span key={sev} data-issue-count={sev} className={'inline-flex items-center gap-0.5 text-[11px] ' + ISSUE_ICON[sev][1]}>
                     <MtlxIcon name={ISSUE_ICON[sev][0]} className="w-3 h-3" />{n}
                 </span>
             ) : null);
-            const tabButton = (id, label, extra, more) => (
+            const chips = (k) => k && <React.Fragment>{chip('error', k.errors)}{chip('warning', k.warnings)}{chip('note', k.notes)}</React.Fragment>;
+            const tabButton = (id, label, extra, more, cls) => (
                 <button key={id} type="button" role="tab" aria-selected={shown === id} data-bottom-tab={id} {...more}
                     onClick={() => onTab(shown === id ? '' : id)}
                     title={shown === id ? 'Hide ' + label : 'Show ' + label}
                     className={'relative flex-none h-full flex items-center gap-1.5 px-2 text-[12px] transition-colors '
-                        + (shown === id ? 'text-fg' : 'text-fg-secondary hover:text-fg')}>
+                        + (shown === id ? 'text-fg' : 'text-fg-secondary hover:text-fg') + (cls ? ' ' + cls : '')}>
                     <span>{label}</span>
                     {extra}
                     {shown === id && <span aria-hidden="true" className="absolute left-1 right-1 bottom-0 h-0.5 rounded-full bg-accent-base" />}
                 </button>
             );
+            const message = (text, more) => <div className="px-2 py-1 text-[12px] text-fg-subtle" {...more}>{text}</div>;
+            const issueRows = (list) => list.map((i, k) => (
+                <button key={k} type="button" data-issue-row={i.severity}
+                    className={'w-full flex items-center gap-2 px-2 py-1 rounded text-[12px] text-left transition-colors text-fg-secondary hover:bg-hover/60 '
+                        + (i.id ? '' : 'cursor-default')}
+                    onClick={() => { if (i.id) onReveal(i); }}>
+                    <MtlxIcon name={ISSUE_ICON[i.severity][0]} className={'w-3 h-3 flex-none ' + ISSUE_ICON[i.severity][1]} />
+                    {i.node && <span className="flex-none text-fg">{i.node}</span>}
+                    {i.scope && <span className="flex-none text-[10px] text-fg-subtle">{i.scope}</span>}
+                    <span className="truncate" title={i.message}>{i.message}</span>
+                </button>
+            ));
+            let compatBody;
+            if (versionsPending && !target) compatBody = message('Looking for other MaterialX versions in this build...');
+            else if (noOtherVersion) compatBody = message('This build includes no MaterialX version other than ' + docVersion + ', the one this document uses, so there is nothing to check it against. The web Playground can check against older versions.', { 'data-compat-state': 'unavailable' });
+            else if (!target) compatBody = message('Pick a MaterialX version to check this document against.', { 'data-compat-state': 'none' });
+            else if (!hasIssues) compatBody = message('Open a document to check it.', { 'data-compat-state': 'no-document' });
+            else if (compat && compat.version === target && compat.failed) compatBody = message('Couldn\'t load MaterialX ' + target + ' to check against it.', { 'data-compat-state': 'failed' });
+            else if (!compatList) compatBody = message('Checking against MaterialX ' + target + '...', { 'data-compat-state': 'loading' });
+            else if (compatList.length === 0) compatBody = message('Compatible: no issues in MaterialX ' + target + '.', { 'data-compat-state': 'compatible' });
+            else compatBody = issueRows(compatList);
             return (
                 <div id="mtlx-graph-issues" data-open={shown === 'issues' ? 'true' : 'false'} data-bottom-open={shown || 'none'}
                     className="relative z-10 flex-none min-w-0 flex flex-col bg-chrome/70 border-t border-line-strong font-mono"
                     style={{ marginLeft: bleedLeft ? -BOTTOM_PANEL_BLEED : 0, marginRight: bleedRight ? -BOTTOM_PANEL_BLEED : 0 }}>
                     <div className="flex items-center gap-1 px-2 h-7 min-w-0">
                         <div role="tablist" className="flex-1 min-w-0 h-full flex items-center gap-1 overflow-hidden">
-                            {tabButton('issues', 'Issues', c && <React.Fragment>{chip('error', c.errors)}{chip('warning', c.warnings)}{chip('note', c.notes)}</React.Fragment>, { 'data-issues-toggle': true })}
-                            {disclaimerHtml && tabButton('disclaimer', 'Disclaimer', null, null)}
-                            <div className="flex items-center gap-1.5 min-w-0 ml-1 pl-2.5 h-4 border-l border-line-strong" data-issues-check
-                                title={noOtherVersion ? 'No other MaterialX version is available in this build.' : CHECK_AGAINST_TIP}>
-                                <span className="truncate text-[11px] text-fg-subtle">Must also work in:</span>
-                                <MtlxSelect
-                                    value={noOtherVersion ? '' : target}
-                                    options={(versions || []).map((v) => ({ value: v, label: 'MaterialX ' + v }))}
-                                    emptyOption="Current version only"
-                                    defValue={null}
-                                    onChange={(v) => onTarget(v || '')}
-                                    disabled={noOtherVersion}
-                                    commitFocus="none"
-                                    title={noOtherVersion ? 'No other MaterialX version is available in this build.' : CHECK_AGAINST_TIP}
-                                    ariaLabel="Must also work in"
-                                    size="sm"
-                                />
-                            </div>
+                            {tabButton('issues', 'Issues', chips(c), { 'data-issues-toggle': true })}
+                            {tabButton('compat', 'Version compatibility', chips(cc), null)}
+                            {disclaimerHtml && tabButton('disclaimer', 'Disclaimer', null, null, 'ml-auto')}
                         </div>
                         <button type="button" onClick={() => onTab(shown ? '' : reopen)} data-bottom-chevron
                             title={shown ? 'Collapse the panel' : 'Expand the panel'}
@@ -417,18 +428,29 @@
                     </div>
                     {shown === 'issues' && (
                         <div role="tabpanel" className="overflow-y-auto custom-scrollbar border-t border-line px-2 py-1" style={{ height: 160 }} data-issues-list>
-                            {(!hasIssues || issues.length === 0) && <div className="px-2 py-1 text-[12px] text-fg-subtle">{hasIssues ? 'No issues.' : 'Open a document to check it.'}</div>}
-                            {hasIssues && issues.map((i, k) => (
-                                <button key={k} type="button" data-issue-row={i.severity}
-                                    className={'w-full flex items-center gap-2 px-2 py-1 rounded text-[12px] text-left transition-colors text-fg-secondary hover:bg-hover/60 '
-                                        + (i.id ? '' : 'cursor-default')}
-                                    onClick={() => { if (i.id) onReveal(i); }}>
-                                    <MtlxIcon name={ISSUE_ICON[i.severity][0]} className={'w-3 h-3 flex-none ' + ISSUE_ICON[i.severity][1]} />
-                                    {i.node && <span className="flex-none text-fg">{i.node}</span>}
-                                    {i.scope && <span className="flex-none text-[10px] text-fg-subtle">{i.scope}</span>}
-                                    <span className="truncate" title={i.message}>{i.message}</span>
-                                </button>
-                            ))}
+                            {(!hasIssues || issues.length === 0) && message(hasIssues ? 'No issues.' : 'Open a document to check it.')}
+                            {hasIssues && issueRows(issues)}
+                        </div>
+                    )}
+                    {shown === 'compat' && (
+                        <div role="tabpanel" className="flex flex-col border-t border-line" style={{ height: 160 }} data-compat-panel>
+                            {!noOtherVersion && !(versionsPending && !target) && (
+                                <div className="flex-none flex items-center gap-1.5 min-w-0 px-4 pt-1.5 pb-1" data-issues-check title={CHECK_AGAINST_TIP}>
+                                    <span className="truncate text-[11px] text-fg-subtle">Check against:</span>
+                                    <MtlxSelect
+                                        value={target}
+                                        options={(versions || []).map((v) => ({ value: v, label: 'MaterialX ' + v }))}
+                                        emptyOption="No version"
+                                        defValue={null}
+                                        onChange={(v) => onTarget(v || '')}
+                                        commitFocus="none"
+                                        title={CHECK_AGAINST_TIP}
+                                        ariaLabel="Check against"
+                                        size="sm"
+                                    />
+                                </div>
+                            )}
+                            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-2 py-1" data-compat-list>{compatBody}</div>
                         </div>
                     )}
                     {shown === 'disclaimer' && (
@@ -773,6 +795,11 @@
             // An unchanged list keeps its identity, so a re-validation that finds the same issues renders nothing.
             const issuesKey = (list) => list.map((i) => i.severity + '|' + i.source + '|' + i.scope + '|' + i.id + '|' + i.message).join('\n');
             const setDiagIssues = (list) => setDiagIssuesRaw((prev) => (issuesKey(prev) === issuesKey(list) ? prev : list));
+            // The Version compatibility tab's results: { version, list } (list null while loading, failed when
+            // that version's runtime didn't load), or null with no document or no version chosen.
+            const [compat, setCompatRaw] = React.useState(null);
+            const setCompat = (next) => setCompatRaw((prev) => (prev && next && prev.version === next.version && !prev.failed === !next.failed
+                && (prev.list && next.list ? issuesKey(prev.list) === issuesKey(next.list) : prev.list === next.list) ? prev : next));
             const [previewErr, setPreviewErr] = React.useState(null);
             const [bottomTab, setBottomTab] = React.useState(() => {
                 try {
@@ -5113,7 +5140,7 @@
             React.useEffect(() => {
                 const D = window.MtlxGraphDiagnostics;
                 const p = parsedRef.current;
-                if (!validateStatus || !p || !D) { setDiagIssues([]); return undefined; }
+                if (!validateStatus || !p || !D) { setDiagIssues([]); setCompat(null); return undefined; }
                 if (validateStatus.rev !== docXmlRef.current.rev) return undefined;
                 let live = true;
                 const resolve = (el) => MtlxPreviewBuild.resolveVersionedNodeDef(el);
@@ -5132,15 +5159,17 @@
                 });
                 base.push(...D.notes(p.doc, typeof ALL_COLORSPACES !== 'undefined' ? ALL_COLORSPACES : []));
                 setDiagIssues(base);
-                if (!checkTarget) return undefined;
+                if (!checkTarget) { setCompat(null); return undefined; }
+                // A re-check of the same version keeps the last results on screen until the new ones land.
+                setCompatRaw((prev) => (prev && prev.version === checkTarget ? prev : { version: checkTarget, list: null }));
                 loadDiagTarget(checkTarget).then((names) => {
                     if (!live || docXmlRef.current.rev !== validateStatus.rev) return;
-                    setDiagIssues(base.concat(names
-                        ? D.versionIssues(p.doc, {
+                    setCompat(names
+                        ? { version: checkTarget, list: D.sortIssues(D.versionIssues(p.doc, {
                             version: checkTarget, names, resolve, isLocal: isDocLocal,
                             since1396: typeof COLORSPACES_SINCE_1396 !== 'undefined' ? COLORSPACES_SINCE_1396 : null,
-                        })
-                        : [D.issue('note', 'version', '', null, '', 'Couldn\'t load MaterialX ' + checkTarget + ' to check against it.')]));
+                        })) }
+                        : { version: checkTarget, list: [], failed: true });
                 });
                 return () => { live = false; };
             }, [validateStatus, fileMap, checkTarget]);
@@ -5158,7 +5187,8 @@
                 const prev = cardIssueRef.current;
                 const next = new Map();
                 if (D) {
-                    D.cardSummary(allIssues, scope).forEach((v, id) => {
+                    // Compatibility results badge their cards too, once a version has been chosen.
+                    D.cardSummary(compat && compat.list ? allIssues.concat(compat.list) : allIssues, scope).forEach((v, id) => {
                         const k = v.errors + '|' + v.warnings + '|' + v.first;
                         const old = prev.get(id);
                         next.set(id, old && old.k === k ? old : { k, v });
@@ -5166,7 +5196,7 @@
                 }
                 cardIssueRef.current = next;
                 return next;
-            }, [allIssues, scope]);
+            }, [allIssues, compat, scope]);
             const onPreviewError = (t, text) => setPreviewErr((prev) => {
                 const next = t && text ? { scope: t.scope || '', id: t.id, text } : null;
                 return prev && next && prev.scope === next.scope && prev.id === next.id && prev.text === next.text ? prev : next;
@@ -11049,6 +11079,9 @@
                             onTab={setBottomTabPersist}
                             onReveal={(i) => revealCard({ scope: i.scope, id: i.id }, 'frame')}
                             versions={mtlxVersionList.filter((v) => v !== graphVersion && versionLoadable(v))}
+                            versionsPending={mtlxVersionList.some((v) => v !== mtlxDefaultVer && versionAvail[v] === undefined)}
+                            docVersion={graphVersion}
+                            compat={parsed ? compat : null}
                             target={checkTarget}
                             onTarget={setCheckTargetPersist}
                             disclaimerHtml={DISCLAIMER_HTML}
