@@ -96,3 +96,9 @@ test("regular backtick nodes after the chapter are unchanged", () => {
   assert.equal(e.description, "Plain node.");
   assert.equal(e.section, "Next Chapter");
 });
+
+test("single-asterisk emphasis is stripped, multiplication is not", () => {
+  assert.equal(P.cleanText("a *preview* model"), "a preview model");
+  assert.equal(P.cleanText("x * y * z"), "x * y * z");
+  assert.equal(P.cleanText("$a*b*c$ and 2*3"), "$a*b*c$ and 2*3");
+});

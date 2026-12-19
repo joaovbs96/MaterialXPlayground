@@ -114,6 +114,8 @@
     const BOLD_AST_RE = /\*\*([^*]+)\*\*/g;
     // _italic_ -> italic, only on word boundaries so snake_case survives.
     const ITALIC_RE = /(?<![\w])_([^_\s][^_]*)_(?![\w])/g;
+    // *italic* -> italic; "a * b" style operators are left alone.
+    const ITALIC_AST_RE = /(?<![\w*])\*([^*\s][^*]*?[^*\s]|[^*\s])\*(?![\w*])/g;
     // LaTeX math spans: $$display$$ or $inline$ (inline must not span lines)
     const MATH_RE = /\$\$[^$]+\$\$|\$[^$\n]+\$/g;
     // Footnote machinery: [^Key] references and "[^Key]: citation" defs
@@ -189,6 +191,7 @@
         val = val.replace(BOLD_US_RE, '$1');
         val = val.replace(BOLD_AST_RE, '$1');
         val = val.replace(ITALIC_RE, '$1');
+        val = val.replace(ITALIC_AST_RE, '$1');
         val = val.replace(/`/g, '');
 
         mathSpans.forEach((span, i) => {
