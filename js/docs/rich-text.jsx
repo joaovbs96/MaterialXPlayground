@@ -191,12 +191,30 @@
         // starting with '#'s becomes a sub-heading; a standalone
         // "$$...$$" paragraph becomes a centered display equation.
         const SUBHEADING_RE = /^#{1,6}\s+(.*)$/;
+        // A "```\n...\n```" block (shading-model definitions) is verbatim code,
+        // so its own blank lines must not split it into paragraphs.
+        const CODE_FENCE_SPLIT_RE = /(```\n[\s\S]*?\n```)/;
+        const CODE_BLOCK_CLASS = 'bg-code-block-bg border border-line rounded-[10px] px-3.5 py-3 font-mono text-[12.5px] leading-[18px] text-fg-soft';
+        const splitRichBlocks = (text) => {
+            if (text.indexOf('```\n') === -1) return text.split('\n\n');
+            const out = [];
+            text.split(CODE_FENCE_SPLIT_RE).forEach((part) => {
+                if (CODE_FENCE_SPLIT_RE.test(part) && part.startsWith('```\n')) out.push({ code: part.slice(4, -4) });
+                else part.split('\n\n').forEach((b) => { if (b.trim()) out.push(b); });
+            });
+            return out;
+        };
 
         const RichBlocks = React.memo(function RichBlocks({ text, refs, className }) {
             if (!text) return null;
             return (
                 <div className={className}>
-                    {text.split('\n\n').map((block, i) => {
+                    {splitRichBlocks(text).map((block, i) => {
+                        if (typeof block !== 'string') {
+                            return (
+                                <pre key={i} className={CODE_BLOCK_CLASS + ' mb-3 whitespace-pre-wrap break-normal [overflow-wrap:anywhere]'}>{block.code}</pre>
+                            );
+                        }
                         const h = block.match(SUBHEADING_RE);
                         if (h) {
                             return (

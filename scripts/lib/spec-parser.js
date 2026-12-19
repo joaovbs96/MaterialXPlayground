@@ -151,13 +151,18 @@
         };
     })();
 
+    // Relative targets resolve against documents/Specification/, so
+    // '../../libraries/x.mtlx' lands on the repo's libraries/ folder.
     const resolveLinkTarget = (target) => {
         target = target.trim();
         if (/^(https?:\/\/|mailto:)/.test(target)) return target;
         if (target.startsWith('#')) return BLOB_BASE() + currentRepoFile + target;
-        while (target.startsWith('./')) target = target.slice(2);
-        while (target.startsWith('../')) target = target.slice(3);
-        return BLOB_BASE() + target;
+        const segs = SPEC_DIR.split('/').filter(Boolean);
+        for (const s of target.split('/')) {
+            if (s === '.' || s === '') continue;
+            if (s === '..') { if (segs.length) segs.pop(); } else segs.push(s);
+        }
+        return `https://github.com/${REPO}/blob/${requireSpecTag()}/` + segs.join('/');
     };
 
     /**
@@ -263,6 +268,31 @@
     const TABLE_SEP_RE = /^[-:\s]+$/;
     const HTML_FILLER_RE = /^(<p>\s*<\/p>|<p\s*\/>|<\/?p>|<br\s*\/?>)$/i;
 
+    // Shading models are documented under "# Shading Models" as plain
+    // "## Title" sections; the node name comes from the first code
+    // signature ("surfaceshader standard_surface(").
+    const SHADING_CHAPTER_RE = /^shading models$/i;
+    const CODE_SIGNATURE_RE = /^(?:surfaceshader|volumeshader|displacementshader|lightshader|material)\s+([A-Za-z_]\w*)\s*\(/;
+    // Only used when a section carries no code signature.
+    const SHADING_MODEL_FALLBACK = {
+        'Autodesk Standard Surface': 'standard_surface',
+        'UsdPreviewSurface': 'UsdPreviewSurface',
+        'Khronos glTF PBR': 'gltf_pbr',
+        'OpenPBR Surface': 'open_pbr_surface',
+    };
+    // GitHub's heading slug: lowercase, punctuation dropped, spaces to '-'.
+    const githubSlug = (title) => title.trim().toLowerCase()
+        .replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
+    // Code fence kept verbatim (common indent removed) for the viewer.
+    const codeBlock = (rawLines) => {
+        const lines = rawLines.map((l) => l.replace(/\s+$/, ''));
+        while (lines.length && !lines[0]) lines.shift();
+        while (lines.length && !lines[lines.length - 1]) lines.pop();
+        const indents = lines.filter(Boolean).map((l) => l.match(/^ */)[0].length);
+        const cut = indents.length ? Math.min(...indents) : 0;
+        return '```\n' + lines.map((l) => l.slice(cut)).join('\n') + '\n```';
+    };
+
     /**
      * Parses a MaterialX specification markdown TEXT (already fetched).
      * `repoFile` is the filename in the repo (e.g. 'MaterialX.PBRSpec.md');
@@ -285,6 +315,7 @@
         const footnotes = parseFootnotes(lines);
 
         let currentSection = '';
+        let currentChapter = '';  // most recent '#' heading
         let lastAnchor = null;   // most recent <a id="..."> (spec deep-link)
         let node = null;         // entry currently being filled
         let currentTable = null; // table currently being filled
@@ -339,9 +370,13 @@
                 delete node._desc_paras;
                 delete node._note_paras;
                 node.references = collectReferences(node);
-                const name = node._name;
+                const name = node._name || (node._shadingModel ? SHADING_MODEL_FALLBACK[node._heading] : null);
+                const keep = !!name && (!node._shadingModel || node.port_tables.length > 0);
                 delete node._name;
-                (docs[name] = docs[name] || []).push(node);
+                delete node._shadingModel;
+                delete node._heading;
+                // A shading-model section needs a name and a port table.
+                if (keep) (docs[name] = docs[name] || []).push(node);
             }
             node = null;
             currentTable = null;
@@ -358,7 +393,13 @@
                     fenceLines = [];
                 } else {
                     inFence = false;
-                    if (node !== null) {
+                    if (node !== null && node._shadingModel && fenceInfo !== 'math') {
+                        flushParagraph();
+                        const first = fenceLines.map((l) => l.trim()).find(Boolean) || '';
+                        const sig = CODE_SIGNATURE_RE.exec(first);
+                        if (!node._name && sig) node._name = sig[1];
+                        if (first) targetParagraphs().push(codeBlock(fenceLines));
+                    } else if (node !== null) {
                         flushParagraph();
                         const content = fenceLines.map((l) => l.trim()).filter(Boolean).join(' ');
                         if (content) {
@@ -399,7 +440,22 @@
                         port_tables: [],
                     };
                     lastAnchor = null;
-                } else if (level >= 4 && node !== null) {
+                } else if (level === 2 && SHADING_CHAPTER_RE.test(currentChapter)) {
+                    // Shading model section: named later from its signature.
+                    closeNode();
+                    currentSection = title.trim();
+                    node = {
+                        _name: null,
+                        _shadingModel: true,
+                        _heading: title.trim(),
+                        _desc_paras: [],
+                        _note_paras: [],
+                        section: currentChapter,
+                        anchor: lastAnchor || githubSlug(title),
+                        port_tables: [],
+                    };
+                    lastAnchor = null;
+                } else if (node !== null && (level >= 4 || (level === 3 && node._shadingModel))) {
                     // "#### Reflectance Equations" etc.: a sub-heading INSIDE
                     // the current node's documentation. Keep it as content;
                     // the viewer styles paragraphs starting with '#'.
@@ -409,6 +465,7 @@
                     // #/##/### section headings end the current node.
                     closeNode();
                     if (level <= 2) currentSection = title.trim();
+                    if (level === 1) currentChapter = title.trim();
                 }
                 continue;
             }
