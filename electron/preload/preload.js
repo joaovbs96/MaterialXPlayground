@@ -168,10 +168,10 @@ const api = {
     },
     getSettings: () => ipcRenderer.invoke('mtlx-get-settings'),
     getAbout: () => ipcRenderer.invoke('mtlx-get-about'),
-    setOpenInNewWindow: (value) => ipcRenderer.send('mtlx-set-open-in-new-window', !!value),
-    setShowRecentInSystem: (value) => ipcRenderer.send('mtlx-set-show-recent-in-system', !!value),
-    setDocumentOpenView: (value) => ipcRenderer.send('mtlx-set-document-open-view', value),
-    setSafeMode: (value) => ipcRenderer.send('mtlx-set-safe-mode', !!value),
+    // Settings dialog: main validates the patch key by key (desktop-settings.js).
+    applySettings: (patch) => ipcRenderer.invoke('mtlx-apply-settings', patch && typeof patch === 'object' ? { ...patch } : {}),
+    clearRecents: () => ipcRenderer.send('mtlx-clear-recents'),
+    openAppFolder: (name) => ipcRenderer.invoke('mtlx-open-app-folder', name === 'logs' ? 'logs' : 'settings'),
     relaunch: () => ipcRenderer.send('mtlx-relaunch'),
     // Update check: main does the request; the renderer only names a version.
     getUpdateState: () => ipcRenderer.invoke('mtlx-update-get-state'),

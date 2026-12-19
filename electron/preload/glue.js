@@ -228,17 +228,14 @@
     window.__mtlxGetDesktopSettings = function () {
         return window.mtlxDesktop.getSettings();
     };
-    window.__mtlxSetOpenInNewWindow = function (value) {
-        window.mtlxDesktop.setOpenInNewWindow(value);
+    window.__mtlxApplyDesktopSettings = function (patch) {
+        return window.mtlxDesktop.applySettings(patch);
     };
-    window.__mtlxSetShowRecentInSystem = function (value) {
-        window.mtlxDesktop.setShowRecentInSystem(value);
+    window.__mtlxClearRecents = function () {
+        window.mtlxDesktop.clearRecents();
     };
-    window.__mtlxSetDocumentOpenView = function (value) {
-        window.mtlxDesktop.setDocumentOpenView(value);
-    };
-    window.__mtlxSetSafeMode = function (value) {
-        window.mtlxDesktop.setSafeMode(value);
+    window.__mtlxOpenAppFolder = function (name) {
+        return window.mtlxDesktop.openAppFolder(name);
     };
     window.__mtlxRelaunch = function () {
         window.mtlxDesktop.relaunch();

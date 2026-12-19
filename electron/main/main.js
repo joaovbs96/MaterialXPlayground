@@ -12,6 +12,7 @@ const sceneFileSet = require('./scene-file-set');
 const themePrefsLib = require('./theme-prefs');
 const { createRecentThumbs } = require('./recent-thumbs');
 const updateCheck = require('./update-check');
+const desktopSettings = require('./desktop-settings');
 
 // macOS diverges on window chrome and menu layout, both decided at
 // startup; the existing one-off process.platform checks stay as they are.
@@ -102,6 +103,11 @@ function readSettingsSync() {
 // settings read (loadSettings, inside whenReady below) runs too late.
 const safeModeActive = process.argv.includes('--safe-mode') || readSettingsSync().safeMode === true;
 if (safeModeActive) app.disableHardwareAcceleration();
+
+// Same pre-ready rule for the discrete GPU preference (Windows and macOS only):
+// a command-line switch is read once at startup, so it applies after a relaunch.
+const highPerformanceGpuActive = desktopSettings.highPerformanceGpuActive(readSettingsSync(), process.platform, safeModeActive);
+if (highPerformanceGpuActive) app.commandLine.appendSwitch('force_high_performance_gpu');
 
 function getSiteRoot() {
     if (process.env.MTLX_SITE_ROOT) return path.resolve(process.env.MTLX_SITE_ROOT);
@@ -371,6 +377,7 @@ async function saveMtlxForWindow(win, { xml, suggestedName, forceDialog } = {}) 
     addRecent(target);
     startWatcher(win, target, keepWatching);
     updateWindowTitle(win);
+    snapshotSession();
     return { ok: true, path: target };
 }
 
@@ -415,6 +422,7 @@ ipcMain.on('mtlx-detach-document', (event) => {
     state.currentPath = null;
     state.dirty = false;
     win.setTitle(win.webContents.getTitle() || 'MaterialX Playground');
+    snapshotSession();
 });
 
 ipcMain.on('mtlx-notify-edit', (event, dirty) => {
@@ -425,21 +433,36 @@ ipcMain.on('mtlx-notify-edit', (event, dirty) => {
     updateWindowTitle(win);
 });
 
-// Renderer-side settings dialog (js/shell.jsx's DesktopSettingsDialog) reads
-// through this instead of the unreachable native menu checkbox. platform is
-// included because the renderer cannot read process.platform directly under
-// contextIsolation; jumpListStatus is the last buildJumpList() outcome.
+// Renderer-side settings dialog (js/shell.jsx's DesktopSettingsDialog) and the
+// start screen read through this. platform is included because the renderer
+// cannot read process.platform under contextIsolation; defaults come from desktop-settings.js.
 ipcMain.handle('mtlx-get-settings', () => ({
-    openInNewWindow,
-    showRecentInSystem,
-    documentOpenView,
-    showStartScreen,
-    safeMode,
+    ...currentDesktopSettings(),
     safeModeActive,
+    highPerformanceGpuActive,
     windowBounds,
     platform: process.platform,
     jumpListStatus,
+    defaults: desktopSettings.DEFAULTS,
 }));
+
+// The dialog's Apply: one patch of known keys, validated in desktop-settings.js,
+// each applied through the same setter the menu or start screen uses.
+ipcMain.handle('mtlx-apply-settings', (event, patch) => applyDesktopSettings(desktopSettings.sanitizePatch(patch)));
+
+// General tab's "Clear recent files": no argument, same as the menu's Clear Recent.
+ipcMain.on('mtlx-clear-recents', () => clearRecents());
+
+// Advanced tab's folder buttons: the renderer names a folder, main picks the
+// path from app.getPath; nothing the page sends ever becomes a path.
+ipcMain.handle('mtlx-open-app-folder', async (event, name) => {
+    const key = desktopSettings.appFolderKey(name);
+    if (!key) return { ok: false };
+    const dir = app.getPath(key);
+    try { fsSync.mkdirSync(dir, { recursive: true }); } catch (e) { /* openPath reports it */ }
+    const error = await shell.openPath(dir);
+    return { ok: !error };
+});
 
 // Settings dialog's update row (js/shell.jsx's DesktopUpdateCheckRow) and the
 // update notice's buttons. Versions are re-validated here; no URL ever crosses.
@@ -466,24 +489,8 @@ ipcMain.handle('mtlx-get-about', () => ({
     safeModeActive,
 }));
 
-// Reuses setOpenInNewWindow so persistence and the native checkbox's
-// rebuildMenu() stay in sync with whatever the dialog set.
-ipcMain.on('mtlx-set-open-in-new-window', (event, value) => setOpenInNewWindow(value));
-
-// Reuses setShowRecentInSystem so persistence, app.clearRecentDocuments()
-// and the jump list rebuild stay in sync with whatever the dialog set.
-ipcMain.on('mtlx-set-show-recent-in-system', (event, value) => setShowRecentInSystem(value));
-
-// Reuses setDocumentOpenView so persistence stays in sync with whatever
-// the dialog set.
-ipcMain.on('mtlx-set-document-open-view', (event, value) => setDocumentOpenView(value));
-
-// Reuses setSafeMode so persistence stays in sync with whatever the
-// dialog set; takes effect on the next launch (see safeModeActive above).
-ipcMain.on('mtlx-set-safe-mode', (event, value) => setSafeMode(value));
-
-// Offered by the settings dialog's "Relaunch now" button right after
-// toggling safe mode, so the change does not wait for a manual restart.
+// Offered by the settings dialog's "Relaunch now" button after applying a
+// relaunch-only setting (safe mode, GPU preference).
 ipcMain.on('mtlx-relaunch', () => relaunchApp());
 
 // Renderer-side Open Recent dialog (js/graph-app.jsx's in-app File menu)
@@ -704,6 +711,7 @@ async function confirmCloseWindow(win) {
         // Cancel: leave the window open, and abandon any relaunch that
         // was waiting on this quit to actually proceed.
         relaunchPending = false;
+        sessionQuitting = false;
         pendingSafeMode = false;
         return;
     }
@@ -754,6 +762,7 @@ async function confirmCloseWindow(win) {
             // Cancel: leave the window open, and abandon any relaunch
             // that was waiting on this quit to actually proceed.
             relaunchPending = false;
+            sessionQuitting = false;
             pendingSafeMode = false;
         }
         return;
@@ -856,6 +865,7 @@ async function performStyledSaveAndClose(win) {
             // Cancel: leave the window open, and abandon any relaunch
             // that was waiting on this quit to actually proceed.
             relaunchPending = false;
+            sessionQuitting = false;
             pendingSafeMode = false;
         }
         return;
@@ -915,6 +925,7 @@ async function requestCloseConfirmation(win) {
             // 'cancel' (or anything unexpected): leave the window open,
             // and abandon any relaunch that was waiting on this quit.
             relaunchPending = false;
+            sessionQuitting = false;
             pendingSafeMode = false;
         }
     } finally {
@@ -961,6 +972,7 @@ async function openMtlxFromDisk(filePath, win, isReload = false) {
     addRecent(filePath);
     startWatcher(win, filePath, scanned.paths || []);
     updateWindowTitle(win);
+    snapshotSession();
 
     sendOpenFile(win, { name, xml, files, reload: isReload });
 }
@@ -996,6 +1008,7 @@ async function openMxslFromDisk(filePath, win, isReload) {
     state.mxslSources = collected.paths.slice(1);
     startWatcher(win, filePath, state.mxslSources);
     updateWindowTitle(win);
+    snapshotSession();
 
     sendOpenFile(win, {
         name: path.basename(filePath, path.extname(filePath)),
@@ -1206,6 +1219,7 @@ async function openSceneFromDisk(rootPath, win) {
     if (showRecentInSystem) app.addRecentDocument(rootPath);
     addRecent(rootPath);
     postSceneSet(win, state.scene);
+    snapshotSession();
 }
 
 // First argv entry naming an existing scene file (association launch args).
@@ -1312,10 +1326,10 @@ function saveRecents(list) {
     }
 }
 
-// Dedupe+prepend+cap at 10, most-recent-first; persists and refreshes the
-// Open Recent submenu immediately.
+// Dedupe+prepend+cap at recentLimit (Settings, default 10), most-recent-first;
+// persists and refreshes the Open Recent submenu immediately.
 function addRecent(filePath) {
-    recentFiles = [filePath].concat(recentFiles.filter((p) => p !== filePath)).slice(0, 10);
+    recentFiles = [filePath].concat(recentFiles.filter((p) => p !== filePath)).slice(0, recentLimit);
     saveRecents(recentFiles);
     getRecentThumbs().touch(filePath);
     getRecentThumbs().prune(recentFiles);
@@ -1374,6 +1388,17 @@ function getRecentThumbs() {
 // this LAUNCH's actual state. Toggling this only takes effect after a
 // relaunch, which is what the settings dialog's "Relaunch now" offers.
 let safeMode = false;
+
+// Same split for the discrete GPU preference (highPerformanceGpuActive above).
+let highPerformanceGpu = false;
+
+// How many recent files are kept (addRecent), the interface zoom in percent
+// applied to every window, and whether the last session's windows reopen.
+let recentLimit = desktopSettings.DEFAULTS.recentLimit;
+let interfaceZoom = desktopSettings.DEFAULTS.interfaceZoom;
+let restoreSession = desktopSettings.DEFAULTS.restoreSession;
+// Last session's windows ({ route, path, kind }), kept only while restoreSession is on.
+let lastSession = [];
 
 // Last-known bounds of the last focused (or sole) window; see
 // initialBounds()/persistWindowBounds() next to createWindow below.
@@ -1516,7 +1541,11 @@ function saveSettings() {
     try {
         fsSync.writeFileSync(
             getSettingsPath(),
-            JSON.stringify({ openInNewWindow, showRecentInSystem, documentOpenView, showStartScreen, safeMode, windowBounds, theme: themePref, themeBase: customThemeBase, themeNative: reportedNative, themeNativePref: themePref, customThemes, updateCheck: updateState }),
+            JSON.stringify({
+                openInNewWindow, showRecentInSystem, documentOpenView, showStartScreen, safeMode, highPerformanceGpu, recentLimit, interfaceZoom,
+                restoreSession, lastSession, windowBounds, theme: themePref, themeBase: customThemeBase, themeNative: reportedNative,
+                themeNativePref: themePref, customThemes, updateCheck: updateState,
+            }),
             'utf8'
         );
     } catch (e) {
@@ -1562,6 +1591,133 @@ function setSafeMode(value) {
     safeMode = !!value;
     saveSettings();
 }
+
+// The dialog's main-side values, in desktop-settings.js's key names.
+function currentDesktopSettings() {
+    return {
+        documentOpenView, openInNewWindow, showStartScreen, restoreSession, recentLimit, showRecentInSystem,
+        interfaceZoom, safeMode, highPerformanceGpu, updateFrequency: updateState.frequency,
+    };
+}
+
+// Fewer recents than are listed: the oldest go, with their thumbnails.
+function setRecentLimit(value) {
+    recentLimit = desktopSettings.normalizeRecentLimit(value);
+    saveSettings();
+    if (recentFiles.length > recentLimit) {
+        recentFiles = recentFiles.slice(0, recentLimit);
+        saveRecents(recentFiles);
+        getRecentThumbs().prune(recentFiles);
+        rebuildMenu();
+        buildJumpList();
+    }
+}
+
+// Title bar overlay and traffic lights follow the zoomed header height.
+function applyWindowZoom(win) {
+    if (!win || win.isDestroyed()) return;
+    const factor = interfaceZoom / 100;
+    win.webContents.setZoomFactor(factor);
+    const height = Math.round(TITLEBAR_OVERLAY_HEIGHT * factor);
+    if (IS_MAC) {
+        if (typeof win.setWindowButtonPosition === 'function') win.setWindowButtonPosition({ x: TRAFFIC_LIGHT_INSET_X, y: Math.round((height - 16) / 2) });
+    } else {
+        win.setTitleBarOverlay({ color: nativeColor('native-titlebar'), symbolColor: nativeColor('native-titlebar-symbol'), height });
+    }
+}
+
+function setInterfaceZoom(value) {
+    interfaceZoom = desktopSettings.normalizeZoom(value);
+    saveSettings();
+    BrowserWindow.getAllWindows().forEach(applyWindowZoom);
+}
+
+function setHighPerformanceGpu(value) {
+    highPerformanceGpu = !!value && desktopSettings.supportsGpuPreference(process.platform);
+    saveSettings();
+}
+
+function setRestoreSession(value) {
+    restoreSession = !!value;
+    if (restoreSession) snapshotSession();
+    else lastSession = [];
+    saveSettings();
+}
+
+// Applies an already sanitized patch; returns the new values plus what a
+// relaunch would still change, for the dialog's "Relaunch now".
+function applyDesktopSettings(patch) {
+    const setters = {
+        documentOpenView: setDocumentOpenView, openInNewWindow: setOpenInNewWindow, showStartScreen: setShowStartScreen,
+        restoreSession: setRestoreSession, recentLimit: setRecentLimit, showRecentInSystem: setShowRecentInSystem,
+        interfaceZoom: setInterfaceZoom, safeMode: setSafeMode, highPerformanceGpu: setHighPerformanceGpu, updateFrequency: setUpdateFrequency,
+    };
+    for (const key of Object.keys(patch)) {
+        if (setters[key]) setters[key](patch[key]);
+    }
+    return {
+        ...currentDesktopSettings(),
+        relaunchPending: safeMode !== safeModeActive || (!safeModeActive && highPerformanceGpu !== highPerformanceGpuActive),
+    };
+}
+
+// ------------------------------------------------- last session (restoreSession)
+// Each window's bound document and tool, rewritten on every bind, tool change
+// and window close; frozen once a quit starts so closing windows keep their entries.
+let sessionQuitting = false;
+
+function sessionEntryFor(win) {
+    if (!win || win.isDestroyed()) return null;
+    const state = getWindowState(win);
+    const route = desktopSettings.routeFromUrl(win.webContents.getURL());
+    if (state.sceneRootPath && state.scene) return { route: 'scene', path: state.sceneRootPath, kind: 'scene' };
+    if (state.currentPath) return { route, path: state.currentPath, kind: 'mtlx' };
+    return route ? { route, path: null, kind: null } : null;
+}
+
+function snapshotSession(excludeWin) {
+    if (!restoreSession || sessionQuitting) return;
+    const wins = BrowserWindow.getAllWindows().filter((w) => w !== excludeWin && !w.isDestroyed());
+    // The last window closing (Windows/Linux then quit) keeps the snapshot that still has it.
+    if (!wins.length) return;
+    const next = desktopSettings.sanitizeSession(wins.map(sessionEntryFor).filter(Boolean));
+    if (JSON.stringify(next) === JSON.stringify(lastSession)) return;
+    lastSession = next;
+    saveSettings();
+}
+
+function trackWindowSession(win) {
+    win.webContents.on('did-navigate-in-page', () => snapshotSession());
+    win.webContents.on('did-finish-load', () => snapshotSession());
+    win.on('closed', () => snapshotSession(win));
+}
+
+app.on('before-quit', () => {
+    snapshotSession();
+    sessionQuitting = true;
+});
+
+// Reopens the stored windows; files that are gone are skipped. Returns
+// whether any window opened, so the caller can fall back to a bare launch.
+function restoreLastSession() {
+    const entries = desktopSettings.sanitizeSession(lastSession);
+    let opened = 0;
+    for (const e of entries) {
+        if (e.path) {
+            const isScene = e.kind === 'scene';
+            const ok = isExistingFile(e.path) && (isScene ? sceneFileSet.isSceneRootPath(e.path) : DOC_PATH_RE.test(e.path));
+            if (!ok) continue;
+            const win = createWindow(isScene ? 'scene' : (e.route && e.route !== 'home' ? e.route : documentOpenView));
+            if (isScene) openSceneFromDisk(e.path, win).catch((err) => console.error('[main] restore failed: ' + errMsg(err)));
+            else openMtlxFromDisk(e.path, win).catch((err) => console.error('[main] restore failed: ' + errMsg(err)));
+        } else {
+            createWindow(e.route);
+        }
+        opened++;
+    }
+    return opened > 0;
+}
+// --------------------------------------------- end last session
 
 // app.quit() below still runs each window's own dirty-close guard
 // (win.on('close')), so a relaunch cannot silently drop unsaved work.
@@ -1760,7 +1916,8 @@ function buildMenuTemplate() {
             submenu: [
                 { role: 'reload' },
                 { role: 'toggleDevTools' },
-                { role: 'resetZoom' },
+                // Back to the Settings > Appearance zoom, not to 100%.
+                { label: 'Actual Size', accelerator: 'CmdOrCtrl+0', click: (menuItem, win) => applyWindowZoom(win) },
                 { role: 'zoomIn' },
                 { role: 'zoomOut' },
                 { type: 'separator' },
@@ -2125,7 +2282,7 @@ function applyNativeTheme() {
             win.setTitleBarOverlay({
                 color: nativeColor('native-titlebar'),
                 symbolColor: nativeColor('native-titlebar-symbol'),
-                height: TITLEBAR_OVERLAY_HEIGHT,
+                height: Math.round(TITLEBAR_OVERLAY_HEIGHT * interfaceZoom / 100),
             });
         }
     }
@@ -2301,7 +2458,7 @@ function createWindow(route) {
                 titleBarOverlay: {
                     color: nativeColor('native-titlebar'),
                     symbolColor: nativeColor('native-titlebar-symbol'),
-                    height: TITLEBAR_OVERLAY_HEIGHT,
+                    height: Math.round(TITLEBAR_OVERLAY_HEIGHT * interfaceZoom / 100),
                 },
             }),
         autoHideMenuBar: true,
@@ -2314,6 +2471,7 @@ function createWindow(route) {
             preload: path.join(__dirname, '..', 'preload', 'preload.js'),
             // Read synchronously by preload.js (window.__MTLX_THEME_PREF__).
             additionalArguments: ['--mtlx-theme=' + themePref],
+            zoomFactor: interfaceZoom / 100,
         },
     });
 
@@ -2322,6 +2480,9 @@ function createWindow(route) {
     // place from the start.
     getWindowState(win);
     trackWindowScenes(win);
+    trackWindowSession(win);
+    // Settings > Appearance zoom; re-applied per load (the overlay height follows it).
+    win.webContents.on('did-finish-load', () => applyWindowZoom(win));
 
     // Tracks the single-window routing target (openDocumentIn):
     // the most recently focused window, cleared again once it closes.
@@ -2714,14 +2875,20 @@ if (!gotLock) {
             callback({ cancel: false });
         });
 
-        recentFiles = loadRecents();
-        getRecentThumbs().prune(recentFiles);
         const settings = loadSettings();
-        openInNewWindow = settings.openInNewWindow !== false;
-        showRecentInSystem = settings.showRecentInSystem !== false;
-        documentOpenView = settings.documentOpenView === 'viewer' ? 'viewer' : 'graph';
-        showStartScreen = settings.showStartScreen !== false;
-        safeMode = settings.safeMode === true;
+        const prefs = desktopSettings.sanitizeStored(settings);
+        openInNewWindow = prefs.openInNewWindow;
+        showRecentInSystem = prefs.showRecentInSystem;
+        documentOpenView = prefs.documentOpenView;
+        showStartScreen = prefs.showStartScreen;
+        safeMode = prefs.safeMode;
+        highPerformanceGpu = prefs.highPerformanceGpu && desktopSettings.supportsGpuPreference(process.platform);
+        recentLimit = prefs.recentLimit;
+        interfaceZoom = prefs.interfaceZoom;
+        restoreSession = prefs.restoreSession;
+        lastSession = restoreSession ? desktopSettings.sanitizeSession(settings.lastSession) : [];
+        recentFiles = loadRecents().slice(0, recentLimit);
+        getRecentThumbs().prune(recentFiles);
         windowBounds = settings.windowBounds && typeof settings.windowBounds === 'object' ? settings.windowBounds : null;
         updateState = updateCheck.sanitizeUpdateState(settings.updateCheck);
         rebuildMenu();
@@ -2757,8 +2924,9 @@ if (!gotLock) {
         // the graph editor if a crash-recovery draft is waiting).
         // A scene file always lands in the Scene Viewer.
         const launchRoute = argScene ? 'scene' : (argRoute || (argFile ? documentOpenView : bareLaunchRoute()));
+        // A bare launch reopens the last session's windows when that is turned on.
         if (argFile || argScene) openDocumentInSafe({ filePath: argFile || argScene, kind: argScene ? 'scene' : 'mtlx', route: argRoute });
-        else createWindow(launchRoute);
+        else if (argRoute || !restoreSession || !restoreLastSession()) createWindow(launchRoute);
 
         app.on('activate', () => {
             if (BrowserWindow.getAllWindows().length === 0) createWindow(bareLaunchRoute());
