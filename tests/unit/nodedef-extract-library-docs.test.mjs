@@ -1,0 +1,72 @@
+// Library doc strings and UI hints in scripts/lib/nodedef-extract.mjs,
+// on fake nodedef elements (no WASM).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  libraryRange, libraryNodeDoc, buildSpecRangeFill, buildAutoTablesFromDefs,
+} from "../../scripts/lib/nodedef-extract.mjs";
+
+const el = (name, type, attrs = {}, value = "") => ({
+  getName: () => name,
+  getType: () => type,
+  getValueString: () => value,
+  getAttribute: (k) => attrs[k] || "",
+});
+const def = (name, attrs, inputs, outputs = []) => ({
+  ...el(name, outputs.length ? "multioutput" : "float", attrs),
+  getActiveInputs: () => inputs,
+  getActiveOutputs: () => outputs,
+});
+
+test("libraryRange formats hard, soft, one-sided and per-channel bounds", () => {
+  assert.equal(libraryRange(el("a", "float", { uimin: "0", uimax: "1" })), "[0, 1]");
+  assert.equal(libraryRange(el("a", "float", { uisoftmin: "0", uisoftmax: "3" })), "soft [0, 3]");
+  assert.equal(libraryRange(el("a", "float", { uimin: "0.0", uisoftmin: "1.0", uisoftmax: "3.0" })), "min 0.0, soft [1.0, 3.0]");
+  assert.equal(libraryRange(el("a", "float", { uimin: "0.0", uisoftmax: "100.0" })), "min 0.0, soft max 100.0");
+  assert.equal(libraryRange(el("a", "float", { uimin: "0" })), "min 0");
+  assert.equal(libraryRange(el("a", "float", { uimin: "0", uimax: "1", uisoftmax: "0.5" })), "[0, 1]");
+  assert.equal(libraryRange(el("c", "color3", { uimin: "0,0,0", uimax: "1, 1, 1" })), "[0, 1] per channel");
+  assert.equal(libraryRange(el("v", "vector2", { uimin: "0,1", uimax: "2,3" })), "[(0, 1), (2, 3)]");
+  assert.equal(libraryRange(el("a", "float")), "");
+});
+
+test("libraryNodeDoc picks the most common doc string and says which nodedef", () => {
+  const defs = [
+    def("ND_a", { doc: "First text" }, []),
+    def("ND_b", { doc: "Second  text" }, []),
+    def("ND_c", { doc: "Second text" }, []),
+    def("ND_d", {}, []),
+  ];
+  assert.deepEqual(libraryNodeDoc(defs), { text: "Second text", nodedef: "ND_b", defsWithText: 2, defs: 4, variants: 2 });
+  assert.deepEqual(libraryNodeDoc(defs.slice(0, 1)), { text: "First text", nodedef: "ND_a", defsWithText: 1, defs: 1 });
+  assert.equal(libraryNodeDoc([def("ND_x", {}, [])]), null);
+});
+
+test("auto tables carry input docs, ranges, enums, uiname and uifolder", () => {
+  const d = def("ND_t", {}, [
+    el("base", "float", { doc: "Base weight.", uimin: "0", uimax: "1", uiname: "Base Weight", uifolder: "Main" }, "1"),
+    el("mode", "string", { enum: "a,b", uiname: "Mode", uifolder: "Main" }, "a"),
+    el("plain", "float", {}, "0"),
+  ], [el("out", "color3", { doc: "The color." })]);
+  const [t] = buildAutoTablesFromDefs([d]);
+  assert.deepEqual(t.headers, ["port", "description", "type", "default", "accepted_values"]);
+  assert.deepEqual(t.ports.base, { description: "Base weight.", type: "float", default: "1", accepted_values: "[0, 1]" });
+  assert.deepEqual(t.ports.mode, { description: "", type: "string", default: "a", accepted_values: "a,b" });
+  assert.deepEqual(t.ports.plain, { description: "", type: "float", default: "0" });
+  assert.equal(t.ports.out.description, "Output: The color.");
+  // "Mode" only re-cases "mode", so it is not kept as a readable name.
+  assert.deepEqual(t.portMeta, { base: { uiname: "Base Weight", folder: "Main" }, mode: { folder: "Main" } });
+});
+
+test("buildSpecRangeFill only fills empty accepted-values cells, skips disagreeing nodedefs", () => {
+  const defs = [
+    def("ND_1", {}, [el("a", "float", { uimin: "0", uimax: "1" }), el("b", "float", { uimin: "0" }), el("c", "float", { uimin: "0" })]),
+    def("ND_2", {}, [el("a", "float", { uimin: "0", uimax: "1" }), el("c", "float", { uimin: "1" })]),
+  ];
+  const tables = [{
+    headers: ["port", "description", "type", "default", "accepted_values"],
+    ports: { a: { accepted_values: "" }, b: { accepted_values: "[0, 5]" }, c: { accepted_values: "" } },
+  }];
+  assert.deepEqual(buildSpecRangeFill(defs, tables), { a: { accepted_values: "[0, 1]" } });
+  assert.equal(buildSpecRangeFill(defs, [{ headers: ["port", "type"], ports: { a: {} } }]), null);
+});

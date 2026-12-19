@@ -974,6 +974,14 @@
                 if (!canViewImpl) return;
                 setImplPanelOpen((v) => !v);
             };
+            // Library extras for this entry: libDoc (spec-less nodes only) and
+            // specFill (library ranges for empty spec accepted-values cells).
+            const libExtras = React.useMemo(() => {
+                const entry = genData && selectedNode ? genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name) : null;
+                const autoHasDescriptions = !!entry && (entry.autoTables || []).some((t) =>
+                    Object.values(t.ports || {}).some((r) => r.description && r.description !== 'Output'));
+                return { libDoc: (entry && entry.libDoc) || null, specFill: (entry && entry.specFill) || null, autoHasDescriptions };
+            }, [genData, selectedNode]);
             // Column set for the displayed table(s).
             const columns = React.useMemo(
                 () => displayTables.length > 0 ? unionColumns(displayTables) : EMPTY_COLUMNS,
@@ -1319,7 +1327,9 @@
                                                 </div>
                                                 <div className="min-w-0 text-sm leading-5 text-fg-muted pt-0.5">
                                                     <div className="text-fg-soft font-medium">No specification entry for this node.</div>
-                                                    <div className="mt-0.5">Ports, types and defaults below are read from its MaterialX nodedef; descriptions are unavailable.</div>
+                                                    <div className="mt-0.5">{(libExtras.libDoc ? 'The description, ports, types' : 'Ports, types')
+                                                        + (libExtras.autoHasDescriptions ? ', defaults and port descriptions below are read from its MaterialX nodedef.'
+                                                            : ' and defaults below are read from its MaterialX nodedef; ' + (libExtras.libDoc ? 'port ' : '') + 'descriptions are unavailable.')}</div>
                                                 </div>
                                             </div>
                                         ) : (
@@ -1330,6 +1340,18 @@
                                             />
                                         )}
 
+                                        {/* Library doc string standing in for a missing spec description. */}
+                                        {isUndocumented(selectedNode.info) && libExtras.libDoc && (
+                                            <div className="mb-8">
+                                                <p className="text-sm leading-6 text-fg-muted mb-1">{libExtras.libDoc.text}</p>
+                                                <div className="text-[11px] text-fg-subtle">
+                                                    From the doc string of <span className="font-mono">{libExtras.libDoc.nodedef}</span>
+                                                    {libExtras.libDoc.defs > 1 && (' (' + libExtras.libDoc.defsWithText + ' of ' + libExtras.libDoc.defs + ' nodedefs'
+                                                        + (libExtras.libDoc.variants ? ', most common of ' + libExtras.libDoc.variants + ' differing texts' : '') + ')')}
+                                                </div>
+                                            </div>
+                                        )}
+
                                         {/* Port tables: from the spec, or, for undocumented
                                             nodes, synthesized from the MaterialX nodedef with
                                             a disclaimer (suppressed above when already shown). */}
@@ -1338,7 +1360,8 @@
                                                 {isAutoTable && !isUndocumented(selectedNode.info) && <AutoDocNotice />}
                                                 {displayTables.map((table, i) => (
                                                     <PortTable key={sigCount > 1 ? (sig + ':' + i) : i} table={table} columns={columns} refs={refs}
-                                                        defaultsOverride={defaultsOverride} typesOverride={typesOverride} />
+                                                        defaultsOverride={defaultsOverride} typesOverride={typesOverride}
+                                                        libFill={isAutoTable ? null : libExtras.specFill} />
                                                 ))}
                                             </div>
                                         ) : (

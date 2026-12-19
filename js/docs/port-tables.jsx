@@ -249,6 +249,23 @@
             return bestScore >= 1 ? best : null;
         };
 
+        // Library extras (scripts/lib/nodedef-extract.mjs): table.portMeta
+        // gives uiname/uifolder per port, `libFill` fills empty spec cells.
+        const LIB_FILL_TITLE = 'Not in the specification: read from the library nodedef (uimin/uimax, uisoftmin/uisoftmax)';
+        // Group label rows from uifolder; unfoldered rows after a group get "Outputs" or "Other".
+        const groupLabels = (table) => {
+            const meta = table.portMeta || {};
+            if (!Object.values(meta).some((m) => m.folder)) return {};
+            const labels = {};
+            let prev = null;
+            Object.entries(table.ports).forEach(([name, row]) => {
+                const folder = (meta[name] && meta[name].folder) || (prev === null ? null : (isOutputPort(name, row) ? 'Outputs' : 'Other'));
+                if (folder && folder !== prev) labels[name] = folder;
+                if (folder) prev = folder;
+            });
+            return labels;
+        };
+
         // `defaultsOverride`: optional {portName: value} map from the
         // Version picker; overrides just the "default" cell with the
         // selected version's live value, leaving spec prose untouched.
@@ -256,7 +273,7 @@
         // React.memo: js/docs-app.jsx stabilizes these props, so this
         // skips re-rendering (and re-running per-cell MathText) on
         // unrelated renders, e.g. sidebar-search keystrokes.
-        const PortTable = React.memo(function PortTable({ table, columns, refs, defaultsOverride, typesOverride }) {
+        const PortTable = React.memo(function PortTable({ table, columns, refs, defaultsOverride, typesOverride, libFill }) {
             // Sum of fixed column widths plus a readable minimum for
             // description; the .port-table media rule uses this so small
             // screens scroll horizontally instead of crushing columns.
@@ -264,6 +281,8 @@
                 (sum, c) => sum + (c === 'description' ? DESCRIPTION_MIN_REM : (COL_REM[c] || EXTRA_COL_REM)),
                 0
             );
+            const meta = table.portMeta || {};
+            const labels = groupLabels(table);
             return (
                 <div className="overflow-x-auto rounded-xl border border-line">
                     <table
@@ -284,7 +303,13 @@
                         </thead>
                         <tbody>
                             {Object.entries(table.ports).map(([portName, portData]) => (
-                                <tr className="border-b border-line/50 last:border-b-0 hover:bg-hover/60" key={portName}>
+                                <React.Fragment key={portName}>
+                                {labels[portName] && (
+                                    <tr className="border-b border-line/50 bg-surface-sunken/60">
+                                        <td colSpan={columns.length} className="px-4 py-2 text-[11px] font-medium text-fg-subtle">{labels[portName]}</td>
+                                    </tr>
+                                )}
+                                <tr className="border-b border-line/50 last:border-b-0 hover:bg-hover/60">
                                     {columns.map(col => {
                                         const overridden = col === 'default' && defaultsOverride
                                             && Object.prototype.hasOwnProperty.call(defaultsOverride, portName);
@@ -293,17 +318,24 @@
                                         const cellText = overridden ? defaultsOverride[portName]
                                             : typeOverridden ? typesOverride[portName]
                                             : (portData[col] || '');
+                                        const fillText = !cellText && libFill && libFill[portName] ? (libFill[portName][col] || '') : '';
+                                        const uiname = col === 'port' && meta[portName] ? meta[portName].uiname : '';
                                         return (
                                             <td key={col} className={`px-4 py-3 align-top border-r border-line/50 last:border-r-0 ${CELL_STYLES[col] || ''}`}>
                                                 {col === 'port'
-                                                    ? portName
+                                                    ? (uiname
+                                                        ? <React.Fragment>{portName}<div className="font-sans font-normal text-xs text-fg-muted mt-0.5">{uiname}</div></React.Fragment>
+                                                        : portName)
                                                     : col === 'type'
                                                     ? <TypeCell text={cellText} />
+                                                    : fillText
+                                                    ? <span title={LIB_FILL_TITLE}><MathText text={fillText} refs={refs} /><span className="ml-1.5 font-sans text-[10px] text-fg-subtle">library</span></span>
                                                     : <MathText text={cellText} refs={refs} />}
                                             </td>
                                         );
                                     })}
                                 </tr>
+                                </React.Fragment>
                             ))}
                         </tbody>
                     </table>
@@ -318,7 +350,7 @@
             return (
                 <div className="bg-info-bg/40 border border-info-border/60 text-info-text/90 text-sm rounded-xl px-4 py-3 flex items-start gap-2 mb-3">
                     <MtlxIcon name="info-circle" className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span><span className="font-semibold text-info-text">Generated from the nodedef.</span> This node's ports, types and defaults were read directly from the MaterialX node definition, not from the specification documents.</span>
+                    <span><span className="font-semibold text-info-text">Generated from the nodedef.</span> This node's ports, types, defaults, doc strings and UI hints were read directly from the MaterialX node definition, not from the specification documents.</span>
                 </div>
             );
         }

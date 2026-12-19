@@ -22,6 +22,8 @@ import {
   dedupeDefsBySignature,
   buildAutoTablesFromDefs,
   buildDefPorts,
+  libraryNodeDoc,
+  buildSpecRangeFill,
   buildImplIndex,
   buildImplRows,
 } from "./lib/nodedef-extract.mjs";
@@ -129,6 +131,9 @@ async function build() {
     const entry = { sigGroups: groupDefVersions(defs) };
 
     if (isUndocumented(info)) {
+      // Spec-less: the nodedef doc string stands in for a description.
+      const libDoc = libraryNodeDoc(defs);
+      if (libDoc) entry.libDoc = libDoc;
       const autoTables = buildAutoTablesFromDefs(dedupeDefsBySignature(defs));
       if (autoTables.length) {
         entry.autoTables = autoTables;
@@ -136,6 +141,10 @@ async function build() {
         const defPorts = buildDefPorts(defs);
         if (defPorts.length) entry.defPorts = defPorts;
       }
+    } else {
+      // Spec text wins; library ranges only fill empty accepted-values cells.
+      const specFill = buildSpecRangeFill(defs, info.port_tables);
+      if (specFill) entry.specFill = specFill;
     }
 
     const impl = buildImplRows(implIndex, defs);
