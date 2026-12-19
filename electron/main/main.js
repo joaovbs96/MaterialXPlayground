@@ -11,6 +11,7 @@ const docScanner = require('./doc-scanner');
 const sceneFileSet = require('./scene-file-set');
 const themePrefsLib = require('./theme-prefs');
 const { createRecentThumbs } = require('./recent-thumbs');
+const updateCheck = require('./update-check');
 
 // macOS diverges on window chrome and menu layout, both decided at
 // startup; the existing one-off process.platform checks stay as they are.
@@ -439,6 +440,18 @@ ipcMain.handle('mtlx-get-settings', () => ({
     platform: process.platform,
     jumpListStatus,
 }));
+
+// Settings dialog's update row (js/shell.jsx's DesktopUpdateCheckRow) and the
+// update notice's buttons. Versions are re-validated here; no URL ever crosses.
+ipcMain.handle('mtlx-update-get-state', () => updateStateForRenderer());
+ipcMain.handle('mtlx-update-check-now', async () => {
+    await runUpdateCheck({ manual: true });
+    return updateStateForRenderer();
+});
+ipcMain.on('mtlx-update-set-frequency', (event, value) => setUpdateFrequency(value));
+ipcMain.on('mtlx-update-open-release', (event, version) => openReleasePage(version));
+ipcMain.on('mtlx-update-dismiss', () => broadcastNotice({ kind: UPDATE_NOTICE_KIND, clear: true }));
+ipcMain.on('mtlx-update-skip', (event, version) => skipUpdateVersion(version));
 
 // Renderer-side About dialog (js/shell.jsx's AboutDialog) reads
 // these instead of the unreachable native menu's About item.
@@ -1366,6 +1379,135 @@ let safeMode = false;
 // initialBounds()/persistWindowBounds() next to createWindow below.
 let windowBounds = null;
 
+// Update check state (electron/main/update-check.js): frequency, last
+// successful check time, last outcome, last notified and skipped versions.
+let updateState = updateCheck.sanitizeUpdateState(null);
+let updateCheckPromise = null;
+let updateRequestInFlight = false;
+let updateSession = null;
+let launchUpdateCheckScheduled = false;
+const UPDATE_NOTICE_KIND = 'update-available';
+
+// Release builds: the tag version (app.getVersion). Unpackaged runs prefer
+// MTLX_UPDATE_TEST_VERSION (to simulate an old build), then dev.mjs's version.
+function currentAppVersion() {
+    if (!app.isPackaged && process.env.MTLX_UPDATE_TEST_VERSION) return process.env.MTLX_UPDATE_TEST_VERSION;
+    return process.env.MTLX_DEV_VERSION || app.getVersion();
+}
+
+// Created on the first check only, so "Never" leaves no exception at all.
+// Its blocker admits only the exact API URL while a check is in flight.
+function getUpdateSession() {
+    if (updateSession) return updateSession;
+    updateSession = session.fromPartition(updateCheck.UPDATE_PARTITION);
+    updateSession.webRequest.onBeforeRequest((details, callback) => {
+        const ok = updateCheck.isAllowedUpdateRequest(details, updateRequestInFlight);
+        if (!ok) {
+            blockedRequestCount++;
+            console.error('[main] blocked update-session request: ' + details.url);
+        }
+        callback({ cancel: !ok });
+    });
+    return updateSession;
+}
+
+function updateStateForRenderer() {
+    return {
+        frequency: updateState.frequency,
+        lastCheckedAt: updateState.lastCheckedAt,
+        lastResult: updateState.lastResult,
+        skippedVersion: updateState.skippedVersion,
+        currentVersion: currentAppVersion(),
+        checking: !!updateCheckPromise,
+    };
+}
+
+function setUpdateFrequency(value) {
+    updateState.frequency = updateCheck.normalizeFrequency(value);
+    saveSettings();
+}
+
+function showUpdateNotice(version, targets) {
+    const notice = { kind: UPDATE_NOTICE_KIND, level: 'info', text: 'Version ' + version + ' is available.', update: { version } };
+    targets.forEach((win) => sendNotice(win, notice));
+}
+
+// One check at a time; concurrent callers share it. "Never" means no request
+// at all, manual included. Manual checks force the notice unless skipped.
+function runUpdateCheck(opts) {
+    const manual = !!(opts && opts.manual);
+    if (updateCheckPromise) return updateCheckPromise;
+    if (updateState.frequency === 'never') return Promise.resolve(null);
+    const { net } = require('electron');
+    const sess = getUpdateSession();
+    updateRequestInFlight = true;
+    updateCheckPromise = updateCheck.fetchLatestRelease(
+        (reqOpts) => net.request(Object.assign({}, reqOpts, { session: sess })),
+        currentAppVersion()
+    ).then((result) => {
+        updateRequestInFlight = false;
+        updateCheckPromise = null;
+        updateState.lastResult = { status: result.status, latest: result.latest || null, reason: result.reason || null };
+        if (result.status === 'error') {
+            console.error('[main] update check failed: ' + result.reason);
+        } else {
+            updateState.lastCheckedAt = Date.now();
+        }
+        if (result.status === 'available' && updateCheck.shouldNotify(updateState, result.latest, manual)) {
+            const targets = BrowserWindow.getAllWindows();
+            if (targets.length) {
+                showUpdateNotice(result.latest, targets);
+                updateState.lastNotifiedVersion = result.latest;
+            }
+        }
+        saveSettings();
+        return result;
+    });
+    return updateCheckPromise;
+}
+
+// Help > Check for Updates: the outcome lands in the notice bar, non-modal.
+async function checkForUpdatesFromMenu(win) {
+    const result = await runUpdateCheck({ manual: true });
+    const target = win && !win.isDestroyed() ? win : BrowserWindow.getFocusedWindow();
+    if (!result) {
+        sendNotice(target, { kind: 'update-check', level: 'info', text: 'Update checks are turned off. Choose a frequency in Settings to check.' });
+        return;
+    }
+    if (result.status === 'up-to-date') {
+        sendNotice(target, { kind: 'update-check', level: 'info', text: 'MaterialX Playground is up to date (' + currentAppVersion() + ').' });
+    } else if (result.status === 'error') {
+        sendNotice(target, { kind: 'update-check', level: 'warn', text: 'Could not check for updates: ' + result.reason + '.' });
+    } else if (updateState.skippedVersion === result.latest) {
+        sendNotice(target, { kind: 'update-check', level: 'info', text: 'Version ' + result.latest + ' is available (skipped). Open it from Settings.' });
+    }
+}
+
+// The only URL opened: built from a validated version and checked again.
+function openReleasePage(version) {
+    const url = updateCheck.releaseUrlFor(version);
+    if (!url || !updateCheck.isAllowedReleaseUrl(url)) return;
+    shell.openExternal(url);
+}
+
+function skipUpdateVersion(version) {
+    const p = updateCheck.parseVersion(version);
+    if (!p || p.dev !== null) return;
+    updateState.skippedVersion = p.core.join('.');
+    saveSettings();
+    broadcastNotice({ kind: UPDATE_NOTICE_KIND, clear: true });
+}
+
+// First window load of a normal launch: a due check, a few seconds later so
+// it never competes with boot. Smoke runs and "Never" make no request.
+function scheduleLaunchUpdateCheck() {
+    if (launchUpdateCheckScheduled) return;
+    launchUpdateCheckScheduled = true;
+    if (process.env.MTLX_SMOKE || process.env.MTLX_SMOKE_OPEN || process.env.MTLX_SMOKE_OPEN_SCENE) return;
+    if (!updateCheck.isCheckDue(updateState.frequency, updateState.lastCheckedAt, Date.now())) return;
+    setTimeout(() => { runUpdateCheck({ manual: false }); }, 4000);
+}
+
 // Delegates to the pre-ready reader above so the two never drift; kept
 // as its own function since every other setting is read through it.
 function loadSettings() {
@@ -1376,7 +1518,7 @@ function saveSettings() {
     try {
         fsSync.writeFileSync(
             getSettingsPath(),
-            JSON.stringify({ openInNewWindow, showRecentInSystem, documentOpenView, showStartScreen, safeMode, windowBounds, theme: themePref, themeBase: customThemeBase, themeNative: reportedNative, themeNativePref: themePref, customThemes }),
+            JSON.stringify({ openInNewWindow, showRecentInSystem, documentOpenView, showStartScreen, safeMode, windowBounds, theme: themePref, themeBase: customThemeBase, themeNative: reportedNative, themeNativePref: themePref, customThemes, updateCheck: updateState }),
             'utf8'
         );
     } catch (e) {
@@ -1647,6 +1789,7 @@ function buildMenuTemplate() {
                     label: 'GitHub Repository',
                     click: () => shell.openExternal('https://github.com/joaovbs96/MaterialXPlayground'),
                 },
+                { label: 'Check for Updates...', click: (menuItem, win) => checkForUpdatesFromMenu(win) },
                 { type: 'separator' },
                 {
                     label: 'About MaterialX Playground',
@@ -2366,6 +2509,8 @@ function createWindow(route) {
 
     win.loadURL(urlForRoute(route));
 
+    win.webContents.once('did-finish-load', () => scheduleLaunchUpdateCheck());
+
     if (safeModeActive) {
         win.webContents.once('did-finish-load', () => {
             sendNotice(win, {
@@ -2580,6 +2725,7 @@ if (!gotLock) {
         showStartScreen = settings.showStartScreen !== false;
         safeMode = settings.safeMode === true;
         windowBounds = settings.windowBounds && typeof settings.windowBounds === 'object' ? settings.windowBounds : null;
+        updateState = updateCheck.sanitizeUpdateState(settings.updateCheck);
         rebuildMenu();
 
         // Must match electron/package.json's build.appId exactly: Windows

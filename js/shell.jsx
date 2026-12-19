@@ -714,7 +714,11 @@ function DesktopNoticeBar() {
 
     if (!window.__MTLX_ELECTRON__ || notices.length === 0) return null;
 
-    const dismiss = (kind) => setNotices((prev) => prev.filter((n) => n.kind !== kind));
+    const dismiss = (kind) => {
+        setNotices((prev) => prev.filter((n) => n.kind !== kind));
+        // Main clears the update notice in every window.
+        if (kind === 'update-available' && window.__mtlxUpdates) window.__mtlxUpdates.dismiss();
+    };
 
     return (
         <div
@@ -731,9 +735,14 @@ function DesktopNoticeBar() {
                             ? 'border-warning-border/50 bg-warning-bg/30 text-warning-text'
                             : 'border-line-strong/50 bg-surface-raised/30 text-fg-soft')}
                 >
-                    <span className="flex-1">{n.text}</span>
+                    {n.update && typeof n.update.version === 'string' ? (
+                        <DesktopUpdateNoticeBody text={n.text} version={n.update.version} />
+                    ) : (
+                        <span className="flex-1">{n.text}</span>
+                    )}
                     <button
                         type="button"
+                        title="Dismiss"
                         onClick={() => dismiss(n.kind)}
                         className={(n.level === 'warn' ? 'text-warning-text hover:text-warning-text-strong' : 'text-fg-soft hover:text-fg')
                             + ' leading-none'}
@@ -743,6 +752,111 @@ function DesktopNoticeBar() {
                     </button>
                 </div>
             ))}
+        </div>
+    );
+}
+
+// Update notice body: the release page opens in the system browser through
+// main, which builds the URL from the version itself (main.js openReleasePage).
+function DesktopUpdateNoticeBody({ text, version }) {
+    const U = window.__mtlxUpdates;
+    if (!U) return <span className="flex-1">{text}</span>;
+    const btn = 'h-6 inline-flex items-center justify-center text-[11px] px-2 rounded-md border transition-colors';
+    return (
+        <span className="flex-1 flex flex-col gap-1.5">
+            <span>{text}</span>
+            <span className="flex items-center gap-2 flex-wrap">
+                <button
+                    type="button"
+                    onClick={() => U.openRelease(version)}
+                    className={btn + ' mtlx-fill-accent-translucent border-accent-base text-on-accent mtlx-fill-accent-translucent-hover'}
+                >Download</button>
+                <button
+                    type="button"
+                    onClick={() => U.openRelease(version)}
+                    className="text-[11px] text-accent-fg hover:text-accent-fg-strong underline"
+                >Release notes</button>
+                <button
+                    type="button"
+                    onClick={() => U.skip(version)}
+                    className={btn + ' bg-control/80 border-line-strong text-fg-secondary hover:bg-hover/80'}
+                >Skip this version</button>
+            </span>
+        </span>
+    );
+}
+
+const UPDATE_FREQUENCY_LABELS = { launch: 'Every launch', daily: 'Once a day', weekly: 'Once a week', never: 'Never' };
+
+function describeUpdateResult(state) {
+    const r = state && state.lastResult;
+    if (!r) return null;
+    if (r.status === 'up-to-date') return 'Up to date';
+    if (r.status === 'available') {
+        return 'Version ' + r.latest + ' is available' + (state.skippedVersion === r.latest ? ' (skipped)' : '');
+    }
+    return 'Could not check: ' + (r.reason || 'unknown error');
+}
+
+// Self-contained "Check for Updates" row of the desktop Settings dialog: it
+// reads and writes through window.__mtlxUpdates only, so it can move freely.
+function DesktopUpdateCheckRow() {
+    const [state, setState] = React.useState(null);
+    const [checking, setChecking] = React.useState(false);
+    const U = window.__mtlxUpdates;
+
+    React.useEffect(() => {
+        if (!U) return undefined;
+        let cancelled = false;
+        U.getState().then((s) => { if (!cancelled && s) setState(s); });
+        return () => { cancelled = true; };
+    }, []);
+
+    if (!U || !state) return null;
+    const frequency = UPDATE_FREQUENCY_LABELS[state.frequency] ? state.frequency : 'daily';
+    const changeFrequency = (value) => {
+        setState((prev) => Object.assign({}, prev, { frequency: value }));
+        U.setFrequency(value);
+    };
+    const checkNow = () => {
+        setChecking(true);
+        U.checkNow().then((s) => { if (s) setState(s); }).finally(() => setChecking(false));
+    };
+    const result = checking ? 'Checking\u2026' : describeUpdateResult(state);
+    const last = state.lastCheckedAt ? new Date(state.lastCheckedAt).toLocaleString() : 'never';
+    return (
+        <div id="mtlx-desktop-update-row" className="mt-3">
+            <div className="flex items-start justify-between gap-2">
+                <span>
+                    <span className="block text-[12px] text-fg-soft">Check for Updates</span>
+                    <span className="block text-[11px] text-fg-muted">
+                        Asks GitHub (api.github.com) for the latest release. Nothing is downloaded or installed. "Never" sends no request at all.
+                    </span>
+                </span>
+                <MtlxSelect
+                    value={frequency}
+                    options={['launch', 'daily', 'weekly', 'never']}
+                    labels={UPDATE_FREQUENCY_LABELS}
+                    defValue="daily"
+                    onChange={changeFrequency}
+                    ariaLabel="Check for Updates"
+                    size="sm"
+                    variant="field"
+                />
+            </div>
+            <div className="flex items-center justify-between gap-2 mt-1.5">
+                <span className="text-[11px] text-fg-muted">
+                    <span className="block">Version {state.currentVersion}. Last checked: {last}</span>
+                    {result ? <span className="block text-fg-soft">{result}</span> : null}
+                </span>
+                <button
+                    type="button"
+                    disabled={checking || frequency === 'never'}
+                    title={frequency === 'never' ? 'Update checks are turned off' : undefined}
+                    onClick={checkNow}
+                    className="h-7 shrink-0 inline-flex items-center justify-center text-[11px] px-2.5 rounded-md border bg-control/80 border-line-strong text-fg-secondary hover:bg-hover/80 transition-colors disabled:opacity-50"
+                >Check now</button>
+            </div>
         </div>
     );
 }
@@ -969,6 +1083,7 @@ function DesktopSettingsDialog() {
                                 Relaunch now
                             </button>
                         ) : null}
+                        <DesktopUpdateCheckRow />
                     </React.Fragment>
                 )}
             </div>

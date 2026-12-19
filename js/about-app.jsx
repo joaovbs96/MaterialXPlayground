@@ -1455,7 +1455,7 @@ function AboutHost({ kind, shot, d, carried }) {
         },
         desktop: {
             href: '#!desktop', title: 'On the desktop', icon: 'device-desktop',
-            text: 'An app for Windows, macOS and Linux that makes no network requests at all.',
+            text: 'An app for Windows, macOS and Linux that works fully offline.',
             cta: 'Download the app',
             frame: (
                 <>

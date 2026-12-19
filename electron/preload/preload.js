@@ -173,6 +173,13 @@ const api = {
     setDocumentOpenView: (value) => ipcRenderer.send('mtlx-set-document-open-view', value),
     setSafeMode: (value) => ipcRenderer.send('mtlx-set-safe-mode', !!value),
     relaunch: () => ipcRenderer.send('mtlx-relaunch'),
+    // Update check: main does the request; the renderer only names a version.
+    getUpdateState: () => ipcRenderer.invoke('mtlx-update-get-state'),
+    checkForUpdates: () => ipcRenderer.invoke('mtlx-update-check-now'),
+    setUpdateFrequency: (value) => ipcRenderer.send('mtlx-update-set-frequency', String(value)),
+    openReleasePage: (version) => ipcRenderer.send('mtlx-update-open-release', String(version)),
+    dismissUpdate: () => ipcRenderer.send('mtlx-update-dismiss'),
+    skipUpdate: (version) => ipcRenderer.send('mtlx-update-skip', String(version)),
     getRecents: () => ipcRenderer.invoke('mtlx-get-recents'),
     openRecent: (filePath) => ipcRenderer.invoke('mtlx-open-recent', filePath),
     // Desktop start screen (js/desktop/start-app.jsx) and its thumbnails.

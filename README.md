@@ -161,7 +161,7 @@ There are no auto-updates: to update, download the `.vsix` from a newer release 
 
 ## Desktop app (experimental)
 
-The playground also ships as a standalone desktop app for Windows, macOS and Linux. It is the same playground, packaged with the MaterialX libraries and examples inside, so it runs fully offline and never makes a network request. `.mtlx` files can be associated with it and opened straight from the file manager.
+The playground also ships as a standalone desktop app for Windows, macOS and Linux. It is the same playground, packaged with the MaterialX libraries and examples inside, so it runs fully offline: its only network request is an optional check for new releases on GitHub, which can be turned off in Settings. `.mtlx` files can be associated with it and opened straight from the file manager.
 
 > ⚠️ **Early, experimental release.** The desktop builds are new and have had far less testing than the website. Please report anything broken on the [issue tracker](https://github.com/joaovbs96/MaterialXPlayground/issues). There are no auto-updates: download a newer release and install it over the old one.
 

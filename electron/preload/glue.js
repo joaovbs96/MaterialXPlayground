@@ -244,6 +244,16 @@
         window.mtlxDesktop.relaunch();
     };
 
+    // Update check (js/shell.jsx's DesktopUpdateCheckRow and the update notice).
+    window.__mtlxUpdates = {
+        getState: function () { return window.mtlxDesktop.getUpdateState(); },
+        checkNow: function () { return window.mtlxDesktop.checkForUpdates(); },
+        setFrequency: function (value) { window.mtlxDesktop.setUpdateFrequency(value); },
+        openRelease: function (version) { window.mtlxDesktop.openReleasePage(version); },
+        dismiss: function () { window.mtlxDesktop.dismissUpdate(); },
+        skip: function (version) { window.mtlxDesktop.skipUpdate(version); },
+    };
+
     // Shell-level notice bar (js/shell.jsx's DesktopNoticeBar): safe-mode
     // startup and crash-recovery notices pushed from main (GPU restarts,
     // etc), one CustomEvent per notice.
