@@ -457,6 +457,9 @@ const EAGER_EMBED_FILES = [
   "vendor/three/OBJLoader.js",
   "vendor/three/OrbitControls.js",
   "js/mtlx-assets.js",
+  "js/shared/fetch-limits.js",
+  "embed/embed-preboot.js",
+  "embed/embed-loader.js",
   "js/shared/theme-tokens.js",
   "js/shared/theme.js",
   "js/gen/theme-tokens.css",
@@ -486,13 +489,16 @@ function checkEmbedConsistency() {
   // build-embed TARGETS vs viewer.html REMAINING.
   const buildEmbedSrc = readFileSync(path.join(REPO_ROOT, "scripts", "build-embed.mjs"), "utf8");
   const viewerHtml = readFileSync(path.join(REPO_ROOT, "embed", "viewer.html"), "utf8");
+  // The loader is its own file (embed/embed-loader.js) so the page CSP can forbid inline scripts.
+  const loaderJs = readFileSync(path.join(REPO_ROOT, "embed", "embed-loader.js"), "utf8");
   const targetOutMatches = [...buildEmbedSrc.matchAll(/out:\s*"([^"]+)"/g)].map((m) => m[1]);
-  const remainingMatch = viewerHtml.match(/var REMAINING = \[([^\]]*)\]/);
+  const remainingMatch = loaderJs.match(/var REMAINING = \[([^\]]*)\]/);
+  if (!viewerHtml.includes('<script src="embed/embed-loader.js"></script>')) problems.push("embed/viewer.html no longer loads embed/embed-loader.js");
   if (!remainingMatch) {
-    problems.push("could not find REMAINING array in embed/viewer.html");
+    problems.push("could not find REMAINING array in embed/embed-loader.js");
   } else {
     const remaining = [...remainingMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
-    // mtlx-engine.js loads via a separate fetchAndRunInline call, not REMAINING;
+    // mtlx-engine.js loads via a separate loadOne call, not REMAINING;
     // embed-boot.js is REMAINING's last entry but not a build-embed output.
     // mtlx-gen-core.js, mtlx-three-material.js and mtlx-scene-assembly.js are plain <script>s before the engine, also not in REMAINING.
     const targetsMinusEngine = targetOutMatches.filter((t) => t !== "embed/gen/mtlx-engine.js" && t !== "embed/gen/mtlx-gen-core.js" && t !== "embed/gen/mtlx-three-material.js" && t !== "embed/gen/mtlx-scene-assembly.js");
@@ -500,12 +506,12 @@ function checkEmbedConsistency() {
     if (!viewerHtml.includes('<script src="embed/gen/mtlx-three-material.js"></script>')) problems.push("embed/viewer.html no longer loads embed/gen/mtlx-three-material.js before the engine");
     if (!viewerHtml.includes('<script src="embed/gen/mtlx-scene-assembly.js"></script>')) problems.push("embed/viewer.html no longer loads embed/gen/mtlx-scene-assembly.js before the engine");
     const remainingMinusBoot = remaining.filter((r) => r !== "embed/embed-boot.js");
-    const engineInRemaining = viewerHtml.includes("fetchAndRunInline('embed/gen/mtlx-engine.js')");
-    if (!engineInRemaining) problems.push("embed/viewer.html no longer eagerly loads embed/gen/mtlx-engine.js via fetchAndRunInline");
+    const engineInRemaining = loaderJs.includes("loadOne('embed/gen/mtlx-engine.js')");
+    if (!engineInRemaining) problems.push("embed/embed-loader.js no longer eagerly loads embed/gen/mtlx-engine.js via loadOne");
     const a = JSON.stringify(targetsMinusEngine.slice().sort());
     const b = JSON.stringify(remainingMinusBoot.slice().sort());
     if (a !== b) {
-      problems.push(`build-embed TARGETS outputs (${a}) do not match embed/viewer.html REMAINING (${b})`);
+      problems.push(`build-embed TARGETS outputs (${a}) do not match embed/embed-loader.js REMAINING (${b})`);
     }
   }
 

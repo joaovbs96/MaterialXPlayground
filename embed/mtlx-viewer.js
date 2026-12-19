@@ -108,7 +108,7 @@ window.MTLX_DIFFUSE_ENV = 'sh';
         static get observedAttributes() {
             return ['src', 'geometry', 'env', 'exposure', 'autorotate', 'controls', 'background', 'backdrop', 'transparent', 'base', 'poster',
                 'accent', 'surface', 'text', 'radius', 'theme', 'material', 'camera', 'wheel', 'version', 'envmap', 'forcetransparency', 'geometryurl',
-                'displacement', 'previewsubdivision'];
+                'displacement', 'previewsubdivision', 'maxfilesize', 'fetchtimeout'];
         }
 
         constructor() {
@@ -162,7 +162,7 @@ window.MTLX_DIFFUSE_ENV = 'sh';
                 return;
             }
             if (LIVE_ATTRS[name]) this._liveUpdate(name);
-            else this._reloadIfActive(); // src, autorotate, controls, base, wheel, version
+            else this._reloadIfActive(); // src, autorotate, controls, base, wheel, version, maxfilesize, fetchtimeout
         }
 
         // ---- attribute/property reflection --------------------------------
@@ -271,6 +271,14 @@ window.MTLX_DIFFUSE_ENV = 'sh';
         // Removing the attribute restores the configured/default geometry.
         get geometryUrl() { return this.getAttribute('geometryurl') || ''; }
         set geometryUrl(v) { this._reflect('geometryurl', v); }
+
+        // Input limits (docs/EMBEDDING.md, Input limits): MB per fetched file and
+        // seconds per fetch. Not live, they join the reload path.
+        get maxFileSize() { return this._num('maxfilesize'); }
+        set maxFileSize(v) { this._reflect('maxfilesize', v == null ? null : String(v)); }
+
+        get fetchTimeout() { return this._num('fetchtimeout'); }
+        set fetchTimeout(v) { this._reflect('fetchtimeout', v == null ? null : String(v)); }
 
         get base() {
             var b = this.getAttribute('base') || DEFAULT_BASE;
@@ -406,6 +414,10 @@ window.MTLX_DIFFUSE_ENV = 'sh';
                 return;
             }
             var iframe = document.createElement('iframe');
+            // allow-scripts: the viewer is a script app. allow-same-origin: it fetches its own
+            // assets and replies from its real origin, which this element checks. allow-downloads:
+            // the Screenshot and Record GIF buttons. Fullscreen comes from `allow`, not a token.
+            iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-downloads');
             iframe.setAttribute('allow', 'fullscreen');
             iframe.setAttribute('allowfullscreen', ''); // legacy boolean form — mtlx-engine.js's
             // nativeFullscreenAvailable() checks document.fullscreenEnabled, which is false in an
@@ -481,12 +493,15 @@ window.MTLX_DIFFUSE_ENV = 'sh';
             if (this.hasAttribute('previewsubdivision') && this.previewSubdivision !== undefined) {
                 qp.set('previewsubdivision', String(this.previewSubdivision));
             }
+            if (this.maxFileSize !== undefined) qp.set('maxfilesize', String(this.maxFileSize));
+            if (this.fetchTimeout !== undefined) qp.set('fetchtimeout', String(this.fetchTimeout));
             Object.keys(THEME_ATTRS).forEach((name) => {
                 if (this[name]) qp.set(name, this[name]);
             });
             // The host's OWN origin — lets embed-boot.js target replies at this
             // exact origin instead of '*'. See its header comment.
-            qp.set('origin', window.location.origin);
+            // An opaque host (file://, sandboxed) reports 'null', which names no origin.
+            if (window.location.origin && window.location.origin !== 'null') qp.set('origin', window.location.origin);
             // Pins the iframe's own diffuse irradiance switch to 'sh' until
             // the convolved map is verified for embeds (see the
             // window.MTLX_DIFFUSE_ENV comment at the top of this file).

@@ -194,3 +194,14 @@ test('fuzzy findFileForRef and findFilesForRef ignore an absent opts argument ex
     assert.equal(hits.length, 2);
     assert.ok('code' in hits[0] && 'u' in hits[0] && 'v' in hits[0]);
 });
+
+// ---- unresolved-include comment never rebuilds an <xi:include> tag ----
+test('an unresolved single-quoted href cannot smuggle an <xi:include> into the comment', async () => {
+    const engine = loadEngineResolvers();
+    const xml = `<materialx><xi:include href='<xi:include href="https://evil.test/x.mtlx"/>'/></materialx>`;
+    for (const opts of [undefined, { exact: true, warnings: [] }]) {
+        const out = await engine.resolveIncludes(xml, {}, '', new Set(), opts);
+        assert.ok(!/<xi:include/.test(out), out);
+        assert.ok(out.includes('unresolved include: &lt;xi:include'), out);
+    }
+});

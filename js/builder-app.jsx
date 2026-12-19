@@ -1477,6 +1477,8 @@ function BuilderApp({ active } = {}) {
         const flags = [];
         if (!eager) flags.push('loading="lazy"');
         flags.push('allow="fullscreen"', 'allowfullscreen');
+        // Same sandbox the custom element sets on its own iframe (embed/mtlx-viewer.js).
+        flags.push('sandbox="allow-scripts allow-same-origin allow-downloads"');
         lines.push(flags.join(' '));
         lines.push('title="MaterialX material preview"');
         return `<iframe\n` + lines.map((l) => '  ' + l).join('\n') + `>\n</iframe>`;

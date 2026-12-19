@@ -434,11 +434,14 @@
         if (ext === '.exr' && typeof THREE.EXRLoader === 'undefined') {
             return Promise.reject(new Error('EXRLoader unavailable (script blocked/offline). Cannot load .exr environments.'));
         }
-        return fetch(url)
+        // Embed input limits (js/shared/fetch-limits.js): byte cap, timeout, header dimensions.
+        const FL = window.MtlxFetchLimits;
+        return (FL ? FL.fetch(url) : fetch(url))
             .then((r) => {
                 if (!r.ok) throw new Error('Failed to fetch environment "' + url + '" (HTTP ' + r.status + ').');
                 return r.arrayBuffer();
             })
+            .then((buf) => (FL ? FL.checkImageDims(new Blob([buf]), url).then(() => buf) : buf))
             .then((buf) => {
                 const raw = ENGINE.parseEnvBuffer(buf, ext);
                 if (!raw || !raw.image || !raw.image.data) {

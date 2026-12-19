@@ -3220,6 +3220,9 @@ const preferKtx2Sibling = (fileMap, hit) => {
 // Parses MaterialX XML keeping comments as elements in document order, so a
 // write puts them back where they were; builds without XmlReadOptions fall back.
 const readMtlxXml = async (mx, doc, xml) => {
+    // Includes are resolved before parsing (resolveIncludes); any leftover
+    // <xi:include text is defused so the WASM's own include scan never fetches.
+    xml = String(xml).replace(/<xi:include\b/gi, '&lt;xi:include');
     let opts = null;
     try {
         if (typeof mx.XmlReadOptions === 'function') { opts = new mx.XmlReadOptions(); opts.readComments = true; }

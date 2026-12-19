@@ -107,6 +107,18 @@ async function checkEmbedHtmlScripts() {
     );
   }
 
+  // CSP guard: the meta CSP comes before <base> and any script, and the page has no inline
+  // <script> (its policy has no 'unsafe-inline' for scripts, so one would silently not run).
+  const bare = embedHtml.replace(/<!--[\s\S]*?-->/g, "");
+  const cspAt = bare.search(/<meta\s+http-equiv="Content-Security-Policy"/i);
+  const cspTag = cspAt >= 0 ? bare.slice(cspAt, bare.indexOf(">", cspAt)) : "";
+  const scriptSrc = (/script-src([^;"]*)/.exec(cspTag) || [])[1] || "";
+  const inlineScripts = (bare.match(/<script\b(?![^>]*\bsrc\s*=)[^>]*>/gi) || []);
+  if (cspAt < 0) fail("error: embed/viewer.html has no Content-Security-Policy meta tag (see docs/EMBEDDING.md, Security).");
+  if (cspAt > bare.search(/<base\b/i) || cspAt > bare.search(/<script\b/i)) fail("error: embed/viewer.html's CSP meta must come before <base> and every <script>.");
+  if (/'unsafe-inline'/.test(scriptSrc)) fail("error: embed/viewer.html's CSP script-src must not allow 'unsafe-inline'.");
+  if (inlineScripts.length) fail("error: embed/viewer.html has inline <script> block(s); move them into embed/*.js files, the CSP blocks inline scripts.");
+
   log(`OK — embed/viewer.html covers every vendor/three/** and js/vendor/** script index.html loads (${indexScripts.size} tracked, ${Object.keys(INTENTIONALLY_EXCLUDED).length} intentionally excluded).`);
 }
 
