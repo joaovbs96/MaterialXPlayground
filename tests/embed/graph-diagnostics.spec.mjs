@@ -82,6 +82,30 @@ test('the Issues tab collapses and remembers it', async ({ page, embedURL }) => 
   expect(await page.evaluate(() => localStorage.getItem('mtlxGraphBottomTab'))).toBe('');
 });
 
+test('a clean document keeps the version control and the Disclaimer tab, and the chevron reopens the last tab', async ({ page, embedURL }) => {
+  await openGraph(page, embedURL, [
+    '<?xml version="1.0"?>',
+    '<materialx version="1.39">',
+    '  <add name="a1" type="color3" xpos="0" ypos="0" />',
+    '</materialx>',
+  ].join('\n'), '', 'n:a1');
+  const panel = page.locator('#mtlx-graph-issues');
+  await expect(panel.locator('[data-issues-list]')).toContainText('No issues.', { timeout: WAIT_TIMEOUT });
+  await expect(panel.locator('[data-issues-check]')).toBeVisible();
+  await panel.locator('[data-bottom-tab="disclaimer"]').click();
+  await expect(panel.locator('[data-bottom-disclaimer]')).toBeVisible();
+  await expect(panel.locator('[data-issues-check]')).toBeVisible();
+  await panel.locator('[data-bottom-chevron]').click();
+  await expect(panel).toHaveAttribute('data-bottom-open', 'none');
+  await panel.locator('[data-bottom-chevron]').click();
+  await expect(panel.locator('[data-bottom-disclaimer]')).toBeVisible();
+  // Flush with the canvas column, chevron inside the panel's own box.
+  const box = await panel.boundingBox();
+  const chev = await panel.locator('[data-bottom-chevron]').boundingBox();
+  expect(chev.x + chev.width).toBeLessThanOrEqual(box.x + box.width);
+  expect(chev.x).toBeGreaterThanOrEqual(box.x);
+});
+
 test('Must also work in 1.39.5 lists nodes that version does not have', async ({ page, embedURL, request }) => {
   const probe = await request.get(embedURL + '/js/materialx/1.39.5/JsMaterialXGenShader.js');
   test.skip(!probe.ok(), 'js/materialx/1.39.5/ is not served here');

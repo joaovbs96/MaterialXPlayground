@@ -357,15 +357,17 @@
         const CHECK_AGAINST_STORAGE_KEY = 'mtlxGraphCheckAgainst';
         const CHECK_AGAINST_TIP = 'Lists anything in this graph that an older MaterialX version can\'t load. Your file isn\'t changed.';
         const ISSUE_ICON = { error: ['alert-triangle', 'text-error-text'], warning: ['alert-triangle', 'text-warning-text'], note: ['info-circle', 'text-fg-subtle'] };
-        // One bar along the bottom of the canvas column (IDE panel tabs): Issues and, on the web, the site
-        // Disclaimer, which this view shows instead of the footer strip. A tab click opens its drawer.
+        // One bar along the bottom of the canvas column (IDE panel tabs): Issues and the site Disclaimer, in
+        // every host. It runs on under the 6 px resize handles beside it, so it meets the sidebars' borders.
+        const BOTTOM_PANEL_BLEED = 6;
         function GraphBottomPanel({ issues, tab, onTab, onReveal, versions, target, onTarget, disclaimerHtml, bleedLeft, bleedRight }) {
             const hasIssues = !!issues;
-            const shown = (tab === 'issues' && hasIssues) || (tab === 'disclaimer' && disclaimerHtml) ? tab : '';
-            const lastRef = React.useRef('issues');
+            const shown = tab === 'issues' || (tab === 'disclaimer' && disclaimerHtml) ? tab : '';
+            const lastRef = React.useRef(shown || 'issues');
             if (shown) lastRef.current = shown;
-            const reopen = lastRef.current === 'disclaimer' || !hasIssues ? (disclaimerHtml ? 'disclaimer' : 'issues') : 'issues';
+            const reopen = lastRef.current === 'disclaimer' && disclaimerHtml ? 'disclaimer' : 'issues';
             const c = hasIssues ? window.MtlxGraphDiagnostics.counts(issues) : null;
+            const noOtherVersion = !versions || versions.length === 0;
             const chip = (sev, n) => (n > 0 ? (
                 <span key={sev} data-issue-count={sev} className={'inline-flex items-center gap-0.5 text-[11px] ' + ISSUE_ICON[sev][1]}>
                     <MtlxIcon name={ISSUE_ICON[sev][0]} className="w-3 h-3" />{n}
@@ -375,7 +377,7 @@
                 <button key={id} type="button" role="tab" aria-selected={shown === id} data-bottom-tab={id} {...more}
                     onClick={() => onTab(shown === id ? '' : id)}
                     title={shown === id ? 'Hide ' + label : 'Show ' + label}
-                    className={'relative h-full flex items-center gap-1.5 px-2 text-[12px] transition-colors '
+                    className={'relative flex-none h-full flex items-center gap-1.5 px-2 text-[12px] transition-colors '
                         + (shown === id ? 'text-fg' : 'text-fg-secondary hover:text-fg')}>
                     <span>{label}</span>
                     {extra}
@@ -384,39 +386,39 @@
             );
             return (
                 <div id="mtlx-graph-issues" data-open={shown === 'issues' ? 'true' : 'false'} data-bottom-open={shown || 'none'}
-                    className="relative flex-none flex flex-col bg-chrome/70 font-mono">
-                    {/* The top line runs on under the 6 px resize handles on either side, up to the sidebars' own borders. */}
-                    <span aria-hidden="true" className="pointer-events-none absolute top-0 h-px bg-line-strong"
-                        style={{ left: bleedLeft ? -6 : 0, right: bleedRight ? -6 : 0 }} />
-                    <div role="tablist" className="flex items-center gap-1 pl-1 pr-1 h-7">
-                        {hasIssues && tabButton('issues', 'Issues', <React.Fragment>{chip('error', c.errors)}{chip('warning', c.warnings)}{chip('note', c.notes)}</React.Fragment>, { 'data-issues-toggle': true })}
-                        {disclaimerHtml && tabButton('disclaimer', 'Disclaimer', null, null)}
-                        {hasIssues && versions && versions.length > 0 && (
-                            <div className="flex items-center gap-1.5 flex-none ml-1 pl-2.5 h-4 border-l border-line-strong" data-issues-check title={CHECK_AGAINST_TIP}>
-                                <span className="text-[11px] text-fg-subtle">Must also work in:</span>
+                    className="relative z-10 flex-none min-w-0 flex flex-col bg-chrome/70 border-t border-line-strong font-mono"
+                    style={{ marginLeft: bleedLeft ? -BOTTOM_PANEL_BLEED : 0, marginRight: bleedRight ? -BOTTOM_PANEL_BLEED : 0 }}>
+                    <div className="flex items-center gap-1 px-2 h-7 min-w-0">
+                        <div role="tablist" className="flex-1 min-w-0 h-full flex items-center gap-1 overflow-hidden">
+                            {tabButton('issues', 'Issues', c && <React.Fragment>{chip('error', c.errors)}{chip('warning', c.warnings)}{chip('note', c.notes)}</React.Fragment>, { 'data-issues-toggle': true })}
+                            {disclaimerHtml && tabButton('disclaimer', 'Disclaimer', null, null)}
+                            <div className="flex items-center gap-1.5 min-w-0 ml-1 pl-2.5 h-4 border-l border-line-strong" data-issues-check
+                                title={noOtherVersion ? 'No other MaterialX version is available in this build.' : CHECK_AGAINST_TIP}>
+                                <span className="truncate text-[11px] text-fg-subtle">Must also work in:</span>
                                 <MtlxSelect
-                                    value={target}
-                                    options={versions.map((v) => ({ value: v, label: 'MaterialX ' + v }))}
+                                    value={noOtherVersion ? '' : target}
+                                    options={(versions || []).map((v) => ({ value: v, label: 'MaterialX ' + v }))}
                                     emptyOption="Current version only"
                                     defValue={null}
                                     onChange={(v) => onTarget(v || '')}
+                                    disabled={noOtherVersion}
                                     commitFocus="none"
-                                    title={CHECK_AGAINST_TIP}
+                                    title={noOtherVersion ? 'No other MaterialX version is available in this build.' : CHECK_AGAINST_TIP}
                                     ariaLabel="Must also work in"
                                     size="sm"
                                 />
                             </div>
-                        )}
+                        </div>
                         <button type="button" onClick={() => onTab(shown ? '' : reopen)} data-bottom-chevron
                             title={shown ? 'Collapse the panel' : 'Expand the panel'}
-                            className="ml-auto w-6 h-6 flex items-center justify-center rounded text-fg-secondary hover:bg-hover hover:text-fg transition-colors">
+                            className="flex-none w-6 h-6 flex items-center justify-center rounded text-fg-secondary hover:bg-hover hover:text-fg transition-colors">
                             <MtlxIcon name={shown ? 'chevron-down' : 'chevron-up'} className="w-3.5 h-3.5" />
                         </button>
                     </div>
                     {shown === 'issues' && (
-                        <div role="tabpanel" className="overflow-y-auto custom-scrollbar border-t border-line px-1 py-1" style={{ height: 160 }} data-issues-list>
-                            {issues.length === 0 && <div className="px-2 py-1 text-[12px] text-fg-subtle">No issues.</div>}
-                            {issues.map((i, k) => (
+                        <div role="tabpanel" className="overflow-y-auto custom-scrollbar border-t border-line px-2 py-1" style={{ height: 160 }} data-issues-list>
+                            {(!hasIssues || issues.length === 0) && <div className="px-2 py-1 text-[12px] text-fg-subtle">{hasIssues ? 'No issues.' : 'Open a document to check it.'}</div>}
+                            {hasIssues && issues.map((i, k) => (
                                 <button key={k} type="button" data-issue-row={i.severity}
                                     className={'w-full flex items-center gap-2 px-2 py-1 rounded text-[12px] text-left transition-colors text-fg-secondary hover:bg-hover/60 '
                                         + (i.id ? '' : 'cursor-default')}
@@ -1078,7 +1080,6 @@
             const graphVersionRef = React.useRef(graphVersion);
             const [versionAvail, setVersionAvail] = React.useState({});
             React.useEffect(() => {
-                if (IN_VSCODE || IN_ELECTRON) return undefined;
                 let cancelled = false;
                 mtlxVersionList.filter((v) => v !== mtlxDefaultVer).forEach((v) => {
                     window.MtlxAssets.versionAvailable(v).then((ok) => {
@@ -1087,8 +1088,10 @@
                 });
                 return () => { cancelled = true; };
             }, []);
-            // The Issues panel never checks against the version already in use.
-            const checkTarget = checkTargetRaw === graphVersion ? '' : checkTargetRaw;
+            // Versions this build can load (a packaged desktop app ships one, VS Code none besides the default).
+            const versionLoadable = (v) => v === mtlxDefaultVer || versionAvail[v] === true;
+            // The Issues panel never checks against the version in use, nor one this build can't load.
+            const checkTarget = checkTargetRaw === graphVersion || !versionLoadable(checkTargetRaw) ? '' : checkTargetRaw;
             const snapshotTimerRef = React.useRef(null);
             // Transient __pv_* preview nodes can outlive the debounced
             // flush's timer, so a failed serialize RETRIES on the same
@@ -5129,7 +5132,7 @@
                 });
                 base.push(...D.notes(p.doc, typeof ALL_COLORSPACES !== 'undefined' ? ALL_COLORSPACES : []));
                 setDiagIssues(base);
-                if (!checkTarget || IN_VSCODE || IN_ELECTRON) return undefined;
+                if (!checkTarget) return undefined;
                 loadDiagTarget(checkTarget).then((names) => {
                     if (!live || docXmlRef.current.rev !== validateStatus.rev) return;
                     setDiagIssues(base.concat(names
@@ -5172,9 +5175,9 @@
                 setBottomTab(v);
                 try { window.localStorage.setItem(BOTTOM_TAB_STORAGE_KEY, v); } catch (e) { /* private mode */ }
             };
-            // The bottom bar's Disclaimer tab (web only) stands in for the site footer strip, so the
+            // The bottom bar's Disclaimer tab stands in for the site footer strip (web only), so the
             // footer hides while this view is active and comes back on leaving it (views are keep-alive).
-            const DISCLAIMER_HTML = !IN_VSCODE && !IN_ELECTRON ? (window.SITE_DISCLAIMER_HTML || '') : '';
+            const DISCLAIMER_HTML = window.SITE_DISCLAIMER_HTML || '';
             React.useEffect(() => {
                 const el = active && DISCLAIMER_HTML ? document.getElementById('site-footer') : null;
                 if (!el) return undefined;
@@ -11040,21 +11043,18 @@
                             </button>
                             )}
                         </div>
-                        {((parsed && window.MtlxGraphDiagnostics) || DISCLAIMER_HTML) && (
-                            <GraphBottomPanel
-                                issues={parsed && window.MtlxGraphDiagnostics ? allIssues : null}
-                                tab={bottomTab}
-                                onTab={setBottomTabPersist}
-                                onReveal={(i) => revealCard({ scope: i.scope, id: i.id }, 'frame')}
-                                versions={IN_VSCODE || IN_ELECTRON ? null
-                                    : mtlxVersionList.filter((v) => v !== graphVersion)}
-                                target={checkTarget}
-                                onTarget={setCheckTargetPersist}
-                                disclaimerHtml={DISCLAIMER_HTML}
-                                bleedLeft={!!parsed && (leftOpen || (CODE_VIEW_ON && codeViewOpen))}
-                                bleedRight={!!parsed && paramsOpen}
-                            />
-                        )}
+                        <GraphBottomPanel
+                            issues={parsed && window.MtlxGraphDiagnostics ? allIssues : null}
+                            tab={bottomTab}
+                            onTab={setBottomTabPersist}
+                            onReveal={(i) => revealCard({ scope: i.scope, id: i.id }, 'frame')}
+                            versions={mtlxVersionList.filter((v) => v !== graphVersion && versionLoadable(v))}
+                            target={checkTarget}
+                            onTarget={setCheckTargetPersist}
+                            disclaimerHtml={DISCLAIMER_HTML}
+                            bleedLeft={!!parsed && (leftOpen || (CODE_VIEW_ON && codeViewOpen))}
+                            bleedRight={!!parsed && paramsOpen}
+                        />
                         </div>
                         {parsed && paramsOpen && (
                         <React.Fragment>
