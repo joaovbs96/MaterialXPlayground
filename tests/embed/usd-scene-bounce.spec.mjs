@@ -1,24 +1,16 @@
 // tests/embed/usd-scene-bounce.spec.mjs: "no effect outside the Scene" for
-// the diffuse bounce v3 term (js/mtlx-engine.js's mx_diffuse_bounce_add,
-// injected by patchDiffuseBounceAdd; see
-// scratchpad/displacement-verified/color-parity/bounce/v3-design.md and
-// bounce/implementation.md for the v2 predecessor this replaces). Two
-// independent checks:
-//   1. a plain (non-Scene) #!viewer compile DOES get the
-//      mx_diffuse_bounce_add() call textually (needsLighting:true gives it
-//      the same positionWorld/normalWorld varyings the existing
-//      sky-visibility/AO-volume hooks already rely on there, and
-//      standard_surface's own generated code always has
-//      base_color_nonnegative_out in scope), but its u_skyBounceStrength
-//      AND u_bounceScale uniforms both default to 0, which is what actually
-//      makes it an exact no-op (the injected function's first line is "if
-//      (u_skyBounceStrength <= 0.0 || u_bounceScale <= 0.0) return
-//      vec3(0.0);"). This mirrors u_skyVisStrength/u_aoVolumeStrength,
-//      both already 0 by default outside the Scene;
+// the diffuse bounce v3 term (mx_diffuse_bounce_add, injected by
+// patchDiffuseBounceAdd in js/shared/mtlx-gen-core.js). Three checks:
+//   1. a plain (non-Scene) #!viewer compile does NOT get the bounce hook:
+//      previews generate with PREVIEW_FEATURE_OPTIONS (skipBounce, Render
+//      Parity P4b), so neither the function nor its u_skyBounceMap sampler
+//      is declared there. The Scene compile path (compileMtlxSceneMaterial
+//      with sky visibility on) DOES get it, inside the same statement;
 //   2. storedSceneBounce() (js/usd-scene-renderer.js), the setting's
 //      reader, returns false whenever window.top !== window, which is the
 //      guard that keeps every embed and the VS Code webview off by
-//      construction regardless of what is stored in localStorage.
+//      construction regardless of what is stored in localStorage;
+//   3. a real Scene load with the setting on renders.
 import { test, expect, WAIT_TIMEOUT } from './lib/test-base.mjs';
 
 const SIMPLE_MTLX = `<?xml version="1.0"?>
@@ -31,10 +23,10 @@ const SIMPLE_MTLX = `<?xml version="1.0"?>
   </surfacematerial>
 </materialx>`;
 
-test('a non-Scene compiled material has the bounce hook wired but its strength defaults to 0 (exact no-op)', async ({ page, embedURL }) => {
+test('the Viewer preview omits the bounce hook; the Scene compile injects it inside the same statement', async ({ page, embedURL }) => {
   await page.goto(embedURL + '/index.html#!viewer');
   await page.waitForFunction(
-    () => window.getMxEnv && window.createMtlxRenderView && window.THREE,
+    () => window.getMxEnv && window.createMtlxRenderView && window.compileMtlxSceneMaterial && window.THREE,
     null, { timeout: WAIT_TIMEOUT }
   );
 
@@ -53,33 +45,30 @@ test('a non-Scene compiled material has the bounce hook wired but its strength d
       isMounted: () => true,
     });
     const material = view.__debug().material;
-    const strengthUniform = material.uniforms && material.uniforms.u_skyBounceStrength;
-    const scaleUniform = material.uniforms && material.uniforms.u_bounceScale;
+    // Same feature set the Scene uses with sky visibility and AO on, shadows off.
+    const scene = await window.compileMtlxSceneMaterial({
+      mx: env.mx, gen: env.gen, genContext: env.genContext, renderable,
+      label: 'usd-scene-bounce-scene-test', materialName: resolvedMaterialName, document: doc, sceneRgbt: true,
+      featureOptions: { skipShadowMap: true, skipOcclusion: false, skipSkyVis: false, skipAoVolume: false },
+    });
     return {
-      fragmentShader: material.fragmentShader,
-      strength: strengthUniform ? strengthUniform.value : null,
-      scale: scaleUniform ? scaleUniform.value : null,
+      previewFs: material.fragmentShader,
+      sceneFs: scene && scene.fs,
+      sceneDropped: scene && scene.samplerBudget ? scene.samplerBudget.dropped : null,
     };
   }, SIMPLE_MTLX);
 
-  expect(typeof result.fragmentShader).toBe('string');
-  // Same pattern as the existing sky-visibility/AO-volume hooks: present in
-  // the source (needsLighting gives the Viewer the same world-position
-  // varyings the Scene uses, and standard_surface always computes
-  // base_color_nonnegative_out), inert because both uniforms are 0.
-  expect(result.fragmentShader).toContain('vec3 mx_diffuse_bounce_add(vec3 albedo)');
-  expect(result.fragmentShader).toContain('if (u_skyBounceStrength <= 0.0 || u_bounceScale <= 0.0) return vec3(0.0);');
-  // Regression guard: the additive call must be part of the SAME statement
-  // as the original "shader_constructor_out.color += occlusion * ...
-  // response;" line, not appended after its semicolon (that split one
-  // statement into a bare "+ fn(...);" expression-statement, which hung
-  // the real GPU's shader compiler solid on a real asset with no console
-  // error at all -- caught only by an actual headed render, not by reading
-  // the source text alone, which is why this spec exists in the embed
-  // suite rather than only in the Node unit test).
-  expect(result.fragmentShader).toMatch(/shader_constructor_out\.color \+= occlusion \* \w+\.response \+ mx_diffuse_bounce_add\(base_color_nonnegative_out\);/);
-  expect(result.strength).toBe(0);
-  expect(result.scale).toBe(0);
+  expect(typeof result.previewFs).toBe('string');
+  expect(result.previewFs).not.toContain('mx_diffuse_bounce_add');
+  expect(result.previewFs).not.toContain('u_skyBounceMap');
+
+  expect(typeof result.sceneFs).toBe('string');
+  expect(result.sceneDropped).toEqual([]);
+  expect(result.sceneFs).toContain('vec3 mx_diffuse_bounce_add(vec3 albedo)');
+  expect(result.sceneFs).toContain('if (u_skyBounceStrength <= 0.0 || u_bounceScale <= 0.0) return vec3(0.0);');
+  // Regression guard: the call must be part of the SAME statement as the
+  // generated line, not appended after its semicolon (that hung a real GPU's compiler).
+  expect(result.sceneFs).toMatch(/shader_constructor_out\.color \+= occlusion \* \w+\.response \+ mx_diffuse_bounce_add\(base_color_nonnegative_out\);/);
 });
 
 test('storedSceneBounce() reads false inside an embed (window.top !== window)', async ({ page, embedURL }) => {
