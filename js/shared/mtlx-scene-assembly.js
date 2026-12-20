@@ -354,23 +354,57 @@ const exactIrradianceData = (data, W, H, opts = {}) => {
         const o = Math.floor(y * SH / H) * SW * 3;
         for (let k = 0; k < SW * 3; k++) flux[o + k] += row[k] * w;
     }
-    const sx = new Float32Array(n), sy = new Float32Array(n), sz = new Float32Array(n);
     const fr = new Float32Array(n), fg = new Float32Array(n), fb = new Float32Array(n);
+    for (let i = 0; i < n; i++) { fr[i] = flux[i * 3] / Math.PI; fg[i] = flux[i * 3 + 1] / Math.PI; fb[i] = flux[i * 3 + 2] / Math.PI; }
+    const sinS = new Float64Array(SH), cosS = new Float64Array(SH);
+    for (let y = 0; y < SH; y++) { const t = Math.PI * (y + 0.5) / SH; sinS[y] = Math.sin(t); cosS[y] = Math.cos(t); }
+    const out = new Float32Array(OW * OH * 4);
+    if (SW === OW) {
+        // Equal column counts: N.L depends only on the column difference, so each
+        // (output row, source row) pair is a circular convolution with a clamped
+        // cosine kernel; pairs facing away entirely are skipped.
+        const cosD = new Float64Array(SW), ker = new Float64Array(SW), nz = new Int32Array(SW), acc = new Float64Array(OW * 3);
+        for (let d = 0; d < SW; d++) cosD[d] = Math.cos(2 * Math.PI * d / SW);
+        for (let y = 0; y < OH; y++) {
+            const t = Math.PI * (y + 0.5) / OH, st = Math.sin(t), ct = Math.cos(t);
+            acc.fill(0);
+            for (let s = 0; s < SH; s++) {
+                const a = st * sinS[s], b = ct * cosS[s];
+                if (a + b <= 0) continue;
+                let cnt = 0;
+                for (let d = 0; d < SW; d++) { const k = a * cosD[d] + b; if (k > 0) { ker[cnt] = k; nz[cnt++] = d; } }
+                const base = s * SW;
+                for (let x = 0; x < OW; x++) {
+                    let r = 0, g = 0, bl = 0;
+                    for (let j = 0; j < cnt; j++) {
+                        let i = x - nz[j];
+                        if (i < 0) i += SW;
+                        i += base;
+                        const k = ker[j];
+                        r += k * fr[i]; g += k * fg[i]; bl += k * fb[i];
+                    }
+                    acc[x * 3] += r; acc[x * 3 + 1] += g; acc[x * 3 + 2] += bl;
+                }
+            }
+            for (let x = 0; x < OW; x++) {
+                const o = (y * OW + x) * 4;
+                out[o] = Math.max(0, acc[x * 3]); out[o + 1] = Math.max(0, acc[x * 3 + 1]); out[o + 2] = Math.max(0, acc[x * 3 + 2]); out[o + 3] = 1;
+            }
+        }
+        return out;
+    }
+    // General case (sources narrower than the output): direct dot products.
+    const sx = new Float64Array(n), sy = new Float64Array(n), sz = new Float64Array(n);
     for (let y = 0, i = 0; y < SH; y++) {
-        const t = Math.PI * (y + 0.5) / SH, st = Math.sin(t), ct = Math.cos(t);
         for (let x = 0; x < SW; x++, i++) {
             const p = 2 * Math.PI * (x + 0.5) / SW;
-            sx[i] = st * Math.cos(p); sy[i] = ct; sz[i] = st * Math.sin(p);
-            fr[i] = flux[i * 3] / Math.PI; fg[i] = flux[i * 3 + 1] / Math.PI; fb[i] = flux[i * 3 + 2] / Math.PI;
+            sx[i] = sinS[y] * Math.cos(p); sy[i] = cosS[y]; sz[i] = sinS[y] * Math.sin(p);
         }
     }
-    const cosP = new Float64Array(OW), sinP = new Float64Array(OW);
-    for (let x = 0; x < OW; x++) { const p = 2 * Math.PI * (x + 0.5) / OW; cosP[x] = Math.cos(p); sinP[x] = Math.sin(p); }
-    const out = new Float32Array(OW * OH * 4);
     for (let y = 0; y < OH; y++) {
         const t = Math.PI * (y + 0.5) / OH, st = Math.sin(t), ny = Math.cos(t);
         for (let x = 0; x < OW; x++) {
-            const nx = st * cosP[x], nz = st * sinP[x];
+            const p = 2 * Math.PI * (x + 0.5) / OW, nx = st * Math.cos(p), nz = st * Math.sin(p);
             let r = 0, g = 0, b = 0;
             for (let i = 0; i < n; i++) {
                 const c = nx * sx[i] + ny * sy[i] + nz * sz[i];
