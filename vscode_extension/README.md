@@ -455,7 +455,8 @@ explicitly set old-name value.
   `standard_surface`, `open_pbr_surface`, `gltf_pbr` and `UsdPreviewSurface`,
   with the same link/emphasis/code/entity cleanup), extracting the per-node
   DESCRIPTION text and PORT TABLES (not the notes and references the
-  website's build also keeps) from the three spec `.md` files, vendor-first/remote-fallback like the
+  website's build also keeps; footnote markers are dropped and plain code
+  fences stay code blocks) from the three spec `.md` files, vendor-first/remote-fallback like the
   site's own `js/mtlx-assets.js` resolver: read from `vendor/materialx/`
   when present, otherwise fetched once from GitHub. Merged in and cached
   in memory for the life of the extension host process as each file's

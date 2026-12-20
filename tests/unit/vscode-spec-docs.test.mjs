@@ -90,6 +90,22 @@ const STD_MD = [
   '|`file`|The URI of an image file|filename|__empty__||',
   '|`out`|Output: the sampled value|color3|||',
   '',
+  '<a id="node-burn"> </a>',
+  '',
+  '### `burn`',
+  '',
+  'Apply the same operator to all channels[^Ref1]:',
+  '',
+  '```',
+  'F+B    if f+b<=1',
+  'F+B(1-f)/b  if f+b>1',
+  '```',
+  '',
+  ...TABLE_HEAD,
+  '|`fg`|The foreground input stream|float|0||',
+  '',
+  '[^Ref1]: A citation.',
+  '',
 ].join('\n');
 
 // One temp repo root for the whole file: getNodeDoc keeps its first root.
@@ -131,8 +147,40 @@ test('hover doc: a regular node is unchanged, relative links land on the repo pa
   assert.deepEqual(doc.port_tables[0].ports.file, { description: 'The URI of an image file', type: 'filename', default: '', accepted_values: '' });
 });
 
+test('hover doc: plain fences stay code blocks, footnote markers are dropped', () => {
+  const doc = specDocs.getNodeDoc(ROOT, 'burn');
+  assert.equal(doc.description, 'Apply the same operator to all channels:\n\n```\nF+B    if f+b<=1\nF+B(1-f)/b  if f+b>1\n```');
+});
+
 test('cleanText keeps code span contents and strips single-asterisk emphasis', () => {
   assert.equal(specDocs.cleanText('use `*.mtlx` or `*.exr`, *not* x * y', 'MaterialX.PBRSpec.md'), 'use *.mtlx or *.exr, not x * y');
+});
+
+// Hovers keep plain fences as code blocks and drop footnote markers; fold
+// both sides to spec-parser.js's one-line form before comparing.
+const FENCE_RE = /```\n([\s\S]*?)\n```/g;
+const norm = (v) => String(v).replace(/\s*\[\^[^\]\s]+\]/g, '')
+  .replace(FENCE_RE, (m, body) => body.split('\n').map((l) => l.trim()).filter(Boolean).join(' '));
+const normEntry = (e) => ({
+  description: norm(e.description), anchor: e.anchor,
+  port_tables: e.port_tables.map((t) => ({ headers: t.headers, ports: Object.fromEntries(Object.entries(t.ports)
+    .map(([p, row]) => [p, Object.fromEntries(Object.entries(row).map(([k, v]) => [k, norm(v)]))])) })),
+});
+const assertParity = (text, file) => {
+  const web = P.parseMdDocs(text, file);
+  const hover = specDocs.parseSpecFile(text, file);
+  for (const n of new Set([...Object.keys(web), ...Object.keys(hover)])) {
+    const want = (web[n] || []).filter((e) => e.description || e.port_tables.length).map(normEntry);
+    assert.deepEqual((hover[n] || []).map(normEntry), want, file + ': ' + n);
+  }
+  return Object.keys(hover);
+};
+
+test('parity with spec-parser.js on the inline fixtures (no vendor, no network)', () => {
+  const pbr = assertParity(PBR_MD, 'MaterialX.PBRSpec.md');
+  const std = assertParity(STD_MD, 'MaterialX.StandardNodes.md');
+  assert.deepEqual(pbr.sort(), ['gltf_pbr', 'open_pbr_surface', 'standard_surface']);
+  assert.deepEqual(std.sort(), ['burn', 'image']);
 });
 
 const VENDOR_SPEC = path.join(REPO_ROOT, 'vendor', 'materialx', 'documents', 'Specification');
@@ -142,15 +190,7 @@ const haveVendor = FILES.every((f) => fs.existsSync(path.join(VENDOR_SPEC, f)));
 test('parity with spec-parser.js on the vendored spec files', { skip: !haveVendor && 'vendor/materialx spec files not present' }, () => {
   const names = new Set();
   for (const f of FILES) {
-    const text = fs.readFileSync(path.join(VENDOR_SPEC, f), 'utf8');
-    const web = P.parseMdDocs(text, f);
-    const hover = specDocs.parseSpecFile(text, f);
-    for (const n of new Set([...Object.keys(web), ...Object.keys(hover)])) {
-      const want = (web[n] || []).filter((e) => e.description || e.port_tables.length)
-        .map((e) => ({ description: e.description, anchor: e.anchor, port_tables: e.port_tables }));
-      assert.deepEqual(hover[n] || [], want, f + ': ' + n);
-      names.add(n);
-    }
+    assertParity(fs.readFileSync(path.join(VENDOR_SPEC, f), 'utf8'), f).forEach((n) => names.add(n));
   }
   for (const n of ['standard_surface', 'open_pbr_surface', 'gltf_pbr', 'UsdPreviewSurface', 'image']) {
     assert.ok(names.has(n), n + ' parsed from the vendored spec');

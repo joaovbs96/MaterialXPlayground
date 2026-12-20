@@ -14,17 +14,9 @@
 // the only caller, and it's fine for THAT file to depend on vscode; this
 // one stays free of it).
 //
-// This is a trimmed port of scripts/lib/spec-parser.js's parseMdDocs()
-// (the build-time parser behind the web docs), not a require() of it:
-// scripts/ is never packaged in the .vsix (scripts/check-vsix-files.mjs
-// forbids it). This module only keeps the description paragraph(s) before
-// a node's first Port-column table plus those tables; notes, footnote
-// references and the nodedef join are skipped. Where the two overlap
-// (anchors, `### \`name\`` headings, the "# Shading Models" chapter's
-// "## Title" sections named by their code signature, table parsing,
-// cleanText/cleanCellValue) the logic mirrors spec-parser.js; deviations
-// are called out inline. tests/unit/vscode-spec-docs.test.mjs checks the
-// two parsers agree on the vendored spec files.
+// Trimmed port of scripts/lib/spec-parser.js's parseMdDocs (scripts/ is not
+// packaged in the .vsix): keeps descriptions and port tables only, see
+// vscode_extension/README.md; tests/unit/vscode-spec-docs.test.mjs checks parity.
 'use strict';
 
 const fs = require('fs');
@@ -70,10 +62,9 @@ const RAW_BASE = 'https://raw.githubusercontent.com/' + REPO + '/' + SPEC_TAG + 
 const SPEC_FILES = ['MaterialX.StandardNodes.md', 'MaterialX.PBRSpec.md', 'MaterialX.NPRSpec.md'];
 
 // ---------------------------------------------------------------------
-// Text cleanup: port of scripts/lib/spec-parser.js's cleanText (math and
-// code span protection, entity decoding, markdown link resolution,
-// bold/italic/backtick stripping) plus cleanCellValue (spec sentinel
-// mapping and surrounding-quote stripping for table cells).
+// Text cleanup: ports of spec-parser.js's cleanText and cleanCellValue,
+// plus footnote markers ([^Key]) dropped since hovers show no references.
+const FOOTNOTE_REF_RE = /\s*\[\^[^\]\s]+\]/g;
 const MD_LINK_RE = /\[([^\]^][^\]]*)\]\(([^)]*)\)/g;
 const BOLD_US_RE = /__([^_]+)__/g;
 const BOLD_AST_RE = /\*\*([^*]+)\*\*/g;
@@ -136,6 +127,7 @@ function cleanText(val, repoFile) {
     val = val.replace(ITALIC_RE, '$1');
     val = val.replace(ITALIC_AST_RE, '$1');
     val = val.replace(/`/g, '');
+    val = val.replace(FOOTNOTE_REF_RE, '');
     val = val.replace(/\u0002(\d+)\u0002/g, (m, i) => codeSpans[+i]);
 
     mathSpans.forEach((span, i) => {
@@ -184,12 +176,9 @@ function cleanCellValue(val, repoFile) {
 }
 
 // ---------------------------------------------------------------------
-// Per-file markdown parse: trimmed port of scripts/lib/spec-parser.js's
-// parseMdDocs. Same anchor/heading/table/fence structure, but only the
-// prose before a node's first port table is kept (no notes, footnotes or
-// sections). Returns { name: [{ description, anchor, port_tables }] }, an
-// ARRAY per name because a name can appear more than once in one file
-// (the color `mix` and the shader `mix` in MaterialX.StandardNodes.md).
+// Per-file parse: { name: [{ description, anchor, port_tables }] }, an array
+// since a name can repeat in one file (color and shader `mix`). Only prose
+// before a node's first port table is kept.
 const NODE_HEADING_RE = /^###\s+`([^`]+)`\s*$/;
 const ANY_HEADING_RE = /^(#{1,6})\s+(.*)$/;
 const TABLE_SEP_RE = /^[-:\s]+$/;
@@ -268,9 +257,9 @@ function parseSpecFile(text, repoFile) {
     for (const rawLine of lines) {
         const line = rawLine.trim();
 
-        // Fenced blocks, as in parseMdDocs: ```math becomes a $$...$$
-        // paragraph, a shading model's code names it, other fences fold
-        // into one paragraph.
+        // Fenced blocks: ```math becomes a $$...$$ paragraph, a shading
+        // model's code names it; other fences stay code blocks (parseMdDocs
+        // folds them into one line, unreadable in a hover).
         if (line.startsWith('```')) {
             if (!inFence) {
                 inFence = true;
@@ -287,7 +276,7 @@ function parseSpecFile(text, repoFile) {
                 } else if (node) {
                     flushParagraph();
                     const content = fenceLines.map((l) => l.trim()).filter(Boolean).join(' ');
-                    if (content) pushDesc(fenceInfo === 'math' ? '$$ ' + content + ' $$' : content);
+                    if (content) pushDesc(fenceInfo === 'math' ? '$$ ' + content + ' $$' : codeBlock(fenceLines));
                 }
             }
             continue;
