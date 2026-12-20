@@ -496,6 +496,32 @@
                     .then(setExamplesData)
                     .catch((err) => console.warn('Example usage index load failed', err));
             }, []);
+            // Version history diff (js/gen/nodelib-changes.json, js/docs/history.js);
+            // optional like the examples index, a failed load hides History and its filters.
+            const [changesData, setChangesData] = React.useState(null);
+            React.useEffect(() => {
+                fetch('js/gen/nodelib-changes.json')
+                    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                    .then(setChangesData)
+                    .catch((err) => console.warn('Node history load failed', err));
+            }, []);
+            const historyFilterIndex = React.useMemo(() => (window.MtlxDocsHistory && changesData && jsonData
+                ? window.MtlxDocsHistory.buildFilterIndex(changesData, jsonData, genData) : null), [changesData, jsonData, genData]);
+            const historyOptions = React.useMemo(() => (historyFilterIndex
+                ? window.MtlxDocsHistory.filterOptions(changesData, historyFilterIndex) : { newIn: [], changedIn: [] }), [historyFilterIndex, changesData]);
+            const [newInFilter, setNewInFilter] = React.useState('');
+            const [changedInFilter, setChangedInFilter] = React.useState('');
+            const historyMatches = React.useCallback((lib, group, name) => {
+                if (!newInFilter && !changedInFilter) return true;
+                const h = historyFilterIndex && historyFilterIndex.get(lib + '/' + group + '/' + name);
+                if (!h) return false;
+                return (!newInFilter || h.since === newInFilter) && (!changedInFilter || h.changed.has(changedInFilter));
+            }, [historyFilterIndex, newInFilter, changedInFilter]);
+            const selectedHistory = React.useMemo(() => {
+                if (!selectedNode || !changesData || !window.MtlxDocsHistory) return null;
+                const top = genData && genData.nodes[selectedNode.name];
+                return window.MtlxDocsHistory.entryHistory(changesData, selectedNode.lib, selectedNode.group, selectedNode.name, !!(top && top.homes));
+            }, [selectedNode, changesData, genData]);
             const usedIn = React.useMemo(() => (selectedNode && window.usedInExamples
                 ? window.usedInExamples(examplesData, genData, selectedNode.lib, selectedNode.group, selectedNode.name) : []),
             [examplesData, genData, selectedNode]);
@@ -783,7 +809,8 @@
                 if (!jsonData) return jsonData;
                 const { name: query, outType, inType } = searchTokens;
                 const fileCats = fileFilter && fileFilter.categories ? new Set(fileFilter.categories) : null;
-                if (docFilter === 'all' && !query && !outType && !inType && !fileCats) return jsonData;
+                const histOn = !!(newInFilter || changedInFilter);
+                if (docFilter === 'all' && !query && !outType && !inType && !fileCats && !histOn) return jsonData;
                 const filtered = {};
                 Object.entries(jsonData).forEach(([lib, groups]) => {
                     Object.entries(groups).forEach(([group, nodes]) => {
@@ -794,6 +821,7 @@
                             if (query && !name.toLowerCase().includes(query)) return;
                             if ((outType || inType) && !categoryMatchesTypeFilters(lib, group, name)) return;
                             if (fileCats && !fileCats.has(name)) return;
+                            if (histOn && !historyMatches(lib, group, name)) return;
                             kept[name] = info;
                         });
                         if (Object.keys(kept).length > 0) {
@@ -803,7 +831,7 @@
                     });
                 });
                 return filtered;
-            }, [jsonData, docFilter, searchTokens, categoryMatchesTypeFilters, fileFilter]);
+            }, [jsonData, docFilter, searchTokens, categoryMatchesTypeFilters, fileFilter, newInFilter, changedInFilter, historyMatches]);
 
             // Full-text index (js/docs/search-index.js) over names, ports and
             // descriptions, built once from the data already loaded.
@@ -820,13 +848,15 @@
                     if (docFilter === 'undocumented' && !isUndocumented(info)) return false;
                     if (docFilter === 'documented' && isUndocumented(info)) return false;
                     if ((outType || inType) && !categoryMatchesTypeFilters(e.lib, e.group, e.name)) return false;
+                    if (!historyMatches(e.lib, e.group, e.name)) return false;
                     return !fileCats || fileCats.has(e.name);
                 });
-            }, [searchIndex, searchTokens, jsonData, docFilter, categoryMatchesTypeFilters, fileFilter]);
+            }, [searchIndex, searchTokens, jsonData, docFilter, categoryMatchesTypeFilters, fileFilter, historyMatches]);
 
             // While searching, show all matches regardless of stored
             // expansion state; clearing the query restores the prior state.
-            const forceOpen = searchQuery.trim() !== '';
+            // The history filters are usually narrow, so they open every group too.
+            const forceOpen = searchQuery.trim() !== '' || !!newInFilter || !!changedInFilter;
             const matchCount = React.useMemo(() => {
                 if (searchResults) return searchResults.length;
                 if (!treeData || !forceOpen) return null;
@@ -971,6 +1001,9 @@
             // reads directly off the selected group instead of re-matching
             // by output type.
             const showVersionPicker = !!selectedGroup && selectedGroup.versions.length > 1;
+            // "New in" for the selected signature when it is younger than the node.
+            const sigNewIn = selectedGroup && selectedHistory && window.MtlxDocsHistory && window.DocsNewInBadge
+                ? window.MtlxDocsHistory.signatureSince(selectedHistory, selectedGroup.versions.map((v) => v.name)) : null;
             // Index of the nodedef's own default version, for the version
             // picker's automatic 'default' badge (MtlxSelect's defValue).
             const defaultVersionIdx = selectedGroup ? selectedGroup.versions.findIndex((v) => v.isDefaultVersion) : -1;
@@ -1170,6 +1203,11 @@
                                     onPickFiles={pickFileFilter}
                                     onClearFileFilter={clearFileFilter}
                                     showFilePicker={!IN_VSCODE}
+                                    historyOptions={historyOptions}
+                                    newInFilter={newInFilter}
+                                    setNewInFilter={setNewInFilter}
+                                    changedInFilter={changedInFilter}
+                                    setChangedInFilter={setChangedInFilter}
                                 />
                             )}
 
@@ -1210,6 +1248,9 @@
                                                     <span className="inline-flex items-center h-6 px-2 rounded-md border border-line bg-surface-raised/60 text-[11px] font-medium text-fg-muted">
                                                         spec: {selectedNode.info.section}
                                                     </span>
+                                                )}
+                                                {selectedHistory && selectedHistory.since && window.DocsNewInBadge && (
+                                                    <DocsNewInBadge version={selectedHistory.since} />
                                                 )}
                                                 {isUndocumented(selectedNode.info) ? (
                                                     // No spec entry exists, so a link would
@@ -1286,6 +1327,7 @@
                                                     <div className="ml-auto flex items-center gap-2 flex-wrap justify-end">
                                                         {sigCount > 1 && (
                                                             <React.Fragment>
+                                                                {sigNewIn && <DocsNewInBadge version={sigNewIn} what="signature" />}
                                                                 <label className="text-[11px] font-medium text-fg-subtle">
                                                                     <GlossaryTerm term="signature">Signature</GlossaryTerm>
                                                                 </label>
@@ -1473,6 +1515,12 @@
 
                                         {/* Example materials using this node (js/docs/used-in.jsx). */}
                                         <DocsUsedInExamples key={selKey(selectedNode)} examples={usedIn} canOpen={!IN_VSCODE && !chromeless} />
+
+                                        {/* Definition changes per MaterialX version (js/docs/node-history.jsx). */}
+                                        {window.DocsNodeHistory && changesData && (
+                                            <DocsNodeHistory key={'h:' + selKey(selectedNode)} history={selectedHistory}
+                                                range={[changesData.versions[0], changesData.versions[changesData.versions.length - 1]]} />
+                                        )}
 
                                         {/* References: footnotes cited by this node */}
                                         {references.length > 0 && (

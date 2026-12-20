@@ -1,0 +1,129 @@
+// scripts/lib/nodelib-history.mjs (extraction, delta encoding, version diff)
+// and js/docs/history.js (History section and filters) on synthetic libraries.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import {
+  extractNodedefs, summarizeVersion, encodeHistory, decodeHistory, serializeHistory, diffHistory, checkHistoryAgainstIndex,
+} from '../../scripts/lib/nodelib-history.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const window = {};
+vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js', 'docs', 'history.js'), 'utf8'), { window });
+const H = window.MtlxDocsHistory;
+
+const V1 = `<?xml version="1.0"?><materialx version="1.38">
+  <nodedef name="ND_foo_float" node="foo" nodegroup="math">
+    <input name="in" type="float" value="0.0" uimin="0" />
+    <input name="mode" type="string" value="a" enum="a,b" />
+    <input name="gone" type="float" value="1" />
+    <output name="out" type="float" />
+  </nodedef>
+  <nodedef name="ND_foo_color3" node="foo" nodegroup="math">
+    <input name="in" type="color3" value="0, 0, 0" />
+    <input name="mode" type="string" value="a" enum="a,b" />
+    <input name="gone" type="float" value="1" />
+    <output name="out" type="color3" />
+  </nodedef>
+  <nodedef name="ND_old" node="old" nodegroup="math"><output name="out" type="float" /></nodedef>
+</materialx>`;
+const V2 = `<?xml version="1.0"?><materialx version="1.39">
+  <nodedef name="ND_foo_float" node="foo" nodegroup="math">
+    <input name="in" type="float" value="0.5" uimin="0" uisoftmax="2" />
+    <input name="mode" type="string" value="a" enum="a,b,c" uniform="true" />
+    <input name="extra" type="integer" value="3" />
+    <output name="out" type="float" />
+  </nodedef>
+  <nodedef name="ND_foo_color3" node="foo" nodegroup="math">
+    <input name="in" type="color3" value="0, 0, 0" />
+    <input name="mode" type="string" value="a" enum="a,b,c" uniform="true" />
+    <input name="extra" type="integer" value="3" />
+    <output name="out" type="color3" />
+  </nodedef>
+  <nodedef name="ND_foo_vector3" node="foo" nodegroup="math" doc="Deprecated, use bar">
+    <input name="in" type="vector3" value="0, 0, 0" />
+    <output name="out" type="vector3" />
+  </nodedef>
+  <nodedef name="ND_bar_base" node="bar" nodegroup="math"><input name="a" type="float" value="1" /><output name="out" type="float" /></nodedef>
+  <nodedef name="ND_bar" node="bar" nodegroup="math" version="2.0" isdefaultversion="true" inherit="ND_bar_base">
+    <input name="a" type="float" value="2" /><input name="b" type="float" />
+  </nodedef>
+</materialx>`;
+
+const versions = [
+  { version: '1.38.0', tag: 'v1.38.0', defs: summarizeVersion(extractNodedefs(V1, 'libraries/stdlib/stdlib_defs.mtlx')) },
+  { version: '1.39.0', tag: 'v1.39.0', defs: summarizeVersion(extractNodedefs(V2, 'libraries/stdlib/stdlib_defs.mtlx')) },
+];
+
+test('extraction keeps ports and hints, and resolves inherit', () => {
+  const d = versions[1].defs;
+  assert.deepEqual(d.ND_foo_float.in[0], { n: 'in', t: 'float', v: '0.5', min: '0', smax: '2' });
+  assert.equal(d.ND_foo_float.lib, 'stdlib');
+  assert.deepEqual(d.ND_bar.in.map((p) => [p.n, p.v]), [['a', '2'], ['b', undefined]]);
+  assert.deepEqual(d.ND_bar.out, [{ n: 'out', t: 'float' }]);
+  assert.equal(d.ND_bar.def, 1);
+  assert.equal(d.ND_foo_vector3.dep, 1);
+});
+
+test('delta encoding round-trips through the committed text', () => {
+  const text = serializeHistory(encodeHistory(versions, 'test'));
+  const json = JSON.parse(text);
+  assert.ok(json.versions[0].defs && json.versions[1].changed);
+  assert.deepEqual(json.versions[1].removed, ['ND_old']);
+  assert.deepEqual(decodeHistory(json).map((v) => v.defs), versions.map((v) => v.defs));
+});
+
+test('the diff lists every kind of definition change per version', () => {
+  const d = diffHistory(versions);
+  assert.deepEqual(d.versions, ['1.38.0', '1.39.0']);
+  assert.deepEqual(d.removedNodes, ['old']);
+  assert.equal(d.nodes.bar.since, '1.39.0');
+  assert.equal(d.nodes.foo.since, null);
+  assert.deepEqual(d.nodes.foo.sig, { ND_foo_vector3: '1.39.0' });
+  const [[v, items]] = d.nodes.foo.changes;
+  assert.equal(v, '1.39.0');
+  const kinds = (nd) => items.filter((i) => i.nd === nd).map((i) => i.k + (i.port ? ':' + i.port : '')).sort();
+  assert.deepEqual(kinds('ND_foo_float'), ['default:in', 'enum:mode', 'input-added:extra', 'input-removed:gone', 'ui:in', 'uniform:mode']);
+  assert.deepEqual(kinds('ND_foo_vector3'), ['nd-added']);
+  const def = items.find((i) => i.k === 'default');
+  assert.deepEqual([def.old, def.new], ['0.0', '0.5']);
+  assert.equal(items.find((i) => i.k === 'ui').new, 'min=0 smax=2');
+  assert.deepEqual(d.nodes.bar.changes[0][1].map((i) => i.k), ['node-added']);
+});
+
+test('History lines group identical changes across nodedefs', () => {
+  const d = diffHistory(versions);
+  const h = H.entryHistory({ versions: d.versions, nodes: d.nodes }, 'stdlib', 'math', 'foo', false);
+  const lines = H.groupItems(h.versions[0].items);
+  const extra = lines.find((l) => l.item.k === 'input-added');
+  assert.deepEqual(Array.from(extra.nds).sort(), ['ND_foo_color3', 'ND_foo_float']);
+  assert.deepEqual(JSON.parse(JSON.stringify(H.describe(extra))), ['Input ', { code: 'extra' }, ' added (integer, default 3)']);
+  const added = lines.find((l) => l.item.k === 'nd-added');
+  assert.equal(H.describe(added)[0], 'Signature added: vector3');
+  assert.equal(H.signatureSince(h, ['ND_foo_vector3']), '1.39.0');
+  assert.equal(H.signatureSince(h, ['ND_foo_float']), null);
+});
+
+test('filters: New in and Changed in per sidebar entry, homes keep their own items', () => {
+  const d = diffHistory(versions);
+  const changes = { versions: d.versions, nodes: d.nodes };
+  const db = { stdlib: { math: { foo: {}, bar: {} } } };
+  const idx = H.buildFilterIndex(changes, db, { nodes: {} });
+  assert.equal(idx.get('stdlib/math/bar').since, '1.39.0');
+  assert.deepEqual([...idx.get('stdlib/math/foo').changed], ['1.39.0']);
+  assert.deepEqual([...idx.get('stdlib/math/bar').changed], []);
+  const opts = H.filterOptions(changes, idx);
+  assert.deepEqual(JSON.parse(JSON.stringify(opts)), { newIn: [{ value: '1.39.0', label: '1.39.0 (1)' }], changedIn: [{ value: '1.39.0', label: '1.39.0 (1)' }] });
+  const other = H.entryHistory(changes, 'pbrlib', 'pbr', 'foo', true);
+  assert.equal(other.versions.length, 0);
+});
+
+test('the committed history matches the committed node index', () => {
+  const hist = decodeHistory(JSON.parse(fs.readFileSync(path.join(ROOT, 'js', 'gen', 'nodelib-history.json'), 'utf8')));
+  const index = JSON.parse(fs.readFileSync(path.join(ROOT, 'js', 'gen', 'nodelib-index.json'), 'utf8'));
+  assert.deepEqual(checkHistoryAgainstIndex(hist, index, index.meta.version), []);
+  assert.ok(hist[0].version === '1.38.0' && hist.length >= 18);
+});

@@ -1,0 +1,110 @@
+// js/docs/history.js: node page History section and the sidebar's New in /
+// Changed in filters, read off js/gen/nodelib-changes.json (scripts/lib/
+// nodelib-history.mjs). Plain JS, shared with tests/unit via a Node eval.
+(function (root) {
+    'use strict';
+
+    const groupKey = (g) => g || 'uncategorized';
+
+    // Change items of one sidebar entry. A name filed under several lib/groups
+    // (stdlib and pbrlib `mix`) keeps only its own nodedefs' items.
+    function entryHistory(changes, lib, group, name, homed) {
+        const node = changes && changes.nodes && changes.nodes[name];
+        if (!node) return null;
+        const own = (it) => !homed || it.k === 'node-added' || (it.lib === lib && groupKey(it.group) === group);
+        const versions = (node.changes || [])
+            .map(([v, items]) => ({ version: v, items: items.filter(own) }))
+            .filter((x) => x.items.length);
+        return { since: node.since || null, sig: node.sig || {}, versions };
+    }
+
+    // Versions a sidebar entry changed in (node-added excluded: that is New in).
+    function changedVersions(h) {
+        const out = new Set();
+        if (h) h.versions.forEach((x) => { if (x.items.some((it) => it.k !== 'node-added')) out.add(x.version); });
+        return out;
+    }
+
+    // First version of a signature: its nodedefs' latest first appearance,
+    // or null when they all date from the node's own first version.
+    function signatureSince(h, ndNames) {
+        if (!h || !ndNames || !ndNames.length) return null;
+        let best = null;
+        for (const nd of ndNames) {
+            const v = h.sig[nd];
+            if (!v) return null;
+            if (!best || v.localeCompare(best, undefined, { numeric: true }) > 0) best = v;
+        }
+        return best;
+    }
+
+    const show = (v) => (v == null || v === '' ? 'none' : v);
+
+    // Identical changes across nodedefs (an input added to every type
+    // variant) collapse into one line listing those nodedefs.
+    function groupItems(items) {
+        const lines = [];
+        const byKey = new Map();
+        items.forEach((it) => {
+            const single = it.k === 'nd-added' || it.k === 'nd-removed';
+            const key = single ? it.k : JSON.stringify([it.k, it.io, it.port, it.type, it.value, it.old, it.new]);
+            let line = byKey.get(key);
+            if (!line) { line = { item: it, nds: [], types: [] }; byKey.set(key, line); lines.push(line); }
+            if (it.nd) line.nds.push(it.nd);
+            if (single && it.type) line.types.push(it.type);
+        });
+        return lines;
+    }
+
+    // One line's text as parts: strings, {code} for port names, {arrow: [a, b]}.
+    function describe(line) {
+        const it = line.item;
+        const port = { code: it.port };
+        const io = it.k.indexOf('output') === 0 || it.io === 'output' ? 'Output' : 'Input';
+        switch (it.k) {
+            case 'node-added': return ['Node added' + (it.count > 1 ? ' with ' + it.count + ' nodedefs' : '')];
+            case 'nd-added': return [(line.nds.length > 1 ? 'Signatures added: ' : 'Signature added: ') + line.types.join(', ')];
+            case 'nd-removed': return [(line.nds.length > 1 ? 'Signatures removed: ' : 'Signature removed: ') + line.types.join(', ')];
+            case 'input-added': case 'output-added':
+                return [io + ' ', port, ' added (' + it.type + (it.value != null ? ', default ' + it.value : '') + ')'];
+            case 'input-removed': case 'output-removed': return [io + ' ', port, ' removed'];
+            case 'type': return [io + ' ', port, ' type ', { arrow: [it.old, it.new] }];
+            case 'default': return ['Default of ', port, ' ', { arrow: [show(it.old), show(it.new)] }];
+            case 'uniform': return [port, it.new ? ' became uniform' : ' is no longer uniform'];
+            case 'enum': return ['Enum of ', port, ' ', { arrow: [show(it.old), show(it.new)] }];
+            case 'ui': return ['UI hints of ', port, ' ', { arrow: [show(it.old), show(it.new)] }];
+            case 'nodegroup': return ['Nodegroup ', { arrow: [show(it.old), show(it.new)] }];
+            case 'version': return ['Nodedef version ', { arrow: [show(it.old), show(it.new)] }];
+            case 'deprecated': return ['Marked deprecated'];
+            default: return [it.k];
+        }
+    }
+
+    // Per sidebar entry { since, changed: Set } for the filters; db is nodelib.json.
+    function buildFilterIndex(changes, db, gen) {
+        const out = new Map();
+        if (!changes || !db) return out;
+        Object.keys(db).forEach((lib) => Object.keys(db[lib]).forEach((group) => Object.keys(db[lib][group]).forEach((name) => {
+            const top = gen && gen.nodes && gen.nodes[name];
+            const h = entryHistory(changes, lib, group, name, !!(top && top.homes));
+            out.set(lib + '/' + group + '/' + name, { since: h ? h.since : null, changed: changedVersions(h) });
+        })));
+        return out;
+    }
+
+    // Dropdown options, newest first, with the number of entries per version.
+    function filterOptions(changes, filterIndex) {
+        const versions = ((changes && changes.versions) || []).slice().reverse();
+        const nNew = {}, nChanged = {};
+        filterIndex.forEach((e) => {
+            if (e.since) nNew[e.since] = (nNew[e.since] || 0) + 1;
+            e.changed.forEach((v) => { nChanged[v] = (nChanged[v] || 0) + 1; });
+        });
+        return {
+            newIn: versions.filter((v) => nNew[v]).map((v) => ({ value: v, label: v + ' (' + nNew[v] + ')' })),
+            changedIn: versions.filter((v) => nChanged[v]).map((v) => ({ value: v, label: v + ' (' + nChanged[v] + ')' })),
+        };
+    }
+
+    root.MtlxDocsHistory = { entryHistory, changedVersions, signatureSince, groupItems, describe, buildFilterIndex, filterOptions };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -103,6 +103,7 @@
             selectedNode, setSelectedNode,
             stats, applyDocFilter, showPreviews, togglePreviews, onShowHelp, collapsed, onCollapse,
             fileFilter, onPickFiles, onClearFileFilter, showFilePicker,
+            historyOptions, newInFilter, setNewInFilter, changedInFilter, setChangedInFilter,
         }) {
             // Hidden <input type=file>, clicked via the "Filter by file"
             // button below; App does the reading/scanning (pickFileFilter).
@@ -285,6 +286,42 @@
                                 className="flex-1 min-w-0"
                             />
                         </div>
+                        {/* Version history filters (js/docs/history.js): nodes first in,
+                            or with definition changes in, one MaterialX version. */}
+                        {historyOptions && (historyOptions.newIn.length > 0 || historyOptions.changedIn.length > 0) && (
+                            <div className="flex items-center gap-1.5 mb-2" role="group" aria-label="Filter by version history">
+                                <MtlxSelect
+                                    value={newInFilter || ''}
+                                    options={historyOptions.newIn}
+                                    defValue={null}
+                                    emptyOption="any"
+                                    valuePrefix="New in: "
+                                    onChange={(v) => setNewInFilter(v || '')}
+                                    title="Only show nodes whose definitions first appear in this MaterialX version"
+                                    ariaLabel="Filter by version a node is new in"
+                                    font="mono"
+                                    size="sm"
+                                    variant="sidebar"
+                                    block
+                                    className="flex-1 min-w-0"
+                                />
+                                <MtlxSelect
+                                    value={changedInFilter || ''}
+                                    options={historyOptions.changedIn}
+                                    defValue={null}
+                                    emptyOption="any"
+                                    valuePrefix="Changed in: "
+                                    onChange={(v) => setChangedInFilter(v || '')}
+                                    title="Only show nodes whose definitions changed in this MaterialX version (ports, types, defaults, UI hints)"
+                                    ariaLabel="Filter by version a node changed in"
+                                    font="mono"
+                                    size="sm"
+                                    variant="sidebar"
+                                    block
+                                    className="flex-1 min-w-0"
+                                />
+                            </div>
+                        )}
                         {/* File-based filter: narrows the tree to categories
                             present in one or more locally picked .mtlx
                             files (AND'd with the search/type filters above).
@@ -458,6 +495,7 @@
                                     <li>The left panel groups nodes by library, then node group. <span className="text-fg">All</span>, <span className="text-fg">Docs</span> and <span className="text-fg">No docs</span> switch between every node, nodes with a specification entry, and nodes without one (marked with a gray dot).</li>
                                     <li>The search box matches node names, port names and descriptions. Results are ranked in that order, and each one says why it matched. With several words, nodes matching every word in any order follow the exact-phrase matches. The button beside it expands or collapses every group.</li>
                                     <li><span className="text-fg">Inputs</span> and <span className="text-fg">Outputs</span> keep nodes with a signature that takes or returns a type. Typing <code>in:color3</code> or <code>out:float</code> in the search box does the same and combines with a text search.</li>
+                                    <li><span className="text-fg">New in</span> keeps nodes that first appear in a MaterialX version, <span className="text-fg">Changed in</span> nodes whose definitions changed in it. Both combine with the search and the other filters.</li>
                                     <li><span className="text-fg">Filter by file</span> narrows the tree to the nodes used in the .mtlx files you pick (in VS Code, use the Filter Node Docs by Current File command).</li>
                                     <li>Every node has its own link, <code>#/library/group/node</code>; <span className="text-fg">Copy link</span> copies it (not shown in VS Code or the desktop app).</li>
                                 </ul>
@@ -472,6 +510,7 @@
                                     <li>Terms with a dotted underline, such as BSDF or nodedef, show a short definition and the specification section it comes from on hover or keyboard focus.</li>
                                     <li><span className="text-fg">Implementations</span> shows which shading languages implement the selected signature. <span className="text-fg">View implementation</span> shows the node graph behind it, or for nodes written in code, the source for each shading language, with copy and download. <span className="text-fg">Official spec</span> opens the node's entry on GitHub.</li>
                                     <li><span className="text-fg">Copy XML</span> copies a node element for the selected signature and version, with every input set to its default value, ready to paste into a .mtlx document.</li>
+                                    <li><span className="text-fg">History</span> lists what changed in the node's definitions per MaterialX version, newest first: ports added or removed, types, defaults, uniform, enum and UI hints. It compares the library node definitions from 1.38.0 on, not the specification text, so wording changes in the spec do not appear. A <span className="text-fg">New in</span> badge marks a node or signature added after 1.38.0.</li>
                                     <li><span className="text-fg">Used in examples</span> lists the example materials that use the node, with buttons to open each one in the Viewer or the Graph Editor (not in VS Code).</li>
                                 </ul>
                             </div>

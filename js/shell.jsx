@@ -142,6 +142,7 @@ const VIEW_DEPS = {
             'js/docs/search-index.js',
             'js/docs/xml-snippet.js',
             'js/docs/glossary.js',
+            'js/docs/history.js',
         ],
         babelScripts: [
             'js/shared/mtlx-ui.jsx',
@@ -156,6 +157,7 @@ const VIEW_DEPS = {
             'js/docs/impl-source.jsx',
             'js/docs/sidebar.jsx',
             'js/docs/used-in.jsx',
+            'js/docs/node-history.jsx',
             'js/node-preview.jsx',
         ],
         app: 'js/docs-app.jsx',
