@@ -47,6 +47,7 @@
 | Vendored WASM modules (`js/materialx/<version>/JsMaterialX*`) | `npm run build` (also refreshes `libraries/`) |
 | Want a non-default MaterialX version locally (Compare) | `npm run vendor:versions` |
 | Anything affecting node docs | `npm run build:nodelib` |
+| The Presets list (`MTLX_PRESETS` in `js/shared/mtlx-ui.jsx`) or the gallery showcase entries (`PLAYGROUND_ENTRIES` in `scripts/build-gallery.mjs`) | `npm run build:nodelib` (the docs' Used in examples index), plus `npm run build:embed` for the `mtlx-ui.jsx` edit |
 | Tutorial content (`tutorials-src/`) | `npm run build:tutorials` |
 | Blog posts or templates (`blog-src/`) | nothing for the build; preview with `npm run blog:build` or `npm run blog:serve` |
 | `js/shared/render-settings.js` (rows, codecs, embed attrs) | `npm run build:render` (or `npm run build`), so `docs/RENDER-FEATURES.md` does not go stale |

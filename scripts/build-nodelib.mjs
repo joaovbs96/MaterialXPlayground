@@ -323,7 +323,7 @@ function runSanityChecks(db, index, extra) {
   check(categoryCount >= 200, `Layer-1 category count is ${categoryCount}, expected >= 200`);
 
   // Every Layer-1 entry has EXACTLY the keys {description, notes, section,
-  // references, port_tables, spec_url} — no more, no fewer.
+  // references, port_tables, spec_url}, no more, no fewer.
   const EXPECTED_KEYS = ["description", "notes", "section", "references", "port_tables", "spec_url"];
   const EXPECTED_KEY_SET = new Set(EXPECTED_KEYS);
   const SPEC_URL_RE = /^https:\/\/github\.com\/AcademySoftwareFoundation\/MaterialX\/blob\/v[\d.]+\/documents\/Specification\/MaterialX\.\w+\.md#/;
@@ -468,7 +468,7 @@ async function main() {
 
   const problems = runSanityChecks(db, index, extra);
   if (problems.length > 0) {
-    console.error("Sanity checks failed — refusing to write anything:");
+    console.error("Sanity checks failed, refusing to write anything:");
     for (const p of problems) console.error(`  - ${p}`);
     process.exit(1);
   }
@@ -488,19 +488,19 @@ async function main() {
       [RELATIVE_NODELIB_EXAMPLES_PATH, NODELIB_EXAMPLES_PATH, examplesSerialized],
     ]) {
       if (!existsSync(absPath)) {
-        console.error(`${relPath} — js/gen is stale — run \`npm run build:nodelib\` (or \`npm run build\`) and commit`);
+        console.error(`${relPath}: js/gen is stale, run \`npm run build:nodelib\` (or \`npm run build\`) and commit`);
         stale = true;
         continue;
       }
       const committed = await readFile(absPath, "utf8");
       if (committed !== serialized) {
-        console.error(`${relPath} — js/gen is stale — run \`npm run build:nodelib\` (or \`npm run build\`) and commit`);
+        console.error(`${relPath}: js/gen is stale, run \`npm run build:nodelib\` (or \`npm run build\`) and commit`);
         stale = true;
       }
     }
 
     if (stale) process.exit(1);
-    log(`OK — ${RELATIVE_NODELIB_PATH}, ${RELATIVE_NODELIB_INDEX_PATH}, ${RELATIVE_NODELIB_STATS_PATH} and ${RELATIVE_NODELIB_EXAMPLES_PATH} match a fresh build.`);
+    log(`OK: ${RELATIVE_NODELIB_PATH}, ${RELATIVE_NODELIB_INDEX_PATH}, ${RELATIVE_NODELIB_STATS_PATH} and ${RELATIVE_NODELIB_EXAMPLES_PATH} match a fresh build.`);
     return;
   }
 
