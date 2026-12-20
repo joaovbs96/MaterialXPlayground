@@ -530,7 +530,7 @@ let SPECULAR_ENV_METHOD = (() => {
 })();
 const getSpecularEnvMethod = () => SPECULAR_ENV_METHOD;
 
-// Diffuse environment irradiance method. 'convolve' is the exact cosine convolution
+// Diffuse environment irradiance method. 'convolve' is the cosine convolution
 // (GPU where possible, CPU in embeds and without float render targets); 'sh' is the
 // approximate 9-coefficient spherical-harmonic fit, kept selectable.
 let DIFFUSE_ENV_METHOD = (() => {

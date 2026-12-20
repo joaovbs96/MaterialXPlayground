@@ -19,7 +19,8 @@
 // Browsers cap live WebGL contexts around 8-16, so a page with a grid of
 // materials MUST NOT eagerly instantiate all of them — hence the
 // IntersectionObserver + LRU cap below.
-// Diffuse environment irradiance is pinned to the exact convolution in
+
+// Diffuse environment irradiance is pinned to the cosine convolution in
 // _buildSrcUrl() below (diffuseEnv=convolve on the iframe's own URL), so a
 // stored app preference cannot change an embed; inside embeds it runs on the CPU.
 
@@ -483,7 +484,7 @@
             // The host's OWN origin — lets embed-boot.js target replies at this
             // exact origin instead of '*'. See its header comment.
             qp.set('origin', window.location.origin);
-            // Pins the iframe's diffuse irradiance to the exact convolution
+            // Pins the iframe's diffuse irradiance to the cosine convolution
             // (see the comment at the top of this file).
             qp.set('diffuseEnv', 'convolve');
             return url.href;
