@@ -116,6 +116,8 @@
     const ITALIC_RE = /(?<![\w])_([^_\s][^_]*)_(?![\w])/g;
     // *italic* -> italic; "a * b" style operators are left alone.
     const ITALIC_AST_RE = /(?<![\w*])\*([^*\s][^*]*?[^*\s]|[^*\s])\*(?![\w*])/g;
+    // `code` spans (single backticks; contents are kept verbatim)
+    const CODE_SPAN_RE = /`([^`\n]*)`/g;
     // LaTeX math spans: $$display$$ or $inline$ (inline must not span lines)
     const MATH_RE = /\$\$[^$]+\$\$|\$[^$\n]+\$/g;
     // Footnote machinery: [^Key] references and "[^Key]: citation" defs
@@ -186,6 +188,12 @@
         });
 
         val = decodeEntities(val);                       // &lt;image> -> <image>
+        // Code spans are stashed too, so `*.mtlx` keeps its asterisks.
+        const codeSpans = [];
+        val = val.replace(CODE_SPAN_RE, (m, body) => {
+            codeSpans.push(body);
+            return '\u0002' + (codeSpans.length - 1) + '\u0002';
+        });
         val = val.replace(MD_LINK_RE,                    // keep links, absolute
             (m, text, target) => '[' + text + '](' + resolveLinkTarget(target) + ')');
         val = val.replace(BOLD_US_RE, '$1');
@@ -193,6 +201,7 @@
         val = val.replace(ITALIC_RE, '$1');
         val = val.replace(ITALIC_AST_RE, '$1');
         val = val.replace(/`/g, '');
+        val = val.replace(/\u0002(\d+)\u0002/g, (m, i) => codeSpans[+i]);
 
         mathSpans.forEach((span, i) => {
             val = val.replace('' + i + '', () => span);

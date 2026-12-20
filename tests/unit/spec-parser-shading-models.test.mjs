@@ -102,3 +102,9 @@ test("single-asterisk emphasis is stripped, multiplication is not", () => {
   assert.equal(P.cleanText("x * y * z"), "x * y * z");
   assert.equal(P.cleanText("$a*b*c$ and 2*3"), "$a*b*c$ and 2*3");
 });
+
+test("code spans keep their asterisks and underscores", () => {
+  assert.equal(P.cleanText("use `*.mtlx` or `*.exr` files"), "use *.mtlx or *.exr files");
+  assert.equal(P.cleanText("`__x__` and `&lt;image&gt;`"), "__x__ and <image>");
+  assert.equal(P.cleanText("*it* with `a_b_`"), "it with a_b_");
+});
