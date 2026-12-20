@@ -208,11 +208,9 @@ export const groupInputsByFolder = (inputs) => {
     return keyed.sort((a, b) => a.r - b.r || a.i - b.i).map((k) => k.inp);
 };
 
-// Ported from js/docs/port-tables.jsx's buildAutoTablesFromDefs: builds
-// port tables (viewer's shape) from a node's nodedefs when there's no spec
-// documentation. One table per SIGNATURE; callers pre-dedupe versions.
-// Library doc strings fill the description column, uimin/uimax (or the
-// soft pair) the accepted values; uiname/uifolder go to table.portMeta.
+// Port tables for spec-less nodes, one per SIGNATURE (callers pre-dedupe):
+// doc strings fill descriptions, UI bounds the accepted values, and
+// uiname/uifolder go to table.portMeta.
 export const buildAutoTablesFromDefs = (defs) => {
     const tables = [];
     for (const def of defs) {
