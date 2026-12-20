@@ -160,7 +160,7 @@ const SENTINEL_MAP = {
     '_NA_': 'N/A',
 };
 
-// Cleanup for one table cell — verbatim port of scripts/lib/spec-parser.js's
+// Cleanup for one table cell: verbatim port of scripts/lib/spec-parser.js's
 // cleanCellValue, with repoFile threaded through to cleanText (this
 // module's cleanText takes repoFile as an explicit arg rather than
 // reading a module-level currentRepoFile, per its own comment above).
