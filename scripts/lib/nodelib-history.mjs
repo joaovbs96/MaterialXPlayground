@@ -215,7 +215,7 @@ function diffNodedef(nd, a, b) {
 
 /** Version history per node of the NEWEST version: { versions (oldest
  * first), nodes: { name: { since, homes?, sig: {nd: version}, changes: [[version, items]] newest first } },
- * removedNodes: sorted names dropped along the way }. since is null for first-version nodes;
+ * removedNodes: sorted names dropped along the way, removed: [{ node, last, lib, group }] }. since is null for first-version nodes;
  * homes ("lib/group": since) only for names filed in several groups. */
 export function diffHistory(versions) {
   if (!versions.length) return { versions: [], nodes: {}, removedNodes: [] };
@@ -255,6 +255,8 @@ export function diffHistory(versions) {
     return pairs;
   };
   let prev = null;
+  let prevVersion = null;
+  const removedLast = new Map();
   for (const v of versions) {
     const cur = nodesOf(v.defs);
     Object.keys(v.defs).forEach((nd) => { if (!ndSince.has(nd)) ndSince.set(nd, v.version); });
@@ -287,20 +289,23 @@ export function diffHistory(versions) {
             } else if (!prevHomes.has(homeOf(b))) {
               newHome.set(homeOf(b), [...(newHome.get(homeOf(b)) || []), b]);
             } else {
-              items.push({ k: "nd-added", nd, lib: b.lib, group: b.group, type: outSummary(b) });
+              items.push({ k: "nd-added", nd, lib: b.lib, group: b.group, type: outSummary(b), ...(b.ver ? { ver: b.ver } : {}) });
             }
           });
           // First nodedefs of a name in another lib/group: added to that home.
           newHome.forEach((ds) => items.push({ k: "node-added", home: true, lib: ds[0].lib, group: ds[0].group, count: ds.length }));
           prevNodes.get(node).forEach((nd) => {
-            if (!v.defs[nd] && !renamedFrom.has(nd)) items.push({ k: "nd-removed", nd, lib: prev[nd].lib, group: prev[nd].group, type: outSummary(prev[nd]) });
+            if (!v.defs[nd] && !renamedFrom.has(nd)) items.push({ k: "nd-removed", nd, lib: prev[nd].lib, group: prev[nd].group, type: outSummary(prev[nd]), ...(prev[nd].ver ? { ver: prev[nd].ver } : {}) });
           });
         }
         push(node, v.version, items);
       });
-      prevNodes.forEach((nds, node) => { if (!cur.has(node)) removedNodes.add(node); });
+      prevNodes.forEach((nds, node) => {
+        if (!cur.has(node)) { removedNodes.add(node); const d = prev[nds[0]]; removedLast.set(node, { node, last: prevVersion, lib: d.lib, group: d.group }); }
+      });
     }
     prev = v.defs;
+    prevVersion = v.version;
   }
   const last = versions[versions.length - 1];
   const nodes = {};
@@ -324,7 +329,8 @@ export function diffHistory(versions) {
     if (ch.length) entry.changes = ch;
     nodes[node] = entry;
   });
-  return { versions: versions.map((v) => v.version), nodes, removedNodes: [...removedNodes].sort() };
+  const sorted = [...removedNodes].sort();
+  return { versions: versions.map((v) => v.version), nodes, removedNodes: sorted, removed: sorted.map((n) => removedLast.get(n)) };
 }
 
 /** Consistency of the committed history against the generated node index:

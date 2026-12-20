@@ -1148,8 +1148,8 @@
 
                     {/* Help popup: js/docs/sidebar.jsx's DocsHelpDialog. App
                         keeps the showHelp state and useEscapeToClose above;
-                        DocsHelpDialog just gets open/onClose. */}
-                    {!chromeless && <DocsHelpDialog open={showHelp} onClose={() => setShowHelp(false)} />}
+                        DocsHelpDialog gets open/onClose and the removed-node list. */}
+                    {!chromeless && <DocsHelpDialog open={showHelp} onClose={() => setShowHelp(false)} removedNodes={changesData && changesData.removed} />}
 
                     {jsonData && (
                         /* md+: the grid absorbs all height between the page

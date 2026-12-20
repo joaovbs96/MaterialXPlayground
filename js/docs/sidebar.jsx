@@ -453,7 +453,7 @@
         // state and its useEscapeToClose(...) call (least change from the
         // original single-file App); this component just receives open/onClose.
         const HELP_LIST = 'list-disc pl-5 space-y-1.5 marker:text-fg-faint';
-        function DocsHelpDialog({ open, onClose }) {
+        function DocsHelpDialog({ open, onClose, removedNodes }) {
             if (!open) return null;
             const helpVersion = window.MTLX_HEADER_VERSION || (window.MtlxAssets && window.MtlxAssets.MTLX_TAG) || '';
             // Help popup: click-outside or Esc closes. Rendered via a portal
@@ -513,6 +513,11 @@
                                     <li><span className="text-fg">Copy XML</span> copies a node element for the selected signature and version, with every input set to its default value, ready to paste into a .mtlx document.</li>
                                     <li>Shading model pages (standard_surface, open_pbr_surface, gltf_pbr, UsdPreviewSurface) have a <span className="text-fg">Translating to/from other models</span> section: for each library translation graph, which source input feeds each target input, <span className="text-fg">direct</span> when it is passed through unchanged and <span className="text-fg">computed</span> otherwise, with the node types involved and <span className="text-fg">View graph</span> to open the graph.</li>
                                     <li><span className="text-fg">History</span> lists what changed in the node's definitions per MaterialX version, newest first: ports added or removed, types, defaults, uniform, enum and UI hints. It compares the library node definitions from 1.38.0 on, not the specification text, so wording changes in the spec do not appear. A <span className="text-fg">New in</span> badge marks a node or signature added after 1.38.0.</li>
+                                    {removedNodes && removedNodes.length > 0 && (
+                                        <li>Nodes removed from the library since 1.38.0 have no page here: {removedNodes.map((r, i) => (
+                                            <React.Fragment key={r.node}>{i ? ', ' : ''}<code className="font-mono text-fg-soft">{r.node}</code> (last in {r.last})</React.Fragment>
+                                        ))}.</li>
+                                    )}
                                     <li><span className="text-fg">Used in examples</span> lists the example materials that use the node, with buttons to open each one in the Viewer or the Graph Editor (not in VS Code).</li>
                                 </ul>
                             </div>

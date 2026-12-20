@@ -55,11 +55,11 @@
         const byKey = new Map();
         items.forEach((it) => {
             const single = it.k === 'nd-added' || it.k === 'nd-removed';
-            const key = single ? it.k : JSON.stringify([it.k, it.io, it.port, it.type, it.value, it.old, it.new]);
+            const key = single ? it.k + (it.ver ? ':ver' : '') : JSON.stringify([it.k, it.io, it.port, it.type, it.value, it.old, it.new]);
             let line = byKey.get(key);
             if (!line) { line = { item: it, nds: [], types: [] }; byKey.set(key, line); lines.push(line); }
             if (it.nd) line.nds.push(it.nd);
-            if (single && it.type) line.types.push(it.type);
+            if (single) line.types.push((it.ver ? 'version ' + it.ver + ', ' : '') + (it.type || '?') + ' output');
         });
         return lines;
     }
@@ -73,8 +73,9 @@
             case 'node-added': return [(it.home ? 'Added to this group' : 'Node added') + (it.count > 1 ? ' with ' + it.count + ' nodedefs' : '')];
             case 'renamed': return ['Nodedef renamed ', { arrow: [it.old, it.new] }];
             case 'nd-added': case 'nd-removed': {
-                const parts = [(line.nds.length > 1 ? 'Signatures ' : 'Signature ') + (it.k === 'nd-added' ? 'added: ' : 'removed: ')];
-                line.nds.forEach((nd, i) => { parts.push((i ? ', ' : ''), { code: nd }, ' (' + (line.types[i] || '?') + ' output)'); });
+                const what = it.ver ? 'Version' : 'Signature';
+                const parts = [what + (line.nds.length > 1 ? 's ' : ' ') + (it.k === 'nd-added' ? 'added: ' : 'removed: ')];
+                line.nds.forEach((nd, i) => { parts.push((i ? ', ' : ''), { code: nd }, ' (' + line.types[i] + ')'); });
                 return parts;
             }
             case 'input-added': case 'output-added':

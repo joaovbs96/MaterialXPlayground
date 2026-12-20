@@ -359,7 +359,7 @@ async function buildChanges() {
   await checkHistoryAgainstMirror(versions[versions.length - 1]);
   const diff = diffHistory(versions);
   log(`history: ${versions.length} versions (${diff.versions[0]} to ${diff.versions[diff.versions.length - 1]}), ${Object.keys(diff.nodes).length} nodes, ${diff.removedNodes.length} removed along the way`);
-  return { versions, changes: { meta: { first: diff.versions[0], note: "Diffed from scripts/data/nodelib-history.json nodedefs, not specification text." }, versions: diff.versions, nodes: diff.nodes } };
+  return { versions, changes: { meta: { first: diff.versions[0], note: "Diffed from scripts/data/nodelib-history.json nodedefs, not specification text." }, versions: diff.versions, nodes: diff.nodes, removed: diff.removed } };
 }
 
 /** Related strip per sidebar entry (scripts/lib/related-nodes.mjs), described
@@ -417,7 +417,7 @@ async function buildTranslations(db, index) {
 /** One node per line, so a regenerated file diffs readably. */
 function serializeChanges(c) {
   const lines = Object.keys(c.nodes).map((n) => JSON.stringify(n) + ":" + JSON.stringify(c.nodes[n]));
-  return `{"meta":${JSON.stringify(c.meta)},\n"versions":${JSON.stringify(c.versions)},\n"nodes":{\n${lines.join(",\n")}\n}}\n`;
+  return `{"meta":${JSON.stringify(c.meta)},\n"versions":${JSON.stringify(c.versions)},\n"removed":${JSON.stringify(c.removed || [])},\n"nodes":{\n${lines.join(",\n")}\n}}\n`;
 }
 
 /** Runs sanity checks against the in-memory db/index (never committed

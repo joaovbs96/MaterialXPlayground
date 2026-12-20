@@ -92,6 +92,7 @@ test('the diff lists every kind of definition change per version', () => {
   assert.deepEqual([def.old, def.new], ['0.0', '0.5']);
   assert.equal(items.find((i) => i.k === 'ui').new, 'min=0 smax=2');
   assert.deepEqual(d.nodes.bar.changes[0][1].map((i) => i.k), ['node-added']);
+  assert.deepEqual(JSON.parse(JSON.stringify(d.removed)), [{ node: 'old', last: '1.38.0', lib: 'stdlib', group: 'math' }]);
 });
 
 test('History lines group identical changes across nodedefs', () => {
@@ -103,6 +104,8 @@ test('History lines group identical changes across nodedefs', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(H.describe(extra))), ['Input ', { code: 'extra' }, ' added (integer, default 3)']);
   const added = lines.find((l) => l.item.k === 'nd-added');
   assert.deepEqual(JSON.parse(JSON.stringify(H.describe(added))), ['Signature added: ', '', { code: 'ND_foo_vector3' }, ' (vector3 output)']);
+  const ver = H.groupItems([{ k: 'nd-added', nd: 'ND_x_100', ver: '1.0.0', type: 'surfaceshader' }])[0];
+  assert.deepEqual(JSON.parse(JSON.stringify(H.describe(ver))), ['Version added: ', '', { code: 'ND_x_100' }, ' (version 1.0.0, surfaceshader output)']);
   assert.equal(H.signatureSince(h, ['ND_foo_vector3']), '1.39.0');
   assert.equal(H.signatureSince(h, ['ND_foo_float']), null);
 });
