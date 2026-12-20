@@ -248,6 +248,7 @@
      "target": "coat_affect_roughness",
      "sources": [],
      "how": "constant",
+     "value": "1.0",
      "via": [
       "constant"
      ]

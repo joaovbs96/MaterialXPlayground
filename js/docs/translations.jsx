@@ -78,7 +78,8 @@
                                                 <td className="px-4 py-1.5 text-fg-muted">{r.sources.length ? <PortList names={r.sources} /> : <span className="text-fg-faint">none</span>}</td>
                                                 <td className="px-4 py-1.5"><code className="font-mono text-fg-soft">{r.target}</code></td>
                                                 <td className="px-4 py-1.5 text-fg-muted whitespace-nowrap">
-                                                    {r.how === 'computed' ? 'computed (' + r.note + ')' : r.how === 'constant' ? 'constant' : 'direct'}
+                                                    {r.how === 'computed' ? 'computed (' + r.note + ')' : r.how === 'constant'
+                                                        ? (r.value != null ? <>constant <code className="font-mono text-fg-soft">{r.value}</code></> : 'constant') : 'direct'}
                                                 </td>
                                             </tr>
                                         ))}

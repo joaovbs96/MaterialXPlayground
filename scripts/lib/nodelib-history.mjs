@@ -215,7 +215,8 @@ function diffNodedef(nd, a, b) {
 
 /** Version history per node of the NEWEST version: { versions (oldest
  * first), nodes: { name: { since, homes?, sig: {nd: version}, changes: [[version, items]] newest first } },
- * removedNodes }. since is null for first-version nodes; homes ("lib/group": since) for multi-home names. */
+ * removedNodes: sorted names dropped along the way }. since is null for first-version nodes;
+ * homes ("lib/group": since) only for names filed in several groups. */
 export function diffHistory(versions) {
   if (!versions.length) return { versions: [], nodes: {}, removedNodes: [] };
   const first = versions[0].version;

@@ -11,9 +11,8 @@ const parseXml = xmlParserXo.default || xmlParserXo;
 const elements = (el, name) => (el.children || []).filter((c) => c.type === "Element" && (!name || c.name === name));
 
 /** One translation document -> { nodedef, node, graph, rows, unmappedTargets,
- * unusedSources, extraSources }. rows: [{ target, sources, how, via, values }],
- * how: "direct" (a dot chain or interfacename from one source input), "computed"
- * or "constant" (no source input reaches it). Ports: source/target model input names. */
+ * unusedSources, extraSources }. rows: [{ target, sources, how, via?, value?, unknownTarget? }],
+ * how: "direct" (dots or interfacename from one input), "computed", or "constant" (value: its literal). */
 export function extractTranslation(xmlText, { sourcePorts, targetPorts }) {
   const doc = parseXml(xmlText);
   const nd = elements(doc.root, "nodedef")[0];
@@ -33,12 +32,12 @@ export function extractTranslation(xmlText, { sourcePorts, targetPorts }) {
   const trace = (ref) => {
     const sources = new Set();
     const via = new Set();
-    let values = 0;
+    const values = [];
     let onlyDots = true;
     const seen = new Set();
     const walk = (r) => {
       if (r.interfacename) { sources.add(r.interfacename); return; }
-      if (!r.nodename) { if (r.value != null) values++; return; }
+      if (!r.nodename) { if (r.value != null) values.push(r.value); return; }
       if (seen.has(r.nodename)) return;
       seen.add(r.nodename);
       const n = nodes.get(r.nodename);
@@ -47,7 +46,7 @@ export function extractTranslation(xmlText, { sourcePorts, targetPorts }) {
       n.inputs.forEach(walk);
     };
     walk(ref);
-    const direct = onlyDots && sources.size === 1 && values === 0 ? [...sources][0] : null;
+    const direct = onlyDots && sources.size === 1 && !values.length ? [...sources][0] : null;
     return { direct, sources: [...sources], via: [...via].sort(), values };
   };
 
@@ -56,7 +55,7 @@ export function extractTranslation(xmlText, { sourcePorts, targetPorts }) {
     const t = trace(o);
     const row = { target, sources: t.sources };
     if (t.direct) row.how = "direct";
-    else if (!t.sources.length) row.how = "constant";
+    else if (!t.sources.length) { row.how = "constant"; if (t.values.length === 1) row.value = t.values[0]; }
     else row.how = "computed";
     if (row.how !== "direct" && t.via.length) row.via = t.via;
     if (!targetPorts.includes(target)) row.unknownTarget = 1;
