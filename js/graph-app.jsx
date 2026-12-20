@@ -886,6 +886,8 @@
             // fromId }. Consumed once parsed settles, right after the
             // imported node itself is selected in root scope.
             const pendingImplRef = React.useRef(null);
+            // { graph, id } from a "graph/node" handoff hint, see handleImport.
+            const pendingEnterScopeRef = React.useRef(null);
             // Set by handleImport when a payload carries readOnly: true;
             // consumed by loadDocument right after it sets the new parsed
             // document, so docReadOnly always tracks the document actually
@@ -2082,7 +2084,12 @@
                     // load the user then cancelled cannot outlive the next one.
                     // A hint naming a node the document lacks is harmless —
                     // selectedNode resolves to null and displayNode falls back.
-                    pendingScopeSelectRef.current = payload.select ? 'n:' + payload.select : null;
+                    // "graph/node" names a node inside a nodegraph: select the graph
+                    // at the root first, the rebuild below then steps into it.
+                    const sel = payload.select || '';
+                    const cut = payload.implOf ? -1 : sel.indexOf('/');
+                    pendingEnterScopeRef.current = cut > 0 ? { graph: sel.slice(0, cut), id: 'n:' + sel.slice(cut + 1) } : null;
+                    pendingScopeSelectRef.current = !sel ? null : cut > 0 ? 'g:' + sel.slice(0, cut) : 'n:' + sel;
                     // Docs implementation-preview handoff: resolved once
                     // parsed settles, by the flow-rebuild effect below.
                     // returnHash (the docs page's own hash) rides along so
@@ -2397,6 +2404,15 @@
                         if (graphName && built.nodes.some((n) => n.id === pendingImpl.fromId)) {
                             openImplGraph(graphName, pendingImpl.fromId, pendingImpl.returnHash);
                         }
+                    }
+                    // Handoff hint "graph/node" (docs Used in examples): enter that
+                    // nodegraph from the root, then select and frame the node there.
+                    const enter = pendingEnterScopeRef.current;
+                    pendingEnterScopeRef.current = null;
+                    if (enter && !scope && built.nodes.some((n) => n.id === 'g:' + enter.graph)) {
+                        pendingScopeSelectRef.current = enter.id;
+                        pendingFrameRef.current = enter.id;
+                        changeScope(enter.graph);
                     }
                 } catch (e) {
                     setFlow({ nodes: [], edges: [] });

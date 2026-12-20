@@ -99,14 +99,18 @@
     [
      "float"
     ],
-    "sum"
+    {
+     "float": "NG_marble1/sum"
+    }
    ],
    [
     18,
     [
      "vector3"
     ],
-    "animpos"
+    {
+     "vector3": "NG_animated_noise/animpos"
+    }
    ]
   ],
   "combine3": [
@@ -115,7 +119,9 @@
     [
      "vector3"
     ],
-    "offset"
+    {
+     "vector3": "NG_animated_noise/offset"
+    }
    ]
   ],
   "constant": [
@@ -124,7 +130,9 @@
     [
      "float"
     ],
-    "RoughnessMin"
+    {
+     "float": "NG_Motley_Patchwork_Rug/RoughnessMin"
+    }
    ]
   ],
   "convert": [
@@ -133,7 +141,9 @@
     [
      "vector2"
     ],
-    "convert1"
+    {
+     "vector2": "convert1"
+    }
    ]
   ],
   "dotproduct": [
@@ -142,7 +152,9 @@
     [
      "float"
     ],
-    "add_xyz"
+    {
+     "float": "NG_marble1/add_xyz"
+    }
    ]
   ],
   "extract": [
@@ -151,7 +163,9 @@
     [
      "float"
     ],
-    "node_extract_11"
+    {
+     "float": "NG_Motley_Patchwork_Rug/node_extract_11"
+    }
    ]
   ],
   "fractal3d": [
@@ -160,14 +174,18 @@
     [
      "float"
     ],
-    "noise"
+    {
+     "float": "NG_marble1/noise"
+    }
    ],
    [
     18,
     [
      "float"
     ],
-    "noise"
+    {
+     "float": "NG_animated_noise/noise"
+    }
    ]
   ],
   "image": [
@@ -178,14 +196,20 @@
      "float",
      "vector3"
     ],
-    "diffuse2"
+    {
+     "color3": "NG_BishopBlack/diffuse2",
+     "float": "NG_BishopBlack/metallic2",
+     "vector3": "NG_BishopBlack/normal2"
+    }
    ],
    [
     7,
     [
      "color3"
     ],
-    "image1"
+    {
+     "color3": "NG_Greysphere_Calibration/image1"
+    }
    ],
    [
     19,
@@ -193,7 +217,10 @@
      "color3",
      "vector3"
     ],
-    "node_image_vector3_10"
+    {
+     "color3": "NG_Motley_Patchwork_Rug/node_image_color3_2",
+     "vector3": "NG_Motley_Patchwork_Rug/node_image_vector3_10"
+    }
    ]
   ],
   "mix": [
@@ -202,21 +229,27 @@
     [
      "color3"
     ],
-    "color_mix"
+    {
+     "color3": "NG_marble1/color_mix"
+    }
    ],
    [
     18,
     [
      "color3"
     ],
-    "colmix"
+    {
+     "color3": "NG_animated_noise/colmix"
+    }
    ],
    [
     19,
     [
      "float"
     ],
-    "node_mix_3"
+    {
+     "float": "NG_Motley_Patchwork_Rug/node_mix_3"
+    }
    ]
   ],
   "multiply": [
@@ -226,28 +259,37 @@
      "float",
      "vector3"
     ],
-    "scale_xyz"
+    {
+     "float": "NG_marble1/scale_xyz",
+     "vector3": "NG_marble1/scale_pos"
+    }
    ],
    [
     18,
     [
      "float"
     ],
-    "speed"
+    {
+     "float": "NG_animated_noise/speed"
+    }
    ],
    [
     19,
     [
      "vector2"
     ],
-    "node_multiply_9"
+    {
+     "vector2": "NG_Motley_Patchwork_Rug/node_multiply_9"
+    }
    ],
    [
     21,
     [
      "float"
     ],
-    "multiply1"
+    {
+     "float": "multiply1"
+    }
    ]
   ],
   "normal": [
@@ -256,7 +298,9 @@
     [
      "vector3"
     ],
-    "onthefly_4"
+    {
+     "vector3": "NG_Motley_Patchwork_Rug/onthefly_4"
+    }
    ]
   ],
   "normalmap": [
@@ -265,21 +309,27 @@
     [
      "vector3"
     ],
-    "mtlxnormalmap4"
+    {
+     "vector3": "NG_BishopBlack/mtlxnormalmap4"
+    }
    ],
    [
     19,
     [
      "vector3"
     ],
-    "node_normalmap"
+    {
+     "vector3": "NG_Motley_Patchwork_Rug/node_normalmap"
+    }
    ],
    [
     21,
     [
      "vector3"
     ],
-    "NormalMap"
+    {
+     "vector3": "NormalMap"
+    }
    ]
   ],
   "open_pbr_surface": [
@@ -288,56 +338,72 @@
     [
      "surfaceshader"
     ],
-    "open_pbr_surface_surfaceshader"
+    {
+     "surfaceshader": "open_pbr_surface_surfaceshader"
+    }
    ],
    [
     13,
     [
      "surfaceshader"
     ],
-    "open_pbr_surface_surfaceshader"
+    {
+     "surfaceshader": "open_pbr_surface_surfaceshader"
+    }
    ],
    [
     14,
     [
      "surfaceshader"
     ],
-    "open_pbr_surface_surfaceshader"
+    {
+     "surfaceshader": "open_pbr_surface_surfaceshader"
+    }
    ],
    [
     15,
     [
      "surfaceshader"
     ],
-    "open_pbr_surface_surfaceshader"
+    {
+     "surfaceshader": "open_pbr_surface_surfaceshader"
+    }
    ],
    [
     16,
     [
      "surfaceshader"
     ],
-    "open_pbr_surface_surfaceshader"
+    {
+     "surfaceshader": "open_pbr_surface_surfaceshader"
+    }
    ],
    [
     17,
     [
      "surfaceshader"
     ],
-    "open_pbr_surface_surfaceshader"
+    {
+     "surfaceshader": "open_pbr_surface_surfaceshader"
+    }
    ],
    [
     20,
     [
      "surfaceshader"
     ],
-    "SR_carpaint_openpbr"
+    {
+     "surfaceshader": "SR_carpaint_openpbr"
+    }
    ],
    [
     21,
     [
      "surfaceshader"
     ],
-    "ChristmasTreeOrnament016_1K_JPG_OpenPbrSurface"
+    {
+     "surfaceshader": "ChristmasTreeOrnament016_1K_JPG_OpenPbrSurface"
+    }
    ]
   ],
   "place2d": [
@@ -346,7 +412,9 @@
     [
      "vector2"
     ],
-    "place2d"
+    {
+     "vector2": "NG_Greysphere_Calibration/place2d"
+    }
    ]
   ],
   "position": [
@@ -355,14 +423,18 @@
     [
      "vector3"
     ],
-    "obj_pos"
+    {
+     "vector3": "NG_marble1/obj_pos"
+    }
    ],
    [
     18,
     [
      "vector3"
     ],
-    "pos"
+    {
+     "vector3": "NG_animated_noise/pos"
+    }
    ]
   ],
   "power": [
@@ -371,7 +443,9 @@
     [
      "float"
     ],
-    "power"
+    {
+     "float": "NG_marble1/power"
+    }
    ]
   ],
   "remap": [
@@ -380,7 +454,9 @@
     [
      "float"
     ],
-    "noise01"
+    {
+     "float": "NG_animated_noise/noise01"
+    }
    ]
   ],
   "sin": [
@@ -389,7 +465,9 @@
     [
      "float"
     ],
-    "sin"
+    {
+     "float": "NG_marble1/sin"
+    }
    ]
   ],
   "standard_surface": [
@@ -398,98 +476,126 @@
     [
      "surfaceshader"
     ],
-    "SR_marble1"
+    {
+     "surfaceshader": "SR_marble1"
+    }
    ],
    [
     1,
     [
      "surfaceshader"
     ],
-    "SR_jade"
+    {
+     "surfaceshader": "SR_jade"
+    }
    ],
    [
     2,
     [
      "surfaceshader"
     ],
-    "SR_gold"
+    {
+     "surfaceshader": "SR_gold"
+    }
    ],
    [
     3,
     [
      "surfaceshader"
     ],
-    "SR_plastic"
+    {
+     "surfaceshader": "SR_plastic"
+    }
    ],
    [
     4,
     [
      "surfaceshader"
     ],
-    "SR_copper"
+    {
+     "surfaceshader": "SR_copper"
+    }
    ],
    [
     5,
     [
      "surfaceshader"
     ],
-    "SR_carpaint"
+    {
+     "surfaceshader": "SR_carpaint"
+    }
    ],
    [
     6,
     [
      "surfaceshader"
     ],
-    "Bishop_B"
+    {
+     "surfaceshader": "Bishop_B"
+    }
    ],
    [
     7,
     [
      "surfaceshader"
     ],
-    "SR_brass1"
+    {
+     "surfaceshader": "SR_brass1"
+    }
    ],
    [
     8,
     [
      "surfaceshader"
     ],
-    "SR_wood1"
+    {
+     "surfaceshader": "SR_wood1"
+    }
    ],
    [
     9,
     [
      "surfaceshader"
     ],
-    "SR_velvet"
+    {
+     "surfaceshader": "SR_velvet"
+    }
    ],
    [
     10,
     [
      "surfaceshader"
     ],
-    "SR_chrome"
+    {
+     "surfaceshader": "SR_chrome"
+    }
    ],
    [
     11,
     [
      "surfaceshader"
     ],
-    "SR_glass"
+    {
+     "surfaceshader": "SR_glass"
+    }
    ],
    [
     18,
     [
      "surfaceshader"
     ],
-    "SR_animated_noise"
+    {
+     "surfaceshader": "SR_animated_noise"
+    }
    ],
    [
     19,
     [
      "surfaceshader"
     ],
-    "SR_Motley_Patchwork_Rug"
+    {
+     "surfaceshader": "SR_Motley_Patchwork_Rug"
+    }
    ]
   ],
   "standard_surface_to_open_pbr_surface": [
@@ -498,7 +604,9 @@
     [
      "multioutput"
     ],
-    "carpaint_to_openpbr"
+    {
+     "multioutput": "carpaint_to_openpbr"
+    }
    ]
   ],
   "surfacematerial": [
@@ -507,154 +615,198 @@
     [
      "material"
     ],
-    "Marble_3D"
+    {
+     "material": "Marble_3D"
+    }
    ],
    [
     1,
     [
      "material"
     ],
-    "Jade"
+    {
+     "material": "Jade"
+    }
    ],
    [
     2,
     [
      "material"
     ],
-    "Gold"
+    {
+     "material": "Gold"
+    }
    ],
    [
     3,
     [
      "material"
     ],
-    "Plastic"
+    {
+     "material": "Plastic"
+    }
    ],
    [
     4,
     [
      "material"
     ],
-    "Copper"
+    {
+     "material": "Copper"
+    }
    ],
    [
     5,
     [
      "material"
     ],
-    "Car_Paint"
+    {
+     "material": "Car_Paint"
+    }
    ],
    [
     6,
     [
      "material"
     ],
-    "M_Bishop_B"
+    {
+     "material": "M_Bishop_B"
+    }
    ],
    [
     7,
     [
      "material"
     ],
-    "Tiled_Brass"
+    {
+     "material": "Tiled_Brass"
+    }
    ],
    [
     8,
     [
      "material"
     ],
-    "Tiled_Wood"
+    {
+     "material": "Tiled_Wood"
+    }
    ],
    [
     9,
     [
      "material"
     ],
-    "Velvet"
+    {
+     "material": "Velvet"
+    }
    ],
    [
     10,
     [
      "material"
     ],
-    "Chrome"
+    {
+     "material": "Chrome"
+    }
    ],
    [
     11,
     [
      "material"
     ],
-    "Glass"
+    {
+     "material": "Glass"
+    }
    ],
    [
     12,
     [
      "material"
     ],
-    "Default"
+    {
+     "material": "Default"
+    }
    ],
    [
     13,
     [
      "material"
     ],
-    "Car_Paint"
+    {
+     "material": "Car_Paint"
+    }
    ],
    [
     14,
     [
      "material"
     ],
-    "Honey"
+    {
+     "material": "Honey"
+    }
    ],
    [
     15,
     [
      "material"
     ],
-    "Velvet"
+    {
+     "material": "Velvet"
+    }
    ],
    [
     16,
     [
      "material"
     ],
-    "Pearl"
+    {
+     "material": "Pearl"
+    }
    ],
    [
     17,
     [
      "material"
     ],
-    "Soap_Bubble"
+    {
+     "material": "Soap_Bubble"
+    }
    ],
    [
     18,
     [
      "material"
     ],
-    "M_animated_noise"
+    {
+     "material": "M_animated_noise"
+    }
    ],
    [
     19,
     [
      "material"
     ],
-    "Motley_Patchwork_Rug"
+    {
+     "material": "Motley_Patchwork_Rug"
+    }
    ],
    [
     20,
     [
      "material"
     ],
-    "Car_Paint_OpenPBR"
+    {
+     "material": "Car_Paint_OpenPBR"
+    }
    ],
    [
     21,
     [
      "material"
     ],
-    "ChristmasTreeOrnament016_1K_JPG"
+    {
+     "material": "ChristmasTreeOrnament016_1K_JPG"
+    }
    ]
   ],
   "tangent": [
@@ -663,7 +815,9 @@
     [
      "vector3"
     ],
-    "onthefly_6"
+    {
+     "vector3": "NG_Motley_Patchwork_Rug/onthefly_6"
+    }
    ]
   ],
   "texcoord": [
@@ -672,21 +826,27 @@
     [
      "vector2"
     ],
-    "texcoord1"
+    {
+     "vector2": "NG_Greysphere_Calibration/texcoord1"
+    }
    ],
    [
     19,
     [
      "vector2"
     ],
-    "node_texcoord_vector2_8"
+    {
+     "vector2": "NG_Motley_Patchwork_Rug/node_texcoord_vector2_8"
+    }
    ],
    [
     21,
     [
      "vector2"
     ],
-    "texcoord1"
+    {
+     "vector2": "texcoord1"
+    }
    ]
   ],
   "tiledimage": [
@@ -696,7 +856,10 @@
      "color3",
      "float"
     ],
-    "image_color"
+    {
+     "color3": "NG_brass1/image_color",
+     "float": "NG_brass1/image_roughness"
+    }
    ],
    [
     8,
@@ -704,7 +867,10 @@
      "color3",
      "float"
     ],
-    "image_color"
+    {
+     "color3": "NG_wood1/image_color",
+     "float": "NG_wood1/image_roughness"
+    }
    ],
    [
     21,
@@ -713,7 +879,11 @@
      "float",
      "vector3"
     ],
-    "ChristmasTreeOrnament016_1K_JPG_Color"
+    {
+     "color3": "ChristmasTreeOrnament016_1K_JPG_Color",
+     "float": "ChristmasTreeOrnament016_1K_JPG_Metalness",
+     "vector3": "ChristmasTreeOrnament016_1K_JPG_NormalGL"
+    }
    ]
   ],
   "time": [
@@ -722,14 +892,18 @@
     [
      "float"
     ],
-    "time1"
+    {
+     "float": "NG_animated_noise/time1"
+    }
    ],
    [
     21,
     [
      "float"
     ],
-    "time1"
+    {
+     "float": "time1"
+    }
    ]
   ]
  }

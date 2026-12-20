@@ -21,9 +21,15 @@
                     (sg.versions || []).forEach((v) => Object.values(v.outputTypes || {}).forEach((t) => types.add(t)));
                 });
             }
+            // first: { type: name or "graph/name" }; prefer an instance of this entry's types.
+            const pickFirst = (first) => {
+                const keys = Object.keys(first || {});
+                const hit = (types && keys.find((t) => types.has(t))) || keys[0];
+                return hit != null ? first[hit] : null;
+            };
             return uses
                 .filter(([, ts]) => !types || !ts.length || ts.some((t) => types.has(t)))
-                .map(([i, , first]) => ({ ...examplesData.examples[i], first }))
+                .map(([i, , first]) => ({ ...examplesData.examples[i], first: pickFirst(first) }))
                 .filter((ex) => ex.label);
         };
 

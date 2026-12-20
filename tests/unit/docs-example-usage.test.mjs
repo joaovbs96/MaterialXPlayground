@@ -23,8 +23,17 @@ test('scanDocument records node types, the first instance and includes', () => {
   const { uses, includes } = scanDocument(xml, new Set(['mix', 'standard_surface']));
   assert.deepEqual([...uses.keys()].sort(), ['mix', 'standard_surface']);
   assert.deepEqual([...uses.get('mix').types].sort(), ['color3', 'float']);
-  assert.equal(uses.get('mix').first, 'm1');
+  assert.deepEqual(uses.get('mix').first, { color3: 'NG/m1', float: 'NG/m2' });
+  assert.deepEqual(uses.get('standard_surface').first, { surfaceshader: 'SR' });
   assert.deepEqual(includes, ['lib.mtlx']);
+});
+
+test('scanDocument skips comments and leaves a nodegraph scope at its closing tag', () => {
+  const xml = `<materialx><!-- <mix name="c1" type="float" /> -->
+    <nodegraph name="A"><mix name="a1" type="color3" /></nodegraph><nodegraph name="E" />
+    <mix name="r1" type="float" /></materialx>`;
+  const { uses } = scanDocument(xml, new Set(['mix']));
+  assert.deepEqual(uses.get('mix').first, { color3: 'A/a1', float: 'r1' });
 });
 
 test('buildExampleUsage follows relative includes and indexes each example once', async () => {
@@ -37,5 +46,5 @@ test('buildExampleUsage follows relative includes and indexes each example once'
     known: new Set(['image']),
     read: async (kind, rel) => files[rel],
   });
-  assert.deepEqual(r, { examples: [{ label: 'Look', path: 'A/look.mtlx' }], uses: { image: [[0, ['color3'], 'i1']] } });
+  assert.deepEqual(r, { examples: [{ label: 'Look', path: 'A/look.mtlx' }], uses: { image: [[0, ['color3'], { color3: 'i1' }]] } });
 });

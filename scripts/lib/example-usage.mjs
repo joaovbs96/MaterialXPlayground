@@ -31,23 +31,33 @@ export function parsePresetCatalog(source) {
   return out;
 }
 
-/** Node uses in one document: Map category -> { types:Set, first: instance name }.
- * `known` limits it to library categories. xi:include hrefs are returned too. */
+/** Node uses in one document: Map category -> { types:Set, first: {type: path} },
+ * path being the first instance's name, "graph/name" inside a nodegraph (the Graph
+ * Editor's select hint). `known` limits it to library categories; comments are skipped. */
 export function scanDocument(text, known) {
   const uses = new Map();
-  const tagRe = /<\s*([A-Za-z_][\w]*)\b([^>]*)>/g;
+  const src = String(text).replace(/<!--[\s\S]*?-->/g, "");
+  const tagRe = /<\s*(\/?)\s*([A-Za-z_][\w]*)\b([^>]*)>/g;
+  const graphs = [];
   let m;
-  while ((m = tagRe.exec(text))) {
-    const tag = m[1];
-    if (STRUCTURAL.has(tag.toLowerCase()) || !known.has(tag)) continue;
-    const type = (/\btype\s*=\s*"([^"]*)"/.exec(m[2]) || [])[1] || "";
-    const name = (/\bname\s*=\s*"([^"]*)"/.exec(m[2]) || [])[1] || "";
-    if (!uses.has(tag)) uses.set(tag, { types: new Set(), first: name });
-    if (type) uses.get(tag).types.add(type);
+  while ((m = tagRe.exec(src))) {
+    const [, closing, tag, attrs] = m;
+    const name = (/\bname\s*=\s*"([^"]*)"/.exec(attrs) || [])[1] || "";
+    if (tag === "nodegraph") {
+      if (closing) graphs.pop();
+      else if (!/\/\s*$/.test(attrs)) graphs.push(name);
+      continue;
+    }
+    if (closing || STRUCTURAL.has(tag.toLowerCase()) || !known.has(tag)) continue;
+    const type = (/\btype\s*=\s*"([^"]*)"/.exec(attrs) || [])[1] || "";
+    if (!uses.has(tag)) uses.set(tag, { types: new Set(), first: {} });
+    const u = uses.get(tag);
+    if (type) u.types.add(type);
+    if (!(type in u.first)) u.first[type] = graphs.length ? graphs[graphs.length - 1] + "/" + name : name;
   }
   const includes = [];
   const incRe = /<xi:include\s+href\s*=\s*"([^"]+)"/g;
-  while ((m = incRe.exec(text))) includes.push(m[1]);
+  while ((m = incRe.exec(src))) includes.push(m[1]);
   return { uses, includes };
 }
 
@@ -68,8 +78,10 @@ export async function buildExampleUsage({ catalog, known, read }) {
       const text = (await read(kind, docRel)).replace(/\r\n/g, "\n");
       const { uses: docUses, includes } = scanDocument(text, known);
       docUses.forEach((u, cat) => {
-        if (!merged.has(cat)) merged.set(cat, { types: new Set(), first: u.first });
-        u.types.forEach((t) => merged.get(cat).types.add(t));
+        if (!merged.has(cat)) merged.set(cat, { types: new Set(), first: {} });
+        const into = merged.get(cat);
+        u.types.forEach((t) => into.types.add(t));
+        Object.keys(u.first).forEach((t) => { if (!(t in into.first)) into.first[t] = u.first[t]; });
       });
       for (const href of includes) {
         if (/^[a-z]+:|^\//i.test(href)) continue; // same-folder relative includes only
@@ -82,7 +94,9 @@ export async function buildExampleUsage({ catalog, known, read }) {
     examples.push(entry.path ? { label: entry.label, path: entry.path } : { label: entry.label, src: entry.src });
     [...merged.keys()].sort().forEach((cat) => {
       const u = merged.get(cat);
-      (uses[cat] = uses[cat] || []).push([idx, [...u.types].sort(), u.first]);
+      const first = {};
+      Object.keys(u.first).sort().forEach((t) => { first[t] = u.first[t]; });
+      (uses[cat] = uses[cat] || []).push([idx, [...u.types].sort(), first]);
     });
   }
   const sortedUses = {};
@@ -99,8 +113,16 @@ export function makeExampleReader({ repoRoot, tag, local }) {
     if (kind === "site") return readFile(path.join(repoRoot, ...rel.split("/")), "utf8");
     if (local) return readFile(path.join(examplesDir, ...rel.split("/")), "utf8");
     const url = `https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/${tag}/resources/Materials/Examples/${rel}`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`example fetch failed (${res.status}): ${url}`);
-    return res.text();
+    // One retry after a short delay, for a transient network or 5xx failure.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`example fetch failed (${res.status}): ${url}`);
+        return await res.text();
+      } catch (e) {
+        if (attempt >= 1) throw e;
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+    }
   };
 }
