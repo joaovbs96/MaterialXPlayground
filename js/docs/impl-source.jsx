@@ -104,19 +104,17 @@
                             <MtlxIcon name="x" className="w-3.5 h-3.5" />
                         </button>
                     </div>
-                    <div className="p-3">
-                        {state.status === 'ready' ? (
-                            <MtlxCodeBlock code={state.code} language={state.language} focusLine={state.focusLine}
-                                filename={file && file.split('/').pop().replace(/\.mtlx$/i, '_' + target + '.mtlx')} toolbar={toolbar} />
-                        ) : (
-                            <div className="rounded-xl border border-line">
-                                <div className="flex items-center gap-2 flex-wrap px-3 py-1.5 border-b border-line bg-chrome/70">{toolbar}</div>
-                                {state.status === 'error'
-                                    ? <div className="flex items-start gap-2 px-3 py-3 text-sm text-warning"><MtlxIcon name="alert-triangle" className="w-4 h-4 shrink-0 mt-px" />{state.message}</div>
-                                    : <div className="h-40 flex items-center justify-center text-fg-muted text-sm animate-pulse">Loading source</div>}
-                            </div>
-                        )}
-                    </div>
+                    {state.status === 'ready' ? (
+                        <MtlxCodeBlock code={state.code} language={state.language} focusLine={state.focusLine} frameless
+                            filename={file && file.split('/').pop().replace(/\.mtlx$/i, '_' + target + '.mtlx')} toolbar={toolbar} />
+                    ) : (
+                        <div>
+                            <div className="flex items-center gap-2 flex-wrap px-3 py-1.5 border-b border-line bg-chrome/70">{toolbar}</div>
+                            {state.status === 'error'
+                                ? <div className="flex items-start gap-2 px-3 py-3 text-sm text-warning"><MtlxIcon name="alert-triangle" className="w-4 h-4 shrink-0 mt-px" />{state.message}</div>
+                                : <div className="h-40 flex items-center justify-center text-fg-muted text-sm animate-pulse">Loading source</div>}
+                        </div>
+                    )}
                 </div>
             );
         }

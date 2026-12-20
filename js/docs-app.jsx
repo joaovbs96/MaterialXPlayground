@@ -1270,21 +1270,6 @@
                                                     {xmlCopied ? 'Copied' : 'Copy XML'}
                                                 </button>
                                                 )}
-                                                {(canViewImpl || canViewSource) && (
-                                                <button
-                                                    onClick={toggleImplPanel}
-                                                    title={canViewImpl ? "Show this node's library implementation graph inline" : "Show this signature's implementation source code inline, per shading language"}
-                                                    aria-pressed={implPanelOpen}
-                                                    className={'inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[11px] font-medium transition-colors ' + (
-                                                        implPanelOpen
-                                                            ? 'bg-accent-fill-pressed/30 border-accent-fill/60 text-accent-fg-strong'
-                                                            : 'border-line-strong/50 bg-chrome/70 text-fg-muted hover:bg-hover hover:border-line-strong hover:text-fg'
-                                                    )}
-                                                >
-                                                    <MtlxIcon name="transfer" className="w-3.5 h-3.5" />
-                                                    View implementation
-                                                </button>
-                                                )}
                                                 {/* Signature + Version pickers live up here in
                                                     the badge row — they drive the preview AND
                                                     the port table below, so they shouldn't be
@@ -1363,12 +1348,39 @@
                                         />
                                         </PreviewErrorBoundary>
 
+                                        {/* Implementation-target matrix: which shading
+                                            languages the standard library ships an
+                                            implementation for, per signature. */}
+                                        <ImplTargetMatrix
+                                            nodeName={selectedNode.name}
+                                            signature={selectedGroup ? selectedGroup.key : null}
+                                            implRows={genData && selectedNode
+                                                ? ((genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name) || {}).impl || [])
+                                                : null}
+                                            allTargets={genData ? genData.allTargets : []}
+                                            action={(canViewImpl || canViewSource) ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={toggleImplPanel}
+                                                    title={canViewImpl ? "Show this node's library implementation graph inline" : "Show this signature's implementation source code inline, per shading language"}
+                                                    aria-pressed={implPanelOpen}
+                                                    className={'inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[11px] font-medium transition-colors ' + (
+                                                        implPanelOpen
+                                                            ? 'bg-accent-fill-pressed/30 border-accent-fill/60 text-accent-fg-strong'
+                                                            : 'border-line-strong/50 bg-chrome/70 text-fg-muted hover:bg-hover hover:border-line-strong hover:text-fg'
+                                                    )}
+                                                >
+                                                    <MtlxIcon name="transfer" className="w-3.5 h-3.5" />
+                                                    View implementation
+                                                </button>
+                                            ) : null}
+                                        />
                                         {/* Inline implementation-nodegraph preview
                                             (js/docs/impl-preview.jsx), toggled by the
-                                            "View implementation" badge above. Sits between
-                                            the 3D preview and the Implementations matrix. */}
+                                            "View implementation" button at the end of the
+                                            Implementations row, opens right under it. */}
                                         {canViewSource && implPanelOpen && (
-                                            <div className="mt-4 mb-4">
+                                            <div className="-mt-3 mb-6">
                                                 <DocsImplSourcePanel
                                                     lib={selectedNode.lib}
                                                     group={selectedNode.group}
@@ -1380,7 +1392,7 @@
                                             </div>
                                         )}
                                         {canViewImpl && implPanelOpen && (
-                                            <div className="mt-4 mb-4">
+                                            <div className="-mt-3 mb-6">
                                                 <DocsImplPreviewPanel
                                                     open={implPanelOpen}
                                                     lib={selectedNode.lib}
@@ -1394,18 +1406,6 @@
                                                 />
                                             </div>
                                         )}
-
-                                        {/* Implementation-target matrix: which shading
-                                            languages the standard library ships an
-                                            implementation for, per signature. */}
-                                        <ImplTargetMatrix
-                                            nodeName={selectedNode.name}
-                                            signature={selectedGroup ? selectedGroup.key : null}
-                                            implRows={genData && selectedNode
-                                                ? ((genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name) || {}).impl || [])
-                                                : null}
-                                            allTargets={genData ? genData.allTargets : []}
-                                        />
 
                                         {/* Description: paragraphs before the first table, or a
                                             styled placeholder when the spec has no entry at all. */}

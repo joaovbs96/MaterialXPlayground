@@ -19,10 +19,10 @@
             return (stripped || target || '').toUpperCase();
         };
 
-        // props: { nodeName, signature, implRows, allTargets }. implRows:
-        // pregenerated per-signature array (scripts/build-nodelib.mjs);
-        // `signature` picks one row, else all rows (collapsed if identical).
-        function ImplTargetMatrix({ nodeName, signature, implRows, allTargets }) {
+        // props: { nodeName, signature, implRows, allTargets, action }. implRows:
+        // pregenerated per-signature array (scripts/build-nodelib.mjs); `signature`
+        // picks one row, else all (collapsed if identical); action: right-aligned control.
+        function ImplTargetMatrix({ nodeName, signature, implRows, allTargets, action }) {
             if (!nodeName || implRows == null || !implRows.length) return null;
 
             const bySig = {};
@@ -136,6 +136,7 @@
                                 </div>
                             ))}
                         </div>
+                        {action && <div className="ml-auto shrink-0">{action}</div>}
                     </div>
                 </div>
             );

@@ -39,8 +39,9 @@
 
         // code: text; language: a highlight.js id ('xml', 'c', 'cpp'), or null for
         // plain text; filename: Download's name (no button without it); focusLine:
-        // 1-based line to mark and scroll to; toolbar: extra controls on the left.
-        function MtlxCodeBlock({ code, language, filename, focusLine, toolbar, maxHeight = '28rem' }) {
+        // 1-based line to mark and scroll to; toolbar: extra controls on the left;
+        // frameless: no own border or rounding, for hosts that are the frame.
+        function MtlxCodeBlock({ code, language, filename, focusLine, toolbar, maxHeight = '28rem', frameless = false }) {
             const hlReady = useHljsReady();
             const [wrap, setWrap] = React.useState(false);
             const [copied, setCopied] = React.useState(false);
@@ -67,7 +68,7 @@
             const download = () => downloadBlob(new Blob([String(code || '')], { type: 'text/plain' }), filename);
             const digits = String(lines.length).length;
             return (
-                <div className="rounded-xl border border-line bg-code-block-bg overflow-hidden">
+                <div className={(frameless ? '' : 'rounded-xl border border-line ') + 'bg-code-block-bg overflow-hidden'}>
                     <div className="flex items-center gap-2 flex-wrap px-3 py-1.5 border-b border-line bg-chrome/70">
                         <div className="flex items-center gap-2 flex-wrap min-w-0 flex-1">{toolbar}</div>
                         <button type="button" onClick={() => setWrap((v) => !v)} aria-pressed={wrap} title="Wrap long lines"
