@@ -1,7 +1,6 @@
-// impl-source.jsx: inline implementation-source panel for nodes implemented
-// in code, the counterpart of impl-preview.jsx's nodegraph panel. Sources are
-// read from the committed libraries/ mirror (shipped on the web, in the .vsix
-// and in the desktop app), shown in js/shared/code-block.jsx's MtlxCodeBlock.
+// impl-source.jsx: inline implementation-source panel for code-implemented nodes,
+// the counterpart of impl-preview.jsx's graph panel, reading the libraries/ mirror
+// (served on the web, packaged in the .vsix and staged by electron/scripts/stage-site.mjs).
 
         const IMPL_SOURCE_LABELS = { genglsl: 'GLSL', essl: 'ESSL', genosl: 'OSL', genmdl: 'MDL', genmsl: 'MSL', genslang: 'Slang' };
         const IMPL_SOURCE_PARENT = { essl: 'genglsl', genmsl: 'genglsl', genslang: 'genglsl' };
