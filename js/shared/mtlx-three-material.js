@@ -952,14 +952,16 @@ const envRadianceForShading = (env) => {
     return env.radiance;
 };
 
-// The irradiance sampler the SHADING path binds. env.irradiance (the SH
-// map) always exists and is the fallback; env.irradianceConvolved only
-// exists once ensureConvolvedIrradiance has succeeded on a WebGL2 renderer
-// with the 'convolve' switch active.
+// The irradiance sampler the SHADING path binds. env.irradiance (exact CPU
+// convolution) is the fallback; env.irradianceConvolved is the GPU result and
+// 'sh' builds the approximate SH map on first use.
 const envIrradianceForShading = (env, method) => {
     if (!env) return null;
-    if ((method || getDiffuseEnvMethod()) === 'convolve' && env.irradianceConvolved) return env.irradianceConvolved;
-    return env.irradiance;
+    if ((method || getDiffuseEnvMethod()) === 'sh') {
+        if (!env.irradianceSH && env.buildIrradianceSH) env.irradianceSH = env.buildIrradianceSH();
+        return env.irradianceSH || env.irradiance;
+    }
+    return env.irradianceConvolved || env.irradiance;
 };
 
 // Create a detached uniform map for one scene object. Every call returns a

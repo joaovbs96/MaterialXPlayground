@@ -659,6 +659,7 @@ void main() {
         try { if (env.radiance) env.radiance.dispose(); } catch (e) { /* already disposed/invalid */ }
         try { if (env.irradiance && env.irradiance !== env.radiance) env.irradiance.dispose(); } catch (e) { /* ditto */ }
         try { if (env.irradianceConvolved && env.irradianceConvolved !== env.irradiance && env.irradianceConvolved !== env.radiance) env.irradianceConvolved.dispose(); } catch (e) { /* ditto */ }
+        try { if (env.irradianceSH && env.irradianceSH !== env.irradiance) env.irradianceSH.dispose(); } catch (e) { /* ditto */ }
         try { if (env.radiancePrefiltered) env.radiancePrefiltered.dispose(); } catch (e) { /* ditto */ }
         try { if (env.background) env.background.dispose(); } catch (e) { /* ditto */ }
     };

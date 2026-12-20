@@ -27,7 +27,8 @@ MtlxThreeMaterial.setHost({keyLightRotation:(rad,tilt)=>keyLightRotationMatrix(r
 // irradiance convolution) lives in js/shared/mtlx-scene-assembly.js.
 const{makeEnvTexture,padToRGBA,prepareEnv,makeBackgroundTexture,floatToHalf,sanitizeHalfEnvData,halfToFloat,shIrradianceFromEquirect,parseEnvBuffer,KEYLIGHT_MIN_CONTRAST,KEYLIGHT_RADIUS_RAD,dataDirToWorld,extractKeyLight,extractSoftKeyDir,PREFILTER_SAMPLES,PREFILTER_GLSL,ensurePrefilteredEnv,makePrefilteredTexture,IRRADIANCE_CONV_W,IRRADIANCE_CONV_H,IRRADIANCE_OUT_W,IRRADIANCE_OUT_H,IRRADIANCE_GLSL,ensureConvolvedIrradiance,makeConvolvedIrradianceTexture,resolveShadingEnv,buildEnvFromParsedTexture,envWithKeyLight,applyThreeToneMappingChunk,applyPeelMaterialMode,effectiveFullSceneVFov,envRotationMatrix3,instantiateShaderballGltf,adoptSceneCamera,fullSceneFov,configureSceneOrbit,createShaderPrewarmer}=MtlxSceneAssembly;// Evaluated once at load, as before; the provider returns the cached value.
 // A caller with no renderer yet must not latch prefilterTried, see ensurePrefilteredEnv.
-const legacyPrefilterLatch=(()=>{try{return localStorage.getItem('mtlx_scene_prefilter_fix')==='0';}catch(e){return false;}})();MtlxSceneAssembly.setHost({specularEnvMethod:()=>getSpecularEnvMethod(),diffuseEnvMethod:()=>getDiffuseEnvMethod(),keyLightEnabled:()=>keyLightEnabled,legacyPrefilterLatch:()=>legacyPrefilterLatch,perfLog:()=>!!window.MTLX_PERF_LOG});// Light-limit kill switch, default ON. '0' disables it, read per
+const legacyPrefilterLatch=(()=>{try{return localStorage.getItem('mtlx_scene_prefilter_fix')==='0';}catch(e){return false;}})();MtlxSceneAssembly.setHost({specularEnvMethod:()=>getSpecularEnvMethod(),diffuseEnvMethod:()=>getDiffuseEnvMethod(),// Embeds convolve on the CPU: no extra GPU pass or readback per iframe.
+gpuIrradiance:()=>!window.__MTLX_EMBED_PAGE__,keyLightEnabled:()=>keyLightEnabled,legacyPrefilterLatch:()=>legacyPrefilterLatch,perfLog:()=>!!window.MTLX_PERF_LOG});// Light-limit kill switch, default ON. '0' disables it, read per
 // generation (one localStorage hit) so toggling it needs no reload.
 const LIGHT_LIMIT_KEY='mtlx_light_limit';// Feature-gated shaders kill switch, default ON. '0' restores the old
 // always-generate behaviour (shadow sampling and the occlusion block in
@@ -160,12 +161,11 @@ let HEIGHT_TO_NORMAL_TEXEL=(()=>{try{return!!window.MtlxRenderSettings.get('heig
 // what put per-pixel white specks on low-roughness surfaces under a map
 // with a small bright sun.
 let SPECULAR_ENV_METHOD=(()=>{try{const qs=new URLSearchParams(window.location.search);if(qs.has('specularEnv'))return qs.get('specularEnv')==='fis'?'fis':'prefilter';return localStorage.getItem('mtlx_specular_env')==='fis'?'fis':'prefilter';}catch(e){return'prefilter';}})();const getSpecularEnvMethod=()=>SPECULAR_ENV_METHOD;// Diffuse environment irradiance method. 'convolve' cosine-convolves the
-// radiance map directly on the GPU into a lat-long irradiance map, accurate
-// under small bright lights where the SH l<=2 reconstruction below loses
-// about 9% of a studio softbox's energy (see
-// scratchpad/displacement-verified/color-parity/direct-scale/direct-scale.md).
-// 'sh' is the original 9-coefficient spherical-harmonic path, kept as the
-// safe-fail target and the one embeds stay pinned to until verified there.
+// radiance map into a lat-long irradiance map, on the GPU where it can and
+// exactly on the CPU otherwise (embeds, no float render targets); accurate
+// under small bright lights where the SH l<=2 reconstruction loses about 9%
+// of a studio softbox's energy. 'sh' is the approximate 9-coefficient
+// spherical-harmonic fit, kept selectable.
 let DIFFUSE_ENV_METHOD=(()=>{try{if(window.MTLX_DIFFUSE_ENV==='sh'||window.MTLX_DIFFUSE_ENV==='convolve')return window.MTLX_DIFFUSE_ENV;return window.MtlxRenderSettings.get('diffuseEnv',{surface:'viewer'})||'convolve';}catch(e){return'convolve';}})();const getDiffuseEnvMethod=()=>DIFFUSE_ENV_METHOD;const setDiffuseEnvMethod=(v,{persist=true}={})=>{DIFFUSE_ENV_METHOD=v==='sh'?'sh':'convolve';try{window.MtlxRenderSettings.set('diffuseEnv',DIFFUSE_ENV_METHOD,{surface:'viewer',persist});}catch(e){/* best-effort */}// Not generation-affecting: same lookup, same uniform, just a rebind,
 // so listeners re-run their environment effect, not a recompile.
 try{window.dispatchEvent(new CustomEvent('mtlx-settings-changed',{detail:{key:'diffuseEnvMethod',value:DIFFUSE_ENV_METHOD}}));}catch(e){/* best-effort */}};const getHeightToNormalTexel=()=>HEIGHT_TO_NORMAL_TEXEL;const setHeightToNormalTexel=(v,{persist=true}={})=>{HEIGHT_TO_NORMAL_TEXEL=!!v;try{window.MtlxRenderSettings.set('heightToNormalTexel',HEIGHT_TO_NORMAL_TEXEL,{surface:'viewer',persist});}catch(e){/* best-effort */}// Generation-affecting: existing compiled sources bake in the old

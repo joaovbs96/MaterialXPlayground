@@ -223,13 +223,13 @@ test('IRRADIANCE_GLSL in js/shared/mtlx-scene-assembly.js matches the CPU refere
 // own 'const ensurePrefilteredEnv =' .. '\n\n// The radiance sampler'
 // slice is left untouched.
 // ---------------------------------------------------------------------
-function loadIrradianceModule({ diffuseEnvMethod = 'convolve' } = {}) {
+function loadIrradianceModule({ diffuseEnvMethod = 'convolve', gpuIrradiance = true } = {}) {
     const start = ASSEMBLY_SOURCE.indexOf('const IRRADIANCE_CONV_W = 128;');
     const end = ASSEMBLY_SOURCE.indexOf('\n\nconst buildEnvFromParsedTexture', start);
     assert.ok(start !== -1 && end !== -1, 'could not locate the irradiance-convolve block markers');
     const context = {
         performance: { now: () => 0 },
-        host: { perfLog: () => false },
+        host: { perfLog: () => false, gpuIrradiance: () => gpuIrradiance },
         mtlxWarn() {},
         getDiffuseEnvMethod: () => diffuseEnvMethod,
     };
@@ -278,15 +278,28 @@ test("ensureConvolvedIrradiance no-ops (and never touches irradianceTried) when 
     assert.equal(env.irradianceConvolved, undefined);
 });
 
-test('envIrradianceForShading selects the convolved map only under the convolve switch, and falls back to SH otherwise', () => {
+test('envIrradianceForShading: GPU map under convolve, exact CPU map as fallback, SH built on demand for sh', () => {
     const convolveCtx = loadIrradianceModule({ diffuseEnvMethod: 'convolve' });
     const shCtx = loadIrradianceModule({ diffuseEnvMethod: 'sh' });
-    const env = { irradiance: 'SH_TEX', irradianceConvolved: 'CONV_TEX' };
+    let built = 0;
+    const env = { irradiance: 'CPU_TEX', irradianceConvolved: 'CONV_TEX', buildIrradianceSH: () => { built++; return 'SH_TEX'; } };
 
     assert.equal(convolveCtx.envIrradianceForShading(env), 'CONV_TEX');
+    assert.equal(built, 0, 'the SH map must not be built unless the sh method asks for it');
     assert.equal(shCtx.envIrradianceForShading(env), 'SH_TEX');
+    assert.equal(shCtx.envIrradianceForShading(env), 'SH_TEX');
+    assert.equal(built, 1, 'the SH map is built once and cached');
 
-    const noConvEnv = { irradiance: 'SH_TEX' };
-    assert.equal(convolveCtx.envIrradianceForShading(noConvEnv), 'SH_TEX');
+    const noConvEnv = { irradiance: 'CPU_TEX' };
+    assert.equal(convolveCtx.envIrradianceForShading(noConvEnv), 'CPU_TEX');
+    assert.equal(shCtx.envIrradianceForShading(noConvEnv), 'CPU_TEX');
     assert.equal(convolveCtx.envIrradianceForShading(null), null);
+});
+
+test('ensureConvolvedIrradiance skips the GPU pass when the host disables it (embeds)', () => {
+    const { ensureConvolvedIrradiance } = loadIrradianceModule({ gpuIrradiance: false });
+    const env = { radiance: {} };
+    const renderer = { capabilities: { isWebGL2: true }, extensions: { get: () => ({}) } };
+    assert.equal(ensureConvolvedIrradiance(renderer, env), env);
+    assert.equal(env.irradianceConvolved, undefined);
 });

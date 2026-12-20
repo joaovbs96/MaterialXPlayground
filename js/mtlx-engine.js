@@ -116,6 +116,8 @@ const legacyPrefilterLatch = (() => {
 MtlxSceneAssembly.setHost({
     specularEnvMethod: () => getSpecularEnvMethod(),
     diffuseEnvMethod: () => getDiffuseEnvMethod(),
+    // Embeds convolve on the CPU: no extra GPU pass or readback per iframe.
+    gpuIrradiance: () => !window.__MTLX_EMBED_PAGE__,
     keyLightEnabled: () => keyLightEnabled,
     legacyPrefilterLatch: () => legacyPrefilterLatch,
     perfLog: () => !!window.MTLX_PERF_LOG,
@@ -529,12 +531,11 @@ let SPECULAR_ENV_METHOD = (() => {
 const getSpecularEnvMethod = () => SPECULAR_ENV_METHOD;
 
 // Diffuse environment irradiance method. 'convolve' cosine-convolves the
-// radiance map directly on the GPU into a lat-long irradiance map, accurate
-// under small bright lights where the SH l<=2 reconstruction below loses
-// about 9% of a studio softbox's energy (see
-// scratchpad/displacement-verified/color-parity/direct-scale/direct-scale.md).
-// 'sh' is the original 9-coefficient spherical-harmonic path, kept as the
-// safe-fail target and the one embeds stay pinned to until verified there.
+// radiance map into a lat-long irradiance map, on the GPU where it can and
+// exactly on the CPU otherwise (embeds, no float render targets); accurate
+// under small bright lights where the SH l<=2 reconstruction loses about 9%
+// of a studio softbox's energy. 'sh' is the approximate 9-coefficient
+// spherical-harmonic fit, kept selectable.
 let DIFFUSE_ENV_METHOD = (() => {
     try {
         if (window.MTLX_DIFFUSE_ENV === 'sh' || window.MTLX_DIFFUSE_ENV === 'convolve') return window.MTLX_DIFFUSE_ENV;

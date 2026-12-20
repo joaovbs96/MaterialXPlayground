@@ -1,5 +1,5 @@
 // mtlx-scene-assembly.js, environment preparation shared by the page and the
-// thumbnail worker: equirect prep, SH irradiance, key-light extraction and the
+// thumbnail worker: equirect prep, CPU and SH irradiance, key-light extraction and the
 // GGX prefilter / irradiance convolution. THREE is a bare global read at call
 // time. Load after mtlx-gen-core.js and mtlx-three-material.js.
 (() => {
@@ -11,6 +11,7 @@ const { envRadianceForShading, envIrradianceForShading, prepGeometry } = MtlxThr
 const HOST_DEFAULTS = {
     specularEnvMethod: () => 'prefilter',
     diffuseEnvMethod: () => 'convolve',
+    gpuIrradiance: () => true,
     keyLightEnabled: () => true,
     legacyPrefilterLatch: () => false,
     perfLog: () => false,
@@ -301,6 +302,97 @@ const shIrradianceFromEquirect = (tex) => {
         return out_tex;
     } catch (e) {
         console.warn('SH irradiance projection failed:', e);
+        return null;
+    }
+};
+// Exact CPU cosine-convolved irradiance, the fallback wherever the GPU
+// convolve is unavailable. Same contract as shIrradianceFromEquirect: same
+// texel->direction mapping for input and output, so it uploads with the source's flipY.
+const IRRADIANCE_CPU_SRC_W = 64;
+const IRRADIANCE_CPU_SRC_H = 32;
+let HALF_LUT = null;
+const halfLut = () => {
+    if (!HALF_LUT) {
+        HALF_LUT = new Float32Array(65536);
+        for (let h = 0; h < 65536; h++) { const v = halfToFloat(h); HALF_LUT[h] = Number.isFinite(v) ? v : 0; }
+    }
+    return HALF_LUT;
+};
+// Returns irradiance/PI as RGBA float (OW x OH, rows in the source's order).
+// Stage 1 bins each texel's flux (radiance x solid angle) into a <=SW x SH
+// grid; stage 2 integrates max(0, N.L) over the bins at their centres.
+const exactIrradianceData = (data, W, H, opts = {}) => {
+    const SW = Math.min(W, opts.srcW || IRRADIANCE_CPU_SRC_W);
+    const SH = Math.min(H, opts.srcH || IRRADIANCE_CPU_SRC_H);
+    const OW = opts.outW || IRRADIANCE_OUT_W, OH = opts.outH || IRRADIANCE_OUT_H;
+    const stride = data.length / (W * H);
+    const lut = data.BYTES_PER_ELEMENT === 2 ? halfLut() : null; // half floats, realm-independent
+    const n = SW * SH;
+    const flux = new Float64Array(n * 3);
+    const row = new Float64Array(SW * 3);
+    const colBin = new Int32Array(W);
+    for (let x = 0; x < W; x++) colBin[x] = Math.floor(x * SW / W) * 3;
+    const fineOmega = (2 * Math.PI / W) * (Math.PI / H);
+    for (let y = 0; y < H; y++) {
+        row.fill(0);
+        let i = y * W * stride;
+        if (lut) {
+            for (let x = 0; x < W; x++, i += stride) {
+                const c = colBin[x];
+                row[c] += lut[data[i]]; row[c + 1] += lut[data[i + 1]]; row[c + 2] += lut[data[i + 2]];
+            }
+        } else {
+            for (let x = 0; x < W; x++, i += stride) {
+                // Non-finite texels drop out instead of poisoning the whole map.
+                const c = colBin[x], r = data[i], g = data[i + 1], b = data[i + 2];
+                if (r > -3e38 && r < 3e38) row[c] += r;
+                if (g > -3e38 && g < 3e38) row[c + 1] += g;
+                if (b > -3e38 && b < 3e38) row[c + 2] += b;
+            }
+        }
+        const w = fineOmega * Math.sin(Math.PI * (y + 0.5) / H);
+        const o = Math.floor(y * SH / H) * SW * 3;
+        for (let k = 0; k < SW * 3; k++) flux[o + k] += row[k] * w;
+    }
+    const sx = new Float32Array(n), sy = new Float32Array(n), sz = new Float32Array(n);
+    const fr = new Float32Array(n), fg = new Float32Array(n), fb = new Float32Array(n);
+    for (let y = 0, i = 0; y < SH; y++) {
+        const t = Math.PI * (y + 0.5) / SH, st = Math.sin(t), ct = Math.cos(t);
+        for (let x = 0; x < SW; x++, i++) {
+            const p = 2 * Math.PI * (x + 0.5) / SW;
+            sx[i] = st * Math.cos(p); sy[i] = ct; sz[i] = st * Math.sin(p);
+            fr[i] = flux[i * 3] / Math.PI; fg[i] = flux[i * 3 + 1] / Math.PI; fb[i] = flux[i * 3 + 2] / Math.PI;
+        }
+    }
+    const cosP = new Float64Array(OW), sinP = new Float64Array(OW);
+    for (let x = 0; x < OW; x++) { const p = 2 * Math.PI * (x + 0.5) / OW; cosP[x] = Math.cos(p); sinP[x] = Math.sin(p); }
+    const out = new Float32Array(OW * OH * 4);
+    for (let y = 0; y < OH; y++) {
+        const t = Math.PI * (y + 0.5) / OH, st = Math.sin(t), ny = Math.cos(t);
+        for (let x = 0; x < OW; x++) {
+            const nx = st * cosP[x], nz = st * sinP[x];
+            let r = 0, g = 0, b = 0;
+            for (let i = 0; i < n; i++) {
+                const c = nx * sx[i] + ny * sy[i] + nz * sz[i];
+                if (c > 0) { r += c * fr[i]; g += c * fg[i]; b += c * fb[i]; }
+            }
+            const o = (y * OW + x) * 4;
+            out[o] = Math.max(0, r); out[o + 1] = Math.max(0, g); out[o + 2] = Math.max(0, b); out[o + 3] = 1;
+        }
+    }
+    return out;
+};
+const exactIrradianceFromEquirect = (tex) => {
+    try {
+        const img = tex.image;
+        const px = exactIrradianceData(img.data, img.width, img.height);
+        const half = new Uint16Array(px.length);
+        for (let i = 0; i < px.length; i++) half[i] = floatToHalf(px[i]);
+        const out = new THREE.DataTexture(half, IRRADIANCE_OUT_W, IRRADIANCE_OUT_H, THREE.RGBAFormat, THREE.HalfFloatType);
+        out.flipY = tex.flipY;
+        return out;
+    } catch (e) {
+        console.warn('CPU irradiance convolution failed:', e);
         return null;
     }
 };
@@ -814,16 +906,17 @@ const makeConvolvedIrradianceTexture = (pixels) => {
 
 // Builds env.irradianceConvolved once per environment, on the first view
 // that has a WebGL2 renderer with a float color-buffer extension. Fail-soft
-// at every step: env.irradiance (the SH map) is never touched here, so any
+// at every step: env.irradiance (the exact CPU map) is never touched here, so any
 // guard failure or thrown error leaves diffuse shading exactly as it was.
 // `method` lets the Scene (its own stage setting) override the shared one.
 const ensureConvolvedIrradiance = (renderer, env, method) => {
     if (!env || !env.radiance || env.irradianceTried) return env;
     if ((method || getDiffuseEnvMethod()) !== 'convolve') return env;
+    if (!host.gpuIrradiance()) return env;
     if (!renderer || !renderer.capabilities || !renderer.capabilities.isWebGL2) return env;
     env.irradianceTried = true;
     if (!renderer.extensions.get('EXT_color_buffer_float')) {
-        mtlxWarn('mtlx-engine: EXT_color_buffer_float missing, keeping the SH irradiance.');
+        mtlxWarn('mtlx-engine: EXT_color_buffer_float missing, keeping the CPU irradiance.');
         return env;
     }
     const src = env.radiance;
@@ -874,7 +967,7 @@ const ensureConvolvedIrradiance = (renderer, env, method) => {
                 + 'ms (' + srcW + 'x' + srcH + ' -> ' + IRRADIANCE_OUT_W + 'x' + IRRADIANCE_OUT_H + ')');
         }
     } catch (error) {
-        mtlxWarn('mtlx-engine: irradiance convolution failed, keeping the SH map: ' + (error && error.message || error));
+        mtlxWarn('mtlx-engine: irradiance convolution failed, keeping the CPU map: ' + (error && error.message || error));
     }
     renderer.setRenderTarget(previousTarget);
     if (target) target.dispose();
@@ -904,14 +997,17 @@ const buildEnvFromParsedTexture = (raw, keyOn = host.keyLightEnabled(), source =
     // pristine here whenever the soft fallback is actually needed.
     const softKeyDir = keyLight ? null : extractSoftKeyDir(raw);
     const radiance = prepareEnv(raw);
-    const irrSrc = shIrradianceFromEquirect(raw);
+    // The exact CPU convolution backs every path without the GPU convolve;
+    // the SH fit is built only on demand, for the explicit 'sh' setting.
+    const irrSrc = exactIrradianceFromEquirect(raw) || shIrradianceFromEquirect(raw);
     const irradiance = irrSrc ? prepareEnv(irrSrc) : radiance;
+    const buildIrradianceSH = () => { const t = shIrradianceFromEquirect(radiance); return t ? prepareEnv(t) : null; };
     const img = radiance.image;
     const mips = Math.trunc(Math.log2(Math.max(img.width, img.height))) + 1;
     // Correctly-oriented copy for the visible skybox mesh, see
     // makeBackgroundTexture and the env-prep header above.
     const background = makeBackgroundTexture(radiance);
-    return { radiance, irradiance, irradianceConvolved: null, mips, background, prefilteredIrr: false, keyLight, softKeyDir, keyLightBuilt: !!keyOn, envSource: source };
+    return { radiance, irradiance, irradianceConvolved: null, irradianceSH: null, buildIrradianceSH, mips, background, prefilteredIrr: false, keyLight, softKeyDir, keyLightBuilt: !!keyOn, envSource: source };
 };
 
 // The same environment built with key light extraction on or off, without
@@ -1427,6 +1523,8 @@ globalThis.MtlxSceneAssembly = {
     sanitizeHalfEnvData,
     halfToFloat,
     shIrradianceFromEquirect,
+    exactIrradianceData,
+    exactIrradianceFromEquirect,
     parseEnvBuffer,
     KEYLIGHT_MIN_CONTRAST,
     KEYLIGHT_RADIUS_RAD,
