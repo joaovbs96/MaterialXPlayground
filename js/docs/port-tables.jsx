@@ -352,6 +352,15 @@
             const meta = table.portMeta || {};
             const labels = groupLabels(table);
             const codeWords = React.useContext(DocsCodeWords);
+            // Spec terms are marked once per table (glossaryCellOwners in rich-text.jsx).
+            const glossOwners = React.useMemo(() => {
+                const cells = [];
+                Object.entries(table.ports).forEach(([portName, portData]) => ['description', 'accepted_values'].forEach((col) => {
+                    const text = portData[col] || (libFill && libFill[portName] ? libFill[portName][col] : '');
+                    if (text) cells.push([portName + '|' + col, text]);
+                }));
+                return glossaryCellOwners(cells);
+            }, [table, libFill]);
             return (
                 <div className="overflow-x-auto rounded-xl border border-line">
                     <table
@@ -395,6 +404,7 @@
                                             ? ((typesOverride && typesOverride[portName]) || resolveType(table.ports, portName)) : '';
                                         return (
                                             <td key={col} className={`px-4 py-3 align-top border-r border-line/50 last:border-r-0 ${CELL_STYLES[col] || ''}`}>
+                                                <DocsGlossary.Provider value={glossOwners[portName + '|' + col] ? { only: glossOwners[portName + '|' + col] } : false}>
                                                 <DocsCodeWords.Provider value={col === 'description' ? codeWords : null}>
                                                 {col === 'default' && cellText
                                                     ? <span className={DEFAULT_VALUE_CLASS}><DefaultSwatch type={swatchType} value={cellText} /><MathText text={cellText} refs={refs} /></span>
@@ -410,6 +420,7 @@
                                                     ? <span title={rangeTitle}><MathText text={cellText} refs={refs} /></span>
                                                     : <MathText text={cellText} refs={refs} />}
                                                 </DocsCodeWords.Provider>
+                                                </DocsGlossary.Provider>
                                             </td>
                                         );
                                     })}

@@ -141,6 +141,7 @@ const VIEW_DEPS = {
             // Plain-JS docs helpers, shared with tests/unit via a Node eval.
             'js/docs/search-index.js',
             'js/docs/xml-snippet.js',
+            'js/docs/glossary.js',
         ],
         babelScripts: [
             'js/shared/mtlx-ui.jsx',

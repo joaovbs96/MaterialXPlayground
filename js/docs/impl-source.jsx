@@ -71,7 +71,7 @@
             const toolbar = (
                 <React.Fragment>
                     <label className="flex items-center gap-1.5 text-[11px] text-fg-muted">
-                        <span>Target</span>
+                        <span>{window.GlossaryTerm ? <GlossaryTerm term="target">Target</GlossaryTerm> : 'Target'}</span>
                         <MtlxSelect
                             value={target}
                             options={targets.map((t) => ({ value: t, label: IMPL_SOURCE_LABELS[t] || t }))}

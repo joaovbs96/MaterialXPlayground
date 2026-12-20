@@ -1301,7 +1301,7 @@
                                                         {sigCount > 1 && (
                                                             <React.Fragment>
                                                                 <label className="text-[11px] font-medium text-fg-subtle">
-                                                                    Signature
+                                                                    <GlossaryTerm term="signature">Signature</GlossaryTerm>
                                                                 </label>
                                                                 <MtlxSelect
                                                                     value={sig}
@@ -1321,7 +1321,7 @@
                                                         {showVersionPicker && (
                                                             <React.Fragment>
                                                                 <label className="text-[11px] font-medium text-fg-subtle">
-                                                                    Version
+                                                                    <GlossaryTerm term="version">Version</GlossaryTerm>
                                                                 </label>
                                                                 <MtlxSelect
                                                                     value={versionIdx}
@@ -1417,8 +1417,9 @@
                                                 <div className="min-w-0 text-sm leading-5 text-fg-muted pt-0.5">
                                                     <div className="text-fg-soft font-medium">No specification entry for this node.</div>
                                                     <div className="mt-0.5">{(libExtras.libDoc ? 'The description, ports, types' : 'Ports, types')
-                                                        + (libExtras.autoHasDescriptions ? ', defaults and port descriptions below are read from its MaterialX nodedef.'
-                                                            : ' and defaults below are read from its MaterialX nodedef; ' + (libExtras.libDoc ? 'port ' : '') + 'descriptions are unavailable.')}</div>
+                                                        + (libExtras.autoHasDescriptions ? ', defaults and port descriptions below are read from its MaterialX ' : ' and defaults below are read from its MaterialX ')}
+                                                        <GlossaryTerm term="nodedef">nodedef</GlossaryTerm>
+                                                        {libExtras.autoHasDescriptions ? '.' : '; ' + (libExtras.libDoc ? 'port ' : '') + 'descriptions are unavailable.'}</div>
                                                 </div>
                                             </div>
                                         ) : (
@@ -1432,7 +1433,7 @@
                                         {/* Library doc string standing in for a missing spec description. */}
                                         {isUndocumented(selectedNode.info) && libExtras.libDoc && (
                                             <div className="mb-8">
-                                                <p className="text-sm leading-6 text-fg-muted mb-1"><MathText text={libExtras.libDoc.text} /></p>
+                                                <p className="text-sm leading-6 text-fg-muted mb-1"><DocsGlossary.Provider value={true}><MathText text={libExtras.libDoc.text} /></DocsGlossary.Provider></p>
                                                 <div className="text-[11px] text-fg-subtle">
                                                     From the doc string of <span className="font-mono">{libExtras.libDoc.nodedef}</span>
                                                     {libExtras.libDoc.defs > 1 && (' (' + libExtras.libDoc.defsWithText + ' of ' + libExtras.libDoc.defs + ' nodedefs'

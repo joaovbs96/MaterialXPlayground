@@ -24,13 +24,73 @@
             const esc = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length);
             return esc.length ? new RegExp('(?<![A-Za-z0-9_])(' + esc.join('|') + ')(?![A-Za-z0-9_])') : null;
         };
-        const styleCodeWords = (text, kp, words) => {
-            if (!words) return [<React.Fragment key={kp}>{text}</React.Fragment>];
+        // Spec terms (js/docs/glossary.js): true where prose gets the dotted
+        // underline + tooltip, or {only: Set(ids)} to mark just those. `gloss`
+        // ({seen, only}) keeps it to the first occurrence in the block.
+        const DocsGlossary = React.createContext(false);
+        const GLOSSARY_TIP_W = 288;
+        function GlossaryTerm({ term, children }) {
+            const ref = React.useRef(null);
+            const [pos, setPos] = React.useState(null);
+            const tipId = React.useId();
+            const G = window.MtlxDocsGlossary;
+            const t = typeof term === 'string' ? (G && G.byId[term]) : term;
+            React.useEffect(() => {
+                if (!pos) return undefined;
+                const hide = () => setPos(null);
+                window.addEventListener('scroll', hide, true);
+                window.addEventListener('resize', hide);
+                return () => { window.removeEventListener('scroll', hide, true); window.removeEventListener('resize', hide); };
+            }, [pos]);
+            if (!t) return <React.Fragment>{children}</React.Fragment>;
+            const show = () => {
+                const r = ref.current && ref.current.getBoundingClientRect();
+                if (!r) return;
+                const below = r.bottom + 200 < window.innerHeight;
+                setPos({ left: Math.max(8, Math.min(r.left, window.innerWidth - GLOSSARY_TIP_W - 8)), top: below ? r.bottom + 6 : r.top - 6, below });
+            };
+            const hide = () => setPos(null);
+            return (
+                <React.Fragment>
+                    <span ref={ref} tabIndex={0} aria-describedby={pos ? tipId : undefined}
+                        onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}
+                        onKeyDown={(e) => { if (e.key === 'Escape') hide(); }}
+                        className="underline decoration-dotted decoration-fg-subtle underline-offset-[3px] cursor-help rounded-sm focus:outline-none focus-visible:ring-1 focus-visible:ring-focus">
+                        {children}
+                    </span>
+                    {pos && ReactDOM.createPortal(
+                        <span role="tooltip" id={tipId}
+                            style={{ position: 'fixed', left: pos.left, top: pos.top, width: GLOSSARY_TIP_W, transform: pos.below ? undefined : 'translateY(-100%)' }}
+                            className="z-[70] rounded border border-line-strong bg-surface-raised shadow-xl px-2.5 py-2 text-[12px] leading-[18px] text-fg-secondary font-sans font-normal not-italic text-left pointer-events-none">
+                            <span className="block font-medium text-fg">{t.label}</span>
+                            {t.def}
+                            <span className="block mt-1 text-[11px] text-fg-subtle">{t.cite}</span>
+                        </span>,
+                        document.body
+                    )}
+                </React.Fragment>
+            );
+        }
+        const glossarize = (text, kp, gloss) => {
+            const G = window.MtlxDocsGlossary;
+            if (!gloss || !G) return text;
+            const parts = text.split(G.PROSE_RE);
+            if (parts.length === 1) return text;
+            return parts.map((part, i) => {
+                if (!(i % 2)) return part ? <React.Fragment key={kp + 'g' + i}>{part}</React.Fragment> : null;
+                const term = G.termFor(part);
+                if (!term || gloss.seen.has(term.id) || (gloss.only && !gloss.only.has(term.id))) return <React.Fragment key={kp + 'g' + i}>{part}</React.Fragment>;
+                gloss.seen.add(term.id);
+                return <GlossaryTerm key={kp + 'g' + i} term={term}>{part}</GlossaryTerm>;
+            });
+        };
+        const styleCodeWords = (text, kp, words, gloss) => {
+            if (!words) return [<React.Fragment key={kp}>{glossarize(text, kp, gloss)}</React.Fragment>];
             return text.split(words).map((part, i) => (i % 2
                 ? <code key={kp + 'w' + i} className={IDENT}>{part}</code>
-                : (part ? <React.Fragment key={kp + 'x' + i}>{part}</React.Fragment> : null)));
+                : (part ? <React.Fragment key={kp + 'x' + i}>{glossarize(part, kp + 'x' + i + '-', gloss)}</React.Fragment> : null)));
         };
-        const styleInlinePlain = (text, kp, words) => {
+        const styleInlinePlain = (text, kp, words, gloss) => {
             const parts = String(text).split(INLINE_STYLE_RE);
             return parts.map((part, i) => {
                 if (!part) return null;
@@ -56,7 +116,7 @@
                     }
                     return <code key={kp + 'n' + i} className={MONO + ' text-accent-fg-strong'}>{part}</code>;
                 }
-                return <React.Fragment key={kp + 't' + i}>{styleCodeWords(part, kp + 't' + i + '-', words)}</React.Fragment>;
+                return <React.Fragment key={kp + 't' + i}>{styleCodeWords(part, kp + 't' + i + '-', words, gloss)}</React.Fragment>;
             });
         };
         // Markdown links [text](https://...): a spec's #node-... anchor
@@ -79,13 +139,13 @@
         const linkLabel = (label, kp) => label.split(/(`[^`\n]+`)/).map((p, i) => (i % 2
             ? <code key={kp + i} className={IDENT}>{p.slice(1, -1)}</code>
             : (p ? <React.Fragment key={kp + i}>{p}</React.Fragment> : null)));
-        const styleInline = (text, kp, words) => {
+        const styleInline = (text, kp, words, gloss) => {
             const src = String(text);
             const out = [];
             let last = 0, m, i = 0;
             DOC_LINK_RE.lastIndex = 0;
             while ((m = DOC_LINK_RE.exec(src)) !== null) {
-                if (m.index > last) out.push(...styleInlinePlain(src.slice(last, m.index), kp + 'p' + i + '-', words));
+                if (m.index > last) out.push(...styleInlinePlain(src.slice(last, m.index), kp + 'p' + i + '-', words, gloss));
                 const url = m[2];
                 out.push(
                     <a
@@ -99,7 +159,7 @@
                 last = m.index + m[0].length;
                 i++;
             }
-            if (last < src.length) out.push(...styleInlinePlain(src.slice(last), kp + 'e-', words));
+            if (last < src.length) out.push(...styleInlinePlain(src.slice(last), kp + 'e-', words, gloss));
             return out;
         };
 
@@ -152,6 +212,9 @@
             // would skip that re-render and raw-text spans would stick.
             useKatexReady();
             const words = React.useContext(DocsCodeWords);
+            // One block: each spec term is marked at its first occurrence only.
+            const glossCtx = React.useContext(DocsGlossary);
+            const gloss = glossCtx ? { seen: new Set(), only: glossCtx.only || null } : null;
             if (text == null || text === '') return null;
             const parts = String(text).split(RICH_SPLIT_RE);
             return (
@@ -164,7 +227,7 @@
                         const supSub = part.match(/^<(sup|sub)>([^<]*)<\/\1>$/);
                         if (supSub) {
                             const Tag = supSub[1];
-                            return <Tag key={i}>{styleInline(supSub[2], 'ss' + i + '-', words)}</Tag>;
+                            return <Tag key={i}>{styleInline(supSub[2], 'ss' + i + '-', words, gloss)}</Tag>;
                         }
 
                         // Spec code span -> code; a lone <nodename> keeps its chip/link.
@@ -206,7 +269,7 @@
                             }
                             return <span key={i}>{part}</span>; // parse failure: raw text
                         }
-                        return <span key={i}>{styleInline(part, i + '-', words)}</span>;
+                        return <span key={i}>{styleInline(part, i + '-', words, gloss)}</span>;
                     })}
                 </React.Fragment>
             );
@@ -250,7 +313,7 @@
                         }
                         return (
                             <p key={i} className="text-sm leading-6 text-fg-muted mb-3">
-                                <MathText text={block} refs={refs} />
+                                <DocsGlossary.Provider value={true}><MathText text={block} refs={refs} /></DocsGlossary.Provider>
                             </p>
                         );
                     })}
@@ -258,10 +321,33 @@
             );
         });
 
+        // A table is one block: assigns each term to the first cell whose text
+        // has it (code spans, links and <chips> skipped). cells: [[key, text]].
+        const glossaryCellOwners = (cells) => {
+            const G = window.MtlxDocsGlossary;
+            const owners = {};
+            if (!G) return owners;
+            const taken = new Set();
+            const re = new RegExp(G.PROSE_RE.source, 'gi');
+            cells.forEach(([key, text]) => {
+                const plain = String(text || '').replace(/`[^`\n]*`|\[[^\]]*\]\([^)]*\)|<[^>]*>|\$[^$]*\$/g, ' ');
+                let m;
+                re.lastIndex = 0;
+                while ((m = re.exec(plain))) {
+                    const t = G.termFor(m[0]);
+                    if (t && !taken.has(t.id)) {
+                        taken.add(t.id);
+                        (owners[key] = owners[key] || new Set()).add(t.id);
+                    }
+                }
+            });
+            return owners;
+        };
+
         // ---- public API ----
         // styleInlinePlain/styleInline/openDocLink have no consumers
         // outside this file (repo-wide grep checked) — used internally
         // only, so they're omitted from the export below.
         Object.assign(window, {
-            MathText, RichBlocks, DocsCodeWords, codeWordsRegExp,
+            MathText, RichBlocks, DocsCodeWords, codeWordsRegExp, DocsGlossary, GlossaryTerm, glossaryCellOwners,
         });
