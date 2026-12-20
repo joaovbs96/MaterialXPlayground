@@ -142,10 +142,11 @@ const TARGETS = [
   { src: "js/shared/mtlx-gen-core.js", out: "embed/gen/mtlx-gen-core.js", wrap: false, compact: true, comments: false },
   { src: "js/shared/mtlx-three-material.js", out: "embed/gen/mtlx-three-material.js", wrap: false, compact: true, comments: false },
   { src: "js/shared/mtlx-scene-assembly.js", out: "embed/gen/mtlx-scene-assembly.js", wrap: false, compact: true, comments: false },
-  { src: "js/mtlx-engine.js", out: "embed/gen/mtlx-engine.js", wrap: false, compact: true },
-  { src: "js/shared/mtlx-ui.jsx", out: "embed/gen/mtlx-ui.js", wrap: true },
-  { src: "js/embed-controls.jsx", out: "embed/gen/embed-controls.js", wrap: true },
-  { src: "js/viewer-app.jsx", out: "embed/gen/viewer-app.js", wrap: true },
+  // Every embed/gen output is compacted with comments dropped; GLSL in template strings is untouched.
+  { src: "js/mtlx-engine.js", out: "embed/gen/mtlx-engine.js", wrap: false, compact: true, comments: false },
+  { src: "js/shared/mtlx-ui.jsx", out: "embed/gen/mtlx-ui.js", wrap: true, compact: true, comments: false },
+  { src: "js/embed-controls.jsx", out: "embed/gen/embed-controls.js", wrap: true, compact: true, comments: false },
+  { src: "js/viewer-app.jsx", out: "embed/gen/viewer-app.js", wrap: true, compact: true, comments: false },
 ];
 
 // The exact config js/shell.jsx:79-83 (loadJsxApp) and index.html's own
