@@ -176,6 +176,19 @@ test('a nodegroup move keeps the home since and the nodedef items, and each new 
   assert.deepEqual(JSON.parse(JSON.stringify(H.describe(H.groupItems(H.entryHistory(changes, 'stdlib', 'math', 'm', true).versions[0].items)[0]))), ['Node added']);
 });
 
+test('a nodedef moving out of a group while a new one lands there is a signature added, not a new home', () => {
+  const nd = (name, group) => `<nodedef name="${name}" node="s" nodegroup="${group}"><input name="in" type="float" /><output name="out" type="${name.endsWith('_c') ? 'color3' : 'float'}" /></nodedef>`;
+  const vs = [
+    ['1.38.0', nd('ND_s_a', 'math')],
+    ['1.39.0', nd('ND_s_a', 'texture2d') + nd('ND_s_c', 'math')],
+  ].map(([version, body]) => ({ version, tag: 'v' + version, defs: summarizeVersion(extractNodedefs(`<?xml version="1.0"?><materialx version="1.39">${body}</materialx>`, 'libraries/stdlib/stdlib_defs.mtlx')) }));
+  const d = diffHistory(vs);
+  const items = d.nodes.s.changes[0][1];
+  assert.deepEqual(items.map((i) => i.k + ':' + (i.nd || '')).sort(), ['nd-added:ND_s_c', 'nodegroup:ND_s_a']);
+  assert.ok(!items.some((i) => i.home));
+  assert.deepEqual(d.nodes.s.homes, { 'stdlib/math': null, 'stdlib/texture2d': null });
+});
+
 test('the committed history matches the committed node index', () => {
   const hist = decodeHistory(JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'data', 'nodelib-history.json'), 'utf8')));
   const index = JSON.parse(fs.readFileSync(path.join(ROOT, 'js', 'gen', 'nodelib-index.json'), 'utf8'));

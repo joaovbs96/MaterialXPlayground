@@ -290,9 +290,9 @@ export function diffHistory(versions) {
         removedNodes.delete(node);
       } else {
         const renamedFrom = new Set(renames.values());
-        // Homes the name already had: where carried-over nodedefs live now, and where dropped ones lived.
+        // Homes the name already had: every previous home, plus where carried-over nodedefs live now.
         const prevHomes = new Set(carried.map((nd) => homeOf(v.defs[nd])));
-        prevNodes.get(node).forEach((nd) => { if (!v.defs[nd] && !renamedFrom.has(nd)) prevHomes.add(homeOf(prev[nd])); });
+        prevNodes.get(node).forEach((nd) => prevHomes.add(homeOf(prev[nd])));
         const newHome = [];
         nds.forEach((nd) => {
           const b = v.defs[nd];
