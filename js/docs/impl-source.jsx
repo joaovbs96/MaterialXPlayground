@@ -40,17 +40,20 @@
             return 0;
         };
 
-        // Escape closes the panel only when nothing else owns it: no open tooltip,
-        // listbox, menu or modal dialog, focus not on a glossary term or a text field elsewhere.
+        // Escape closes the panel only while it is visible (keep-alive views stay mounted)
+        // and nothing else owns it: no open tooltip, listbox, menu or modal dialog,
+        // focus not on a glossary term or in a text field outside the panel.
         const shownAll = (sel) => Array.from(document.querySelectorAll(sel)).filter((el) => el.getClientRects().length > 0);
+        const TEXT_INPUT = /^(text|search|email|number|password|tel|url)$/;
+        const isTextEntry = (a) => a.isContentEditable || a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && TEXT_INPUT.test(a.type || 'text'));
         const implSourceEscapeOwned = (panel) => {
+            if (!panel || !panel.getClientRects().length) return false;
             if (shownAll('[role="tooltip"], [role="listbox"], [role="menu"]').length) return false;
-            if (shownAll('[aria-modal="true"]').some((m) => !(panel && m.contains(panel)))) return false;
+            if (shownAll('[aria-modal="true"]').some((m) => !m.contains(panel))) return false;
             const a = document.activeElement;
             if (!a || !a.closest) return true;
             if (a.closest('[data-glossary-term]')) return false;
-            const field = a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-            return !(field && !(panel && panel.contains(a)));
+            return !(isTextEntry(a) && !panel.contains(a));
         };
 
         // implRow: the signature's nodelib-index impl row (targets, inherited,
