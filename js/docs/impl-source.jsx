@@ -41,13 +41,16 @@
         };
 
         // Escape closes the panel only when nothing else owns it: no open tooltip,
-        // listbox, menu or modal dialog, and focus not on a glossary term.
+        // listbox, menu or modal dialog, focus not on a glossary term or a text field elsewhere.
         const shownAll = (sel) => Array.from(document.querySelectorAll(sel)).filter((el) => el.getClientRects().length > 0);
         const implSourceEscapeOwned = (panel) => {
             if (shownAll('[role="tooltip"], [role="listbox"], [role="menu"]').length) return false;
             if (shownAll('[aria-modal="true"]').some((m) => !(panel && m.contains(panel)))) return false;
             const a = document.activeElement;
-            return !(a && a.closest && a.closest('[data-glossary-term]'));
+            if (!a || !a.closest) return true;
+            if (a.closest('[data-glossary-term]')) return false;
+            const field = a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+            return !(field && !(panel && panel.contains(a)));
         };
 
         // implRow: the signature's nodelib-index impl row (targets, inherited,
