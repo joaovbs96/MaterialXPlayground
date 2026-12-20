@@ -52,7 +52,7 @@
             const hide = () => setPos(null);
             return (
                 <React.Fragment>
-                    <span ref={ref} tabIndex={0} aria-describedby={pos ? tipId : undefined}
+                    <span ref={ref} tabIndex={0} data-glossary-term="" aria-describedby={pos ? tipId : undefined}
                         onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}
                         onKeyDown={(e) => { if (e.key === 'Escape') hide(); }}
                         className="underline decoration-dotted decoration-fg-subtle underline-offset-[3px] cursor-help rounded-sm focus:outline-none focus-visible:ring-1 focus-visible:ring-focus">

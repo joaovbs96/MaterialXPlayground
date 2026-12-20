@@ -18,14 +18,16 @@
             return implSourceText.get(file);
         };
 
-        // An .mtlx impl file holds inline `sourcecode`: show just the
-        // <implementation> element for this nodedef and target.
+        // An .mtlx impl file: show just the <implementation> element for this
+        // nodedef and target, with what it says about where the code lives.
         const implElementXml = (text, ndNames, target) => {
             const doc = new DOMParser().parseFromString(text, 'application/xml');
             const impls = Array.from(doc.getElementsByTagName('implementation'));
             const hit = ndNames.map((nd) => impls.find((el) => el.getAttribute('nodedef') === nd
                 && (el.getAttribute('target') || '').split(',').map((t) => t.trim()).indexOf(target) !== -1)).find(Boolean);
-            return hit ? new XMLSerializer().serializeToString(hit).replace(/ xmlns="[^"]*"/, '') : null;
+            if (!hit) return null;
+            return { xml: new XMLSerializer().serializeToString(hit).replace(/ xmlns="[^"]*"/, ''),
+                file: hit.getAttribute('file') || '', fn: hit.getAttribute('function') || '', inline: hit.hasAttribute('sourcecode') };
         };
 
         // The entry point of a function file: by convention named like the file
@@ -38,6 +40,16 @@
             return 0;
         };
 
+        // Escape closes the panel only when nothing else owns it: no open tooltip,
+        // listbox, menu or modal dialog, and focus not on a glossary term.
+        const shownAll = (sel) => Array.from(document.querySelectorAll(sel)).filter((el) => el.getClientRects().length > 0);
+        const implSourceEscapeOwned = (panel) => {
+            if (shownAll('[role="tooltip"], [role="listbox"], [role="menu"]').length) return false;
+            if (shownAll('[aria-modal="true"]').some((m) => !(panel && m.contains(panel)))) return false;
+            const a = document.activeElement;
+            return !(a && a.closest && a.closest('[data-glossary-term]'));
+        };
+
         // implRow: the signature's nodelib-index impl row (targets, inherited,
         // files); ndNames: its nodedef names, the selected version first.
         function DocsImplSourcePanel({ lib, group, nodeName, implRow, ndNames, onClose }) {
@@ -47,7 +59,14 @@
             }, [implRow]);
             const [target, setTarget] = React.useState(() => (targets.indexOf('genglsl') !== -1 ? 'genglsl' : targets[0]));
             const [state, setState] = React.useState({ status: 'loading' });
-            useEscapeToClose(onClose, true);
+            const panelRef = React.useRef(null);
+            const onCloseRef = React.useRef(onClose);
+            onCloseRef.current = onClose;
+            React.useEffect(() => {
+                const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && implSourceEscapeOwned(panelRef.current)) onCloseRef.current(); };
+                window.addEventListener('keydown', onKey);
+                return () => window.removeEventListener('keydown', onKey);
+            }, []);
             const file = (implRow.files || {})[target];
             const inherited = implRow.inherited.indexOf(target) !== -1;
             React.useEffect(() => {
@@ -58,9 +77,14 @@
                     if (cancelled) return;
                     const ext = file.split('.').pop().toLowerCase();
                     if (ext === 'mtlx') {
-                        const xml = implElementXml(text, ndNames, inherited ? IMPL_SOURCE_PARENT[target] : target);
-                        if (!xml) setState({ status: 'error', message: 'No implementation element for this signature in ' + file });
-                        else setState({ status: 'ready', code: xml, language: 'xml', focusLine: 0, note: 'Inline source code in ' + file });
+                        const genTarget = inherited ? IMPL_SOURCE_PARENT[target] : target;
+                        const hit = implElementXml(text, ndNames, genTarget);
+                        // No sourcecode and no file: the generator emits the code itself.
+                        const note = !hit ? '' : hit.inline ? 'Inline source code in ' + file
+                            : hit.file ? (hit.fn ? hit.fn + ' in ' : '') + hit.file + ', outside the libraries folder (' + file + ')'
+                            : 'Built into the ' + (IMPL_SOURCE_LABELS[genTarget] || genTarget) + ' shader generator; no library source file (' + file + ')';
+                        if (!hit) setState({ status: 'error', message: 'No implementation element for this signature in ' + file });
+                        else setState({ status: 'ready', code: hit.xml, language: 'xml', focusLine: 0, note, builtin: !hit.inline && !hit.file });
                     } else {
                         setState({ status: 'ready', code: text, language: IMPL_SOURCE_LANG[ext] || null, focusLine: functionLine(text, file), note: file });
                     }
@@ -82,12 +106,12 @@
                             ariaLabel="Implementation target"
                         />
                     </label>
-                    {state.note && <span className="min-w-0 truncate font-mono text-[11px] text-fg-subtle" title={state.note}>{state.note}</span>}
+                    {state.note && <span className={'min-w-0 truncate text-[11px] ' + (state.builtin ? 'text-fg-muted' : 'font-mono text-fg-subtle')} title={state.note}>{state.note}</span>}
                     {inherited && <span className="text-[11px] text-fg-subtle">inherited from GLSL</span>}
                 </React.Fragment>
             );
             return (
-                <div className="bg-surface-raised border border-line rounded-xl overflow-hidden">
+                <div ref={panelRef} className="bg-surface-raised border border-line rounded-xl overflow-hidden">
                     <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-line bg-chrome/70">
                         <div className="min-w-0 flex flex-col">
                             <span className="text-[11px] text-fg-muted truncate">{lib}<span className="text-fg-faint"> / </span>{group}</span>
