@@ -23148,9 +23148,6 @@
     },
     "diminish": {
      "accepted_values": "soft [0.0, 1.0]"
-    },
-    "type": {
-     "accepted_values": "soft [0, 3]"
     }
    },
    "impl": [
@@ -24839,9 +24836,6 @@
     },
     "diminish": {
      "accepted_values": "soft [0.0, 1.0]"
-    },
-    "type": {
-     "accepted_values": "soft [0, 3]"
     }
    },
    "impl": [

@@ -189,6 +189,13 @@ export const libraryRange = (el) => {
     return parts.join(', ') + (perChannel ? ' per channel' : '');
 };
 
+// True when a description lists its allowed values: "one of" followed by
+// two or more numbers or quoted words, each optionally labelled "(Name)",
+// e.g. "One of 0 (Perlin), 1 (Cell), or 3 (Fractal)". No range then.
+const ENUM_VALUE = String.raw`(?:-?\d+(?:\.\d+)?|"[^"]*"|'[^']*')(?:\s*\([^)]*\))?`;
+const ENUMERATES_RE = new RegExp(String.raw`\bone of\s+` + ENUM_VALUE + String.raw`(?:\s*,\s*(?:or\s+)?|\s+or\s+)` + ENUM_VALUE, 'i');
+export const enumeratesValues = (desc) => ENUMERATES_RE.test(String(desc || ''));
+
 // Ported from js/docs/port-tables.jsx's buildAutoTablesFromDefs: builds
 // port tables (viewer's shape) from a node's nodedefs when there's no spec
 // documentation. One table per SIGNATURE; callers pre-dedupe versions.
@@ -205,8 +212,8 @@ export const buildAutoTablesFromDefs = (defs) => {
             let dv = '';
             try { dv = (inp.getValueString && inp.getValueString()) || ''; } catch (e) { /* none */ }
             const enumv = attrOf(inp, 'enum');
-            const range = libraryRange(inp);
             const row = { description: docOf(inp), type: inp.getType(), default: dv };
+            const range = enumeratesValues(row.description) ? '' : libraryRange(inp);
             const accepted = [enumv, range].filter(Boolean).join('; ');
             if (accepted) { row.accepted_values = accepted; anyAccepted = true; }
             ports[inp.getName()] = row;
@@ -282,6 +289,7 @@ export const buildSpecRangeFill = (defs, portTables) => {
         for (const [port, row] of Object.entries(table.ports || {})) {
             const ranges = byPort.get(port);
             if (!ranges || ranges.size !== 1 || (row.accepted_values || '').trim()) continue;
+            if (enumeratesValues(row.description)) continue;
             const r = [...ranges][0];
             if (r) fill[port] = { accepted_values: r };
         }

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  libraryRange, libraryNodeDoc, buildSpecRangeFill, buildAutoTablesFromDefs,
+  libraryRange, libraryNodeDoc, buildSpecRangeFill, buildAutoTablesFromDefs, enumeratesValues,
 } from "../../scripts/lib/nodedef-extract.mjs";
 
 const el = (name, type, attrs = {}, value = "") => ({
@@ -69,4 +69,23 @@ test("buildSpecRangeFill only fills empty accepted-values cells, skips disagreei
   }];
   assert.deepEqual(buildSpecRangeFill(defs, tables), { a: { accepted_values: "[0, 1]" } });
   assert.equal(buildSpecRangeFill(defs, [{ headers: ["port", "type"], ports: { a: {} } }]), null);
+});
+
+test("a description that enumerates its values gets no range fill", () => {
+  const NOISE = "The type of noise function to use.  One of 0 (Perlin), 1 (Cell), 2 (Worley), or 3 (Fractal)";
+  assert.equal(enumeratesValues(NOISE), true);
+  assert.equal(enumeratesValues('One of "linear" or "srgb"'), true);
+  assert.equal(enumeratesValues("Selects one of several streams."), false);
+  assert.equal(enumeratesValues("One of two forms:"), false);
+  const defs = [def("ND_n", {}, [
+    el("type", "integer", { uisoftmin: "0", uisoftmax: "3" }),
+    el("octaves", "integer", { uimin: "1", uimax: "8" }),
+  ])];
+  const tables = [{
+    headers: ["port", "description", "type", "default", "accepted_values"],
+    ports: { type: { description: NOISE, accepted_values: "" }, octaves: { description: "The number of octaves", accepted_values: "" } },
+  }];
+  assert.deepEqual(buildSpecRangeFill(defs, tables), { octaves: { accepted_values: "[1, 8]" } });
+  const [t] = buildAutoTablesFromDefs([def("ND_n", {}, [el("type", "integer", { doc: NOISE, uisoftmin: "0", uisoftmax: "3" })])]);
+  assert.equal(t.ports.type.accepted_values, undefined);
 });
