@@ -165,7 +165,7 @@ const docOf = (el) => attrOf(el, 'doc').replace(/\s+/g, ' ');
 
 // Range from the library's UI hints: uimin/uimax are UI limits (labelled
 // "UI", not enforced by the shader), uisoftmin/uisoftmax slider hints
-// ("soft"). E.g. "UI [0, 1]", "UI min 0.0, soft [1.0, 3.0]", "soft [0, 1]".
+// ("soft"). E.g. "UI range [0, 1]", "UI min 0.0, soft [1.0, 3.0]", "soft [0, 1]".
 export const libraryRange = (el) => {
     const b = { min: attrOf(el, 'uimin'), max: attrOf(el, 'uimax'),
         smin: attrOf(el, 'uisoftmin'), smax: attrOf(el, 'uisoftmax') };
@@ -175,7 +175,7 @@ export const libraryRange = (el) => {
     const perChannel = used.every((v) => comps(v).length > 1 && comps(v).every((c) => c === comps(v)[0]));
     const fmt = (v) => (perChannel ? comps(v)[0] : (comps(v).length > 1 ? '(' + comps(v).join(', ') + ')' : v));
     const parts = [];
-    if (b.min && b.max) parts.push('UI [' + fmt(b.min) + ', ' + fmt(b.max) + ']');
+    if (b.min && b.max) parts.push('UI range [' + fmt(b.min) + ', ' + fmt(b.max) + ']');
     else {
         if (b.min) parts.push('UI min ' + fmt(b.min));
         if (b.max) parts.push('UI max ' + fmt(b.max));

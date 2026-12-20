@@ -258,7 +258,7 @@
 
         // Library extras (scripts/lib/nodedef-extract.mjs): table.portMeta
         // gives uiname/uifolder/range per port, `libFill` fills empty spec cells.
-        const LIB_RANGE_NOTE = 'UI [a, b] is the range an editor should allow (uimin/uimax); the shader does not clamp to it. soft [a, b] is only the suggested slider range (uisoftmin/uisoftmax).';
+        const LIB_RANGE_NOTE = 'UI range [a, b] is the range an editor should allow (uimin/uimax); the shader does not clamp to it. soft [a, b] is only the suggested slider range (uisoftmin/uisoftmax).';
         const LIB_FILL_TITLE = 'Not in the specification, read from the library nodedef. ' + LIB_RANGE_NOTE;
         const LIB_RANGE_TITLE = 'Read from the library nodedef. ' + LIB_RANGE_NOTE;
         // Group label rows from uifolder; unfoldered rows after a group get "Outputs" or "Other".
