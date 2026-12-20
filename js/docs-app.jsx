@@ -790,16 +790,36 @@
                 return filtered;
             }, [jsonData, docFilter, searchTokens, categoryMatchesTypeFilters, fileFilter]);
 
+            // Full-text index (js/docs/search-index.js) over names, ports and
+            // descriptions, built once from the data already loaded.
+            const searchIndex = React.useMemo(() => (jsonData && genData && window.MtlxDocsSearch
+                ? window.MtlxDocsSearch.buildIndex(jsonData, genData) : null), [jsonData, genData]);
+            // Ranked flat results while a text query is present (null otherwise);
+            // the doc, type and file filters still apply, AND'd as in treeData.
+            const searchResults = React.useMemo(() => {
+                const { name: query, outType, inType } = searchTokens;
+                if (!query || !searchIndex) return null;
+                const fileCats = fileFilter && fileFilter.categories ? new Set(fileFilter.categories) : null;
+                return window.MtlxDocsSearch.search(searchIndex, query, (e) => {
+                    const info = jsonData[e.lib][e.group][e.name];
+                    if (docFilter === 'undocumented' && !isUndocumented(info)) return false;
+                    if (docFilter === 'documented' && isUndocumented(info)) return false;
+                    if ((outType || inType) && !categoryMatchesTypeFilters(e.lib, e.group, e.name)) return false;
+                    return !fileCats || fileCats.has(e.name);
+                });
+            }, [searchIndex, searchTokens, jsonData, docFilter, categoryMatchesTypeFilters, fileFilter]);
+
             // While searching, show all matches regardless of stored
             // expansion state; clearing the query restores the prior state.
             const forceOpen = searchQuery.trim() !== '';
             const matchCount = React.useMemo(() => {
+                if (searchResults) return searchResults.length;
                 if (!treeData || !forceOpen) return null;
                 let n = 0;
                 Object.values(treeData).forEach(gs =>
                     Object.values(gs).forEach(ns => { n += Object.keys(ns).length; }));
                 return n;
-            }, [treeData, forceOpen]);
+            }, [treeData, forceOpen, searchResults]);
 
             // VS Code test seam (mirrors graph-app.jsx's
             // __mtlxGraphSelectionState): the file-filter chip state plus
@@ -1086,6 +1106,8 @@
                             {!chromeless && (
                                 <DocsSidebar
                                     treeData={treeData}
+                                    searchResults={searchResults}
+                                    jsonData={jsonData}
                                     docFilter={docFilter}
                                     forceOpen={forceOpen}
                                     searchQuery={searchQuery}

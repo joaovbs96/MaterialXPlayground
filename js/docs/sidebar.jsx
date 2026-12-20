@@ -12,11 +12,78 @@
             <MtlxIcon name="chevron-down" className="w-4 h-4 inline-block mr-1 text-fg-muted" />
         );
 
+        // Search-match highlight and the ranked result list's section labels
+        // (js/docs/search-index.js tiers: name, port name, description).
+        const SEARCH_MARK = 'bg-accent-wash/20 text-accent-fg-strong rounded-[2px]';
+        const SEARCH_TIER_LABELS = ['Name matches', 'Port matches', 'Description matches'];
+        const Highlight = ({ text, at, len }) => (
+            <React.Fragment>{text.slice(0, at)}<mark className={SEARCH_MARK}>{text.slice(at, at + len)}</mark>{text.slice(at + len)}</React.Fragment>
+        );
+        // Why a result matched: the port name, or a short description snippet.
+        function SearchReason({ reason }) {
+            if (reason.kind === 'port') {
+                return <span>port <code className="font-mono text-fg-muted"><Highlight text={reason.port} at={reason.at} len={reason.len} /></code></span>;
+            }
+            if (reason.kind === 'desc' || reason.kind === 'portdesc') {
+                const sn = reason.snippet;
+                return (
+                    <span>
+                        {reason.kind === 'portdesc' && <React.Fragment>port <code className="font-mono text-fg-muted">{reason.port}</code>: </React.Fragment>}
+                        {sn.before}<mark className={SEARCH_MARK}>{sn.match}</mark>{sn.after}
+                    </span>
+                );
+            }
+            return null;
+        }
+        // Flat ranked list shown instead of the tree while a text query is set.
+        function SearchResultList({ results, jsonData, selectedNode, setSelectedNode, stats }) {
+            if (!results.length) return <div className="text-xs text-fg-subtle italic">No matching nodes.</div>;
+            return (
+                <ul className="space-y-0.5 text-sm" aria-label="Search results">
+                    {results.map((r, i) => {
+                        const isSelected = selectedNode && selectedNode.name === r.name
+                            && selectedNode.lib === r.lib && selectedNode.group === r.group;
+                        const undoc = stats && stats.undocKeys.has(`${r.lib}-${r.group}-${r.name}`);
+                        const header = i === 0 || results[i - 1].tier !== r.tier;
+                        const tierCount = header ? results.filter((x) => x.tier === r.tier).length : 0;
+                        return (
+                            <li key={r.lib + '/' + r.group + '/' + r.name}>
+                                {header && (
+                                    <div className={'text-[11px] font-medium text-fg-subtle pb-1 ' + (i === 0 ? '' : 'pt-3')}>
+                                        {SEARCH_TIER_LABELS[r.tier]} <span className="tabular-nums text-fg-faint">{tierCount}</span>
+                                    </div>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedNode({ lib: r.lib, group: r.group, name: r.name, info: jsonData[r.lib][r.group][r.name] })}
+                                    aria-current={isSelected ? 'true' : undefined}
+                                    className={'w-full text-left py-1 px-2 rounded ' + (isSelected
+                                        ? 'bg-selection/20 text-accent-fg-strong'
+                                        : 'text-fg-muted hover:bg-hover hover:text-fg')}
+                                >
+                                    <span className="flex items-baseline gap-2 min-w-0">
+                                        <span className="font-mono text-xs break-all">
+                                            {r.reason.kind === 'name' ? <Highlight text={r.name} at={r.reason.at} len={r.reason.len} /> : r.name}
+                                            {undoc && <span title="No docs" className="inline-block w-1.5 h-1.5 rounded-full bg-fg-faint ml-1.5 align-middle" />}
+                                        </span>
+                                        <span className="ml-auto shrink-0 text-[10px] text-fg-faint">{r.lib}/{r.group}</span>
+                                    </span>
+                                    {r.reason.kind !== 'name' && (
+                                        <span className="block text-[11px] leading-4 text-fg-subtle mt-0.5 break-words"><SearchReason reason={r.reason} /></span>
+                                    )}
+                                </button>
+                            </li>
+                        );
+                    })}
+                </ul>
+            );
+        }
+
         // DocsSidebar — the "Node Library" panel (header + lib/group/node
         // tree). Purely presentational: App owns all state and derived
         // data and passes it down as props.
         function DocsSidebar({
-            treeData, docFilter, forceOpen, searchQuery, setSearchQuery, matchCount,
+            treeData, searchResults, jsonData, docFilter, forceOpen, searchQuery, setSearchQuery, matchCount,
             searchOutType, searchInType, setSearchOutType, setSearchInType,
             outputTypeOptions, takesTypeOptions,
             expandAll, collapseAll, expandedLibs, toggleLib, expandedGroups, toggleGroup,
@@ -133,7 +200,8 @@
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Search nodes"
+                                placeholder="Search names, ports, descriptions"
+                                aria-label="Search nodes by name, port or description"
                                 className="w-full bg-surface-sunken border border-line-control rounded-md h-8 pl-3 pr-16 text-sm text-fg-soft placeholder-fg-subtle focus:outline-none focus:border-focus"
                             />
                             <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
@@ -251,6 +319,11 @@
                         )}
                     </div>
                     <div className="px-4 pb-4 pt-1">
+                    {searchResults ? (
+                        <SearchResultList results={searchResults} jsonData={jsonData} selectedNode={selectedNode}
+                            setSelectedNode={setSelectedNode} stats={stats} />
+                    ) : (
+                    <React.Fragment>
                     {docFilter !== 'all' && !forceOpen && Object.keys(treeData).length === 0 && (
                         <div className="text-xs text-fg-subtle italic">No matching nodes.</div>
                     )}
@@ -319,6 +392,8 @@
                             </div>
                         ))}
                     </div>
+                    </React.Fragment>
+                    )}
                     </div>
                 </div>
             );
@@ -368,8 +443,8 @@
                                 <div className="font-semibold text-fg mb-1">Finding a node</div>
                                 <ul className={HELP_LIST}>
                                     <li>The left panel groups nodes by library, then node group. <span className="text-fg">All</span>, <span className="text-fg">Docs</span> and <span className="text-fg">No docs</span> switch between every node, nodes with a specification entry, and nodes without one (marked with a gray dot).</li>
-                                    <li>The search box matches node names. The button beside it expands or collapses every group.</li>
-                                    <li><span className="text-fg">Inputs</span> and <span className="text-fg">Outputs</span> keep nodes with a signature that takes or returns a type. Typing <code>in:color3</code> or <code>out:float</code> in the search box does the same and combines with a name.</li>
+                                    <li>The search box matches node names, port names and descriptions. Results are ranked in that order, and each one says why it matched. The button beside it expands or collapses every group.</li>
+                                    <li><span className="text-fg">Inputs</span> and <span className="text-fg">Outputs</span> keep nodes with a signature that takes or returns a type. Typing <code>in:color3</code> or <code>out:float</code> in the search box does the same and combines with a text search.</li>
                                     <li><span className="text-fg">Filter by file</span> narrows the tree to the nodes used in the .mtlx files you pick (in VS Code, use the Filter Node Docs by Current File command).</li>
                                     <li>Every node has its own link, <code>#/library/group/node</code>; <span className="text-fg">Copy link</span> copies it (not shown in VS Code or the desktop app).</li>
                                 </ul>

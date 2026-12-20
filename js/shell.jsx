@@ -138,6 +138,8 @@ const VIEW_DEPS = {
         css: ['vendor/katex/katex.min.css'],
         scripts: [
             'vendor/katex/katex.min.js',
+            // Plain-JS docs helpers, shared with tests/unit via a Node eval.
+            'js/docs/search-index.js',
         ],
         babelScripts: [
             'js/shared/mtlx-ui.jsx',
