@@ -38,8 +38,8 @@ export const FAMILIES = [
       ramplr: "Linear ramp from left to right.",
       ramptb: "Linear ramp from top to bottom.",
       ramp4: "Bilinear ramp between four corner values.",
-      splitlr: "Hard left/right split matte at a U value.",
-      splittb: "Hard top/bottom split matte at a V value.",
+      splitlr: "Left/right split matte at a U value.",
+      splittb: "Top/bottom split matte at a V value.",
     },
   },
   {
@@ -146,6 +146,9 @@ export function firstSentence(md) {
 const dimStem = (n) => { const m = /^(.*?)(2d|3d)$/i.exec(n); return m ? { stem: m[1].toLowerCase(), dim: m[2].toLowerCase() } : null; };
 const shapeStem = (n) => n.toLowerCase().replace(/^(hex)?tiled/, "").replace(/s$/, "");
 const commonPrefix = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
+// Name-prefix neighbours that share letters but not meaning.
+const NOT_RELATED = new Set(["normalize|normalmap", "invert|invertmatrix"]);
+const notRelated = (a, b) => NOT_RELATED.has(a < b ? a + "|" + b : b + "|" + a);
 const underscoreSuffix = (a, b) => {
   let i = 0;
   while (i < a.length && i < b.length && a[a.length - 1 - i] === b[b.length - 1 - i]) i++;
@@ -203,7 +206,7 @@ export function buildRelated(entries) {
       const td = dimStem(t.name);
       if (ed && td && ed.stem === td.stem) add(t, 290, "variant");
       else if (t.group === e.group && shapeStem(t.name) === shapeStem(e.name)) add(t, 250, "variant");
-      else if (t.group === e.group && t.lib === e.lib && (commonPrefix(e.name, t.name) >= 6 || underscoreSuffix(e.name, t.name) >= 8)) {
+      else if (t.group === e.group && t.lib === e.lib && !notRelated(e.name, t.name) && (commonPrefix(e.name, t.name) >= 6 || underscoreSuffix(e.name, t.name) >= 8)) {
         add(t, 50 - Math.min(40, Math.abs(e.name.length - t.name.length)), "group");
       }
     });

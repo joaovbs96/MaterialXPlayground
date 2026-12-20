@@ -68,4 +68,7 @@ test('the committed Related data covers the common families', () => {
   assert.ok(rel['stdlib/texture2d/image'].some((x) => x.name === 'hextiledimage'));
   assert.ok(rel['bxdf/pbr/standard_surface'].some((x) => x.name === 'open_pbr_surface'));
   assert.ok(rel['pbrlib/pbr/mix'].some((x) => x.name === 'layer'));
+  assert.ok(!(rel['stdlib/math/normalize'] || []).some((x) => x.name === 'normalmap'));
+  assert.ok(!rel['stdlib/math/invertmatrix'].some((x) => x.name === 'invert'));
+  assert.ok(rel['stdlib/math/transformpoint'].some((x) => x.name === 'transformvector'));
 });
