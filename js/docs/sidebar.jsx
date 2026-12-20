@@ -327,8 +327,10 @@
         // DocsHelpDialog — the "?" Help modal. App keeps ownership of showHelp
         // state and its useEscapeToClose(...) call (least change from the
         // original single-file App); this component just receives open/onClose.
+        const HELP_LIST = 'list-disc pl-5 space-y-1.5 marker:text-fg-faint';
         function DocsHelpDialog({ open, onClose }) {
             if (!open) return null;
+            const helpVersion = window.MTLX_HEADER_VERSION || (window.MtlxAssets && window.MtlxAssets.MTLX_TAG) || '';
             // Help popup: click-outside or Esc closes. Rendered via a portal
             // directly under <body>, so a transformed/filtered ancestor can't
             // hijack position:fixed's containing block and break the overlay.
@@ -357,43 +359,39 @@
                         </div>
                         <div className="space-y-3 text-sm text-fg-secondary">
                             <p>
-                                Documentation browser and live previews for the MaterialX node libraries.
+                                A reference for every node in the MaterialX {helpVersion} libraries. Descriptions
+                                and port tables come from the official specification; types, defaults, UI hints
+                                and implementations come from the library node definitions. The same pages open
+                                from the Graph Editor and from VS Code hovers.
                             </p>
-                            <p>
-                                This page is a browsable reference for the MaterialX node libraries. The
-                                documentation is parsed live from the official specification (pinned to the
-                                version shown in the header) and joined with the node definitions reported
-                                by the MaterialX runtime itself.
-                            </p>
-                            <p>
-                                <span className="font-semibold text-fg">Browsing.</span>{' '}
-                                The left panel lists every node, grouped by library and node group. The
-                                segmented control above the search box shows all nodes, only documented, or
-                                only undocumented ones, each with its count. Use the search box to filter by
-                                name, and the icon next to it to expand or collapse everything. The
-                                "Inputs"/"Outputs" row below filters by port type: "Outputs" keeps nodes
-                                with a signature that outputs the chosen type, "Inputs" keeps nodes with a
-                                signature that takes it as an input; choosing "any" clears a filter. Typing{' '}
-                                <code>out:&lt;type&gt;</code> or <code>in:&lt;type&gt;</code> directly into
-                                the search box (e.g. <code>out:color3</code>) does the same thing and can be
-                                combined with a name and with each other.
-                            </p>
-                            <p>
-                                <span className="font-semibold text-fg">Documentation.</span>{' '}
-                                Selecting a node shows its description, port tables, and references from the
-                                specification. Links to other nodes open directly in the app; everything else
-                                opens the official spec on GitHub.
-                            </p>
-                            <p>
-                                <span className="font-semibold text-fg">3D preview.</span>{' '}
-                                Most nodes render live in WebGL: drag to orbit, scroll to zoom. The controls
-                                on the viewport switch the preview geometry, start/stop the turntable
-                                rotation, show the environment as background, save a PNG preview, and go
-                                full screen. Editing values in the parameter panel regenerates the shader,
-                                and the node can be downloaded as a .mtlx document with the current values.
-                                The cube button in the panel header toggles all WebGL previews globally, to
-                                save resources on slow machines.
-                            </p>
+                            <div>
+                                <div className="font-semibold text-fg mb-1">Finding a node</div>
+                                <ul className={HELP_LIST}>
+                                    <li>The left panel groups nodes by library, then node group. <span className="text-fg">All</span>, <span className="text-fg">Docs</span> and <span className="text-fg">No docs</span> switch between every node, nodes with a specification entry, and nodes without one (marked with a gray dot).</li>
+                                    <li>The search box matches node names. The button beside it expands or collapses every group.</li>
+                                    <li><span className="text-fg">Inputs</span> and <span className="text-fg">Outputs</span> keep nodes with a signature that takes or returns a type. Typing <code>in:color3</code> or <code>out:float</code> in the search box does the same and combines with a name.</li>
+                                    <li><span className="text-fg">Filter by file</span> narrows the tree to the nodes used in the .mtlx files you pick (in VS Code, use the Filter Node Docs by Current File command).</li>
+                                    <li>Every node has its own link, <code>#/library/group/node</code>; <span className="text-fg">Copy link</span> copies it.</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <div className="font-semibold text-fg mb-1">Reading a node</div>
+                                <ul className={HELP_LIST}>
+                                    <li><span className="text-fg">Signature</span> picks one of the node's type signatures, and <span className="text-fg">Version</span> one of its nodedef versions (same ports, different defaults). The tables and the preview follow the choice.</li>
+                                    <li>Port tables list inputs and outputs with type, default and accepted values. Color defaults show a swatch in sRGB; hover it for the raw linear value. Group rows such as <span className="text-fg">Base</span> or <span className="text-fg">Coat</span> come from the library's UI folders.</li>
+                                    <li>A small <span className="text-fg">library</span> tag marks a value the specification leaves empty, read from the nodedef instead. <code>UI range [a, b]</code> is the range an editor should allow; <code>soft [a, b]</code> is only a suggested slider range. Neither clamps the shader.</li>
+                                    <li>Nodes without a specification entry get tables generated from their nodedefs, with a notice saying so.</li>
+                                    <li><span className="text-fg">Implementations</span> shows which shading languages implement the selected signature. <span className="text-fg">View implementation</span> shows the node graph behind it, when there is one. <span className="text-fg">Official spec</span> opens the node's entry on GitHub.</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <div className="font-semibold text-fg mb-1">3D preview</div>
+                                <ul className={HELP_LIST}>
+                                    <li>Most nodes render live: drag to orbit, scroll to zoom. The viewport buttons change the geometry and background, pause the rotation, save a PNG and go full screen.</li>
+                                    <li>Editing a value in <span className="text-fg">Parameters</span> updates the preview. <span className="text-fg">Download .mtlx</span> saves the node with your values, <span className="text-fg">Send to Editor</span> opens it in the Graph Editor (not in VS Code), and <span className="text-fg">Reset</span> restores the defaults.</li>
+                                    <li>The cube button at the top of the left panel turns every preview off or on, to save resources on slow machines.</li>
+                                </ul>
+                            </div>
                             <p className="text-fg-muted">
                                 Something broken or missing? Report it on the{' '}
                                 <a
