@@ -17,7 +17,6 @@
         const mine = (it) => it.lib === lib && groupKey(it.group) === group;
         const own = (it) => {
             if (!homed) return true;
-            if (it.k === 'node-added') return it.home ? mine(it) : !home || since === (node.since || null);
             return mine(it);
         };
         const versions = (node.changes || [])

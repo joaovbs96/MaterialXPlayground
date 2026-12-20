@@ -213,10 +213,9 @@ function diffNodedef(nd, a, b) {
   return items;
 }
 
-/** Version history per node of the NEWEST version: { versions (oldest
- * first), nodes: { name: { since, homes?, sig: {nd: version}, changes: [[version, items]] newest first } },
- * removedNodes: sorted names dropped along the way, removed: [{ node, last, lib, group }] }. since is null for first-version nodes;
- * homes ("lib/group": since) only for names filed in several groups. */
+/** Per node of the newest version: { since (null = first version), homes? ("lib/group": since,
+ * multi-group names only), sig: {nd: version}, changes: [[version, items]] newest first },
+ * plus versions, removedNodes (names) and removed ([{ node, last, lib, group }]). */
 export function diffHistory(versions) {
   if (!versions.length) return { versions: [], nodes: {}, removedNodes: [] };
   const first = versions[0].version;
@@ -241,18 +240,29 @@ export function diffHistory(versions) {
   const homeOf = (d) => d.lib + "/" + (d.group || "uncategorized");
   const homeSince = new Map();
   const renameKey = (d) => [homeOf(d), d.ver || "", outSummary(d)].join("|");
-  // A nodedef removed and one added in the same release with the same home,
-  // version and output type is a rename (ND_normalmap -> ND_normalmap_float).
+  const inputsOverlap = (a, b) => {
+    const na = new Set(a.in.map((p) => p.n));
+    const shared = b.in.filter((p) => na.has(p.n)).length;
+    return shared * 2 >= Math.max(na.size, b.in.length);
+  };
+  // Same release, same home, version and output type, and most input names
+  // shared: a rename (ND_normalmap -> ND_normalmap_float), not a remove plus add.
   const pairRenames = (prevNds, nds, prevDefs, defs) => {
-    const removed = prevNds.filter((nd) => !defs[nd]);
-    const added = nds.filter((nd) => !prevDefs[nd]);
     const byKey = new Map();
-    removed.forEach((nd) => { const k = renameKey(prevDefs[nd]); byKey.set(k, [...(byKey.get(k) || []), nd]); });
+    prevNds.filter((nd) => !defs[nd]).forEach((nd) => { const k = renameKey(prevDefs[nd]); byKey.set(k, [...(byKey.get(k) || []), nd]); });
     const addedByKey = new Map();
-    added.forEach((nd) => { const k = renameKey(defs[nd]); addedByKey.set(k, [...(addedByKey.get(k) || []), nd]); });
+    nds.filter((nd) => !prevDefs[nd]).forEach((nd) => { const k = renameKey(defs[nd]); addedByKey.set(k, [...(addedByKey.get(k) || []), nd]); });
     const pairs = new Map();
-    addedByKey.forEach((adds, k) => { const rems = byKey.get(k); if (adds.length === 1 && rems && rems.length === 1) pairs.set(adds[0], rems[0]); });
+    addedByKey.forEach((adds, k) => {
+      const rems = byKey.get(k);
+      if (adds.length === 1 && rems && rems.length === 1 && inputsOverlap(prevDefs[rems[0]], defs[adds[0]])) pairs.set(adds[0], rems[0]);
+    });
     return pairs;
+  };
+  const byHome = (defs, nds) => {
+    const m = new Map();
+    nds.forEach((nd) => { const h = homeOf(defs[nd]); m.set(h, [...(m.get(h) || []), defs[nd]]); });
+    return m;
   };
   let prev = null;
   let prevVersion = null;
@@ -260,50 +270,56 @@ export function diffHistory(versions) {
   for (const v of versions) {
     const cur = nodesOf(v.defs);
     Object.keys(v.defs).forEach((nd) => { if (!ndSince.has(nd)) ndSince.set(nd, v.version); });
+    const prevNodes = prev ? nodesOf(prev) : new Map();
     cur.forEach((nds, node) => {
       if (!nodeSince.has(node)) nodeSince.set(node, v.version);
-      nds.forEach((nd) => { const k = node + "|" + homeOf(v.defs[nd]); if (!homeSince.has(k)) homeSince.set(k, v.version); });
+      const items = [];
+      const renames = prev && prevNodes.has(node) ? pairRenames(prevNodes.get(node), nds, prev, v.defs) : new Map();
+      const earlier = (nd) => (prev && prev[nd] ? nd : renames.get(nd));
+      // A home's since: its first release, or inherited from the home a carried-over nodedef moved from.
+      const carried = nds.filter((nd) => earlier(nd));
+      carried.concat(nds.filter((nd) => !earlier(nd))).forEach((nd) => {
+        const k = node + "|" + homeOf(v.defs[nd]);
+        if (homeSince.has(k)) return;
+        const old = earlier(nd);
+        homeSince.set(k, old ? homeSince.get(node + "|" + homeOf(prev[old])) : v.version);
+      });
+      if (!prev) return;
+      if (!prevNodes.has(node)) {
+        byHome(v.defs, nds).forEach((ds) => items.push({ k: "node-added", lib: ds[0].lib, group: ds[0].group, count: ds.length }));
+        removedNodes.delete(node);
+      } else {
+        const renamedFrom = new Set(renames.values());
+        // Homes the name already had: where carried-over nodedefs live now, and where dropped ones lived.
+        const prevHomes = new Set(carried.map((nd) => homeOf(v.defs[nd])));
+        prevNodes.get(node).forEach((nd) => { if (!v.defs[nd] && !renamedFrom.has(nd)) prevHomes.add(homeOf(prev[nd])); });
+        const newHome = [];
+        nds.forEach((nd) => {
+          const b = v.defs[nd];
+          const old = renames.get(nd);
+          if (old) {
+            if (ndSince.get(nd) === v.version) ndSince.set(nd, ndSince.get(old));
+            items.push({ k: "renamed", nd, lib: b.lib, group: b.group, old, new: nd });
+            diffNodedef(nd, prev[old], b).forEach((x) => items.push(x));
+          } else if (prev[nd]) {
+            diffNodedef(nd, prev[nd], b).forEach((x) => items.push(x));
+          } else if (!prevHomes.has(homeOf(b))) {
+            newHome.push(nd);
+          } else {
+            items.push({ k: "nd-added", nd, lib: b.lib, group: b.group, type: outSummary(b), ...(b.ver ? { ver: b.ver } : {}) });
+          }
+        });
+        // First nodedefs of a name in another lib/group: added to that home.
+        byHome(v.defs, newHome).forEach((ds) => items.push({ k: "node-added", home: true, lib: ds[0].lib, group: ds[0].group, count: ds.length }));
+        prevNodes.get(node).forEach((nd) => {
+          if (!v.defs[nd] && !renamedFrom.has(nd)) items.push({ k: "nd-removed", nd, lib: prev[nd].lib, group: prev[nd].group, type: outSummary(prev[nd]), ...(prev[nd].ver ? { ver: prev[nd].ver } : {}) });
+        });
+      }
+      push(node, v.version, items);
     });
-    if (prev) {
-      const prevNodes = nodesOf(prev);
-      cur.forEach((nds, node) => {
-        const items = [];
-        if (!prevNodes.has(node)) {
-          const d = v.defs[nds[0]];
-          items.push({ k: "node-added", lib: d.lib, group: d.group, count: nds.length });
-          removedNodes.delete(node);
-        } else {
-          const renames = pairRenames(prevNodes.get(node), nds, prev, v.defs);
-          const renamedFrom = new Set(renames.values());
-          const prevHomes = new Set(prevNodes.get(node).map((nd) => homeOf(prev[nd])));
-          const newHome = new Map();
-          nds.forEach((nd) => {
-            const b = v.defs[nd];
-            const old = renames.get(nd);
-            if (old) {
-              if (ndSince.get(nd) === v.version) ndSince.set(nd, ndSince.get(old));
-              items.push({ k: "renamed", nd, lib: b.lib, group: b.group, old, new: nd });
-              diffNodedef(nd, prev[old], b).forEach((x) => items.push(x));
-            } else if (prev[nd]) {
-              diffNodedef(nd, prev[nd], b).forEach((x) => items.push(x));
-            } else if (!prevHomes.has(homeOf(b))) {
-              newHome.set(homeOf(b), [...(newHome.get(homeOf(b)) || []), b]);
-            } else {
-              items.push({ k: "nd-added", nd, lib: b.lib, group: b.group, type: outSummary(b), ...(b.ver ? { ver: b.ver } : {}) });
-            }
-          });
-          // First nodedefs of a name in another lib/group: added to that home.
-          newHome.forEach((ds) => items.push({ k: "node-added", home: true, lib: ds[0].lib, group: ds[0].group, count: ds.length }));
-          prevNodes.get(node).forEach((nd) => {
-            if (!v.defs[nd] && !renamedFrom.has(nd)) items.push({ k: "nd-removed", nd, lib: prev[nd].lib, group: prev[nd].group, type: outSummary(prev[nd]), ...(prev[nd].ver ? { ver: prev[nd].ver } : {}) });
-          });
-        }
-        push(node, v.version, items);
-      });
-      prevNodes.forEach((nds, node) => {
-        if (!cur.has(node)) { removedNodes.add(node); const d = prev[nds[0]]; removedLast.set(node, { node, last: prevVersion, lib: d.lib, group: d.group }); }
-      });
-    }
+    prevNodes.forEach((nds, node) => {
+      if (!cur.has(node)) { removedNodes.add(node); const d = prev[nds[0]]; removedLast.set(node, { node, last: prevVersion, lib: d.lib, group: d.group }); }
+    });
     prev = v.defs;
     prevVersion = v.version;
   }

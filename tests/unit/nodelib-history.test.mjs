@@ -126,11 +126,13 @@ test('filters: New in and Changed in per sidebar entry, homes keep their own ite
 
 test('a same-release removed and added nodedef pair is a rename, and a second home gets its own since', () => {
   const A = `<?xml version="1.0"?><materialx version="1.38">
-  <nodedef name="ND_nm" node="nm" nodegroup="math"><input name="space" type="string" value="tangent" /><output name="out" type="vector3" /></nodedef>
+  <nodedef name="ND_nm" node="nm" nodegroup="math"><input name="in" type="vector3" /><input name="scale" type="float" /><input name="space" type="string" value="tangent" /><output name="out" type="vector3" /></nodedef>
+  <nodedef name="ND_sw_a" node="sw" nodegroup="math"><input name="x" type="float" /><input name="y" type="float" /><output name="out" type="float" /></nodedef>
   <nodedef name="ND_cv_float_color3" node="cv" nodegroup="channel"><input name="in" type="float" /><output name="out" type="color3" /></nodedef>
 </materialx>`;
   const B = `<?xml version="1.0"?><materialx version="1.39">
-  <nodedef name="ND_nm_float" node="nm" nodegroup="math"><input name="bitangent" type="vector3" /><output name="out" type="vector3" /></nodedef>
+  <nodedef name="ND_nm_float" node="nm" nodegroup="math"><input name="in" type="vector3" /><input name="scale" type="float" /><input name="bitangent" type="vector3" /><output name="out" type="vector3" /></nodedef>
+  <nodedef name="ND_sw_b" node="sw" nodegroup="math"><input name="p" type="float" /><input name="q" type="float" /><output name="out" type="float" /></nodedef>
   <nodedef name="ND_cv_float_color3" node="cv" nodegroup="channel"><input name="in" type="float" /><output name="out" type="color3" /></nodedef>
   <nodedef name="ND_cv_float_surfaceshader" node="cv" nodegroup="shader"><input name="in" type="float" /><output name="out" type="surfaceshader" /></nodedef>
 </materialx>`;
@@ -141,6 +143,7 @@ test('a same-release removed and added nodedef pair is a rename, and a second ho
   const d = diffHistory(vs);
   assert.equal(d.nodes.nm.sig, undefined);
   assert.deepEqual(d.nodes.nm.changes[0][1].map((i) => i.k + (i.port ? ':' + i.port : '')), ['renamed', 'input-added:bitangent', 'input-removed:space']);
+  assert.deepEqual(d.nodes.sw.changes[0][1].map((i) => i.k), ['nd-added', 'nd-removed']);
   const changes = { versions: d.versions, nodes: d.nodes };
   const ren = H.groupItems(H.entryHistory(changes, 'stdlib', 'math', 'nm', false).versions[0].items)[0];
   assert.deepEqual(JSON.parse(JSON.stringify(H.describe(ren))), ['Nodedef renamed ', { arrow: ['ND_nm', 'ND_nm_float'] }]);
@@ -151,6 +154,26 @@ test('a same-release removed and added nodedef pair is a rename, and a second ho
   assert.deepEqual(JSON.parse(JSON.stringify(H.describe(H.groupItems(shader.versions[0].items)[0]))), ['Added to this group']);
   assert.equal(H.entryHistory(changes, 'stdlib', 'channel', 'cv', true).since, null);
   assert.equal(H.entryHistory(changes, 'stdlib', 'channel', 'cv', true).versions.length, 0);
+});
+
+test('a nodegroup move keeps the home since and the nodedef items, and each new home counts its own nodedefs', () => {
+  const nd = (name, node, group, out) => `<nodedef name="${name}" node="${node}"${group ? ` nodegroup="${group}"` : ''}><input name="in" type="float" /><output name="out" type="${out}" /></nodedef>`;
+  const doc = (v, body) => `<?xml version="1.0"?><materialx version="${v}">${body}</materialx>`;
+  const vs = [
+    ['1.38.0', doc('1.38', nd('ND_t_float', 't', '', 'float'))],
+    ['1.38.5', doc('1.38', nd('ND_t_float', 't', 'texture2d', 'float') + nd('ND_t_color3', 't', 'texture2d', 'color3'))],
+    ['1.39.0', doc('1.39', nd('ND_t_float', 't', 'texture2d', 'float') + nd('ND_t_color3', 't', 'texture2d', 'color3')
+      + nd('ND_m_float', 'm', 'math', 'float') + nd('ND_m_bsdf', 'm', 'pbr', 'BSDF') + nd('ND_m_edf', 'm', 'pbr', 'EDF'))],
+  ].map(([version, xml]) => ({ version, tag: 'v' + version, defs: summarizeVersion(extractNodedefs(xml, 'libraries/stdlib/stdlib_defs.mtlx')) }));
+  const d = diffHistory(vs);
+  assert.equal(d.nodes.t.homes, undefined);
+  assert.deepEqual(d.nodes.t.sig, { ND_t_color3: '1.38.5' });
+  assert.deepEqual(d.nodes.t.changes.find(([v]) => v === '1.38.5')[1].map((i) => i.k + ':' + (i.nd || '')).sort(), ['nd-added:ND_t_color3', 'nodegroup:ND_t_float']);
+  assert.deepEqual(d.nodes.m.homes, { 'stdlib/math': '1.39.0', 'stdlib/pbr': '1.39.0' });
+  const changes = { versions: d.versions, nodes: d.nodes };
+  const pbr = H.entryHistory(changes, 'stdlib', 'pbr', 'm', true);
+  assert.deepEqual(JSON.parse(JSON.stringify(H.describe(H.groupItems(pbr.versions[0].items)[0]))), ['Node added with 2 nodedefs']);
+  assert.deepEqual(JSON.parse(JSON.stringify(H.describe(H.groupItems(H.entryHistory(changes, 'stdlib', 'math', 'm', true).versions[0].items)[0]))), ['Node added']);
 });
 
 test('the committed history matches the committed node index', () => {
