@@ -1188,6 +1188,16 @@ export const contrast = [
         "kind": "text"
     },
     {
+        "fg": "code-inline-fg",
+        "bg": "surface-raised",
+        "kind": "text"
+    },
+    {
+        "fg": "code-inline-fg",
+        "bg": "surface-base",
+        "kind": "text"
+    },
+    {
         "fg": "line-strong",
         "bg": "surface-raised",
         "kind": "ui"

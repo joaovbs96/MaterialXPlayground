@@ -99,7 +99,7 @@
         "code-attr": "#635d57",
         "code-string": "#15803d",
         "code-inline-bg": "#e8e3da",
-        "code-inline-fg": "#b45309",
+        "code-inline-fg": "#b25105",
         "code-block-bg": "#f7f2e8",
         "code-syntax-text": "#2a2520",
         "code-syntax-comment": "#008000",
