@@ -322,6 +322,26 @@ export const buildSpecRangeFill = (defs, portTables) => {
     return Object.keys(fill).length ? fill : null;
 };
 
+// Library uifolder per input for spec-documented nodes, so spec tables get the
+// auto tables' group dividers. Ports whose nodedefs disagree are left out.
+// Returns { port: folder } or null.
+export const buildSpecFolders = (defs) => {
+    const byPort = new Map();
+    for (const def of defs) {
+        for (const inp of defInputs(def)) {
+            const nm = safe(() => inp.getName(), '');
+            if (!nm) continue;
+            if (!byPort.has(nm)) byPort.set(nm, new Set());
+            byPort.get(nm).add(attrOf(inp, 'uifolder'));
+        }
+    }
+    const out = {};
+    for (const [nm, folders] of byPort) {
+        if (folders.size === 1 && [...folders][0]) out[nm] = [...folders][0];
+    }
+    return Object.keys(out).length ? out : null;
+};
+
 // Ported from js/docs/port-tables.jsx's NodeDefPortsTable union walk; takes
 // an already-fetched `defs` array instead of querying stdlib itself. One
 // row per distinct input/output name+kind, types deduped across all defs.

@@ -24,6 +24,7 @@ import {
   buildDefPorts,
   libraryNodeDoc,
   buildSpecRangeFill,
+  buildSpecFolders,
   nodedefOutputNames,
   buildImplIndex,
   buildImplRows,
@@ -148,6 +149,8 @@ async function build() {
       // Spec text wins; library ranges only fill empty accepted-values cells.
       const specFill = buildSpecRangeFill(defs, info.port_tables);
       if (specFill) entry.specFill = specFill;
+      const specFolders = buildSpecFolders(defs);
+      if (specFolders) entry.specFolders = specFolders;
     }
 
     const impl = buildImplRows(implIndex, defs);

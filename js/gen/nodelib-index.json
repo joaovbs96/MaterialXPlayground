@@ -362,6 +362,37 @@
      "accepted_values": "UI min 0, soft max 1.0"
     }
    },
+   "specFolders": {
+    "base_color": "Base",
+    "metallic": "Base",
+    "roughness": "Base",
+    "normal": "Base",
+    "tangent": "Base",
+    "occlusion": "Base",
+    "transmission": "Base",
+    "specular": "Base",
+    "specular_color": "Base",
+    "ior": "Base",
+    "alpha": "Alpha",
+    "alpha_mode": "Alpha",
+    "alpha_cutoff": "Alpha",
+    "iridescence": "Iridescence",
+    "iridescence_ior": "Iridescence",
+    "iridescence_thickness": "Iridescence",
+    "sheen_color": "Sheen",
+    "sheen_roughness": "Sheen",
+    "clearcoat": "Clearcoat",
+    "clearcoat_roughness": "Clearcoat",
+    "clearcoat_normal": "Clearcoat",
+    "emissive": "Emission",
+    "emissive_strength": "Emission",
+    "thickness": "Volume",
+    "attenuation_distance": "Volume",
+    "attenuation_color": "Volume",
+    "anisotropy_strength": "Anisotropy",
+    "anisotropy_rotation": "Anisotropy",
+    "dispersion": "Dispersion"
+   },
    "impl": [
     {
      "key": "surfaceshader|color3,float,float,vector3,vector3,float,float,float,color3,float,float,integer,float,float,float,float,color3,float,float,float,vector3,color3,float,float,float,color3,float,float,float",
@@ -536,6 +567,49 @@
     "emission_color": {
      "accepted_values": "UI range [0, 1] per channel"
     }
+   },
+   "specFolders": {
+    "base_weight": "Base",
+    "base_color": "Base",
+    "base_diffuse_roughness": "Base",
+    "base_metalness": "Base",
+    "specular_weight": "Specular",
+    "specular_color": "Specular",
+    "specular_roughness": "Specular",
+    "specular_ior": "Specular",
+    "specular_roughness_anisotropy": "Specular",
+    "transmission_weight": "Transmission",
+    "transmission_color": "Transmission",
+    "transmission_depth": "Transmission",
+    "transmission_scatter": "Transmission",
+    "transmission_scatter_anisotropy": "Transmission",
+    "transmission_dispersion_scale": "Transmission",
+    "transmission_dispersion_abbe_number": "Transmission",
+    "subsurface_weight": "Subsurface",
+    "subsurface_color": "Subsurface",
+    "subsurface_radius": "Subsurface",
+    "subsurface_radius_scale": "Subsurface",
+    "subsurface_scatter_anisotropy": "Subsurface",
+    "fuzz_weight": "Fuzz",
+    "fuzz_color": "Fuzz",
+    "fuzz_roughness": "Fuzz",
+    "coat_weight": "Coat",
+    "coat_color": "Coat",
+    "coat_roughness": "Coat",
+    "coat_roughness_anisotropy": "Coat",
+    "coat_ior": "Coat",
+    "coat_darkening": "Coat",
+    "thin_film_weight": "Thin Film",
+    "thin_film_thickness": "Thin Film",
+    "thin_film_ior": "Thin Film",
+    "emission_luminance": "Emission",
+    "emission_color": "Emission",
+    "geometry_opacity": "Geometry",
+    "geometry_thin_walled": "Geometry",
+    "geometry_normal": "Geometry",
+    "geometry_coat_normal": "Geometry",
+    "geometry_tangent": "Geometry",
+    "geometry_coat_tangent": "Geometry"
    },
    "impl": [
     {
@@ -886,6 +960,50 @@
     "opacity": {
      "accepted_values": "UI range [0, 1] per channel"
     }
+   },
+   "specFolders": {
+    "base": "Base",
+    "base_color": "Base",
+    "diffuse_roughness": "Base",
+    "metalness": "Base",
+    "specular": "Specular",
+    "specular_color": "Specular",
+    "specular_roughness": "Specular",
+    "specular_IOR": "Specular",
+    "specular_anisotropy": "Specular",
+    "specular_rotation": "Specular",
+    "transmission": "Transmission",
+    "transmission_color": "Transmission",
+    "transmission_depth": "Transmission",
+    "transmission_scatter": "Transmission",
+    "transmission_scatter_anisotropy": "Transmission",
+    "transmission_dispersion": "Transmission",
+    "transmission_extra_roughness": "Transmission",
+    "subsurface": "Subsurface",
+    "subsurface_color": "Subsurface",
+    "subsurface_radius": "Subsurface",
+    "subsurface_scale": "Subsurface",
+    "subsurface_anisotropy": "Subsurface",
+    "sheen": "Sheen",
+    "sheen_color": "Sheen",
+    "sheen_roughness": "Sheen",
+    "coat": "Coat",
+    "coat_color": "Coat",
+    "coat_roughness": "Coat",
+    "coat_anisotropy": "Coat",
+    "coat_rotation": "Coat",
+    "coat_IOR": "Coat",
+    "coat_normal": "Coat",
+    "coat_affect_color": "Coat",
+    "coat_affect_roughness": "Coat",
+    "thin_film_thickness": "Thin Film",
+    "thin_film_IOR": "Thin Film",
+    "emission": "Emission",
+    "emission_color": "Emission",
+    "opacity": "Geometry",
+    "thin_walled": "Geometry",
+    "normal": "Geometry",
+    "tangent": "Geometry"
    },
    "impl": [
     {
@@ -24149,6 +24267,19 @@
      "accepted_values": "soft [0.0, 1.0]"
     }
    },
+   "specFolders": {
+    "texcoord": "Common",
+    "freq": "Common",
+    "offset": "Common",
+    "jitter": "Common",
+    "outmin": "Post Process",
+    "outmax": "Post Process",
+    "clampoutput": "Post Process",
+    "octaves": "Fractal",
+    "lacunarity": "Fractal",
+    "diminish": "Fractal",
+    "type": "Common"
+   },
    "impl": [
     {
      "key": "float|vector2,vector2,vector2,float,float,float,boolean,integer,float,float,integer,integer",
@@ -25887,6 +26018,19 @@
     "diminish": {
      "accepted_values": "soft [0.0, 1.0]"
     }
+   },
+   "specFolders": {
+    "position": "Common",
+    "freq": "Common",
+    "offset": "Common",
+    "jitter": "Common",
+    "outmin": "Post Process",
+    "outmax": "Post Process",
+    "clampoutput": "Post Process",
+    "octaves": "Fractal",
+    "lacunarity": "Fractal",
+    "diminish": "Fractal",
+    "type": "Common"
    },
    "impl": [
     {

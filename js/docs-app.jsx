@@ -864,11 +864,11 @@
             // (moved with DocsSidebar, their only consumer).
 
             // Memoized (stable identity for the React.memo'd PortTable and
-            // MathText); spec tables learn their output ports from the nodedefs.
+            // MathText); spec tables learn their output ports and uifolder groups from the nodedefs.
             const portTables = React.useMemo(() => {
                 if (!selectedNode) return EMPTY_TABLES;
                 const entry = genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name);
-                return withOutputPorts(getPortTables(selectedNode.info), entry && entry.outputPorts);
+                return withSpecFolders(withOutputPorts(getPortTables(selectedNode.info), entry && entry.outputPorts), entry && entry.specFolders);
             }, [selectedNode, genData]);
             // For undocumented nodes, fall back to the nodedef-generated tables.
             const autoReady = autoDoc && selectedNode && autoDoc.key === selKey(selectedNode)

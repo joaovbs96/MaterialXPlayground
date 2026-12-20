@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  libraryRange, libraryNodeDoc, buildSpecRangeFill, buildAutoTablesFromDefs, enumeratesValues, nodedefOutputNames,
+  libraryRange, libraryNodeDoc, buildSpecRangeFill, buildAutoTablesFromDefs, enumeratesValues, nodedefOutputNames, buildSpecFolders,
 } from "../../scripts/lib/nodedef-extract.mjs";
 
 const el = (name, type, attrs = {}, value = "") => ({
@@ -109,4 +109,13 @@ test("output ports come from the nodedefs, not from description text", () => {
   assert.deepEqual(t.outputs, ["outg", "outr"]);
   assert.equal(t.ports.outr.description, "Output");
   assert.deepEqual(buildAutoTablesFromDefs([single])[0].outputs, ["out"]);
+});
+
+test("buildSpecFolders maps inputs to their uifolder, dropping unfoldered and disagreeing ports", () => {
+  const defs = [
+    def("ND_a", {}, [el("base", "float", { uifolder: "Base" }), el("tint", "color3", { uifolder: "Base" }), el("mode", "integer")]),
+    def("ND_b", {}, [el("base", "float", { uifolder: "Base" }), el("tint", "color3", { uifolder: "Coat" })]),
+  ];
+  assert.deepEqual(buildSpecFolders(defs), { base: "Base" });
+  assert.equal(buildSpecFolders([def("ND_c", {}, [el("x", "float")])]), null);
 });

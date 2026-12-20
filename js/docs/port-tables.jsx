@@ -293,6 +293,28 @@
             return bestScore >= 1 ? best : null;
         };
 
+        // Spec tables get the library uifolder dividers (entry.specFolders); a
+        // split folder regroups in first-appearance order, like the auto tables.
+        const withSpecFolders = (tables, folders) => {
+            if (!folders) return tables;
+            return tables.map((t) => {
+                const names = Object.keys(t.ports || {});
+                if (!names.some((n) => folders[n])) return t;
+                const portMeta = { ...(t.portMeta || {}) };
+                names.forEach((n) => { if (folders[n]) portMeta[n] = { ...(portMeta[n] || {}), folder: folders[n] }; });
+                const rank = new Map();
+                const keyed = names.map((n, i) => {
+                    if (isOutputPort(t, n)) return { n, i, r: Infinity };
+                    const f = folders[n] || '';
+                    if (!rank.has(f)) rank.set(f, rank.size);
+                    return { n, i, r: rank.get(f) };
+                });
+                const ports = {};
+                keyed.sort((a, b) => a.r - b.r || a.i - b.i).forEach(({ n }) => { ports[n] = t.ports[n]; });
+                return { ...t, ports, portMeta };
+            });
+        };
+
         // Library extras (scripts/lib/nodedef-extract.mjs): table.portMeta
         // gives uiname/uifolder/range per port, `libFill` fills empty spec cells.
         const LIB_RANGE_NOTE = 'UI range [a, b] is the range an editor should allow (uimin/uimax); the shader does not clamp to it. soft [a, b] is only the suggested slider range (uisoftmin/uisoftmax).';
@@ -460,7 +482,7 @@
         // Only helpers with consumers outside this file are exported;
         // internal-only helpers (signature/column-layout math) stay local.
         Object.assign(window, {
-            getPortTables, isUndocumented, withOutputPorts,
+            getPortTables, isUndocumented, withOutputPorts, withSpecFolders,
             unionColumns, signaturePreviewType, pickTableForType,
             pickTableForVersion, pickTableForInputs, PortTable,
             NodeDefPortsTable, AutoDocNotice,
