@@ -64,7 +64,7 @@
     </style>
     <script>
         // Reads `transparent` before the engine loads, so html/body never
-        // flashes opaque while the ~3.84MB engine loads. embed-boot.js
+        // flashes opaque while the engine and the MaterialX WASM load. embed-boot.js
         // re-applies this once mounted, and handles the live toggle.
         (function () {
             var v = (new URLSearchParams(window.location.search).get('transparent') || '').trim().toLowerCase();
