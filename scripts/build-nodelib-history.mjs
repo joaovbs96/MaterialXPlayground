@@ -1,9 +1,7 @@
 #!/usr/bin/env node
-// scripts/build-nodelib-history.mjs: one-off fetch of the node library .mtlx
-// files of every release in HISTORY_TAGS into js/gen/nodelib-history.json.
-// Old tags never change: rerun (npm run nodelib:history) only when a release is added.
-// Needs network; any failure exits non-zero before anything is written.
-// Usage: node scripts/build-nodelib-history.mjs   (GITHUB_TOKEN optional, for API rate limits)
+// scripts/build-nodelib-history.mjs: one-off fetch of every HISTORY_TAGS release's
+// library .mtlx files into scripts/data/nodelib-history.json (npm run nodelib:history).
+// Needs network, run only when a release is added; GITHUB_TOKEN optional.
 
 import { writeFile, rename } from "node:fs/promises";
 import path from "node:path";
@@ -12,7 +10,7 @@ import { MTLX_VERSIONS, DEFAULT_MTLX_VERSION } from "./lib/mtlx-versions.mjs";
 import { extractNodedefs, summarizeVersion, encodeHistory, serializeHistory, decodeHistory } from "./lib/nodelib-history.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const OUT_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-history.json");
+const OUT_PATH = path.join(REPO_ROOT, "scripts", "data", "nodelib-history.json");
 const REPO = "AcademySoftwareFoundation/MaterialX";
 
 // Oldest first. 1.38.0 is where inputs replaced <parameter> elements and the

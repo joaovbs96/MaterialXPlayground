@@ -122,7 +122,7 @@ test('filters: New in and Changed in per sidebar entry, homes keep their own ite
 });
 
 test('the committed history matches the committed node index', () => {
-  const hist = decodeHistory(JSON.parse(fs.readFileSync(path.join(ROOT, 'js', 'gen', 'nodelib-history.json'), 'utf8')));
+  const hist = decodeHistory(JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'data', 'nodelib-history.json'), 'utf8')));
   const index = JSON.parse(fs.readFileSync(path.join(ROOT, 'js', 'gen', 'nodelib-index.json'), 'utf8'));
   assert.deepEqual(checkHistoryAgainstIndex(hist, index, index.meta.version), []);
   assert.ok(hist[0].version === '1.38.0' && hist.length >= 18);

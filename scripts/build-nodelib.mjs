@@ -47,7 +47,7 @@ const NODELIB_STATS_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-stats.json
 const NODELIB_EXAMPLES_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-examples.json");
 // Committed INPUT (scripts/build-nodelib-history.mjs, network, run per release);
 // this build only reads it, checks it and diffs it into nodelib-changes.json.
-const NODELIB_HISTORY_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-history.json");
+const NODELIB_HISTORY_PATH = path.join(REPO_ROOT, "scripts", "data", "nodelib-history.json");
 const NODELIB_CHANGES_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-changes.json");
 const RELATIVE_NODELIB_CHANGES_PATH = path.relative(REPO_ROOT, NODELIB_CHANGES_PATH);
 const NODELIB_RELATED_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-related.json");
@@ -328,11 +328,11 @@ async function buildExamples(index, meta) {
 /** Version history for the docs (js/gen/nodelib-changes.json): the committed
  * nodelib-history.json decoded and diffed, offline. Returns { changes, versions }. */
 async function buildChanges() {
-  if (!existsSync(NODELIB_HISTORY_PATH)) fail("js/gen/nodelib-history.json is missing: run `npm run nodelib:history` (needs network) and commit it");
+  if (!existsSync(NODELIB_HISTORY_PATH)) fail("scripts/data/nodelib-history.json is missing: run `npm run nodelib:history` (needs network) and commit it");
   const versions = decodeHistory(JSON.parse(await readFile(NODELIB_HISTORY_PATH, "utf8")));
   const diff = diffHistory(versions);
   log(`history: ${versions.length} versions (${diff.versions[0]} to ${diff.versions[diff.versions.length - 1]}), ${Object.keys(diff.nodes).length} nodes, ${diff.removedNodes.length} removed along the way`);
-  return { versions, changes: { meta: { first: diff.versions[0], note: "Diffed from js/gen/nodelib-history.json nodedefs, not specification text." }, versions: diff.versions, nodes: diff.nodes } };
+  return { versions, changes: { meta: { first: diff.versions[0], note: "Diffed from scripts/data/nodelib-history.json nodedefs, not specification text." }, versions: diff.versions, nodes: diff.nodes } };
 }
 
 /** Related strip per sidebar entry (scripts/lib/related-nodes.mjs), described

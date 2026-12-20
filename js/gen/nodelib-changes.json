@@ -1,4 +1,4 @@
-{"meta":{"first":"1.38.0","note":"Diffed from js/gen/nodelib-history.json nodedefs, not specification text."},
+{"meta":{"first":"1.38.0","note":"Diffed from scripts/data/nodelib-history.json nodedefs, not specification text."},
 "versions":["1.38.0","1.38.1","1.38.2","1.38.3","1.38.4","1.38.5","1.38.6","1.38.7","1.38.8","1.38.9","1.38.10","1.39.0","1.39.1","1.39.2","1.39.3","1.39.4","1.39.5","1.39.6"],
 "nodes":{
 "LamaAdd":{"since":"1.38.2","changes":[["1.38.5",[{"nd":"ND_lama_add_bsdf","lib":"bxdf/lama","group":"pbr","k":"nodegroup","old":"","new":"pbr"},{"nd":"ND_lama_add_edf","lib":"bxdf/lama","group":"pbr","k":"nodegroup","old":"","new":"pbr"}]],["1.38.2",[{"k":"node-added","lib":"bxdf/lama","group":"","count":2}]]]},
