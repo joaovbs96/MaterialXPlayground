@@ -306,9 +306,9 @@ const shIrradianceFromEquirect = (tex) => {
         return null;
     }
 };
-// CPU cosine-convolved irradiance, the fallback wherever the GPU convolve is
-// unavailable. Same contract as shIrradianceFromEquirect: same texel->direction
-// mapping for input and output, so it uploads with the source's flipY.
+// CPU cosine-convolved irradiance (a single-texel light within about 1.2% of peak),
+// the fallback wherever the GPU convolve is unavailable. Same texel->direction mapping
+// and flipY contract as shIrradianceFromEquirect.
 const IRRADIANCE_CPU_SRC_W = 128;
 const IRRADIANCE_CPU_SRC_H = 64;
 let HALF_LUT = null;
@@ -329,27 +329,24 @@ const cpuIrradianceData = (data, W, H, opts = {}) => {
     const lut = data.BYTES_PER_ELEMENT === 2 ? halfLut() : null; // half floats, realm-independent
     const n = SW * SH;
     const flux = new Float64Array(n * 3);
-    // Exact band areas (cos difference) of the grid rows.
-    const binCos = new Float64Array(SH);
-    for (let r = 0; r < SH; r++) binCos[r] = Math.cos(Math.PI * r / SH) - Math.cos(Math.PI * (r + 1) / SH);
     if (W >= SW && H >= SH) {
-        // Each texel's flux splats bilinearly (theta, phi) onto the 4 nearest grid
-        // directions, keeping its mean direction; row and column coverage then
-        // rescale every bin to its exact area, so a constant map stays constant.
-        const c0 = new Int32Array(W), c1 = new Int32Array(W), fx = new Float64Array(W), colCov = new Float64Array(SW);
+        // Each texel's flux (exact solid angle) splats bilinearly in (theta, phi)
+        // onto the 4 nearest grid directions: weights sum to 1, so every texel's
+        // flux is kept and its mean direction preserved.
+        const c0 = new Int32Array(W), c1 = new Int32Array(W), fx = new Float64Array(W);
         for (let x = 0; x < W; x++) {
             const u = (x + 0.5) * SW / W - 0.5, f = Math.floor(u);
             fx[x] = u - f; c0[x] = ((f + SW) % SW) * 3; c1[x] = ((f + 1) % SW) * 3;
-            colCov[c0[x] / 3] += 1 - fx[x]; colCov[c1[x] / 3] += fx[x];
         }
-        const rowCov = new Float64Array(SH), acc = new Float64Array(SW * 3);
+        const acc = new Float64Array(SW * 3), dPhi = 2 * Math.PI / W;
         for (let y = 0; y < H; y++) {
             const v = (y + 0.5) * SH / H - 0.5;
-            let r0 = Math.floor(v), fy = v - r0;
-            if (r0 < 0) { r0 = 0; fy = 0; } else if (r0 >= SH - 1) { r0 = SH - 1; fy = 0; }
+            let r0 = Math.floor(v), fy = v - r0, across = 0;
+            // Past the first or last grid row, split across the pole onto the same
+            // row half a turn away (the great circle through the pole).
+            if (r0 < 0) { r0 = 0; fy = 0; across = -v; } else if (r0 >= SH - 1) { r0 = SH - 1; fy = 0; across = v - (SH - 1); }
             const r1 = Math.min(SH - 1, r0 + 1);
-            const dcos = Math.cos(Math.PI * y / H) - Math.cos(Math.PI * (y + 1) / H);
-            rowCov[r0] += (1 - fy) * dcos; rowCov[r1] += fy * dcos;
+            const omega = dPhi * (Math.cos(Math.PI * y / H) - Math.cos(Math.PI * (y + 1) / H));
             acc.fill(0);
             // Texels between two grid columns form one run: sum v and v * f per run.
             let i = y * W * stride, x = 0;
@@ -375,27 +372,30 @@ const cpuIrradianceData = (data, W, H, opts = {}) => {
                 acc[a] += sr - tr; acc[a + 1] += sg - tg; acc[a + 2] += sb - tb;
                 acc[b] += tr; acc[b + 1] += tg; acc[b + 2] += tb;
             }
-            const w0 = (1 - fy) * dcos, w1 = fy * dcos, o0 = r0 * SW * 3, o1 = r1 * SW * 3;
-            for (let k = 0; k < SW * 3; k++) { flux[o0 + k] += acc[k] * w0; flux[o1 + k] += acc[k] * w1; }
-        }
-        for (let r = 0; r < SH; r++) {
-            const rf = rowCov[r] > 0 ? binCos[r] / rowCov[r] : 0;
-            for (let c = 0; c < SW; c++) {
-                const f = colCov[c] > 0 ? rf * (2 * Math.PI / SW) / colCov[c] : 0, o = (r * SW + c) * 3;
-                flux[o] *= f; flux[o + 1] *= f; flux[o + 2] *= f;
+            const o0 = r0 * SW * 3, o1 = r1 * SW * 3, len = SW * 3;
+            if (across > 0) {
+                const wa = (1 - across) * omega, wb = across * omega, half = (SW >> 1) * 3;
+                for (let k = 0; k < len; k++) { flux[o0 + k] += acc[k] * wa; flux[o0 + (k + half) % len] += acc[k] * wb; }
+            } else {
+                const w0 = (1 - fy) * omega, w1 = fy * omega;
+                for (let k = 0; k < len; k++) { flux[o0 + k] += acc[k] * w0; flux[o1 + k] += acc[k] * w1; }
             }
         }
     } else {
-        // Sources smaller than the grid: bilinear resample at the grid directions.
+        // Sources smaller than the grid: each grid bin takes the flux of the source
+        // texels it overlaps, by exact area, so every texel's flux is kept.
         const val = (i) => { const v = lut ? lut[data[i]] : data[i]; return v > -3e38 && v < 3e38 ? v : 0; };
         for (let r = 0; r < SH; r++) {
-            const v = Math.min(H - 1, Math.max(0, (r + 0.5) * H / SH - 0.5)), y0 = Math.floor(v), y1 = Math.min(H - 1, y0 + 1), ty = v - y0;
-            for (let c = 0; c < SW; c++) {
-                const u = (c + 0.5) * W / SW - 0.5, xf = Math.floor(u), tx = u - xf, x0 = (xf + W) % W, x1 = (xf + 1) % W;
-                const om = binCos[r] * 2 * Math.PI / SW, o = (r * SW + c) * 3;
-                for (let ch = 0; ch < 3; ch++) {
-                    const p = (x, y) => val((y * W + x) * stride + ch);
-                    flux[o + ch] = om * ((p(x0, y0) * (1 - tx) + p(x1, y0) * tx) * (1 - ty) + (p(x0, y1) * (1 - tx) + p(x1, y1) * tx) * ty);
+            const ta = Math.PI * r / SH, tb = Math.PI * (r + 1) / SH;
+            for (let y = Math.floor(r * H / SH); y < H && Math.PI * y / H < tb; y++) {
+                const oc = Math.cos(Math.max(ta, Math.PI * y / H)) - Math.cos(Math.min(tb, Math.PI * (y + 1) / H));
+                if (oc <= 0) continue;
+                for (let c = 0; c < SW; c++) {
+                    const ua = c * W / SW, ub = (c + 1) * W / SW, o = (r * SW + c) * 3;
+                    for (let x = Math.floor(ua); x < W && x < ub; x++) {
+                        const w = oc * (Math.min(ub, x + 1) - Math.max(ua, x)) * 2 * Math.PI / W, i = (y * W + x) * stride;
+                        flux[o] += w * val(i); flux[o + 1] += w * val(i + 1); flux[o + 2] += w * val(i + 2);
+                    }
                 }
             }
         }

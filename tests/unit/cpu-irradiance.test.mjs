@@ -1,4 +1,4 @@
-// Exact CPU irradiance (js/shared/mtlx-scene-assembly.js cpuIrradianceData /
+// CPU irradiance (js/shared/mtlx-scene-assembly.js cpuIrradianceData /
 // cpuIrradianceFromEquirect): analytic answers on synthetic maps, and the
 // same orientation and flipY contract as shIrradianceFromEquirect.
 import assert from 'node:assert/strict';
@@ -38,7 +38,7 @@ const OW = MSA.IRRADIANCE_OUT_W, OH = MSA.IRRADIANCE_OUT_H;
 
 test('a constant environment L gives stored irradiance L (E = pi * L, stored as E / pi) at any source size', () => {
     const L = [1, 2, 0.5];
-    for (const [W, H] of [[256, 128], [65, 33], [100, 50], [1000, 500], [2, 1], [1, 1]]) {
+    for (const [W, H] of [[256, 128], [129, 65], [200, 100], [300, 150], [65, 33], [100, 50], [1000, 500], [64, 32], [2, 1], [1, 1]]) {
         const out = MSA.cpuIrradianceData(makeMap(W, H, () => L), W, H);
         assert.equal(out.length, OW * OH * 4);
         for (let i = 0; i < out.length; i += 4) {
@@ -59,27 +59,45 @@ test('half-float sources decode through the lookup table, non-finite texels drop
     }
 });
 
-// Single texel of radiance R and exact solid angle omega: E/pi = R * omega * max(0, N.d) / pi.
+// One texel of radiance R against its own area's cosine integral (16x16 sub-cells
+// with exact solid angles), as max error in % of the lobe peak R * omega / pi.
 const singleTexel = (W, H, tx, ty, R) => {
     const out = MSA.cpuIrradianceData(makeMap(W, H, (d, x, y) => (x === tx && y === ty ? [R, R, R] : [0, 0, 0])), W, H);
     const omega = (2 * Math.PI / W) * (Math.cos(Math.PI * ty / H) - Math.cos(Math.PI * (ty + 1) / H));
-    const d = dirOf(tx, ty, W, H);
+    const S = 16, sub = [];
+    for (let j = 0; j < S; j++) {
+        const ta = Math.PI * (ty + j / S) / H, tb = Math.PI * (ty + (j + 1) / S) / H, tm = (ta + tb) / 2;
+        for (let i = 0; i < S; i++) {
+            const p = 2 * Math.PI * (tx + (i + 0.5) / S) / W;
+            sub.push([Math.sin(tm) * Math.cos(p), Math.cos(tm), Math.sin(tm) * Math.sin(p), (2 * Math.PI / W / S) * (Math.cos(ta) - Math.cos(tb))]);
+        }
+    }
     let maxErr = 0, total = 0;
     for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) {
         const n = dirOf(x, y, OW, OH), got = out[(y * OW + x) * 4];
-        maxErr = Math.max(maxErr, Math.abs(got - R * omega * Math.max(0, n[0] * d[0] + n[1] * d[1] + n[2] * d[2]) / Math.PI));
+        let want = 0;
+        for (const q of sub) want += q[3] * Math.max(0, n[0] * q[0] + n[1] * q[1] + n[2] * q[2]);
+        maxErr = Math.max(maxErr, Math.abs(got - R * want / Math.PI));
         total += got * (2 * Math.PI / OW) * (Math.cos(Math.PI * y / OH) - Math.cos(Math.PI * (y + 1) / OH));
     }
     return { maxErrOfPeak: maxErr / (R * omega / Math.PI), fluxRatio: total / (R * omega) };
 };
 
-test('a single bright texel matches its analytic cosine lobe within 1.2% of peak, wherever it sits in the grid', () => {
-    // 512x256 onto the 128x64 grid: 4 texels per grid step, so these cover grid
-    // points, half-steps in one axis, grid-cell centres and a near-pole texel.
-    for (const [tx, ty] of [[4 * 41 + 2, 4 * 22 + 2], [4 * 41, 4 * 22], [4 * 90 + 1, 4 * 40 + 3], [4 * 100 + 3, 4 * 47], [4 * 10, 5]]) {
-        const { maxErrOfPeak, fluxRatio } = singleTexel(512, 256, tx, ty, 1000);
-        assert.ok(maxErrOfPeak < 0.012, `texel (${tx},${ty}): max error ${(100 * maxErrOfPeak).toFixed(2)}% of peak`);
-        assert.ok(Math.abs(fluxRatio - 1) < 0.02, `texel (${tx},${ty}): flux ratio ${fluxRatio}`);
+test('a single bright texel matches its cosine lobe within 1.3% of peak: grid positions, pole rows, odd sizes, small sources', () => {
+    const cases = [
+        // 512x256 onto the 128x64 grid: grid points, half steps, cell centres.
+        [512, 256, 4 * 41 + 2, 4 * 22 + 2], [512, 256, 4 * 41, 4 * 22], [512, 256, 4 * 90 + 1, 4 * 40 + 3], [512, 256, 257, 155],
+        // Pole rows on both ends.
+        [512, 256, 170, 0], [512, 256, 33, 1], [512, 256, 400, 2], [512, 256, 7, 3], [512, 256, 300, 255],
+        [1000, 500, 333, 0], [1000, 500, 0, 499], [200, 100, 101, 1], [200, 100, 50, 99], [129, 65, 65, 0], [129, 65, 64, 32],
+        // Sources smaller than the grid (area-overlap path).
+        [100, 50, 0, 0], [100, 50, 37, 20], [64, 32, 21, 0], [32, 16, 10, 7],
+    ];
+    for (const [W, H, tx, ty] of cases) {
+        const { maxErrOfPeak, fluxRatio } = singleTexel(W, H, tx, ty, 1000);
+        assert.ok(maxErrOfPeak < 0.013, `${W}x${H} texel (${tx},${ty}): max error ${(100 * maxErrOfPeak).toFixed(2)}% of peak`);
+        // Loose: the output-grid quadrature of the lobe itself is off by up to ~1% near the poles.
+        assert.ok(Math.abs(fluxRatio - 1) < 0.02, `${W}x${H} texel (${tx},${ty}): flux ratio ${fluxRatio}`);
     }
 });
 
