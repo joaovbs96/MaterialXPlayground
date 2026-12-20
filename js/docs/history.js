@@ -63,8 +63,11 @@
         const io = it.k.indexOf('output') === 0 || it.io === 'output' ? 'Output' : 'Input';
         switch (it.k) {
             case 'node-added': return ['Node added' + (it.count > 1 ? ' with ' + it.count + ' nodedefs' : '')];
-            case 'nd-added': return [(line.nds.length > 1 ? 'Signatures added: ' : 'Signature added: ') + line.types.join(', ')];
-            case 'nd-removed': return [(line.nds.length > 1 ? 'Signatures removed: ' : 'Signature removed: ') + line.types.join(', ')];
+            case 'nd-added': case 'nd-removed': {
+                const parts = [(line.nds.length > 1 ? 'Signatures ' : 'Signature ') + (it.k === 'nd-added' ? 'added: ' : 'removed: ')];
+                line.nds.forEach((nd, i) => { parts.push((i ? ', ' : ''), { code: nd }, ' (' + (line.types[i] || '?') + ' output)'); });
+                return parts;
+            }
             case 'input-added': case 'output-added':
                 return [io + ' ', port, ' added (' + it.type + (it.value != null ? ', default ' + it.value : '') + ')'];
             case 'input-removed': case 'output-removed': return [io + ' ', port, ' removed'];

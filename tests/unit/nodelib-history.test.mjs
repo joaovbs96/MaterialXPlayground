@@ -102,7 +102,7 @@ test('History lines group identical changes across nodedefs', () => {
   assert.deepEqual(Array.from(extra.nds).sort(), ['ND_foo_color3', 'ND_foo_float']);
   assert.deepEqual(JSON.parse(JSON.stringify(H.describe(extra))), ['Input ', { code: 'extra' }, ' added (integer, default 3)']);
   const added = lines.find((l) => l.item.k === 'nd-added');
-  assert.equal(H.describe(added)[0], 'Signature added: vector3');
+  assert.deepEqual(JSON.parse(JSON.stringify(H.describe(added))), ['Signature added: ', '', { code: 'ND_foo_vector3' }, ' (vector3 output)']);
   assert.equal(H.signatureSince(h, ['ND_foo_vector3']), '1.39.0');
   assert.equal(H.signatureSince(h, ['ND_foo_float']), null);
 });
