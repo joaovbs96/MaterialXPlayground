@@ -1006,6 +1006,14 @@
             }, [genData, selectedNode, selectedGroup]);
             const canViewImpl = !!implRowForSig && !!implRowForSig.graph
                 && !!selectedVersion && !!selectedNode;
+            // Code-implemented signatures open the source panel instead
+            // (js/docs/impl-source.jsx), reading the libraries/ mirror.
+            const canViewSource = !canViewImpl && !!implRowForSig && !!implRowForSig.files
+                && Object.keys(implRowForSig.files).length > 0 && !!selectedVersion && !!window.DocsImplSourcePanel;
+            // Nodedef names for the source panel, the selected version first.
+            const implNdNames = React.useMemo(() => (selectedGroup && selectedVersion
+                ? [selectedVersion.name].concat(selectedGroup.versions.map((v) => v.name).filter((n) => n !== selectedVersion.name)) : []),
+            [selectedGroup, selectedVersion]);
             // Inline implementation-preview panel open state. Reset (closed)
             // whenever the node or the selected signature changes, so at
             // most one panel is ever open and it never shows a stale graph.
@@ -1014,7 +1022,7 @@
                 setImplPanelOpen(false);
             }, [selKey(selectedNode), selectedGroup && selectedGroup.key]);
             const toggleImplPanel = () => {
-                if (!canViewImpl) return;
+                if (!canViewImpl && !canViewSource) return;
                 setImplPanelOpen((v) => !v);
             };
             // "Copy XML": a node instance for the selected signature and version
@@ -1262,10 +1270,10 @@
                                                     {xmlCopied ? 'Copied' : 'Copy XML'}
                                                 </button>
                                                 )}
-                                                {canViewImpl && (
+                                                {(canViewImpl || canViewSource) && (
                                                 <button
                                                     onClick={toggleImplPanel}
-                                                    title="Show this node's library implementation graph inline"
+                                                    title={canViewImpl ? "Show this node's library implementation graph inline" : "Show this signature's implementation source code inline, per shading language"}
                                                     aria-pressed={implPanelOpen}
                                                     className={'inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[11px] font-medium transition-colors ' + (
                                                         implPanelOpen
@@ -1359,6 +1367,18 @@
                                             (js/docs/impl-preview.jsx), toggled by the
                                             "View implementation" badge above. Sits between
                                             the 3D preview and the Implementations matrix. */}
+                                        {canViewSource && implPanelOpen && (
+                                            <div className="mt-4 mb-4">
+                                                <DocsImplSourcePanel
+                                                    lib={selectedNode.lib}
+                                                    group={selectedNode.group}
+                                                    nodeName={selectedNode.name}
+                                                    implRow={implRowForSig}
+                                                    ndNames={implNdNames}
+                                                    onClose={() => setImplPanelOpen(false)}
+                                                />
+                                            </div>
+                                        )}
                                         {canViewImpl && implPanelOpen && (
                                             <div className="mt-4 mb-4">
                                                 <DocsImplPreviewPanel
