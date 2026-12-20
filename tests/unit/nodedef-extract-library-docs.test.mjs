@@ -19,14 +19,14 @@ const def = (name, attrs, inputs, outputs = []) => ({
 });
 
 test("libraryRange formats hard, soft, one-sided and per-channel bounds", () => {
-  assert.equal(libraryRange(el("a", "float", { uimin: "0", uimax: "1" })), "[0, 1]");
+  assert.equal(libraryRange(el("a", "float", { uimin: "0", uimax: "1" })), "UI [0, 1]");
   assert.equal(libraryRange(el("a", "float", { uisoftmin: "0", uisoftmax: "3" })), "soft [0, 3]");
-  assert.equal(libraryRange(el("a", "float", { uimin: "0.0", uisoftmin: "1.0", uisoftmax: "3.0" })), "min 0.0, soft [1.0, 3.0]");
-  assert.equal(libraryRange(el("a", "float", { uimin: "0.0", uisoftmax: "100.0" })), "min 0.0, soft max 100.0");
-  assert.equal(libraryRange(el("a", "float", { uimin: "0" })), "min 0");
-  assert.equal(libraryRange(el("a", "float", { uimin: "0", uimax: "1", uisoftmax: "0.5" })), "[0, 1]");
-  assert.equal(libraryRange(el("c", "color3", { uimin: "0,0,0", uimax: "1, 1, 1" })), "[0, 1] per channel");
-  assert.equal(libraryRange(el("v", "vector2", { uimin: "0,1", uimax: "2,3" })), "[(0, 1), (2, 3)]");
+  assert.equal(libraryRange(el("a", "float", { uimin: "0.0", uisoftmin: "1.0", uisoftmax: "3.0" })), "UI min 0.0, soft [1.0, 3.0]");
+  assert.equal(libraryRange(el("a", "float", { uimin: "0.0", uisoftmax: "100.0" })), "UI min 0.0, soft max 100.0");
+  assert.equal(libraryRange(el("a", "float", { uimin: "0" })), "UI min 0");
+  assert.equal(libraryRange(el("a", "float", { uimin: "0", uimax: "1", uisoftmax: "0.5" })), "UI [0, 1]");
+  assert.equal(libraryRange(el("c", "color3", { uimin: "0,0,0", uimax: "1, 1, 1" })), "UI [0, 1] per channel");
+  assert.equal(libraryRange(el("v", "vector2", { uimin: "0,1", uimax: "2,3" })), "UI [(0, 1), (2, 3)]");
   assert.equal(libraryRange(el("a", "float")), "");
 });
 
@@ -50,12 +50,12 @@ test("auto tables carry input docs, ranges, enums, uiname and uifolder", () => {
   ], [el("out", "color3", { doc: "The color." })]);
   const [t] = buildAutoTablesFromDefs([d]);
   assert.deepEqual(t.headers, ["port", "description", "type", "default", "accepted_values"]);
-  assert.deepEqual(t.ports.base, { description: "Base weight.", type: "float", default: "1", accepted_values: "[0, 1]" });
+  assert.deepEqual(t.ports.base, { description: "Base weight.", type: "float", default: "1", accepted_values: "UI [0, 1]" });
   assert.deepEqual(t.ports.mode, { description: "", type: "string", default: "a", accepted_values: "a,b" });
   assert.deepEqual(t.ports.plain, { description: "", type: "float", default: "0" });
   assert.equal(t.ports.out.description, "Output: The color.");
   // "Mode" only re-cases "mode", so it is not kept as a readable name.
-  assert.deepEqual(t.portMeta, { base: { uiname: "Base Weight", folder: "Main" }, mode: { folder: "Main" } });
+  assert.deepEqual(t.portMeta, { base: { range: true, uiname: "Base Weight", folder: "Main" }, mode: { folder: "Main" } });
 });
 
 test("buildSpecRangeFill only fills empty accepted-values cells, skips disagreeing nodedefs", () => {
@@ -67,7 +67,7 @@ test("buildSpecRangeFill only fills empty accepted-values cells, skips disagreei
     headers: ["port", "description", "type", "default", "accepted_values"],
     ports: { a: { accepted_values: "" }, b: { accepted_values: "[0, 5]" }, c: { accepted_values: "" } },
   }];
-  assert.deepEqual(buildSpecRangeFill(defs, tables), { a: { accepted_values: "[0, 1]" } });
+  assert.deepEqual(buildSpecRangeFill(defs, tables), { a: { accepted_values: "UI [0, 1]" } });
   assert.equal(buildSpecRangeFill(defs, [{ headers: ["port", "type"], ports: { a: {} } }]), null);
 });
 
@@ -85,7 +85,7 @@ test("a description that enumerates its values gets no range fill", () => {
     headers: ["port", "description", "type", "default", "accepted_values"],
     ports: { type: { description: NOISE, accepted_values: "" }, octaves: { description: "The number of octaves", accepted_values: "" } },
   }];
-  assert.deepEqual(buildSpecRangeFill(defs, tables), { octaves: { accepted_values: "[1, 8]" } });
+  assert.deepEqual(buildSpecRangeFill(defs, tables), { octaves: { accepted_values: "UI [1, 8]" } });
   const [t] = buildAutoTablesFromDefs([def("ND_n", {}, [el("type", "integer", { doc: NOISE, uisoftmin: "0", uisoftmax: "3" })])]);
   assert.equal(t.ports.type.accepted_values, undefined);
 });

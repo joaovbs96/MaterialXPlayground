@@ -257,8 +257,10 @@
         };
 
         // Library extras (scripts/lib/nodedef-extract.mjs): table.portMeta
-        // gives uiname/uifolder per port, `libFill` fills empty spec cells.
-        const LIB_FILL_TITLE = 'Not in the specification: read from the library nodedef (uimin/uimax, uisoftmin/uisoftmax)';
+        // gives uiname/uifolder/range per port, `libFill` fills empty spec cells.
+        const LIB_RANGE_NOTE = '"UI" bounds (uimin/uimax) are UI limits, not enforced by the shader; "soft" bounds (uisoftmin/uisoftmax) are slider hints.';
+        const LIB_FILL_TITLE = 'Not in the specification, read from the library nodedef. ' + LIB_RANGE_NOTE;
+        const LIB_RANGE_TITLE = 'Read from the library nodedef. ' + LIB_RANGE_NOTE;
         // Group label rows from uifolder; unfoldered rows after a group get "Outputs" or "Other".
         const groupLabels = (table) => {
             const meta = table.portMeta || {};
@@ -327,6 +329,7 @@
                                             : (portData[col] || '');
                                         const fillText = !cellText && libFill && libFill[portName] ? (libFill[portName][col] || '') : '';
                                         const uiname = col === 'port' && meta[portName] ? meta[portName].uiname : '';
+                                        const rangeTitle = col === 'accepted_values' && meta[portName] && meta[portName].range ? LIB_RANGE_TITLE : undefined;
                                         return (
                                             <td key={col} className={`px-4 py-3 align-top border-r border-line/50 last:border-r-0 ${CELL_STYLES[col] || ''}`}>
                                                 {col === 'port'
@@ -337,6 +340,8 @@
                                                     ? <TypeCell text={cellText} />
                                                     : fillText
                                                     ? <span title={LIB_FILL_TITLE}><MathText text={fillText} refs={refs} /><span className="ml-1.5 font-sans text-[10px] text-fg-subtle">library</span></span>
+                                                    : rangeTitle
+                                                    ? <span title={rangeTitle}><MathText text={cellText} refs={refs} /></span>
                                                     : <MathText text={cellText} refs={refs} />}
                                             </td>
                                         );

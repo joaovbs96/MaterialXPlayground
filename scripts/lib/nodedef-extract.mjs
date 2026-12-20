@@ -163,9 +163,9 @@ const attrOf = (el, name) => {
 // Doc strings with their whitespace runs collapsed (some span lines).
 const docOf = (el) => attrOf(el, 'doc').replace(/\s+/g, ' ');
 
-// Range from the library's UI hints: [uimin, uimax] when both exist,
-// otherwise the hard bounds plus the soft ones, labelled "soft".
-// Examples: "[0, 1]", "min 0.0, soft [1.0, 3.0]", "[0, 1] per channel".
+// Range from the library's UI hints: uimin/uimax are UI limits (labelled
+// "UI", not enforced by the shader), uisoftmin/uisoftmax slider hints
+// ("soft"). E.g. "UI [0, 1]", "UI min 0.0, soft [1.0, 3.0]", "soft [0, 1]".
 export const libraryRange = (el) => {
     const b = { min: attrOf(el, 'uimin'), max: attrOf(el, 'uimax'),
         smin: attrOf(el, 'uisoftmin'), smax: attrOf(el, 'uisoftmax') };
@@ -175,10 +175,10 @@ export const libraryRange = (el) => {
     const perChannel = used.every((v) => comps(v).length > 1 && comps(v).every((c) => c === comps(v)[0]));
     const fmt = (v) => (perChannel ? comps(v)[0] : (comps(v).length > 1 ? '(' + comps(v).join(', ') + ')' : v));
     const parts = [];
-    if (b.min && b.max) parts.push('[' + fmt(b.min) + ', ' + fmt(b.max) + ']');
+    if (b.min && b.max) parts.push('UI [' + fmt(b.min) + ', ' + fmt(b.max) + ']');
     else {
-        if (b.min) parts.push('min ' + fmt(b.min));
-        if (b.max) parts.push('max ' + fmt(b.max));
+        if (b.min) parts.push('UI min ' + fmt(b.min));
+        if (b.max) parts.push('UI max ' + fmt(b.max));
         if (b.smin && b.smax) parts.push('soft [' + fmt(b.smin) + ', ' + fmt(b.smax) + ']');
         else {
             if (b.smin && !b.min) parts.push('soft min ' + fmt(b.smin));
@@ -241,6 +241,7 @@ export const buildAutoTablesFromDefs = (defs) => {
             if (accepted) { row.accepted_values = accepted; anyAccepted = true; }
             ports[inp.getName()] = row;
             const meta = {};
+            if (range) meta.range = true;
             const uiname = attrOf(inp, 'uiname');
             const folder = attrOf(inp, 'uifolder');
             // Skipped when it only re-spaces or re-cases the port name.

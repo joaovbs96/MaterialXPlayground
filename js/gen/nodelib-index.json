@@ -91,61 +91,61 @@
        "description": "",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "roughness": {
        "description": "",
        "type": "float",
        "default": "0.5",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "anisotropic": {
        "description": "",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "specular": {
        "description": "",
        "type": "float",
        "default": "0.5",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "specularTint": {
        "description": "",
        "type": "float",
        "default": "0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "sheen": {
        "description": "",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "sheenTint": {
        "description": "",
        "type": "float",
        "default": "0.5",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "clearcoat": {
        "description": "",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "clearcoatGloss": {
        "description": "",
        "type": "float",
        "default": "1.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "specTrans": {
        "description": "",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "ior": {
        "description": "",
@@ -177,36 +177,47 @@
        "folder": "Base"
       },
       "metallic": {
+       "range": true,
        "folder": "Base"
       },
       "roughness": {
+       "range": true,
        "folder": "Base"
       },
       "anisotropic": {
+       "range": true,
        "folder": "Specular"
       },
       "specular": {
+       "range": true,
        "folder": "Specular"
       },
       "specularTint": {
+       "range": true,
        "folder": "Specular"
       },
       "sheen": {
+       "range": true,
        "folder": "Sheen"
       },
       "sheenTint": {
+       "range": true,
        "folder": "Sheen"
       },
       "clearcoat": {
+       "range": true,
        "folder": "Clearcoat"
       },
       "clearcoatGloss": {
+       "range": true,
        "folder": "Clearcoat"
       },
       "specTrans": {
+       "range": true,
        "folder": "Transmission"
       },
       "ior": {
+       "range": true,
        "folder": "Transmission"
       },
       "subsurface": {
@@ -315,40 +326,40 @@
    ],
    "specFill": {
     "base_color": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "specular_color": {
-     "accepted_values": "min 0, soft max 1 per channel"
+     "accepted_values": "UI min 0, soft max 1 per channel"
     },
     "ior": {
-     "accepted_values": "min 1, soft max 3"
+     "accepted_values": "UI min 1, soft max 3"
     },
     "iridescence_ior": {
-     "accepted_values": "min 1, soft max 3"
+     "accepted_values": "UI min 1, soft max 3"
     },
     "iridescence_thickness": {
-     "accepted_values": "min 0, soft [100, 400]"
+     "accepted_values": "UI min 0, soft [100, 400]"
     },
     "sheen_color": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "emissive": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "emissive_strength": {
-     "accepted_values": "min 0"
+     "accepted_values": "UI min 0"
     },
     "thickness": {
-     "accepted_values": "min 0"
+     "accepted_values": "UI min 0"
     },
     "attenuation_distance": {
-     "accepted_values": "min 0"
+     "accepted_values": "UI min 0"
     },
     "attenuation_color": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "dispersion": {
-     "accepted_values": "min 0, soft max 1.0"
+     "accepted_values": "UI min 0, soft max 1.0"
     }
    },
    "impl": [
@@ -472,58 +483,58 @@
    ],
    "specFill": {
     "base_color": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "specular_weight": {
-     "accepted_values": "min 0.0, soft max 1.0"
+     "accepted_values": "UI min 0.0, soft max 1.0"
     },
     "specular_color": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "specular_ior": {
-     "accepted_values": "min 0.0, soft [1.0, 3.0]"
+     "accepted_values": "UI min 0.0, soft [1.0, 3.0]"
     },
     "transmission_color": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "transmission_depth": {
-     "accepted_values": "min 0.0, soft max 1.0"
+     "accepted_values": "UI min 0.0, soft max 1.0"
     },
     "transmission_scatter": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "transmission_dispersion_abbe_number": {
-     "accepted_values": "min 0.0, soft [9.0, 91.0]"
+     "accepted_values": "UI min 0.0, soft [9.0, 91.0]"
     },
     "subsurface_color": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "subsurface_radius": {
-     "accepted_values": "min 0.0, soft max 1.0"
+     "accepted_values": "UI min 0.0, soft max 1.0"
     },
     "subsurface_radius_scale": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "fuzz_color": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "coat_color": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "coat_ior": {
-     "accepted_values": "min 0.0, soft [1.0, 3.0]"
+     "accepted_values": "UI min 0.0, soft [1.0, 3.0]"
     },
     "thin_film_thickness": {
-     "accepted_values": "min 0.0, soft max 1.0"
+     "accepted_values": "UI min 0.0, soft max 1.0"
     },
     "thin_film_ior": {
-     "accepted_values": "min 0.0, soft [1.0, 3.0]"
+     "accepted_values": "UI min 0.0, soft [1.0, 3.0]"
     },
     "emission_luminance": {
-     "accepted_values": "min 0.0, soft max 1000.0"
+     "accepted_values": "UI min 0.0, soft max 1000.0"
     },
     "emission_color": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     }
    },
    "impl": [
@@ -822,58 +833,58 @@
    ],
    "specFill": {
     "base_color": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "specular_color": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "specular_IOR": {
-     "accepted_values": "min 0.0, soft [1.0, 3.0]"
+     "accepted_values": "UI min 0.0, soft [1.0, 3.0]"
     },
     "transmission_color": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "transmission_depth": {
-     "accepted_values": "min 0.0, soft max 100.0"
+     "accepted_values": "UI min 0.0, soft max 100.0"
     },
     "transmission_scatter": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "transmission_dispersion": {
-     "accepted_values": "min 0.0, soft max 100.0"
+     "accepted_values": "UI min 0.0, soft max 100.0"
     },
     "subsurface_color": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "subsurface_radius": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "subsurface_scale": {
-     "accepted_values": "min 0.0, soft max 10.0"
+     "accepted_values": "UI min 0.0, soft max 10.0"
     },
     "sheen_color": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "coat_color": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "coat_IOR": {
-     "accepted_values": "min 0.0, soft [1.0, 3.0]"
+     "accepted_values": "UI min 0.0, soft [1.0, 3.0]"
     },
     "thin_film_thickness": {
-     "accepted_values": "min 0.0, soft max 2000.0"
+     "accepted_values": "UI min 0.0, soft max 2000.0"
     },
     "thin_film_IOR": {
-     "accepted_values": "min 0.0, soft [1.0, 3.0]"
+     "accepted_values": "UI min 0.0, soft [1.0, 3.0]"
     },
     "emission": {
-     "accepted_values": "min 0.0, soft max 1.0"
+     "accepted_values": "UI min 0.0, soft max 1.0"
     },
     "emission_color": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "opacity": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     }
    },
    "impl": [
@@ -945,19 +956,19 @@
    ],
    "specFill": {
     "diffuseColor": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "emissiveColor": {
-     "accepted_values": "min 0, soft max 1 per channel"
+     "accepted_values": "UI min 0, soft max 1 per channel"
     },
     "specularColor": {
-     "accepted_values": "[0, 1] per channel"
+     "accepted_values": "UI [0, 1] per channel"
     },
     "ior": {
-     "accepted_values": "min 0.0, soft [1.0, 3.0]"
+     "accepted_values": "UI min 0.0, soft [1.0, 3.0]"
     },
     "normal": {
-     "accepted_values": "[-1.0, 1.0] per channel"
+     "accepted_values": "UI [-1.0, 1.0] per channel"
     }
    },
    "impl": [
@@ -1064,7 +1075,7 @@
        "description": "",
        "type": "float",
        "default": "0",
-       "accepted_values": "[0, 360]"
+       "accepted_values": "UI [0, 360]"
       },
       "offset": {
        "description": "",
@@ -1136,6 +1147,7 @@
        "folder": "Image"
       },
       "rotate": {
+       "range": true,
        "folder": "Image"
       },
       "offset": {
@@ -1398,7 +1410,7 @@
        "description": "",
        "type": "float",
        "default": "0",
-       "accepted_values": "[0, 360]"
+       "accepted_values": "UI [0, 360]"
       },
       "offset": {
        "description": "",
@@ -1436,7 +1448,12 @@
      },
      "outputs": [
       "out"
-     ]
+     ],
+     "portMeta": {
+      "rotate": {
+       "range": true
+      }
+     }
     },
     {
      "headers": [
@@ -1481,7 +1498,7 @@
        "description": "",
        "type": "float",
        "default": "0",
-       "accepted_values": "[0, 360]"
+       "accepted_values": "UI [0, 360]"
       },
       "offset": {
        "description": "",
@@ -1519,7 +1536,12 @@
      },
      "outputs": [
       "out"
-     ]
+     ],
+     "portMeta": {
+      "rotate": {
+       "range": true
+      }
+     }
     },
     {
      "headers": [
@@ -1564,7 +1586,7 @@
        "description": "",
        "type": "float",
        "default": "0",
-       "accepted_values": "[0, 360]"
+       "accepted_values": "UI [0, 360]"
       },
       "offset": {
        "description": "",
@@ -1602,7 +1624,12 @@
      },
      "outputs": [
       "out"
-     ]
+     ],
+     "portMeta": {
+      "rotate": {
+       "range": true
+      }
+     }
     },
     {
      "headers": [
@@ -1642,7 +1669,7 @@
        "description": "",
        "type": "float",
        "default": "0",
-       "accepted_values": "[0, 360]"
+       "accepted_values": "UI [0, 360]"
       },
       "offset": {
        "description": "",
@@ -1680,7 +1707,12 @@
      },
      "outputs": [
       "out"
-     ]
+     ],
+     "portMeta": {
+      "rotate": {
+       "range": true
+      }
+     }
     }
    ],
    "impl": [
@@ -1805,7 +1837,7 @@
        "description": "",
        "type": "float",
        "default": "0",
-       "accepted_values": "[0, 360]"
+       "accepted_values": "UI [0, 360]"
       },
       "offset": {
        "description": "",
@@ -1843,7 +1875,12 @@
      },
      "outputs": [
       "out"
-     ]
+     ],
+     "portMeta": {
+      "rotate": {
+       "range": true
+      }
+     }
     }
    ],
    "impl": [
@@ -2133,7 +2170,7 @@
        "description": "",
        "type": "float",
        "default": "0",
-       "accepted_values": "[0, 360]"
+       "accepted_values": "UI [0, 360]"
       },
       "offset": {
        "description": "",
@@ -2167,13 +2204,13 @@
        "description": "",
        "type": "float",
        "default": "1",
-       "accepted_values": "[0, 1]"
+       "accepted_values": "UI [0, 1]"
       },
       "anisotropy_rotation": {
        "description": "",
        "type": "float",
        "default": "0",
-       "accepted_values": "[0, 6.283185]"
+       "accepted_values": "UI [0, 6.283185]"
       },
       "anisotropy_strength_out": {
        "description": "Output",
@@ -2207,6 +2244,7 @@
        "folder": "Image"
       },
       "rotate": {
+       "range": true,
        "folder": "Image"
       },
       "offset": {
@@ -2225,9 +2263,11 @@
        "folder": "Image"
       },
       "anisotropy_strength": {
+       "range": true,
        "folder": "Anisotropy"
       },
       "anisotropy_rotation": {
+       "range": true,
        "folder": "Anisotropy"
       }
      }
@@ -3181,13 +3221,13 @@
        "description": "Weight of the first material.",
        "type": "float",
        "default": "1.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "weight2": {
        "description": "Weight of the second material.",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "out": {
        "description": "Output",
@@ -3197,7 +3237,15 @@
      },
      "outputs": [
       "out"
-     ]
+     ],
+     "portMeta": {
+      "weight1": {
+       "range": true
+      },
+      "weight2": {
+       "range": true
+      }
+     }
     },
     {
      "headers": [
@@ -3222,13 +3270,13 @@
        "description": "Weight of the first material.",
        "type": "float",
        "default": "1.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "weight2": {
        "description": "Weight of the second material.",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "out": {
        "description": "Output",
@@ -3238,7 +3286,15 @@
      },
      "outputs": [
       "out"
-     ]
+     ],
+     "portMeta": {
+      "weight1": {
+       "range": true
+      },
+      "weight2": {
+       "range": true
+      }
+     }
     }
    ],
    "impl": [
@@ -3359,7 +3415,7 @@
        "description": "Micro-facet distribution roughness.",
        "type": "float",
        "default": "0.1",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "normal": {
        "description": "Shading normal, typically defined by bump or normal mapping. Defaults to the smooth surface normal if not set.",
@@ -3370,7 +3426,7 @@
        "description": "Defines the amount of anisotropy, changing the co-tangent axis roughness from the original value to 1 (or to 0 with a negative value).",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "[-1.0, 1.0]"
+       "accepted_values": "UI [-1.0, 1.0]"
       },
       "anisotropyDirection": {
        "description": "Overrides the surface tangent as the anisotropy direction.",
@@ -3412,12 +3468,14 @@
        "folder": "Main"
       },
       "roughness": {
+       "range": true,
        "folder": "Main"
       },
       "normal": {
        "folder": "Main"
       },
       "anisotropy": {
+       "range": true,
        "folder": "Anisotropy"
       },
       "anisotropyDirection": {
@@ -3425,6 +3483,7 @@
        "folder": "Anisotropy"
       },
       "anisotropyRotation": {
+       "range": true,
        "uiname": "Rotation",
        "folder": "Anisotropy"
       }
@@ -3532,19 +3591,19 @@
        "description": "Index of refraction (often denoted by eta), defining the amount reflected by the surface in the normal direction, and how the rays are bent by refraction.",
        "type": "float",
        "default": "1.5",
-       "accepted_values": "[1.0, 3.0]"
+       "accepted_values": "UI [1.0, 3.0]"
       },
       "reflectivity": {
        "description": "Amount reflected by the surface in the normal direction. Also affects how the rays are bent by refraction.",
        "type": "float",
        "default": "0.04",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "roughness": {
        "description": "Micro-facet distribution roughness.",
        "type": "float",
        "default": "0.1",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "normal": {
        "description": "Shading normal, typically defined by bump or normal mapping. Defaults to the smooth surface normal if not set.",
@@ -3555,7 +3614,7 @@
        "description": "Defines the amount of anisotropy, changing the co-tangent axis roughness from the original value to 1 (or to 0 with a negative value).",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "[-1.0, 1.0]"
+       "accepted_values": "UI [-1.0, 1.0]"
       },
       "direction": {
        "description": "Overrides the surface tangent as the anisotropy direction.",
@@ -3577,7 +3636,7 @@
        "description": "Distance, in world space units, at which the Absorption Color is assumed to be reached. Can be used to control the rate of absorption.",
        "type": "float",
        "default": "1.0",
-       "accepted_values": "min 0.0"
+       "accepted_values": "UI min 0.0"
       },
       "scatterColor": {
        "description": "Color (aka scattering albedo) of the medium, defines what proportion of the light hitting volumetric particles is scattered around by the phase function (as opposed to just absorbed), for each color channel. Only takes effect if the corresponding channel has a non-null density, in other words if the Absorption Color value for that channel is inferior to 1.",
@@ -3588,7 +3647,7 @@
        "description": "Anisotropy of the medium's phase function, ranging from full backward scattering at -1 to forward scattering at 1. Only takes effect if the Scatter Color is non-null.",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "[-1.0, 1.0]"
+       "accepted_values": "UI [-1.0, 1.0]"
       },
       "out": {
        "description": "Output",
@@ -3610,36 +3669,43 @@
        "folder": "Main"
       },
       "IOR": {
+       "range": true,
        "folder": "Main"
       },
       "reflectivity": {
+       "range": true,
        "folder": "Main"
       },
       "roughness": {
+       "range": true,
        "folder": "Main"
       },
       "normal": {
        "folder": "Main"
       },
       "anisotropy": {
+       "range": true,
        "folder": "Anisotropy"
       },
       "direction": {
        "folder": "Anisotropy"
       },
       "rotation": {
+       "range": true,
        "folder": "Anisotropy"
       },
       "absorptionColor": {
        "folder": "Interior"
       },
       "absorptionRadius": {
+       "range": true,
        "folder": "Interior"
       },
       "scatterColor": {
        "folder": "Interior"
       },
       "scatterAnisotropy": {
+       "range": true,
        "folder": "Interior"
       }
      }
@@ -3709,7 +3775,7 @@
        "description": "Micro-facet distribution (Oren-Nayar) roughness.",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "normal": {
        "description": "Shading normal, typically defined by bump or normal mapping. Defaults to the smooth surface normal if not set.",
@@ -3720,7 +3786,7 @@
        "description": "Indicates how much energy should be added to compensate for the loss inherent to the Oren-Nayar model, ranging from no compensation at all, to the expected energy from multiple scattering between the micro-facets. This prevents overly dark results when roughness is high.",
        "type": "float",
        "default": "1.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "out": {
        "description": "Output",
@@ -3732,7 +3798,11 @@
       "out"
      ],
      "portMeta": {
+      "roughness": {
+       "range": true
+      },
       "energyCompensation": {
+       "range": true,
        "folder": "Advanced"
       }
      }
@@ -3933,13 +4003,13 @@
        "description": "The inverse of the exponent to use for Schlick.",
        "type": "float",
        "default": "0.2",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "roughness": {
        "description": "Micro-facet distribution roughness.",
        "type": "float",
        "default": "0.1",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "normal": {
        "description": "Shading normal, typically defined by bump or normal mapping. Defaults to the smooth surface normal if not set.",
@@ -3950,7 +4020,7 @@
        "description": "Defines the roughness in the co-tangent direction, giving anisotropic reflection if the value differs from the roughness parameter value. A negative value (the default) means use the original roughness value, i.e. no anisotropy.",
        "type": "float",
        "default": "-1.0",
-       "accepted_values": "[-1.0, 1.0]"
+       "accepted_values": "UI [-1.0, 1.0]"
       },
       "anisotropyDirection": {
        "description": "Overrides the surface tangent as the anisotropy direction.",
@@ -3972,7 +4042,7 @@
        "description": "Distance, in world space units, at which the Absorption Color is assumed to be reached. Can be used to control the rate of absorption.",
        "type": "float",
        "default": "1.0",
-       "accepted_values": "min 0.0"
+       "accepted_values": "UI min 0.0"
       },
       "scatterColor": {
        "description": "Color (aka scattering albedo) of the medium, defines what proportion of the light hitting volumetric particles is scattered around by the phase function (as opposed to just absorbed), for each color channel. Only takes effect if the corresponding channel has a non-null density, in other words if the Absorption Color value for that channel is inferior to 1.",
@@ -3983,7 +4053,7 @@
        "description": "Anisotropy of the medium's phase function, ranging from full backward scattering at -1 to forward scattering at 1. Only takes effect if the Scatter Color is non-null.",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "[-1.0, 1.0]"
+       "accepted_values": "UI [-1.0, 1.0]"
       },
       "out": {
        "description": "Output",
@@ -4014,15 +4084,18 @@
        "folder": "Main"
       },
       "reflectivityProfile": {
+       "range": true,
        "folder": "Main"
       },
       "roughness": {
+       "range": true,
        "folder": "Main"
       },
       "normal": {
        "folder": "Main"
       },
       "anisotropy": {
+       "range": true,
        "folder": "Anisotropy"
       },
       "anisotropyDirection": {
@@ -4030,6 +4103,7 @@
        "folder": "Anisotropy"
       },
       "anisotropyRotation": {
+       "range": true,
        "uiname": "Rotation",
        "folder": "Anisotropy"
       },
@@ -4037,12 +4111,14 @@
        "folder": "Interior"
       },
       "absorptionRadius": {
+       "range": true,
        "folder": "Interior"
       },
       "scatterColor": {
        "folder": "Interior"
       },
       "scatterAnisotropy": {
+       "range": true,
        "folder": "Interior"
       }
      }
@@ -4121,37 +4197,37 @@
        "description": "Micro-facet distribution roughness.",
        "type": "float",
        "default": "0.01",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "relativeFilmThickness": {
        "description": "Relative thin film thickness in the range from 0 to 1 will be scaled to the minimum and maximum thickness, respectively.",
        "type": "float",
        "default": "0.5",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "minFilmThickness": {
        "description": "Minimum thin film thickness in nanometers, driving the iridescent effect.",
        "type": "float",
        "default": "400.0",
-       "accepted_values": "min 0.0, soft [0.0, 1000.0]"
+       "accepted_values": "UI min 0.0, soft [0.0, 1000.0]"
       },
       "maxFilmThickness": {
        "description": "Maximum thin film thickness in nanometers, driving the iridescent effect.",
        "type": "float",
        "default": "800.0",
-       "accepted_values": "min 0.0, soft [0.0, 1000.0]"
+       "accepted_values": "UI min 0.0, soft [0.0, 1000.0]"
       },
       "filmIOR": {
        "description": "Thin film index of refraction, driving the iridescent effect.",
        "type": "float",
        "default": "1.3",
-       "accepted_values": "min 0.0, soft [1.0, 3.0]"
+       "accepted_values": "UI min 0.0, soft [1.0, 3.0]"
       },
       "anisotropy": {
        "description": "Defines the amount of anisotropy, changing the co-tangent axis roughness from the original value to 1 (or to 0 with a negative value).",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "[-1.0, 1.0]"
+       "accepted_values": "UI [-1.0, 1.0]"
       },
       "anisotropyDirection": {
        "description": "Overrides the surface tangent as the anisotropy direction.",
@@ -4175,25 +4251,31 @@
      ],
      "portMeta": {
       "roughness": {
+       "range": true,
        "folder": "Main"
       },
       "relativeFilmThickness": {
+       "range": true,
        "uiname": "Relative Thickness",
        "folder": "Main"
       },
       "minFilmThickness": {
+       "range": true,
        "uiname": "Min. Thickness",
        "folder": "Main"
       },
       "maxFilmThickness": {
+       "range": true,
        "uiname": "Max. Thickness",
        "folder": "Main"
       },
       "filmIOR": {
+       "range": true,
        "uiname": "IOR",
        "folder": "Main"
       },
       "anisotropy": {
+       "range": true,
        "folder": "Anisotropy"
       },
       "anisotropyDirection": {
@@ -4201,6 +4283,7 @@
        "folder": "Anisotropy"
       },
       "anisotropyRotation": {
+       "range": true,
        "uiname": "Rotation",
        "folder": "Anisotropy"
       }
@@ -4276,13 +4359,13 @@
        "description": "Defines how visible the top material is.",
        "type": "float",
        "default": "1.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "topThickness": {
        "description": "Thickness of the top slab. It is only relevant for interior effects associated with the top material, such as absorption. If the top material is itself a layer node, this value is passed on to its base component. And if the top material is a mix or add, this value is passed on to both child materials.",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "min 0.0"
+       "accepted_values": "UI min 0.0"
       },
       "out": {
        "description": "Output",
@@ -4292,7 +4375,15 @@
      },
      "outputs": [
       "out"
-     ]
+     ],
+     "portMeta": {
+      "topMix": {
+       "range": true
+      },
+      "topThickness": {
+       "range": true
+      }
+     }
     }
    ],
    "impl": [
@@ -4388,7 +4479,7 @@
        "description": "Defines the balance between the two materials, ranging from 0 (Material 1 only) to 1 (Material 2 only). Can also be seen as a Material 2 over Material 1 mask.",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "out": {
        "description": "Output",
@@ -4398,7 +4489,12 @@
      },
      "outputs": [
       "out"
-     ]
+     ],
+     "portMeta": {
+      "mix": {
+       "range": true
+      }
+     }
     },
     {
      "headers": [
@@ -4423,7 +4519,7 @@
        "description": "Defines the balance between the two materials, ranging from 0 (Material 1 only) to 1 (Material 2 only). Can also be seen as a Material 2 over Material 1 mask.",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "out": {
        "description": "Output",
@@ -4433,7 +4529,12 @@
      },
      "outputs": [
       "out"
-     ]
+     ],
+     "portMeta": {
+      "mix": {
+       "range": true
+      }
+     }
     }
    ],
    "impl": [
@@ -4512,7 +4613,7 @@
        "description": "Roughness of the sheen effect. Very rough sheen can be used to create a rough diffuse look (when combined with a diffuse node by a layer or mix).",
        "type": "float",
        "default": "0.1",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "normal": {
        "description": "Shading normal, typically defined by bump or normal mapping. Defaults to the smooth surface normal if not set.",
@@ -4533,6 +4634,7 @@
        "folder": "Main"
       },
       "roughness": {
+       "range": true,
        "folder": "Main"
       },
       "normal": {
@@ -4647,31 +4749,31 @@
        "description": "Multiplies the radius, to adjust its scale to the scene at hand. If zero, the computation simplifies to a Lambertian reflection lobe with no subsurface scattering.",
        "type": "float",
        "default": "1.0",
-       "accepted_values": "min 0.0"
+       "accepted_values": "UI min 0.0"
       },
       "sssIOR": {
        "description": "Index of refraction use to trigger cases of total internal reflections, when the paths are reaching the surface after having travelled under it. Can be used to avoid excessive glow in highly curved regions (corners, creases, ...).",
        "type": "float",
        "default": "1.0",
-       "accepted_values": "min 1.0, soft [1.0, 2.0]"
+       "accepted_values": "UI min 1.0, soft [1.0, 2.0]"
       },
       "sssAnisotropy": {
        "description": "Higher values makes light scatter predominantly forward under the surface, making the object look less diffuse and more transparent.",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "sssBleed": {
        "description": "Controls the depth of light bleed in the subsurface medium. Has the effect of increasing the distance light travels in the medium while preserving fine detail, compared to increasing the Mean Free Path.",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "sssFollowTopology": {
        "description": "Controls how strongly normals are considered in the subsurface computation. For path-traced sss (sssMode 0 and 1), the followTopology parameter reduces sss paths being blocked by backsides behind a surface, but also reduces sss from one side to another in convex regions such as ridges and ears. For diffusion sss (sssMode 2 and 3), the followTopology parameter reduces sss from one side to another in concave regions such as crevasses and wrinkles.",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "sssSubset": {
        "description": "Specifies trace subset for inclusion/exclusion when struck by a ray indirectly.",
@@ -4725,22 +4827,27 @@
        "folder": "SSS"
       },
       "sssScale": {
+       "range": true,
        "uiname": "Scale",
        "folder": "SSS"
       },
       "sssIOR": {
+       "range": true,
        "uiname": "IOR",
        "folder": "SSS"
       },
       "sssAnisotropy": {
+       "range": true,
        "uiname": "Anisotropy",
        "folder": "SSS"
       },
       "sssBleed": {
+       "range": true,
        "uiname": "Bleed",
        "folder": "SSS"
       },
       "sssFollowTopology": {
+       "range": true,
        "uiname": "Follow Topology",
        "folder": "SSS"
       },
@@ -4907,7 +5014,7 @@
        "description": "Micro-facet distribution (Oren-Nayar) roughness.",
        "type": "float",
        "default": "0.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "normal": {
        "description": "Shading normal, typically defined by bump or normal mapping. Defaults to the smooth surface normal if not set.",
@@ -4918,7 +5025,7 @@
        "description": "Indicates how much energy should be added to compensate for the loss inherent to the Oren-Nayar model, ranging from no compensation at all, to the expected energy from multiple scattering between the micro-facets. This prevents overly dark results when roughness is high.",
        "type": "float",
        "default": "1.0",
-       "accepted_values": "[0.0, 1.0]"
+       "accepted_values": "UI [0.0, 1.0]"
       },
       "out": {
        "description": "Output",
@@ -4930,7 +5037,11 @@
       "out"
      ],
      "portMeta": {
+      "roughness": {
+       "range": true
+      },
       "energyCompensation": {
+       "range": true,
        "folder": "Advanced"
       }
      }
@@ -6229,7 +6340,7 @@
        "description": "",
        "type": "float",
        "default": "0",
-       "accepted_values": "min 0.0"
+       "accepted_values": "UI min 0.0"
       },
       "subsurface_color": {
        "description": "",
@@ -6255,7 +6366,7 @@
        "description": "",
        "type": "float",
        "default": "0",
-       "accepted_values": "min 0.0"
+       "accepted_values": "UI min 0.0"
       },
       "sheen_color": {
        "description": "",
@@ -6545,7 +6656,15 @@
       "transmission_scatter_anisotropy_out",
       "transmission_scatter_out",
       "transmission_weight_out"
-     ]
+     ],
+     "portMeta": {
+      "subsurface": {
+       "range": true
+      },
+      "sheen": {
+       "range": true
+      }
+     }
     }
    ],
    "impl": [
@@ -20213,7 +20332,7 @@
    ],
    "specFill": {
     "blend": {
-     "accepted_values": "[0.0, 1.0]"
+     "accepted_values": "UI [0.0, 1.0]"
     }
    },
    "impl": [
@@ -21002,127 +21121,127 @@
        "description": "",
        "type": "integer",
        "default": "2",
-       "accepted_values": "[2, 10]"
+       "accepted_values": "UI [2, 10]"
       },
       "interval1": {
        "description": "",
        "type": "float",
        "default": "0",
-       "accepted_values": "[0, 1]"
+       "accepted_values": "UI [0, 1]"
       },
       "color1": {
        "description": "",
        "type": "color4",
        "default": "0,0,0,1",
-       "accepted_values": "[0, 1] per channel"
+       "accepted_values": "UI [0, 1] per channel"
       },
       "interval2": {
        "description": "",
        "type": "float",
        "default": "1",
-       "accepted_values": "[0, 1]"
+       "accepted_values": "UI [0, 1]"
       },
       "color2": {
        "description": "",
        "type": "color4",
        "default": "1,1,1,1",
-       "accepted_values": "[0, 1] per channel"
+       "accepted_values": "UI [0, 1] per channel"
       },
       "interval3": {
        "description": "",
        "type": "float",
        "default": "1",
-       "accepted_values": "[0, 1]"
+       "accepted_values": "UI [0, 1]"
       },
       "color3": {
        "description": "",
        "type": "color4",
        "default": "1,1,1,1",
-       "accepted_values": "[0, 1] per channel"
+       "accepted_values": "UI [0, 1] per channel"
       },
       "interval4": {
        "description": "",
        "type": "float",
        "default": "1",
-       "accepted_values": "[0, 1]"
+       "accepted_values": "UI [0, 1]"
       },
       "color4": {
        "description": "",
        "type": "color4",
        "default": "1,1,1,1",
-       "accepted_values": "[0, 1] per channel"
+       "accepted_values": "UI [0, 1] per channel"
       },
       "interval5": {
        "description": "",
        "type": "float",
        "default": "1",
-       "accepted_values": "[0, 1]"
+       "accepted_values": "UI [0, 1]"
       },
       "color5": {
        "description": "",
        "type": "color4",
        "default": "1,1,1,1",
-       "accepted_values": "[0, 1] per channel"
+       "accepted_values": "UI [0, 1] per channel"
       },
       "interval6": {
        "description": "",
        "type": "float",
        "default": "1",
-       "accepted_values": "[0, 1]"
+       "accepted_values": "UI [0, 1]"
       },
       "color6": {
        "description": "",
        "type": "color4",
        "default": "1,1,1,1",
-       "accepted_values": "[0, 1] per channel"
+       "accepted_values": "UI [0, 1] per channel"
       },
       "interval7": {
        "description": "",
        "type": "float",
        "default": "1",
-       "accepted_values": "[0, 1]"
+       "accepted_values": "UI [0, 1]"
       },
       "color7": {
        "description": "",
        "type": "color4",
        "default": "1,1,1,1",
-       "accepted_values": "[0, 1] per channel"
+       "accepted_values": "UI [0, 1] per channel"
       },
       "interval8": {
        "description": "",
        "type": "float",
        "default": "1",
-       "accepted_values": "[0, 1]"
+       "accepted_values": "UI [0, 1]"
       },
       "color8": {
        "description": "",
        "type": "color4",
        "default": "1,1,1,1",
-       "accepted_values": "[0, 1] per channel"
+       "accepted_values": "UI [0, 1] per channel"
       },
       "interval9": {
        "description": "",
        "type": "float",
        "default": "1",
-       "accepted_values": "[0, 1]"
+       "accepted_values": "UI [0, 1]"
       },
       "color9": {
        "description": "",
        "type": "color4",
        "default": "1,1,1,1",
-       "accepted_values": "[0, 1] per channel"
+       "accepted_values": "UI [0, 1] per channel"
       },
       "interval10": {
        "description": "",
        "type": "float",
        "default": "1",
-       "accepted_values": "[0, 1]"
+       "accepted_values": "UI [0, 1]"
       },
       "color10": {
        "description": "",
        "type": "color4",
        "default": "1,1,1,1",
-       "accepted_values": "[0, 1] per channel"
+       "accepted_values": "UI [0, 1] per channel"
       },
       "out": {
        "description": "Output",
@@ -21132,7 +21251,72 @@
      },
      "outputs": [
       "out"
-     ]
+     ],
+     "portMeta": {
+      "num_intervals": {
+       "range": true
+      },
+      "interval1": {
+       "range": true
+      },
+      "color1": {
+       "range": true
+      },
+      "interval2": {
+       "range": true
+      },
+      "color2": {
+       "range": true
+      },
+      "interval3": {
+       "range": true
+      },
+      "color3": {
+       "range": true
+      },
+      "interval4": {
+       "range": true
+      },
+      "color4": {
+       "range": true
+      },
+      "interval5": {
+       "range": true
+      },
+      "color5": {
+       "range": true
+      },
+      "interval6": {
+       "range": true
+      },
+      "color6": {
+       "range": true
+      },
+      "interval7": {
+       "range": true
+      },
+      "color7": {
+       "range": true
+      },
+      "interval8": {
+       "range": true
+      },
+      "color8": {
+       "range": true
+      },
+      "interval9": {
+       "range": true
+      },
+      "color9": {
+       "range": true
+      },
+      "interval10": {
+       "range": true
+      },
+      "color10": {
+       "range": true
+      }
+     }
     }
    ],
    "impl": [
@@ -21204,31 +21388,31 @@
        "description": "",
        "type": "float",
        "default": "0",
-       "accepted_values": "[0, 1]"
+       "accepted_values": "UI [0, 1]"
       },
       "interval1": {
        "description": "",
        "type": "float",
        "default": "0",
-       "accepted_values": "[0, 1]"
+       "accepted_values": "UI [0, 1]"
       },
       "interval2": {
        "description": "",
        "type": "float",
        "default": "1",
-       "accepted_values": "[0, 1]"
+       "accepted_values": "UI [0, 1]"
       },
       "color1": {
        "description": "",
        "type": "color4",
        "default": "0,0,0,1",
-       "accepted_values": "[0, 1] per channel"
+       "accepted_values": "UI [0, 1] per channel"
       },
       "color2": {
        "description": "",
        "type": "color4",
        "default": "1,1,1,1",
-       "accepted_values": "[0, 1] per channel"
+       "accepted_values": "UI [0, 1] per channel"
       },
       "interpolation": {
        "description": "",
@@ -21240,7 +21424,7 @@
        "description": "",
        "type": "color4",
        "default": "0,0,0,1",
-       "accepted_values": "[0, 1] per channel"
+       "accepted_values": "UI [0, 1] per channel"
       },
       "interval_num": {
        "description": "",
@@ -21260,7 +21444,27 @@
      },
      "outputs": [
       "out"
-     ]
+     ],
+     "portMeta": {
+      "x": {
+       "range": true
+      },
+      "interval1": {
+       "range": true
+      },
+      "interval2": {
+       "range": true
+      },
+      "color1": {
+       "range": true
+      },
+      "color2": {
+       "range": true
+      },
+      "prev_color": {
+       "range": true
+      }
+     }
     }
    ],
    "impl": [
