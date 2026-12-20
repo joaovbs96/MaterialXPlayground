@@ -1,5 +1,5 @@
-// Exact CPU irradiance (js/shared/mtlx-scene-assembly.js exactIrradianceData /
-// exactIrradianceFromEquirect): analytic answers on synthetic maps, and the
+// Exact CPU irradiance (js/shared/mtlx-scene-assembly.js cpuIrradianceData /
+// cpuIrradianceFromEquirect): analytic answers on synthetic maps, and the
 // same orientation and flipY contract as shIrradianceFromEquirect.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -36,13 +36,15 @@ const makeMap = (W, H, fn) => {
 };
 const OW = MSA.IRRADIANCE_OUT_W, OH = MSA.IRRADIANCE_OUT_H;
 
-test('a constant environment L gives stored irradiance L (E = pi * L, stored as E / pi)', () => {
+test('a constant environment L gives stored irradiance L (E = pi * L, stored as E / pi) at any source size', () => {
     const L = [1, 2, 0.5];
-    const out = MSA.exactIrradianceData(makeMap(256, 128, () => L), 256, 128);
-    assert.equal(out.length, OW * OH * 4);
-    for (let i = 0; i < out.length; i += 4) {
-        for (let c = 0; c < 3; c++) assert.ok(Math.abs(out[i + c] / L[c] - 1) < 0.005, `texel ${i / 4} ch ${c}: ${out[i + c]}`);
-        assert.equal(out[i + 3], 1);
+    for (const [W, H] of [[256, 128], [65, 33], [100, 50], [1000, 500], [2, 1], [1, 1]]) {
+        const out = MSA.cpuIrradianceData(makeMap(W, H, () => L), W, H);
+        assert.equal(out.length, OW * OH * 4);
+        for (let i = 0; i < out.length; i += 4) {
+            for (let c = 0; c < 3; c++) assert.ok(Math.abs(out[i + c] / L[c] - 1) < 0.005, `${W}x${H} texel ${i / 4} ch ${c}: ${out[i + c]}`);
+            assert.equal(out[i + 3], 1);
+        }
     }
 });
 
@@ -51,43 +53,34 @@ test('half-float sources decode through the lookup table, non-finite texels drop
     const data = new Uint16Array(W * H * 4);
     for (let i = 0; i < data.length; i += 4) { data[i] = one; data[i + 1] = one; data[i + 2] = one; data[i + 3] = 0x3C00; }
     data[0] = 0x7C00; data[1] = 0x7E00; // +Inf and NaN in one texel
-    const out = MSA.exactIrradianceData(data, W, H);
+    const out = MSA.cpuIrradianceData(data, W, H);
     for (let i = 0; i < out.length; i += 4) {
         for (let c = 0; c < 3; c++) assert.ok(Number.isFinite(out[i + c]) && Math.abs(out[i + c] / 1.5 - 1) < 0.01, `texel ${i / 4}: ${out[i + c]}`);
     }
 });
 
-test('a single bright texel gives its cosine lobe exactly (no downsample)', () => {
-    const W = 64, H = 32, R = 1000, tx = 17, ty = 9;
-    const out = MSA.exactIrradianceData(makeMap(W, H, (d, x, y) => (x === tx && y === ty ? [R, R, R] : [0, 0, 0])), W, H);
+// Single texel of radiance R and exact solid angle omega: E/pi = R * omega * max(0, N.d) / pi.
+const singleTexel = (W, H, tx, ty, R) => {
+    const out = MSA.cpuIrradianceData(makeMap(W, H, (d, x, y) => (x === tx && y === ty ? [R, R, R] : [0, 0, 0])), W, H);
+    const omega = (2 * Math.PI / W) * (Math.cos(Math.PI * ty / H) - Math.cos(Math.PI * (ty + 1) / H));
     const d = dirOf(tx, ty, W, H);
-    const omega = (2 * Math.PI / W) * (Math.PI / H) * Math.sin(Math.PI * (ty + 0.5) / H);
-    let peak = 0;
+    let maxErr = 0, total = 0;
     for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) {
-        const n = dirOf(x, y, OW, OH);
-        const want = R * omega * Math.max(0, n[0] * d[0] + n[1] * d[1] + n[2] * d[2]) / Math.PI;
-        const got = out[(y * OW + x) * 4];
-        assert.ok(Math.abs(got - want) <= 1e-4 * R * omega, `(${x},${y}) got ${got} want ${want}`);
-        peak = Math.max(peak, got);
+        const n = dirOf(x, y, OW, OH), got = out[(y * OW + x) * 4];
+        maxErr = Math.max(maxErr, Math.abs(got - R * omega * Math.max(0, n[0] * d[0] + n[1] * d[1] + n[2] * d[2]) / Math.PI));
+        total += got * (2 * Math.PI / OW) * (Math.cos(Math.PI * y / OH) - Math.cos(Math.PI * (y + 1) / OH));
     }
-    assert.ok(peak > 0.99 * R * omega / Math.PI);
-});
+    return { maxErrOfPeak: maxErr / (R * omega / Math.PI), fluxRatio: total / (R * omega) };
+};
 
-test('a single bright texel in a larger map keeps its flux and its lobe direction after the downsample', () => {
-    const W = 512, H = 256, R = 5000, tx = 301, ty = 77;
-    const out = MSA.exactIrradianceData(makeMap(W, H, (d, x, y) => (x === tx && y === ty ? [R, 0, 0] : [0, 0, 0])), W, H);
-    const flux = R * (2 * Math.PI / W) * (Math.PI / H) * Math.sin(Math.PI * (ty + 0.5) / H);
-    // The cosine lobe integrates to pi over the sphere, so sum(E/pi * dOmega) = flux.
-    let total = 0, best = -1, bestK = 0;
-    for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) {
-        const v = out[(y * OW + x) * 4];
-        total += v * (2 * Math.PI / OW) * (Math.PI / OH) * Math.sin(Math.PI * (y + 0.5) / OH);
-        if (v > best) { best = v; bestK = y * OW + x; }
+test('a single bright texel matches its analytic cosine lobe within 1.2% of peak, wherever it sits in the grid', () => {
+    // 512x256 onto the 128x64 grid: 4 texels per grid step, so these cover grid
+    // points, half-steps in one axis, grid-cell centres and a near-pole texel.
+    for (const [tx, ty] of [[4 * 41 + 2, 4 * 22 + 2], [4 * 41, 4 * 22], [4 * 90 + 1, 4 * 40 + 3], [4 * 100 + 3, 4 * 47], [4 * 10, 5]]) {
+        const { maxErrOfPeak, fluxRatio } = singleTexel(512, 256, tx, ty, 1000);
+        assert.ok(maxErrOfPeak < 0.012, `texel (${tx},${ty}): max error ${(100 * maxErrOfPeak).toFixed(2)}% of peak`);
+        assert.ok(Math.abs(fluxRatio - 1) < 0.02, `texel (${tx},${ty}): flux ratio ${fluxRatio}`);
     }
-    assert.ok(Math.abs(total / flux - 1) < 0.01, `flux ratio ${total / flux}`);
-    const n = dirOf(bestK % OW, Math.floor(bestK / OW), OW, OH), d = dirOf(tx, ty, W, H);
-    const angle = Math.acos(Math.min(1, n[0] * d[0] + n[1] * d[1] + n[2] * d[2])) * 180 / Math.PI;
-    assert.ok(angle < 6, `lobe peak ${angle.toFixed(2)} deg from the light`);
 });
 
 test('orientation and flipY match the SH builder on a smooth (order <= 2) map', () => {
@@ -101,7 +94,7 @@ test('orientation and flipY match the SH builder on a smooth (order <= 2) map', 
     const data = makeMap(W, H, L);
     for (const flipY of [false, true]) {
         const tex = { image: { data, width: W, height: H }, flipY };
-        const ex = MSA.exactIrradianceFromEquirect(tex), sh = MSA.shIrradianceFromEquirect(tex);
+        const ex = MSA.cpuIrradianceFromEquirect(tex), sh = MSA.shIrradianceFromEquirect(tex);
         assert.equal(ex.flipY, flipY);
         assert.equal(ex.image.width, sh.image.width);
         assert.equal(ex.image.height, sh.image.height);

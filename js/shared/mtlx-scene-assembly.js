@@ -299,17 +299,18 @@ const shIrradianceFromEquirect = (tex) => {
         // same flipY as the source texture.
         const out_tex = new THREE.DataTexture(out, OW, OH, THREE.RGBAFormat, THREE.HalfFloatType);
         out_tex.flipY = tex.flipY;
+        out_tex.name = 'irradiance-sh';
         return out_tex;
     } catch (e) {
         console.warn('SH irradiance projection failed:', e);
         return null;
     }
 };
-// Exact CPU cosine-convolved irradiance, the fallback wherever the GPU
-// convolve is unavailable. Same contract as shIrradianceFromEquirect: same
-// texel->direction mapping for input and output, so it uploads with the source's flipY.
-const IRRADIANCE_CPU_SRC_W = 64;
-const IRRADIANCE_CPU_SRC_H = 32;
+// CPU cosine-convolved irradiance, the fallback wherever the GPU convolve is
+// unavailable. Same contract as shIrradianceFromEquirect: same texel->direction
+// mapping for input and output, so it uploads with the source's flipY.
+const IRRADIANCE_CPU_SRC_W = 128;
+const IRRADIANCE_CPU_SRC_H = 64;
 let HALF_LUT = null;
 const halfLut = () => {
     if (!HALF_LUT) {
@@ -319,39 +320,84 @@ const halfLut = () => {
     return HALF_LUT;
 };
 // Returns irradiance/PI as RGBA float (OW x OH, rows in the source's order).
-// Stage 1 bins each texel's flux (radiance x solid angle) into a <=SW x SH
-// grid; stage 2 integrates max(0, N.L) over the bins at their centres.
-const exactIrradianceData = (data, W, H, opts = {}) => {
-    const SW = Math.min(W, opts.srcW || IRRADIANCE_CPU_SRC_W);
-    const SH = Math.min(H, opts.srcH || IRRADIANCE_CPU_SRC_H);
+// Stage 1 gathers flux (radiance x solid angle) onto an SW x SH grid of
+// directions; stage 2 integrates max(0, N.L) over that grid.
+const cpuIrradianceData = (data, W, H, opts = {}) => {
+    const SW = opts.srcW || IRRADIANCE_CPU_SRC_W, SH = opts.srcH || IRRADIANCE_CPU_SRC_H;
     const OW = opts.outW || IRRADIANCE_OUT_W, OH = opts.outH || IRRADIANCE_OUT_H;
     const stride = data.length / (W * H);
     const lut = data.BYTES_PER_ELEMENT === 2 ? halfLut() : null; // half floats, realm-independent
     const n = SW * SH;
     const flux = new Float64Array(n * 3);
-    // binStart[c] is the first source column of bin c (any W, any SW <= W).
-    const binStart = new Int32Array(SW + 1);
-    for (let c = 0; c <= SW; c++) binStart[c] = Math.ceil(c * W / SW);
-    const fineOmega = (2 * Math.PI / W) * (Math.PI / H);
-    for (let y = 0; y < H; y++) {
-        const w = fineOmega * Math.sin(Math.PI * (y + 0.5) / H);
-        const o = Math.floor(y * SH / H) * SW * 3;
-        let i = y * W * stride;
-        for (let c = 0; c < SW; c++) {
-            let r = 0, g = 0, b = 0;
-            const x1 = binStart[c + 1];
-            if (lut) {
-                for (let x = binStart[c]; x < x1; x++, i += stride) { r += lut[data[i]]; g += lut[data[i + 1]]; b += lut[data[i + 2]]; }
-            } else {
-                // Non-finite texels drop out instead of poisoning the whole map.
-                for (let x = binStart[c]; x < x1; x++, i += stride) {
-                    const vr = data[i], vg = data[i + 1], vb = data[i + 2];
-                    if (vr > -3e38 && vr < 3e38) r += vr;
-                    if (vg > -3e38 && vg < 3e38) g += vg;
-                    if (vb > -3e38 && vb < 3e38) b += vb;
+    // Exact band areas (cos difference) of the grid rows.
+    const binCos = new Float64Array(SH);
+    for (let r = 0; r < SH; r++) binCos[r] = Math.cos(Math.PI * r / SH) - Math.cos(Math.PI * (r + 1) / SH);
+    if (W >= SW && H >= SH) {
+        // Each texel's flux splats bilinearly (theta, phi) onto the 4 nearest grid
+        // directions, keeping its mean direction; row and column coverage then
+        // rescale every bin to its exact area, so a constant map stays constant.
+        const c0 = new Int32Array(W), c1 = new Int32Array(W), fx = new Float64Array(W), colCov = new Float64Array(SW);
+        for (let x = 0; x < W; x++) {
+            const u = (x + 0.5) * SW / W - 0.5, f = Math.floor(u);
+            fx[x] = u - f; c0[x] = ((f + SW) % SW) * 3; c1[x] = ((f + 1) % SW) * 3;
+            colCov[c0[x] / 3] += 1 - fx[x]; colCov[c1[x] / 3] += fx[x];
+        }
+        const rowCov = new Float64Array(SH), acc = new Float64Array(SW * 3);
+        for (let y = 0; y < H; y++) {
+            const v = (y + 0.5) * SH / H - 0.5;
+            let r0 = Math.floor(v), fy = v - r0;
+            if (r0 < 0) { r0 = 0; fy = 0; } else if (r0 >= SH - 1) { r0 = SH - 1; fy = 0; }
+            const r1 = Math.min(SH - 1, r0 + 1);
+            const dcos = Math.cos(Math.PI * y / H) - Math.cos(Math.PI * (y + 1) / H);
+            rowCov[r0] += (1 - fy) * dcos; rowCov[r1] += fy * dcos;
+            acc.fill(0);
+            // Texels between two grid columns form one run: sum v and v * f per run.
+            let i = y * W * stride, x = 0;
+            while (x < W) {
+                const a = c0[x], b = c1[x];
+                let sr = 0, sg = 0, sb = 0, tr = 0, tg = 0, tb = 0;
+                if (lut) {
+                    for (; x < W && c0[x] === a; x++, i += stride) {
+                        const vr = lut[data[i]], vg = lut[data[i + 1]], vb = lut[data[i + 2]], f = fx[x];
+                        sr += vr; sg += vg; sb += vb; tr += vr * f; tg += vg * f; tb += vb * f;
+                    }
+                } else {
+                    for (; x < W && c0[x] === a; x++, i += stride) {
+                        // Non-finite texels drop out instead of poisoning the whole map.
+                        let vr = data[i], vg = data[i + 1], vb = data[i + 2];
+                        if (!(vr > -3e38 && vr < 3e38)) vr = 0;
+                        if (!(vg > -3e38 && vg < 3e38)) vg = 0;
+                        if (!(vb > -3e38 && vb < 3e38)) vb = 0;
+                        const f = fx[x];
+                        sr += vr; sg += vg; sb += vb; tr += vr * f; tg += vg * f; tb += vb * f;
+                    }
+                }
+                acc[a] += sr - tr; acc[a + 1] += sg - tg; acc[a + 2] += sb - tb;
+                acc[b] += tr; acc[b + 1] += tg; acc[b + 2] += tb;
+            }
+            const w0 = (1 - fy) * dcos, w1 = fy * dcos, o0 = r0 * SW * 3, o1 = r1 * SW * 3;
+            for (let k = 0; k < SW * 3; k++) { flux[o0 + k] += acc[k] * w0; flux[o1 + k] += acc[k] * w1; }
+        }
+        for (let r = 0; r < SH; r++) {
+            const rf = rowCov[r] > 0 ? binCos[r] / rowCov[r] : 0;
+            for (let c = 0; c < SW; c++) {
+                const f = colCov[c] > 0 ? rf * (2 * Math.PI / SW) / colCov[c] : 0, o = (r * SW + c) * 3;
+                flux[o] *= f; flux[o + 1] *= f; flux[o + 2] *= f;
+            }
+        }
+    } else {
+        // Sources smaller than the grid: bilinear resample at the grid directions.
+        const val = (i) => { const v = lut ? lut[data[i]] : data[i]; return v > -3e38 && v < 3e38 ? v : 0; };
+        for (let r = 0; r < SH; r++) {
+            const v = Math.min(H - 1, Math.max(0, (r + 0.5) * H / SH - 0.5)), y0 = Math.floor(v), y1 = Math.min(H - 1, y0 + 1), ty = v - y0;
+            for (let c = 0; c < SW; c++) {
+                const u = (c + 0.5) * W / SW - 0.5, xf = Math.floor(u), tx = u - xf, x0 = (xf + W) % W, x1 = (xf + 1) % W;
+                const om = binCos[r] * 2 * Math.PI / SW, o = (r * SW + c) * 3;
+                for (let ch = 0; ch < 3; ch++) {
+                    const p = (x, y) => val((y * W + x) * stride + ch);
+                    flux[o + ch] = om * ((p(x0, y0) * (1 - tx) + p(x1, y0) * tx) * (1 - ty) + (p(x0, y1) * (1 - tx) + p(x1, y1) * tx) * ty);
                 }
             }
-            flux[o + c * 3] += r * w; flux[o + c * 3 + 1] += g * w; flux[o + c * 3 + 2] += b * w;
         }
     }
     const fr = new Float32Array(n), fg = new Float32Array(n), fb = new Float32Array(n);
@@ -359,12 +405,13 @@ const exactIrradianceData = (data, W, H, opts = {}) => {
     const sinS = new Float64Array(SH), cosS = new Float64Array(SH);
     for (let y = 0; y < SH; y++) { const t = Math.PI * (y + 0.5) / SH; sinS[y] = Math.sin(t); cosS[y] = Math.cos(t); }
     const out = new Float32Array(OW * OH * 4);
-    if (SW === OW) {
-        // Equal column counts: N.L depends only on the column difference, so each
-        // (output row, source row) pair is a circular convolution with a clamped
-        // cosine kernel; pairs facing away entirely are skipped.
+    if (SW % OW === 0) {
+        // SW = m * OW: N.L depends only on d = (m * x - xs) mod SW, so each (output
+        // row, source row) pair is a circular convolution with a clamped cosine
+        // kernel; pairs facing away entirely are skipped.
+        const m = SW / OW;
         const cosD = new Float64Array(SW), ker = new Float64Array(SW), nz = new Int32Array(SW), acc = new Float64Array(OW * 3);
-        for (let d = 0; d < SW; d++) cosD[d] = Math.cos(2 * Math.PI * d / SW);
+        for (let d = 0; d < SW; d++) cosD[d] = Math.cos(2 * Math.PI * (d + (m - 1) / 2) / SW);
         for (let y = 0; y < OH; y++) {
             const t = Math.PI * (y + 0.5) / OH, st = Math.sin(t), ct = Math.cos(t);
             acc.fill(0);
@@ -377,7 +424,7 @@ const exactIrradianceData = (data, W, H, opts = {}) => {
                 for (let x = 0; x < OW; x++) {
                     let r = 0, g = 0, bl = 0;
                     for (let j = 0; j < cnt; j++) {
-                        let i = x - nz[j];
+                        let i = m * x - nz[j];
                         if (i < 0) i += SW;
                         i += base;
                         const k = ker[j];
@@ -393,7 +440,7 @@ const exactIrradianceData = (data, W, H, opts = {}) => {
         }
         return out;
     }
-    // General case (sources narrower than the output): direct dot products.
+    // General case (grid width not a multiple of the output's): direct dot products.
     const sx = new Float64Array(n), sy = new Float64Array(n), sz = new Float64Array(n);
     for (let y = 0, i = 0; y < SH; y++) {
         for (let x = 0; x < SW; x++, i++) {
@@ -416,14 +463,15 @@ const exactIrradianceData = (data, W, H, opts = {}) => {
     }
     return out;
 };
-const exactIrradianceFromEquirect = (tex) => {
+const cpuIrradianceFromEquirect = (tex) => {
     try {
         const img = tex.image;
-        const px = exactIrradianceData(img.data, img.width, img.height);
+        const px = cpuIrradianceData(img.data, img.width, img.height);
         const half = new Uint16Array(px.length);
         for (let i = 0; i < px.length; i++) half[i] = floatToHalf(px[i]);
         const out = new THREE.DataTexture(half, IRRADIANCE_OUT_W, IRRADIANCE_OUT_H, THREE.RGBAFormat, THREE.HalfFloatType);
         out.flipY = tex.flipY;
+        out.name = 'irradiance-cpu';
         return out;
     } catch (e) {
         console.warn('CPU irradiance convolution failed:', e);
@@ -925,6 +973,7 @@ const makeConvolvedIrradianceTexture = (pixels) => {
     const half = new Uint16Array(pixels.length);
     for (let i = 0; i < half.length; i++) half[i] = floatToHalf(pixels[i]);
     const tex = new THREE.DataTexture(half, IRRADIANCE_OUT_W, IRRADIANCE_OUT_H, THREE.RGBAFormat, THREE.HalfFloatType);
+    tex.name = 'irradiance-gpu';
     tex.mapping = THREE.EquirectangularReflectionMapping;
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.ClampToEdgeWrapping;
@@ -940,7 +989,7 @@ const makeConvolvedIrradianceTexture = (pixels) => {
 
 // Builds env.irradianceConvolved once per environment, on the first view
 // that has a WebGL2 renderer with a float color-buffer extension. Fail-soft
-// at every step: env.irradiance (the exact CPU map) is never touched here, so any
+// at every step: env.irradiance (the CPU map) is never touched here, so any
 // guard failure or thrown error leaves diffuse shading exactly as it was.
 // `method` lets the Scene (its own stage setting) override the shared one.
 const ensureConvolvedIrradiance = (renderer, env, method) => {
@@ -1031,9 +1080,9 @@ const buildEnvFromParsedTexture = (raw, keyOn = host.keyLightEnabled(), source =
     // pristine here whenever the soft fallback is actually needed.
     const softKeyDir = keyLight ? null : extractSoftKeyDir(raw);
     const radiance = prepareEnv(raw);
-    // The exact CPU convolution backs every path without the GPU convolve;
+    // The CPU convolution backs every path without the GPU convolve;
     // the SH fit is built only on demand, for the explicit 'sh' setting.
-    const irrSrc = exactIrradianceFromEquirect(raw) || shIrradianceFromEquirect(raw);
+    const irrSrc = cpuIrradianceFromEquirect(raw) || shIrradianceFromEquirect(raw);
     const irradiance = irrSrc ? prepareEnv(irrSrc) : radiance;
     const buildIrradianceSH = () => { const t = shIrradianceFromEquirect(radiance); return t ? prepareEnv(t) : null; };
     const img = radiance.image;
@@ -1557,8 +1606,8 @@ globalThis.MtlxSceneAssembly = {
     sanitizeHalfEnvData,
     halfToFloat,
     shIrradianceFromEquirect,
-    exactIrradianceData,
-    exactIrradianceFromEquirect,
+    cpuIrradianceData,
+    cpuIrradianceFromEquirect,
     parseEnvBuffer,
     KEYLIGHT_MIN_CONTRAST,
     KEYLIGHT_RADIUS_RAD,
