@@ -4,7 +4,8 @@
 // Pre-generates the Node Library docs (nodelib.json = spec-derived node
 // database, nodelib-index.json = version groups, auto port tables, and
 // impl-target matrix) instead of parsing live in-browser via WASM, plus the
-// examples index and the version history diff (nodelib-changes.json). All
+// examples index, the version history diff (nodelib-changes.json) and the
+// Related strip (nodelib-related.json). All
 // are committed; --check verifies without writing, so CI catches drift.
 // Needs network unless vendor/materialx/ is populated.
 // Usage: node scripts/build-nodelib.mjs [--check]
@@ -33,6 +34,7 @@ import {
 import { parsePresetCatalog, buildExampleUsage, makeExampleReader } from "./lib/example-usage.mjs";
 import { PLAYGROUND_ENTRIES } from "./build-gallery.mjs";
 import { decodeHistory, diffHistory, checkHistoryAgainstIndex } from "./lib/nodelib-history.mjs";
+import { buildRelated } from "./lib/related-nodes.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -47,6 +49,8 @@ const NODELIB_EXAMPLES_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-example
 const NODELIB_HISTORY_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-history.json");
 const NODELIB_CHANGES_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-changes.json");
 const RELATIVE_NODELIB_CHANGES_PATH = path.relative(REPO_ROOT, NODELIB_CHANGES_PATH);
+const NODELIB_RELATED_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-related.json");
+const RELATIVE_NODELIB_RELATED_PATH = path.relative(REPO_ROOT, NODELIB_RELATED_PATH);
 const RELATIVE_NODELIB_PATH = path.relative(REPO_ROOT, NODELIB_PATH);
 const RELATIVE_NODELIB_INDEX_PATH = path.relative(REPO_ROOT, NODELIB_INDEX_PATH);
 const RELATIVE_NODELIB_STATS_PATH = path.relative(REPO_ROOT, NODELIB_STATS_PATH);
@@ -328,6 +332,24 @@ async function buildChanges() {
   return { versions, changes: { meta: { first: diff.versions[0], note: "Diffed from js/gen/nodelib-history.json nodedefs, not specification text." }, versions: diff.versions, nodes: diff.nodes } };
 }
 
+/** Related strip per sidebar entry (scripts/lib/related-nodes.mjs), described
+ * by spec text or, for spec-less nodes, the nodedef doc string. */
+function buildRelatedData(db, index) {
+  const entries = [];
+  for (const lib of Object.keys(db)) {
+    for (const group of Object.keys(db[lib])) {
+      for (const name of Object.keys(db[lib][group])) {
+        const top = index.nodes[name];
+        const home = (top && top.homes && top.homes[lib] && top.homes[lib][group]) || top;
+        const info = db[lib][group][name];
+        const desc = info.description && info.description !== "No documentation available." ? info.description : (home && home.libDoc && home.libDoc.text) || "";
+        entries.push({ lib, group, name, desc });
+      }
+    }
+  }
+  return buildRelated(entries);
+}
+
 /** One node per line, so a regenerated file diffs readably. */
 function serializeChanges(c) {
   const lines = Object.keys(c.nodes).map((n) => JSON.stringify(n) + ":" + JSON.stringify(c.nodes[n]));
@@ -459,6 +481,11 @@ function runSanityChecks(db, index, extra) {
   const newestNodes = new Set(Object.values(newestDefs).map((d) => d.node));
   check(Object.keys(extra.changes.nodes).length === newestNodes.size, "nodelib-changes node count differs from the newest history version");
 
+  // Related strip: the common families resolve.
+  for (const [k, want] of [["stdlib/texture2d/image", "tiledimage"], ["stdlib/compositing/mix", "over"], ["pbrlib/pbr/mix", "layer"], ["stdlib/procedural2d/noise2d", "noise3d"]]) {
+    check((extra.related[k] || []).some((r) => r.name === want), `nodelib-related: ${k} does not list ${want}`);
+  }
+
   // "Used in examples": the catalog parsed and the common shaders found.
   const ex = extra.examples;
   check(ex.examples.length >= 15, `nodelib-examples has ${ex.examples.length} examples, expected >= 15`);
@@ -499,6 +526,7 @@ async function main() {
   const hist = await buildChanges();
   extra.historyVersions = hist.versions;
   extra.changes = hist.changes;
+  extra.related = buildRelatedData(db, index);
 
   const problems = runSanityChecks(db, index, extra);
   if (problems.length > 0) {
@@ -512,6 +540,7 @@ async function main() {
   const statsSerialized = serialize(buildStats(db, index, meta, extra));
   const examplesSerialized = serialize(extra.examples);
   const changesSerialized = serializeChanges(extra.changes);
+  const relatedSerialized = "{\n" + Object.keys(extra.related).map((k) => JSON.stringify(k) + ":" + JSON.stringify(extra.related[k])).join(",\n") + "\n}\n";
 
   if (CHECK_MODE) {
     let stale = false;
@@ -522,6 +551,7 @@ async function main() {
       [RELATIVE_NODELIB_STATS_PATH, NODELIB_STATS_PATH, statsSerialized],
       [RELATIVE_NODELIB_EXAMPLES_PATH, NODELIB_EXAMPLES_PATH, examplesSerialized],
       [RELATIVE_NODELIB_CHANGES_PATH, NODELIB_CHANGES_PATH, changesSerialized],
+      [RELATIVE_NODELIB_RELATED_PATH, NODELIB_RELATED_PATH, relatedSerialized],
     ]) {
       if (!existsSync(absPath)) {
         console.error(`${relPath}: js/gen is stale, run \`npm run build:nodelib\` (or \`npm run build\`) and commit`);
@@ -536,7 +566,7 @@ async function main() {
     }
 
     if (stale) process.exit(1);
-    log(`OK: ${RELATIVE_NODELIB_PATH}, ${RELATIVE_NODELIB_INDEX_PATH}, ${RELATIVE_NODELIB_STATS_PATH}, ${RELATIVE_NODELIB_EXAMPLES_PATH} and ${RELATIVE_NODELIB_CHANGES_PATH} match a fresh build.`);
+    log(`OK: ${RELATIVE_NODELIB_PATH}, ${RELATIVE_NODELIB_INDEX_PATH}, ${RELATIVE_NODELIB_STATS_PATH}, ${RELATIVE_NODELIB_EXAMPLES_PATH}, ${RELATIVE_NODELIB_CHANGES_PATH} and ${RELATIVE_NODELIB_RELATED_PATH} match a fresh build.`);
     return;
   }
 
@@ -546,11 +576,13 @@ async function main() {
   await writeFile(NODELIB_STATS_PATH, statsSerialized);
   await writeFile(NODELIB_EXAMPLES_PATH, examplesSerialized);
   await writeFile(NODELIB_CHANGES_PATH, changesSerialized);
+  await writeFile(NODELIB_RELATED_PATH, relatedSerialized);
   log(`wrote ${RELATIVE_NODELIB_PATH}: ${Buffer.byteLength(dbSerialized)} bytes`);
   log(`wrote ${RELATIVE_NODELIB_INDEX_PATH}: ${Buffer.byteLength(indexSerialized)} bytes`);
   log(`wrote ${RELATIVE_NODELIB_STATS_PATH}: ${Buffer.byteLength(statsSerialized)} bytes`);
   log(`wrote ${RELATIVE_NODELIB_EXAMPLES_PATH}: ${Buffer.byteLength(examplesSerialized)} bytes`);
   log(`wrote ${RELATIVE_NODELIB_CHANGES_PATH}: ${Buffer.byteLength(changesSerialized)} bytes`);
+  log(`wrote ${RELATIVE_NODELIB_RELATED_PATH}: ${Buffer.byteLength(relatedSerialized)} bytes`);
 }
 
 await main();

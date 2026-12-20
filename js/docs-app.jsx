@@ -517,6 +517,19 @@
                 if (!h) return false;
                 return (!newInFilter || h.since === newInFilter) && (!changedInFilter || h.changed.has(changedInFilter));
             }, [historyFilterIndex, newInFilter, changedInFilter]);
+            // Related strip (js/gen/nodelib-related.json, js/docs/related.jsx); optional.
+            const [relatedData, setRelatedData] = React.useState(null);
+            React.useEffect(() => {
+                fetch('js/gen/nodelib-related.json')
+                    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                    .then(setRelatedData)
+                    .catch((err) => console.warn('Related nodes load failed', err));
+            }, []);
+            const openRelated = React.useCallback((sel) => {
+                setExpandedLibs((p) => Object.assign({}, p, { [sel.lib]: true }));
+                setExpandedGroups((p) => Object.assign({}, p, { [`${sel.lib}-${sel.group}`]: true }));
+                setSelectedNode(sel);
+            }, []);
             const selectedHistory = React.useMemo(() => {
                 if (!selectedNode || !changesData || !window.MtlxDocsHistory) return null;
                 const top = genData && genData.nodes[selectedNode.name];
@@ -1372,6 +1385,11 @@
                                                 )}
                                             </div>
                                         </div>
+
+                                        {/* Related nodes: same family, type variants, close neighbours. */}
+                                        {window.DocsRelatedStrip && relatedData && (
+                                            <DocsRelatedStrip items={relatedData[selKey(selectedNode)]} jsonData={jsonData} onOpen={openRelated} />
+                                        )}
 
                                         {/* Wrapped in PreviewErrorBoundary since previews touch
                                             wasm/GL and a render throw here would otherwise blank
