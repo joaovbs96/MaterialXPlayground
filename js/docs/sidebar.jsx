@@ -458,6 +458,7 @@
                                     <li>Nodes without a specification entry get tables generated from their nodedefs, with a notice saying so.</li>
                                     <li><span className="text-fg">Implementations</span> shows which shading languages implement the selected signature. <span className="text-fg">View implementation</span> shows the node graph behind it, when there is one. <span className="text-fg">Official spec</span> opens the node's entry on GitHub.</li>
                                     <li><span className="text-fg">Copy XML</span> copies a node element for the selected signature and version, with every input set to its default value, ready to paste into a .mtlx document.</li>
+                                    <li><span className="text-fg">Used in examples</span> lists the example materials that use the node, with buttons to open each one in the Viewer or the Graph Editor (not in VS Code).</li>
                                 </ul>
                             </div>
                             <div>

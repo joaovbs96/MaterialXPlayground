@@ -155,6 +155,7 @@ const RUNTIME_ASSETS = [
   "images/materialx-logo.svg",
   "js/gen/nodelib.json",
   "js/gen/nodelib-index.json",
+  "js/gen/nodelib-examples.json",
   "js/gen/mtlx-versions.json",
   "vscode_extension/MARKETPLACE.md",
   // USD Scene Viewer: reached only through dynamic import()/Worker URLs,

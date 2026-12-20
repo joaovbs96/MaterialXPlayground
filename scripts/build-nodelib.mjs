@@ -29,6 +29,8 @@ import {
   buildImplIndex,
   buildImplRows,
 } from "./lib/nodedef-extract.mjs";
+import { parsePresetCatalog, buildExampleUsage, makeExampleReader } from "./lib/example-usage.mjs";
+import { PLAYGROUND_ENTRIES } from "./build-gallery.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -37,9 +39,11 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 const NODELIB_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib.json");
 const NODELIB_INDEX_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-index.json");
 const NODELIB_STATS_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-stats.json");
+const NODELIB_EXAMPLES_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-examples.json");
 const RELATIVE_NODELIB_PATH = path.relative(REPO_ROOT, NODELIB_PATH);
 const RELATIVE_NODELIB_INDEX_PATH = path.relative(REPO_ROOT, NODELIB_INDEX_PATH);
 const RELATIVE_NODELIB_STATS_PATH = path.relative(REPO_ROOT, NODELIB_STATS_PATH);
+const RELATIVE_NODELIB_EXAMPLES_PATH = path.relative(REPO_ROOT, NODELIB_EXAMPLES_PATH);
 
 // Curated shading models for js/what-is-materialx.jsx's "By the numbers"
 // caption: real surfaceshader-output nodes, minus plumbing (convert, dot,
@@ -292,6 +296,21 @@ async function pickExampleStem(dir, preferred) {
   return stems.includes(preferred) ? preferred : (stems[0] || "");
 }
 
+/** "Used in examples" reverse index (scripts/lib/example-usage.mjs): the
+ * Presets catalog in js/shared/mtlx-ui.jsx, then the gallery's committed
+ * showcase materials not already in it. Upstream files read like the spec. */
+async function buildExamples(index, meta) {
+  const ui = await readFile(path.join(REPO_ROOT, "js", "shared", "mtlx-ui.jsx"), "utf8");
+  const catalog = parsePresetCatalog(ui);
+  const srcs = new Set(catalog.map((e) => e.src).filter(Boolean));
+  PLAYGROUND_ENTRIES.forEach((e) => { if (!srcs.has(e.docPath)) catalog.push({ label: e.name, src: e.docPath }); });
+  const local = existsSync(path.join(REPO_ROOT, "vendor", "materialx", "manifest.json"));
+  log(`examples: ${catalog.length} documents, upstream ones from ${local ? "local vendor/materialx" : `GitHub @ ${meta.tag}`}`);
+  const known = new Set(Object.keys(index.nodes));
+  const usage = await buildExampleUsage({ catalog, known, read: makeExampleReader({ repoRoot: REPO_ROOT, tag: meta.tag, local }) });
+  return { meta: { tag: meta.tag }, ...usage };
+}
+
 /** Runs sanity checks against the in-memory db/index (never committed
  * files), so --check catches stale files AND bad generation. Collects
  * every failure and returns them as an array of strings (empty = ok). */
@@ -409,6 +428,13 @@ function runSanityChecks(db, index, extra) {
   check(!!surfaceShaderRow && surfaceShaderRow.graphFile === "libraries/bxdf/standard_surface.mtlx",
     `index.nodes['standard_surface'].impl[0].graphFile is ${JSON.stringify(surfaceShaderRow && surfaceShaderRow.graphFile)}, expected 'libraries/bxdf/standard_surface.mtlx'`);
 
+  // "Used in examples": the catalog parsed and the common shaders found.
+  const ex = extra.examples;
+  check(ex.examples.length >= 15, `nodelib-examples has ${ex.examples.length} examples, expected >= 15`);
+  for (const name of ["standard_surface", "open_pbr_surface", "image", "fractal3d"]) {
+    check(!!ex.uses[name], `nodelib-examples has no example using '${name}'`);
+  }
+
   return problems;
 }
 
@@ -437,6 +463,7 @@ async function main() {
     lamaNodes: await countMtlxFiles(LAMA_DIR),
     translationGraphs: await countMtlxFiles(TRANSLATION_DIR),
     translationExample: await pickExampleStem(TRANSLATION_DIR, "standard_surface_to_gltf_pbr"),
+    examples: await buildExamples(index, meta),
   };
 
   const problems = runSanityChecks(db, index, extra);
@@ -449,6 +476,7 @@ async function main() {
   const dbSerialized = serialize(db);
   const indexSerialized = serialize(index);
   const statsSerialized = serialize(buildStats(db, index, meta, extra));
+  const examplesSerialized = serialize(extra.examples);
 
   if (CHECK_MODE) {
     let stale = false;
@@ -457,6 +485,7 @@ async function main() {
       [RELATIVE_NODELIB_PATH, NODELIB_PATH, dbSerialized],
       [RELATIVE_NODELIB_INDEX_PATH, NODELIB_INDEX_PATH, indexSerialized],
       [RELATIVE_NODELIB_STATS_PATH, NODELIB_STATS_PATH, statsSerialized],
+      [RELATIVE_NODELIB_EXAMPLES_PATH, NODELIB_EXAMPLES_PATH, examplesSerialized],
     ]) {
       if (!existsSync(absPath)) {
         console.error(`${relPath} — js/gen is stale — run \`npm run build:nodelib\` (or \`npm run build\`) and commit`);
@@ -471,7 +500,7 @@ async function main() {
     }
 
     if (stale) process.exit(1);
-    log(`OK — ${RELATIVE_NODELIB_PATH}, ${RELATIVE_NODELIB_INDEX_PATH} and ${RELATIVE_NODELIB_STATS_PATH} match a fresh build.`);
+    log(`OK — ${RELATIVE_NODELIB_PATH}, ${RELATIVE_NODELIB_INDEX_PATH}, ${RELATIVE_NODELIB_STATS_PATH} and ${RELATIVE_NODELIB_EXAMPLES_PATH} match a fresh build.`);
     return;
   }
 
@@ -479,9 +508,11 @@ async function main() {
   await writeFile(NODELIB_PATH, dbSerialized);
   await writeFile(NODELIB_INDEX_PATH, indexSerialized);
   await writeFile(NODELIB_STATS_PATH, statsSerialized);
+  await writeFile(NODELIB_EXAMPLES_PATH, examplesSerialized);
   log(`wrote ${RELATIVE_NODELIB_PATH}: ${Buffer.byteLength(dbSerialized)} bytes`);
   log(`wrote ${RELATIVE_NODELIB_INDEX_PATH}: ${Buffer.byteLength(indexSerialized)} bytes`);
   log(`wrote ${RELATIVE_NODELIB_STATS_PATH}: ${Buffer.byteLength(statsSerialized)} bytes`);
+  log(`wrote ${RELATIVE_NODELIB_EXAMPLES_PATH}: ${Buffer.byteLength(examplesSerialized)} bytes`);
 }
 
 await main();

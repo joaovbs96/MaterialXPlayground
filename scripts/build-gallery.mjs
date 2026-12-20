@@ -51,7 +51,7 @@ const REPO_LICENSE = { label: "Apache License 2.0", origin: "site", path: "LICEN
 
 // Curated showcase materials, appended after the vendored examples. Paths
 // are absolute so collectTextures() can resolve their own local refs.
-const PLAYGROUND_ENTRIES = [
+export const PLAYGROUND_ENTRIES = [
   {
     id: "Motley_Patchwork_Rug",
     name: "Motley Patchwork Rug",

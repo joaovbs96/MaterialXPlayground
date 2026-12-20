@@ -487,6 +487,19 @@
                     });
             }, []);
 
+            // "Used in examples" reverse index (js/gen/nodelib-examples.json);
+            // optional, a failed load only hides that section.
+            const [examplesData, setExamplesData] = React.useState(null);
+            React.useEffect(() => {
+                fetch('js/gen/nodelib-examples.json')
+                    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                    .then(setExamplesData)
+                    .catch((err) => console.warn('Example usage index load failed', err));
+            }, []);
+            const usedIn = React.useMemo(() => (selectedNode && window.usedInExamples
+                ? window.usedInExamples(examplesData, genData, selectedNode.lib, selectedNode.group, selectedNode.name) : []),
+            [examplesData, genData, selectedNode]);
+
             // Auto-generated port tables (nodes with no spec docs): read
             // straight off genData, the pregenerated Layer-2 index, no
             // live WASM read.
@@ -1435,6 +1448,9 @@
                                                 className="mt-8 pt-6 border-t border-line"
                                             />
                                         )}
+
+                                        {/* Example materials using this node (js/docs/used-in.jsx). */}
+                                        <DocsUsedInExamples key={selKey(selectedNode)} examples={usedIn} canOpen={!IN_VSCODE && !chromeless} />
 
                                         {/* References: footnotes cited by this node */}
                                         {references.length > 0 && (
