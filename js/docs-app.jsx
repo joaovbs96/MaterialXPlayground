@@ -280,6 +280,7 @@
                 }
             }, [selectedNode]);
             const [copied, setCopied] = React.useState(false);
+            const [xmlCopied, setXmlCopied] = React.useState(false);
             // Resolves doc links pointing at a spec #node-... anchor to a
             // loaded node (separators stripped from both sides so
             // hyphenated/squashed spellings match); unknown → official page.
@@ -1003,6 +1004,15 @@
                 if (!canViewImpl) return;
                 setImplPanelOpen((v) => !v);
             };
+            // "Copy XML": a node instance for the selected signature and version
+            // (js/docs/xml-snippet.js), every input at its default.
+            const copyNodeXml = async () => {
+                if (!selectedGroup || !selectedVersion || !window.MtlxDocsXmlSnippet) return;
+                const xml = window.MtlxDocsXmlSnippet.buildNodeXml(selectedNode.name, selectedGroup, selectedVersion);
+                if (!(await copyTextToClipboard(xml))) return;
+                setXmlCopied(true);
+                setTimeout(() => setXmlCopied(false), 1500);
+            };
             // Library extras for this entry: libDoc (spec-less nodes only) and
             // specFill (library ranges for empty spec accepted-values cells).
             const libExtras = React.useMemo(() => {
@@ -1223,6 +1233,20 @@
                                                             Copy link
                                                         </React.Fragment>
                                                     )}
+                                                </button>
+                                                )}
+                                                {selectedGroup && selectedVersion && window.MtlxDocsXmlSnippet && (
+                                                <button
+                                                    onClick={copyNodeXml}
+                                                    title="Copy a MaterialX node element for this signature, with every input set to its default value"
+                                                    className={'inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[11px] font-medium transition-colors ' + (
+                                                        xmlCopied
+                                                            ? 'bg-success-bg/30 border-success-border/60 text-success-text'
+                                                            : 'border-line-strong/50 bg-chrome/70 text-fg-muted hover:bg-hover hover:border-line-strong hover:text-fg'
+                                                    )}
+                                                >
+                                                    <MtlxIcon name={xmlCopied ? 'copy-check' : 'file-code'} className="w-3.5 h-3.5" />
+                                                    {xmlCopied ? 'Copied' : 'Copy XML'}
                                                 </button>
                                                 )}
                                                 {canViewImpl && (

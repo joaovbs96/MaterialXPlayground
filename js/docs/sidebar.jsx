@@ -457,6 +457,7 @@
                                     <li>A small <span className="text-fg">library</span> tag marks a value the specification leaves empty, read from the nodedef instead. <code>UI range [a, b]</code> is the range an editor should allow; <code>soft [a, b]</code> is only a suggested slider range. Neither clamps the shader.</li>
                                     <li>Nodes without a specification entry get tables generated from their nodedefs, with a notice saying so.</li>
                                     <li><span className="text-fg">Implementations</span> shows which shading languages implement the selected signature. <span className="text-fg">View implementation</span> shows the node graph behind it, when there is one. <span className="text-fg">Official spec</span> opens the node's entry on GitHub.</li>
+                                    <li><span className="text-fg">Copy XML</span> copies a node element for the selected signature and version, with every input set to its default value, ready to paste into a .mtlx document.</li>
                                 </ul>
                             </div>
                             <div>
