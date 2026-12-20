@@ -75,7 +75,7 @@ MtlxGenCore.setHost({
 // The three.js side of a material (uniforms, textures, geometry, lights) lives
 // in js/shared/mtlx-three-material.js so the thumbnail worker can build it too.
 const {
-    getDummyTex, shadowOffMatrix, getDummyTexWhite, getDummyTex3DWhite, loadExrTexture, loadHdrTexture,
+    getDummyTex, shadowOffMatrix, getDummyTexWhite, getDummyTex3DWhite, ensureVendorScript, loadExrTexture, loadHdrTexture,
     UTIF_SUPPORTED_COMPRESSION, loadTifTexture, loadTgaTexture, loadGrayAlphaPngTexture, loadBoundedBitmapTexture, readImageDimensions, mxValueToThreeUniform,
     linToSrgb, srgbToLin, rgbToHex, hexToRgb, DEFAULT_VALUE_TEXTURES, DEFAULT_VALUE_TEXTURE_SET, defaultValueToRgba,
     getFilenameDefaultTexture, defaultValueTexture, isFilenameDefaultTexture, samplerHoldsDefault,
@@ -900,6 +900,7 @@ const getKtx2Loader = (view) => {
 // generator to flip UVs in the shader, so KTX2 data must match — top row
 // first, same as the source image.
 const loadKtx2Texture = async (blob, view, warnPath) => {
+    await ensureVendorScript('three', () => typeof THREE.KTX2Loader !== 'undefined', 'KTX2Loader.js');
     const loader = getKtx2Loader(view);
     if (!loader) {
         console.warn('mtlx-engine: THREE.KTX2Loader unavailable (script blocked/offline); .ktx2 textures keep the node default color.');
@@ -1995,6 +1996,7 @@ const getDracoLoader = () => {
 const parseModelRoot = async (ext, data, label, opts) => {
     opts = opts || {};
     if (ext === 'obj') {
+        await ensureVendorScript('three-obj', () => typeof THREE.OBJLoader !== 'undefined');
         if (typeof THREE.OBJLoader === 'undefined') {
             throw new Error('OBJLoader unavailable (script blocked/offline). Cannot load .obj models.');
         }
@@ -2058,6 +2060,7 @@ const parseModelRoot = async (ext, data, label, opts) => {
             declaresDraco = !!(parsedGlb && Array.isArray(parsedGlb.json.extensionsUsed) && parsedGlb.json.extensionsUsed.indexOf('KHR_draco_mesh_compression') !== -1);
         }
 
+        if (declaresDraco) await ensureVendorScript('three-draco-loader', () => !!THREE.DRACOLoader);
         const dracoLoader = getDracoLoader();
         if (declaresDraco && dracoLoader) {
             // decodeDracoFile has no error path at all (see the trap noted
@@ -2542,8 +2545,9 @@ const getEnvironment = () => {
         envPromise = fetch(ENV_MAP_URL)
             .then((r) => (r.ok ? r.arrayBuffer() : null))
             .catch(() => null)
-            .then((buf) => {
+            .then(async (buf) => {
                 if (!buf) return null; // no file / fetch failed → synthesized sky
+                if (ext === '.hdr') await ensureVendorScript('three-rgbe', () => typeof THREE.RGBELoader !== 'undefined');
                 const raw = parseEnvBuffer(buf, ext);
                 if (!raw || !raw.image || !raw.image.data) return null; // parse failed → synthesized sky
                 defaultEnvSource = { buf, ext }; // pristine bytes, for the key-light toggle rebuild
@@ -2567,6 +2571,7 @@ const loadEnvironmentFromBuffer = async (buf, ext, label, remember = true) => {
     // Loader-presence checks run BEFORE parseEnvBuffer purely so the
     // dialog can report which specific script is missing, parseEnvBuffer
     // itself just returns null on this, with no message.
+    if (lower === '.hdr') await ensureVendorScript('three-rgbe', () => typeof THREE.RGBELoader !== 'undefined');
     if (lower === '.hdr' && typeof THREE.RGBELoader === 'undefined') {
         throw new Error('RGBELoader unavailable (script blocked/offline), cannot load .hdr environments.');
     }

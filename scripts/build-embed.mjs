@@ -45,11 +45,12 @@ const CHECK_MODE = !!cliValues.check;
 // throws at runtime, not a build error, if nothing catches it.
 //
 // Entries: relative path exactly as it appears in an index.html <script
-// src="...">, mapped to why embed/viewer.html doesn't load it. Empty
-// today — every such script index.html loads is also loaded by
-// embed/viewer.html.
+// src="...">, mapped to why embed/viewer.html doesn't load it.
 const INTENTIONALLY_EXCLUDED = {
-  // "vendor/three/example.js": "one-line reason",
+  "vendor/three/RGBELoader.js": "loaded on first .hdr through MtlxVendor (three-rgbe); a default embed uses the .exr environment",
+  "vendor/utif/UTIF.js": "loaded on first .tif through MtlxVendor (utif, after pako); a default embed has no TIFF texture",
+  "vendor/three/DRACOLoader.js": "loaded on first Draco glTF through MtlxVendor (three-draco-loader); the bundled models are not Draco",
+  "vendor/three/OBJLoader.js": "loaded on first .obj through MtlxVendor (three-obj); a default embed uses the bundled .glb models",
 };
 
 // Matches `<script ... src="PATH">` tags where PATH starts with

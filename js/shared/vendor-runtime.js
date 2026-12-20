@@ -24,7 +24,7 @@
             tag.src = src;
             tag.onload = function () {
                 tag.remove();
-                if (window[globalName] === undefined) {
+                if (globalName && window[globalName] === undefined) {
                     reject(new Error('vendor script "' + src + '" did not define window.' + globalName));
                 } else {
                     resolve(window[globalName]);
@@ -79,5 +79,33 @@
         return !!depFor(id);
     }
 
-    window.MtlxVendor = { url: url, load: load, has: has };
+    // One plain script from a dependency's dir that is not its module entry
+    // (vendor/three/KTX2Loader.js is generated, so it has no registry entry of its own).
+    function loadFile(id, relPath) {
+        var key = id + '/' + relPath;
+        if (!loadCache[key]) {
+            var src;
+            try { src = url(id, relPath); } catch (err) { return Promise.reject(err); }
+            loadCache[key] = injectScript(src, null).catch(function (err) {
+                delete loadCache[key];
+                throw err;
+            });
+        }
+        return loadCache[key];
+    }
+
+    // Resolves true once isReady() holds, loading the module (or relPath) only when it does not yet;
+    // pages that load the script eagerly never fetch it twice. Resolves false, never rejects.
+    function ensure(id, isReady, relPath) {
+        if (isReady()) return Promise.resolve(true);
+        if (!has(id)) return Promise.resolve(false);
+        return (relPath ? loadFile(id, relPath) : load(id)).then(function () {
+            return !!isReady();
+        }, function (err) {
+            console.warn('[vendor] ' + ((err && err.message) || err));
+            return false;
+        });
+    }
+
+    window.MtlxVendor = { url: url, load: load, loadFile: loadFile, ensure: ensure, has: has };
 })();
