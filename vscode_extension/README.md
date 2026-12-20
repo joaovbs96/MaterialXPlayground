@@ -449,12 +449,13 @@ explicitly set old-name value.
   plus `src/mtlxNode.js`, a headless (no rendering/WebGL touched) loader
   for the bundled MaterialX WASM build used for tier 2's actual
   parse/`validate()` pass.
-- `src/specDocs.js` is a trimmed, Node-side port of `js/spec-parser.js`'s
+- `src/specDocs.js` is a trimmed, Node-side port of `scripts/lib/spec-parser.js`'s
   markdown state machine (anchors/headings -> following paragraph text,
-  Port-column tables, with the same link/bold/italic/entity cleanup),
-  extracting the per-node DESCRIPTION text and PORT TABLES — not the full
-  doc database (notes, references) `js/spec-parser.js` builds for the
-  website itself — from the three spec `.md` files, vendor-first/remote-fallback like the
+  Port-column tables, the "Shading Models" chapter's sections for
+  `standard_surface`, `open_pbr_surface`, `gltf_pbr` and `UsdPreviewSurface`,
+  with the same link/emphasis/code/entity cleanup), extracting the per-node
+  DESCRIPTION text and PORT TABLES (not the notes and references the
+  website's build also keeps) from the three spec `.md` files, vendor-first/remote-fallback like the
   site's own `js/mtlx-assets.js` resolver: read from `vendor/materialx/`
   when present, otherwise fetched once from GitHub. Merged in and cached
   in memory for the life of the extension host process as each file's

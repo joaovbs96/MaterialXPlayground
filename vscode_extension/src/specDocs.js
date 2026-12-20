@@ -14,22 +14,17 @@
 // the only caller, and it's fine for THAT file to depend on vscode; this
 // one stays free of it).
 //
-// This is a deliberately trimmed Node port of js/spec-parser.js's
-// parseMdDocs() state machine (anchors -> `### \`name\`` headings ->
-// following paragraph text -> Port-column tables -> cleanText/
-// cleanCellValue markdown cleanup), NOT a require() of it —
-// js/spec-parser.js is a browser global-scope IIFE that fetches the spec
-// files over the network (raw.githubusercontent.com, via js/mtlx-assets.js's
-// resolver) and joins them against live WASM nodedefs for the FULL doc
-// database (description + notes + port tables + references); this module
-// only ever wants the description paragraph(s) that appear directly after
-// a node's heading, plus the Port-column table(s) that follow them
-// (skipping "notes" prose AFTER those tables and footnote references).
-// Where the two logics overlap (heading/anchor recognition, paragraph
-// accumulation, table header/row parsing, cleanText/cleanCellValue's
-// link/bold/italic/entity/sentinel cleanup) the logic here mirrors
-// spec-parser.js line for line; see the deviations called out inline
-// below.
+// This is a trimmed port of scripts/lib/spec-parser.js's parseMdDocs()
+// (the build-time parser behind the web docs), not a require() of it:
+// scripts/ is never packaged in the .vsix (scripts/check-vsix-files.mjs
+// forbids it). This module only keeps the description paragraph(s) before
+// a node's first Port-column table plus those tables; notes, footnote
+// references and the nodedef join are skipped. Where the two overlap
+// (anchors, `### \`name\`` headings, the "# Shading Models" chapter's
+// "## Title" sections named by their code signature, table parsing,
+// cleanText/cleanCellValue) the logic mirrors spec-parser.js; deviations
+// are called out inline. tests/unit/vscode-spec-docs.test.mjs checks the
+// two parsers agree on the vendored spec files.
 'use strict';
 
 const fs = require('fs');
@@ -38,7 +33,7 @@ const https = require('https');
 
 // ---------------------------------------------------------------------
 // Spec revision/link configuration — kept in lockstep with the constants
-// of the same name in js/spec-parser.js so a spec_url produced here
+// of the same name in scripts/lib/spec-parser.js so a spec_url produced here
 // points at exactly the same GitHub blob/anchor the website would show
 // for the same node. SPEC_TAG is also the single source of truth for the
 // remote raw-content fetch below (RAW_BASE) — one tag constant, two
@@ -75,15 +70,16 @@ const RAW_BASE = 'https://raw.githubusercontent.com/' + REPO + '/' + SPEC_TAG + 
 const SPEC_FILES = ['MaterialX.StandardNodes.md', 'MaterialX.PBRSpec.md', 'MaterialX.NPRSpec.md'];
 
 // ---------------------------------------------------------------------
-// Text cleanup — trimmed port of js/spec-parser.js's cleanText (only the
-// pieces description/cell prose actually needs: math-span protection,
-// entity decoding, markdown link resolution, bold/italic/backtick
-// stripping) plus cleanCellValue (spec sentinel mapping + surrounding-
-// quote stripping for table cells, now that port tables are captured).
+// Text cleanup: port of scripts/lib/spec-parser.js's cleanText (math and
+// code span protection, entity decoding, markdown link resolution,
+// bold/italic/backtick stripping) plus cleanCellValue (spec sentinel
+// mapping and surrounding-quote stripping for table cells).
 const MD_LINK_RE = /\[([^\]^][^\]]*)\]\(([^)]*)\)/g;
 const BOLD_US_RE = /__([^_]+)__/g;
 const BOLD_AST_RE = /\*\*([^*]+)\*\*/g;
 const ITALIC_RE = /(?<![\w])_([^_\s][^_]*)_(?![\w])/g;
+const ITALIC_AST_RE = /(?<![\w*])\*([^*\s][^*]*?[^*\s]|[^*\s])\*(?![\w*])/g;
+const CODE_SPAN_RE = /`([^`\n]*)`/g;
 const MATH_RE = /\$\$[^$]+\$\$|\$[^$\n]+\$/g;
 
 // html.unescape equivalent. spec-parser.js does this via a throwaway
@@ -101,24 +97,24 @@ function decodeEntities(val) {
         .replace(/&(lt|gt|amp|quot|#39|nbsp);/g, (m) => ENTITY_FALLBACK[m]);
 }
 
-// Same-file '#anchor' links resolve against the repoFile currently being
-// parsed; relative links resolve against the spec directory on GitHub —
-// identical rules to js/spec-parser.js's resolveLinkTarget.
+// Same-file '#anchor' links resolve against repoFile; relative ones against
+// documents/Specification/ ('../../libraries/x' lands on libraries/x), the
+// rules of scripts/lib/spec-parser.js's resolveLinkTarget.
 function resolveLinkTarget(target, repoFile) {
     target = target.trim();
     if (/^(https?:\/\/|mailto:)/.test(target)) return target;
     if (target.startsWith('#')) return BLOB_BASE + repoFile + target;
-    while (target.startsWith('./')) target = target.slice(2);
-    while (target.startsWith('../')) target = target.slice(3);
-    return BLOB_BASE + target;
+    const segs = SPEC_DIR.split('/').filter(Boolean);
+    for (const s of target.split('/')) {
+        if (s === '.' || s === '') continue;
+        if (s === '..') { if (segs.length) segs.pop(); } else segs.push(s);
+    }
+    return 'https://github.com/' + REPO + '/blob/' + SPEC_TAG + '/' + segs.join('/');
 }
 
-// Mirrors js/spec-parser.js's cleanText exactly (math spans stashed
-// before any stripping so LaTeX source survives, restored verbatim at
-// the end; links kept as markdown with an absolute, resolved target so
-// the resulting description remains valid markdown for a VS Code
-// MarkdownString hover; bold/italic markers stripped to plain text;
-// backticks stripped).
+// Mirrors scripts/lib/spec-parser.js's cleanText: math and code spans are
+// stashed so stripping cannot touch them, links stay markdown with an
+// absolute target (valid in a MarkdownString hover), emphasis is dropped.
 function cleanText(val, repoFile) {
     if (!val) return '';
 
@@ -129,11 +125,18 @@ function cleanText(val, repoFile) {
     });
 
     val = decodeEntities(val);
+    const codeSpans = [];
+    val = val.replace(CODE_SPAN_RE, (m, body) => {
+        codeSpans.push(body);
+        return '\u0002' + (codeSpans.length - 1) + '\u0002';
+    });
     val = val.replace(MD_LINK_RE, (m, text, target) => '[' + text + '](' + resolveLinkTarget(target, repoFile) + ')');
     val = val.replace(BOLD_US_RE, '$1');
     val = val.replace(BOLD_AST_RE, '$1');
     val = val.replace(ITALIC_RE, '$1');
+    val = val.replace(ITALIC_AST_RE, '$1');
     val = val.replace(/`/g, '');
+    val = val.replace(/\u0002(\d+)\u0002/g, (m, i) => codeSpans[+i]);
 
     mathSpans.forEach((span, i) => {
         val = val.replace('' + i + '', () => span);
@@ -145,7 +148,7 @@ function cleanText(val, repoFile) {
 // Sentinel placeholders used by the spec markdown's table cells, mapped
 // to display-friendly values. Matched against the *raw* cell content
 // before any markdown stripping, so the bold/italic regexes can't mangle
-// them. Verbatim from js/spec-parser.js's SENTINEL_MAP.
+// them. Verbatim from scripts/lib/spec-parser.js's SENTINEL_MAP.
 const SENTINEL_MAP = {
     '__empty__': '',
     '__zero__': '0',
@@ -157,7 +160,7 @@ const SENTINEL_MAP = {
     '_NA_': 'N/A',
 };
 
-// Cleanup for one table cell — verbatim port of js/spec-parser.js's
+// Cleanup for one table cell — verbatim port of scripts/lib/spec-parser.js's
 // cleanCellValue, with repoFile threaded through to cleanText (this
 // module's cleanText takes repoFile as an explicit arg rather than
 // reading a module-level currentRepoFile, per its own comment above).
@@ -181,56 +184,77 @@ function cleanCellValue(val, repoFile) {
 }
 
 // ---------------------------------------------------------------------
-// Per-file markdown parse — trimmed port of js/spec-parser.js's
-// parseMdDocs. Recognizes the same anchor/heading/table structure but
-// drops everything the description/port-table pair doesn't need:
-// footnotes and "notes" (prose AFTER the first port table). Returns
-// { name: [{ description, anchor, port_tables }] } — an ARRAY per name
-// because a node name can appear more than once in one spec file (e.g.
-// the color `mix` and the shader `mix` both live in
-// MaterialX.StandardNodes.md).
+// Per-file markdown parse: trimmed port of scripts/lib/spec-parser.js's
+// parseMdDocs. Same anchor/heading/table/fence structure, but only the
+// prose before a node's first port table is kept (no notes, footnotes or
+// sections). Returns { name: [{ description, anchor, port_tables }] }, an
+// ARRAY per name because a name can appear more than once in one file
+// (the color `mix` and the shader `mix` in MaterialX.StandardNodes.md).
 const NODE_HEADING_RE = /^###\s+`([^`]+)`\s*$/;
-const ANY_HEADING_RE = /^#{1,6}\s+.*$/;
+const ANY_HEADING_RE = /^(#{1,6})\s+(.*)$/;
 const TABLE_SEP_RE = /^[-:\s]+$/;
 const ANCHOR_RE = /^<a\s+id="([^"]+)"/;
 const HTML_FILLER_RE = /^(<p>\s*<\/p>|<p\s*\/>|<\/?p>|<br\s*\/?>)$/i;
+
+// "# Shading Models" sections are plain "## Title" headings; the node name
+// comes from the first code signature ("surfaceshader standard_surface("),
+// else from SHADING_MODEL_FALLBACK. Verbatim from spec-parser.js.
+const SHADING_CHAPTER_RE = /^shading models$/i;
+const CODE_SIGNATURE_RE = /^(?:surfaceshader|volumeshader|displacementshader|lightshader|material)\s+([A-Za-z_]\w*)\s*\(/;
+const SHADING_MODEL_FALLBACK = {
+    'Autodesk Standard Surface': 'standard_surface',
+    'UsdPreviewSurface': 'UsdPreviewSurface',
+    'Khronos glTF PBR': 'gltf_pbr',
+    'OpenPBR Surface': 'open_pbr_surface',
+};
+// GitHub's heading slug: lowercase, punctuation dropped, spaces to '-'.
+const githubSlug = (title) => title.trim().toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
+// Code fence kept verbatim (common indent removed).
+const codeBlock = (rawLines) => {
+    const lines = rawLines.map((l) => l.replace(/\s+$/, ''));
+    while (lines.length && !lines[0]) lines.shift();
+    while (lines.length && !lines[lines.length - 1]) lines.pop();
+    const indents = lines.filter(Boolean).map((l) => l.match(/^ */)[0].length);
+    const cut = indents.length ? Math.min(...indents) : 0;
+    return '```\n' + lines.map((l) => l.slice(cut)).join('\n') + '\n```';
+};
 
 function parseSpecFile(text, repoFile) {
     const docs = {};
     if (!text) return docs;
     const lines = text.split(/\r\n|\n|\r/);
 
-    let lastAnchor = null;    // most recent <a id="..."> line, consumed by the next node heading
-    let node = null;          // { name, descParas: [], anchor, port_tables: [] }
+    let currentChapter = '';  // most recent '#' heading
+    let lastAnchor = null;    // most recent <a id="...">, consumed by the next node heading
+    let node = null;          // { name, shadingModel, heading, descParas, anchor, port_tables }
     let paraBuffer = [];
-    let currentTable = null;  // { headers, ports } for the table currently open, or null between tables
-    let inFence = false;      // inside a ``` fenced block
+    let currentTable = null;  // table currently open, or null between tables
+    let inFence = false;
+    let fenceInfo = '';
+    let fenceLines = [];
 
-    // Prose before the node's first Port-column table is the
-    // description; DELIBERATE DEVIATION from parseMdDocs: prose after
-    // that point (parseMdDocs' "notes") is parsed (to keep table-start
-    // detection correct) but never kept, since this module extracts
-    // descriptions and port tables ONLY, not notes/references. A node
-    // has "seen its first port table" once node.port_tables is
-    // non-empty — mirrors parseMdDocs' targetParagraphs() switching from
-    // _desc_paras to _note_paras the same way.
+    // Prose before the first port table is the description; later prose
+    // (parseMdDocs' "notes") is dropped, since hovers show no notes.
+    const pushDesc = (paragraph) => {
+        if (node && paragraph && !node.port_tables.length) node.descParas.push(paragraph);
+    };
     const flushParagraph = () => {
-        if (node && paraBuffer.length && !node.port_tables.length) {
-            const paragraph = cleanText(paraBuffer.join(' '), repoFile);
-            if (paragraph) node.descParas.push(paragraph);
-        }
+        if (node && paraBuffer.length) pushDesc(cleanText(paraBuffer.join(' '), repoFile));
         paraBuffer = [];
     };
 
     const closeNode = () => {
         flushParagraph();
         if (node) {
+            const name = node.name || (node.shadingModel ? SHADING_MODEL_FALLBACK[node.heading] : null);
             const description = node.descParas.join('\n\n');
-            // Keep this node's entry when it carries a description OR at
-            // least one real (non-ignored) port table — a heading that
-            // somehow produced neither has nothing worth surfacing.
-            if (description || node.port_tables.length) {
-                (docs[node.name] = docs[node.name] || []).push({
+            // A shading-model section needs a name and a port table; any
+            // other node needs a description or a port table.
+            const keep = !!name && (node.shadingModel ? node.port_tables.length > 0
+                : !!(description || node.port_tables.length));
+            if (keep) {
+                (docs[name] = docs[name] || []).push({
                     description,
                     anchor: node.anchor,
                     port_tables: node.port_tables,
@@ -244,18 +268,31 @@ function parseSpecFile(text, repoFile) {
     for (const rawLine of lines) {
         const line = rawLine.trim();
 
-        // Fenced blocks (```math ... ``` etc.): DELIBERATE DEVIATION from
-        // parseMdDocs, which keeps fenced content (folding ```math``` into
-        // a $$...$$ display-math paragraph). Fences essentially never
-        // appear in the short pre-table prose this module cares about
-        // (they're a "notes"/worked-example thing), so they're just
-        // skipped here rather than ported in full — one less place a
-        // hover tooltip's markdown could end up malformed.
+        // Fenced blocks, as in parseMdDocs: ```math becomes a $$...$$
+        // paragraph, a shading model's code names it, other fences fold
+        // into one paragraph.
         if (line.startsWith('```')) {
-            inFence = !inFence;
+            if (!inFence) {
+                inFence = true;
+                fenceInfo = line.slice(3).trim().toLowerCase();
+                fenceLines = [];
+            } else {
+                inFence = false;
+                if (node && node.shadingModel && fenceInfo !== 'math') {
+                    flushParagraph();
+                    const first = fenceLines.map((l) => l.trim()).find(Boolean) || '';
+                    const sig = CODE_SIGNATURE_RE.exec(first);
+                    if (!node.name && sig) node.name = sig[1];
+                    if (first) pushDesc(codeBlock(fenceLines));
+                } else if (node) {
+                    flushParagraph();
+                    const content = fenceLines.map((l) => l.trim()).filter(Boolean).join(' ');
+                    if (content) pushDesc(fenceInfo === 'math' ? '$$ ' + content + ' $$' : content);
+                }
+            }
             continue;
         }
-        if (inFence) continue;
+        if (inFence) { fenceLines.push(rawLine); continue; }
 
         if (!line) {
             // Blank line: paragraph and table boundaries, same as parseMdDocs.
@@ -264,23 +301,30 @@ function parseSpecFile(text, repoFile) {
             continue;
         }
 
-        if (ANY_HEADING_RE.test(line)) {
+        const heading = ANY_HEADING_RE.exec(line);
+        if (heading) {
+            const level = heading[1].length;
+            const title = heading[2];
             const nodeMatch = NODE_HEADING_RE.exec(line);
             if (nodeMatch) {
                 closeNode();
                 node = { name: nodeMatch[1].trim(), descParas: [], anchor: lastAnchor, port_tables: [] };
                 lastAnchor = null;
-            } else {
-                // Any other heading — including a level>=4 sub-heading
-                // INSIDE a node's own prose (parseMdDocs keeps those as
-                // content) — ends the current node here. DELIBERATE
-                // DEVIATION: description-only mode has no "keep as
-                // content" bucket to route a sub-heading into, and by the
-                // time a real spec entry reaches a sub-heading it has
-                // already passed its port table in every file inspected
-                // for this module, so the description itself is unaffected
-                // in practice.
+            } else if (level === 2 && SHADING_CHAPTER_RE.test(currentChapter)) {
+                // Shading model section: named later from its signature.
                 closeNode();
+                node = {
+                    name: null, shadingModel: true, heading: title.trim(), descParas: [],
+                    anchor: lastAnchor || githubSlug(title), port_tables: [],
+                };
+                lastAnchor = null;
+            } else if (node && (level >= 4 || (level === 3 && node.shadingModel))) {
+                // Sub-heading inside the current node: kept as content.
+                flushParagraph();
+                pushDesc('#'.repeat(level) + ' ' + cleanText(title, repoFile));
+            } else {
+                closeNode();
+                if (level === 1) currentChapter = title.trim();
             }
             continue;
         }
@@ -302,18 +346,9 @@ function parseSpecFile(text, repoFile) {
                 continue; // separator row (|---|---|...)
             }
             if (currentTable === null) {
-                // First pipe row of a new table -> header row. Mirrors
-                // js/spec-parser.js's header normalization exactly
-                // (lowercase, spaces -> underscores: "Accepted Values"
-                // -> "accepted_values") so this module's port_tables
-                // shape matches the site's. Only a table with a "port"
-                // column is a REAL port table (pushed to
-                // node.port_tables, which also ends description
-                // accumulation for good, see flushParagraph above) — a
-                // Port-less table is consumed but ignored, mirroring
-                // parseMdDocs treating it the same way (its rows never
-                // land in port_tables, so text after it still targets
-                // the description).
+                // Header row, normalized like spec-parser.js ("Accepted
+                // Values" -> "accepted_values"). Only a table with a "port"
+                // column is a port table; others are consumed and ignored.
                 const headers = parts.map((h) => h.toLowerCase().split(' ').join('_'));
                 currentTable = { headers, ports: {} };
                 if (headers.indexOf('port') !== -1) {
@@ -322,7 +357,6 @@ function parseSpecFile(text, repoFile) {
                     currentTable.ignore = true;
                 }
             } else if (!currentTable.ignore) {
-                // Data row of the currently open (real) port table.
                 const headers = currentTable.headers;
                 const rowData = {};
                 headers.forEach((h, i) => {
@@ -330,8 +364,7 @@ function parseSpecFile(text, repoFile) {
                 });
                 const portName = (rowData.port || '').trim();
                 delete rowData.port;
-                // Guard against a stray header row being read as data
-                // (e.g. two tables not separated by a blank line).
+                // Guard against a stray header row being read as data.
                 if (portName && portName.toLowerCase() !== 'port') {
                     currentTable.ports[portName] = rowData;
                 }
@@ -411,7 +444,7 @@ function fetchRemoteSpecFile(file) {
 // comment above) has its descriptions CONCATENATED and its port_tables
 // CONCATENATED (in file order, then heading order within a file — the
 // same order parseSpecFile discovered them in), mirroring
-// js/spec-parser.js's resolveDoc() "no confident nodegroup match: merge
+// scripts/lib/spec-parser.js's resolveDoc() "no confident nodegroup match: merge
 // everything so nothing is lost" fallback (including its
 // `entries.reduce((acc, e) => acc.concat(e.port_tables || []), [])` for
 // port_tables specifically) — this module has no nodedef/nodegroup
@@ -470,7 +503,7 @@ function deriveByNameMaps() {
         const entry = { description, port_tables: combined.portTables };
         // Only set spec_url when a REAL anchor was parsed — no synthetic
         // 'node-' + name.split('_').join('-') guess here (unlike
-        // js/spec-parser.js, which can afford to guess because it always
+        // scripts/lib/spec-parser.js, which can afford to guess because it always
         // knows the node's library/file from the live nodedef; this
         // module, given just a category string, would risk pointing at a
         // file that doesn't even contain the node). "when derivable, else
@@ -574,4 +607,4 @@ function getNodeDoc(repoRoot, category) {
     return out;
 }
 
-module.exports = { getNodeDoc };
+module.exports = { getNodeDoc, parseSpecFile, cleanText };

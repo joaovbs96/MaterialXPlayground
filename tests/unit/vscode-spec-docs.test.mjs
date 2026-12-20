@@ -1,0 +1,158 @@
+// VS Code hover docs (vscode_extension/src/specDocs.js): shading models from
+// the "# Shading Models" chapter, a regular node, cleanText, and parity with
+// scripts/lib/spec-parser.js on the vendored spec files when present.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const specDocs = require('../../vscode_extension/src/specDocs.js');
+const nodeSignature = require('../../vscode_extension/src/nodeSignature.js');
+const P = require('../../scripts/lib/spec-parser.js');
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+P.SPEC_TAG = require('../../js/gen/mtlx-version.json').tag;
+
+const TABLE_HEAD = [
+  '|Port|Description|Type|Default|Accepted Values|',
+  '|----|-----------|----|-------|---------------|',
+];
+const PBR_MD = [
+  '# Shading Models',
+  '',
+  '## Shading Model Notation',
+  '',
+  '```',
+  'surfaceshader model_name(',
+  '    float input_a)',
+  '```',
+  '',
+  '<a id="node-standard-surface"> </a>',
+  '',
+  '## Autodesk Standard Surface',
+  '',
+  'An *über-shader* for `*.mtlx` files.',
+  '',
+  ...TABLE_HEAD,
+  '|`base`|Weight of the diffuse reflection|float|1.0|[0, 1]|',
+  '|`base_color`|Color of the diffuse reflection|color3|0.8, 0.8, 0.8||',
+  '|`out`|Output: the shader|surfaceshader|||',
+  '',
+  'Notes after the table.',
+  '',
+  '### Autodesk Standard Surface Shader Definition',
+  '',
+  '```',
+  'surfaceshader standard_surface(',
+  '    float base, color3 base_color)',
+  '```',
+  '',
+  '<a id="node-open-pbr-surface"> </a>',
+  '',
+  '## OpenPBR Surface',
+  '',
+  'An open surface shading model.',
+  '',
+  ...TABLE_HEAD,
+  '|`base_weight`|Weight of the diffuse and metallic base|float|1.0|[0, 1]|',
+  '',
+  '### OpenPBR Surface Shader Definition',
+  '',
+  '```',
+  'surfaceshader open_pbr_surface(',
+  '    float base_weight)',
+  '```',
+  '',
+  '## Khronos glTF PBR',
+  '',
+  'Khronos model, no code signature.',
+  '',
+  ...TABLE_HEAD,
+  '|`base_color`|Base color|color3|1, 1, 1||',
+  '',
+  '# Shading Translation Graphs',
+  '',
+].join('\n');
+const STD_MD = [
+  '# Texture Nodes',
+  '',
+  '<a id="node-image"> </a>',
+  '',
+  '### `image`',
+  '',
+  'Samples data from a single image, see [libraries](../../libraries/README.md).',
+  '',
+  ...TABLE_HEAD,
+  '|`file`|The URI of an image file|filename|__empty__||',
+  '|`out`|Output: the sampled value|color3|||',
+  '',
+].join('\n');
+
+// One temp repo root for the whole file: getNodeDoc keeps its first root.
+const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'mxpt-specdocs-'));
+const SPEC = path.join(ROOT, 'vendor', 'materialx', 'documents', 'Specification');
+fs.mkdirSync(SPEC, { recursive: true });
+fs.writeFileSync(path.join(SPEC, 'MaterialX.StandardNodes.md'), STD_MD);
+fs.writeFileSync(path.join(SPEC, 'MaterialX.PBRSpec.md'), PBR_MD);
+fs.writeFileSync(path.join(SPEC, 'MaterialX.NPRSpec.md'), '# NPR\n');
+test.after(() => fs.rmSync(ROOT, { recursive: true, force: true }));
+const BLOB = 'https://github.com/AcademySoftwareFoundation/MaterialX/blob/' + P.SPEC_TAG + '/';
+
+test('hover doc: standard_surface is named by its code signature', () => {
+  const doc = specDocs.getNodeDoc(ROOT, 'standard_surface');
+  assert.ok(doc, 'standard_surface has a hover doc');
+  assert.equal(doc.description, 'An über-shader for *.mtlx files.');
+  assert.equal(doc.specUrl, BLOB + 'documents/Specification/MaterialX.PBRSpec.md#node-standard-surface');
+  assert.deepEqual(Object.keys(doc.port_tables[0].ports), ['base', 'base_color', 'out']);
+  const md = nodeSignature.renderPortsMarkdown(doc.port_tables[0]);
+  assert.match(md, /- \*\*base\*\* `float` = 1\.0: Weight of the diffuse reflection/);
+});
+
+test('hover doc: open_pbr_surface, and gltf_pbr via the title fallback', () => {
+  const doc = specDocs.getNodeDoc(ROOT, 'open_pbr_surface');
+  assert.ok(doc, 'open_pbr_surface has a hover doc');
+  assert.equal(doc.description, 'An open surface shading model.');
+  assert.equal(doc.specUrl, BLOB + 'documents/Specification/MaterialX.PBRSpec.md#node-open-pbr-surface');
+  assert.deepEqual(Object.keys(doc.port_tables[0].ports), ['base_weight']);
+  const gltf = specDocs.getNodeDoc(ROOT, 'gltf_pbr');
+  assert.equal(gltf.specUrl, BLOB + 'documents/Specification/MaterialX.PBRSpec.md#khronos-gltf-pbr');
+  // The notation section has no port table, so "model_name" is not a node.
+  assert.equal(specDocs.getNodeDoc(ROOT, 'model_name'), null);
+});
+
+test('hover doc: a regular node is unchanged, relative links land on the repo path', () => {
+  const doc = specDocs.getNodeDoc(ROOT, 'image');
+  assert.equal(doc.description, 'Samples data from a single image, see [libraries](' + BLOB + 'libraries/README.md).');
+  assert.equal(doc.specUrl, BLOB + 'documents/Specification/MaterialX.StandardNodes.md#node-image');
+  assert.deepEqual(doc.port_tables[0].ports.file, { description: 'The URI of an image file', type: 'filename', default: '', accepted_values: '' });
+});
+
+test('cleanText keeps code span contents and strips single-asterisk emphasis', () => {
+  assert.equal(specDocs.cleanText('use `*.mtlx` or `*.exr`, *not* x * y', 'MaterialX.PBRSpec.md'), 'use *.mtlx or *.exr, not x * y');
+});
+
+const VENDOR_SPEC = path.join(REPO_ROOT, 'vendor', 'materialx', 'documents', 'Specification');
+const FILES = ['MaterialX.StandardNodes.md', 'MaterialX.PBRSpec.md', 'MaterialX.NPRSpec.md'];
+const haveVendor = FILES.every((f) => fs.existsSync(path.join(VENDOR_SPEC, f)));
+
+test('parity with spec-parser.js on the vendored spec files', { skip: !haveVendor && 'vendor/materialx spec files not present' }, () => {
+  const names = new Set();
+  for (const f of FILES) {
+    const text = fs.readFileSync(path.join(VENDOR_SPEC, f), 'utf8');
+    const web = P.parseMdDocs(text, f);
+    const hover = specDocs.parseSpecFile(text, f);
+    for (const n of new Set([...Object.keys(web), ...Object.keys(hover)])) {
+      const want = (web[n] || []).filter((e) => e.description || e.port_tables.length)
+        .map((e) => ({ description: e.description, anchor: e.anchor, port_tables: e.port_tables }));
+      assert.deepEqual(hover[n] || [], want, f + ': ' + n);
+      names.add(n);
+    }
+  }
+  for (const n of ['standard_surface', 'open_pbr_surface', 'gltf_pbr', 'UsdPreviewSurface', 'image']) {
+    assert.ok(names.has(n), n + ' parsed from the vendored spec');
+  }
+});
