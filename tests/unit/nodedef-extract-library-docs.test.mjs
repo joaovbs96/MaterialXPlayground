@@ -89,3 +89,12 @@ test("a description that enumerates its values gets no range fill", () => {
   const [t] = buildAutoTablesFromDefs([def("ND_n", {}, [el("type", "integer", { doc: NOISE, uisoftmin: "0", uisoftmax: "3" })])]);
   assert.equal(t.ports.type.accepted_values, undefined);
 });
+
+test("auto tables group inputs by uifolder in first-appearance order", () => {
+  const d = def("ND_g", {}, [
+    el("a", "float", { uifolder: "Main" }), el("b", "float", { uifolder: "SSS" }),
+    el("c", "float", { uifolder: "Main" }), el("d", "float"), el("e", "float", { uifolder: "SSS" }),
+  ], [el("out", "BSDF")]);
+  const [t] = buildAutoTablesFromDefs([d]);
+  assert.deepEqual(Object.keys(t.ports), ["a", "c", "b", "e", "d", "out"]);
+});

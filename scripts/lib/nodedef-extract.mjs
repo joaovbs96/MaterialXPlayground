@@ -196,6 +196,18 @@ const ENUM_VALUE = String.raw`(?:-?\d+(?:\.\d+)?|"[^"]*"|'[^']*')(?:\s*\([^)]*\)
 const ENUMERATES_RE = new RegExp(String.raw`\bone of\s+` + ENUM_VALUE + String.raw`(?:\s*,\s*(?:or\s+)?|\s+or\s+)` + ENUM_VALUE, 'i');
 export const enumeratesValues = (desc) => ENUMERATES_RE.test(String(desc || ''));
 
+// Inputs grouped by uifolder, groups in first-appearance order and nodedef
+// order inside each, so a folder heading shows once (LamaSSS repeated them).
+export const groupInputsByFolder = (inputs) => {
+    const rank = new Map();
+    const keyed = inputs.map((inp, i) => {
+        const folder = attrOf(inp, 'uifolder');
+        if (!rank.has(folder)) rank.set(folder, rank.size);
+        return { inp, i, r: rank.get(folder) };
+    });
+    return keyed.sort((a, b) => a.r - b.r || a.i - b.i).map((k) => k.inp);
+};
+
 // Ported from js/docs/port-tables.jsx's buildAutoTablesFromDefs: builds
 // port tables (viewer's shape) from a node's nodedefs when there's no spec
 // documentation. One table per SIGNATURE; callers pre-dedupe versions.
@@ -207,7 +219,7 @@ export const buildAutoTablesFromDefs = (defs) => {
         const ports = {};
         const portMeta = {};
         let anyAccepted = false;
-        const inputs = defInputs(def);
+        const inputs = groupInputsByFolder(defInputs(def));
         for (const inp of inputs) {
             let dv = '';
             try { dv = (inp.getValueString && inp.getValueString()) || ''; } catch (e) { /* none */ }

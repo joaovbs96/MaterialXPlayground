@@ -3958,23 +3958,6 @@
        "default": "0.01",
        "accepted_values": "[0.0, 1.0]"
       },
-      "anisotropy": {
-       "description": "Defines the amount of anisotropy, changing the co-tangent axis roughness from the original value to 1 (or to 0 with a negative value).",
-       "type": "float",
-       "default": "0.0",
-       "accepted_values": "[-1.0, 1.0]"
-      },
-      "anisotropyDirection": {
-       "description": "Overrides the surface tangent as the anisotropy direction.",
-       "type": "vector3",
-       "default": ""
-      },
-      "anisotropyRotation": {
-       "description": "Rotates the anisotropy direction (possibly overridden by the previous attribute) around the normal, from 0 to 360 degrees.",
-       "type": "float",
-       "default": "0.0",
-       "accepted_values": "soft [0.0, 1.0]"
-      },
       "relativeFilmThickness": {
        "description": "Relative thin film thickness in the range from 0 to 1 will be scaled to the minimum and maximum thickness, respectively.",
        "type": "float",
@@ -3999,6 +3982,23 @@
        "default": "1.3",
        "accepted_values": "min 0.0, soft [1.0, 3.0]"
       },
+      "anisotropy": {
+       "description": "Defines the amount of anisotropy, changing the co-tangent axis roughness from the original value to 1 (or to 0 with a negative value).",
+       "type": "float",
+       "default": "0.0",
+       "accepted_values": "[-1.0, 1.0]"
+      },
+      "anisotropyDirection": {
+       "description": "Overrides the surface tangent as the anisotropy direction.",
+       "type": "vector3",
+       "default": ""
+      },
+      "anisotropyRotation": {
+       "description": "Rotates the anisotropy direction (possibly overridden by the previous attribute) around the normal, from 0 to 360 degrees.",
+       "type": "float",
+       "default": "0.0",
+       "accepted_values": "soft [0.0, 1.0]"
+      },
       "out": {
        "description": "Output",
        "type": "BSDF",
@@ -4008,17 +4008,6 @@
      "portMeta": {
       "roughness": {
        "folder": "Main"
-      },
-      "anisotropy": {
-       "folder": "Anisotropy"
-      },
-      "anisotropyDirection": {
-       "uiname": "Direction",
-       "folder": "Anisotropy"
-      },
-      "anisotropyRotation": {
-       "uiname": "Rotation",
-       "folder": "Anisotropy"
       },
       "relativeFilmThickness": {
        "uiname": "Relative Thickness",
@@ -4035,6 +4024,17 @@
       "filmIOR": {
        "uiname": "IOR",
        "folder": "Main"
+      },
+      "anisotropy": {
+       "folder": "Anisotropy"
+      },
+      "anisotropyDirection": {
+       "uiname": "Direction",
+       "folder": "Anisotropy"
+      },
+      "anisotropyRotation": {
+       "uiname": "Rotation",
+       "folder": "Anisotropy"
       }
      }
     }
@@ -4440,6 +4440,12 @@
        "type": "vector3",
        "default": ""
       },
+      "sssMode": {
+       "description": "Selects what method should be used to compute sub-surface scattering. The first two options are path-traced variants, with different attenuation strategies applied to the path. The second two are traditional diffusion models. The first Diffusion Burley expects a diffuse mean free path in mm (the average length of a path measured from its entry and exit points after subsurface scattering interactions). The second Diffusion Burley uses mean free path in mm (the average distance that a photon travels in a subsurface volume, which is 1/sigma_t, where sigma_t is the extinction coefficient).",
+       "type": "integer",
+       "default": "0",
+       "accepted_values": "Path-traced Davis,Path-traced exponential,Diffusion Burley,Diffusion Burley (mean free path)"
+      },
       "sssRadius": {
        "description": "Diffuse Mean Free Path, expressed for each color channel in mm. Indicates on average how much the light travels under the surface before being scattered. The higher the value, the softer the result will be. If zero (black), which is the default value, the computation simplifies to a Lambertian reflection lobe with no subsurface scattering.",
        "type": "color3",
@@ -4450,12 +4456,6 @@
        "type": "float",
        "default": "1.0",
        "accepted_values": "min 0.0"
-      },
-      "sssMode": {
-       "description": "Selects what method should be used to compute sub-surface scattering. The first two options are path-traced variants, with different attenuation strategies applied to the path. The second two are traditional diffusion models. The first Diffusion Burley expects a diffuse mean free path in mm (the average length of a path measured from its entry and exit points after subsurface scattering interactions). The second Diffusion Burley uses mean free path in mm (the average distance that a photon travels in a subsurface volume, which is 1/sigma_t, where sigma_t is the extinction coefficient).",
-       "type": "integer",
-       "default": "0",
-       "accepted_values": "Path-traced Davis,Path-traced exponential,Diffusion Burley,Diffusion Burley (mean free path)"
       },
       "sssIOR": {
        "description": "Index of refraction use to trigger cases of total internal reflections, when the paths are reaching the surface after having travelled under it. Can be used to avoid excessive glow in highly curved regions (corners, creases, ...).",
@@ -4521,6 +4521,10 @@
       "normal": {
        "folder": "Main"
       },
+      "sssMode": {
+       "uiname": "Mode",
+       "folder": "Main"
+      },
       "sssRadius": {
        "uiname": "Radius",
        "folder": "SSS"
@@ -4528,10 +4532,6 @@
       "sssScale": {
        "uiname": "Scale",
        "folder": "SSS"
-      },
-      "sssMode": {
-       "uiname": "Mode",
-       "folder": "Main"
       },
       "sssIOR": {
        "uiname": "IOR",
