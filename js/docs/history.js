@@ -7,15 +7,23 @@
     const groupKey = (g) => g || 'uncategorized';
 
     // Change items of one sidebar entry. A name filed under several lib/groups
-    // (stdlib and pbrlib `mix`) keeps only its own nodedefs' items.
+    // (stdlib and pbrlib `mix`) keeps only its own nodedefs' items and since.
     function entryHistory(changes, lib, group, name, homed) {
         const node = changes && changes.nodes && changes.nodes[name];
         if (!node) return null;
-        const own = (it) => !homed || it.k === 'node-added' || (it.lib === lib && groupKey(it.group) === group);
+        const key = lib + '/' + groupKey(group);
+        const home = homed && node.homes && key in node.homes;
+        const since = home ? node.homes[key] : (node.since || null);
+        const mine = (it) => it.lib === lib && groupKey(it.group) === group;
+        const own = (it) => {
+            if (!homed) return true;
+            if (it.k === 'node-added') return it.home ? mine(it) : !home || since === (node.since || null);
+            return mine(it);
+        };
         const versions = (node.changes || [])
             .map(([v, items]) => ({ version: v, items: items.filter(own) }))
             .filter((x) => x.items.length);
-        return { since: node.since || null, sig: node.sig || {}, versions };
+        return { since, sig: node.sig || {}, versions };
     }
 
     // Versions a sidebar entry changed in (node-added excluded: that is New in).
@@ -62,7 +70,8 @@
         const port = { code: it.port };
         const io = it.k.indexOf('output') === 0 || it.io === 'output' ? 'Output' : 'Input';
         switch (it.k) {
-            case 'node-added': return ['Node added' + (it.count > 1 ? ' with ' + it.count + ' nodedefs' : '')];
+            case 'node-added': return [(it.home ? 'Added to this group' : 'Node added') + (it.count > 1 ? ' with ' + it.count + ' nodedefs' : '')];
+            case 'renamed': return ['Nodedef renamed ', { arrow: [it.old, it.new] }];
             case 'nd-added': case 'nd-removed': {
                 const parts = [(line.nds.length > 1 ? 'Signatures ' : 'Signature ') + (it.k === 'nd-added' ? 'added: ' : 'removed: ')];
                 line.nds.forEach((nd, i) => { parts.push((i ? ', ' : ''), { code: nd }, ' (' + (line.types[i] || '?') + ' output)'); });

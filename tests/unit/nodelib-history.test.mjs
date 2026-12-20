@@ -121,6 +121,35 @@ test('filters: New in and Changed in per sidebar entry, homes keep their own ite
   assert.equal(other.versions.length, 0);
 });
 
+test('a same-release removed and added nodedef pair is a rename, and a second home gets its own since', () => {
+  const A = `<?xml version="1.0"?><materialx version="1.38">
+  <nodedef name="ND_nm" node="nm" nodegroup="math"><input name="space" type="string" value="tangent" /><output name="out" type="vector3" /></nodedef>
+  <nodedef name="ND_cv_float_color3" node="cv" nodegroup="channel"><input name="in" type="float" /><output name="out" type="color3" /></nodedef>
+</materialx>`;
+  const B = `<?xml version="1.0"?><materialx version="1.39">
+  <nodedef name="ND_nm_float" node="nm" nodegroup="math"><input name="bitangent" type="vector3" /><output name="out" type="vector3" /></nodedef>
+  <nodedef name="ND_cv_float_color3" node="cv" nodegroup="channel"><input name="in" type="float" /><output name="out" type="color3" /></nodedef>
+  <nodedef name="ND_cv_float_surfaceshader" node="cv" nodegroup="shader"><input name="in" type="float" /><output name="out" type="surfaceshader" /></nodedef>
+</materialx>`;
+  const vs = [
+    { version: '1.38.0', tag: 'v1.38.0', defs: summarizeVersion(extractNodedefs(A, 'libraries/stdlib/stdlib_defs.mtlx')) },
+    { version: '1.39.0', tag: 'v1.39.0', defs: summarizeVersion(extractNodedefs(B, 'libraries/stdlib/stdlib_defs.mtlx')) },
+  ];
+  const d = diffHistory(vs);
+  assert.equal(d.nodes.nm.sig, undefined);
+  assert.deepEqual(d.nodes.nm.changes[0][1].map((i) => i.k + (i.port ? ':' + i.port : '')), ['renamed', 'input-added:bitangent', 'input-removed:space']);
+  const changes = { versions: d.versions, nodes: d.nodes };
+  const ren = H.groupItems(H.entryHistory(changes, 'stdlib', 'math', 'nm', false).versions[0].items)[0];
+  assert.deepEqual(JSON.parse(JSON.stringify(H.describe(ren))), ['Nodedef renamed ', { arrow: ['ND_nm', 'ND_nm_float'] }]);
+  assert.deepEqual(d.nodes.cv.homes, { 'stdlib/channel': null, 'stdlib/shader': '1.39.0' });
+  assert.equal(d.nodes.cv.sig, undefined);
+  const shader = H.entryHistory(changes, 'stdlib', 'shader', 'cv', true);
+  assert.equal(shader.since, '1.39.0');
+  assert.deepEqual(JSON.parse(JSON.stringify(H.describe(H.groupItems(shader.versions[0].items)[0]))), ['Added to this group']);
+  assert.equal(H.entryHistory(changes, 'stdlib', 'channel', 'cv', true).since, null);
+  assert.equal(H.entryHistory(changes, 'stdlib', 'channel', 'cv', true).versions.length, 0);
+});
+
 test('the committed history matches the committed node index', () => {
   const hist = decodeHistory(JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'data', 'nodelib-history.json'), 'utf8')));
   const index = JSON.parse(fs.readFileSync(path.join(ROOT, 'js', 'gen', 'nodelib-index.json'), 'utf8'));
