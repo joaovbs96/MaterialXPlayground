@@ -329,30 +329,30 @@ const exactIrradianceData = (data, W, H, opts = {}) => {
     const lut = data.BYTES_PER_ELEMENT === 2 ? halfLut() : null; // half floats, realm-independent
     const n = SW * SH;
     const flux = new Float64Array(n * 3);
-    const row = new Float64Array(SW * 3);
-    const colBin = new Int32Array(W);
-    for (let x = 0; x < W; x++) colBin[x] = Math.floor(x * SW / W) * 3;
+    // binStart[c] is the first source column of bin c (any W, any SW <= W).
+    const binStart = new Int32Array(SW + 1);
+    for (let c = 0; c <= SW; c++) binStart[c] = Math.ceil(c * W / SW);
     const fineOmega = (2 * Math.PI / W) * (Math.PI / H);
     for (let y = 0; y < H; y++) {
-        row.fill(0);
-        let i = y * W * stride;
-        if (lut) {
-            for (let x = 0; x < W; x++, i += stride) {
-                const c = colBin[x];
-                row[c] += lut[data[i]]; row[c + 1] += lut[data[i + 1]]; row[c + 2] += lut[data[i + 2]];
-            }
-        } else {
-            for (let x = 0; x < W; x++, i += stride) {
-                // Non-finite texels drop out instead of poisoning the whole map.
-                const c = colBin[x], r = data[i], g = data[i + 1], b = data[i + 2];
-                if (r > -3e38 && r < 3e38) row[c] += r;
-                if (g > -3e38 && g < 3e38) row[c + 1] += g;
-                if (b > -3e38 && b < 3e38) row[c + 2] += b;
-            }
-        }
         const w = fineOmega * Math.sin(Math.PI * (y + 0.5) / H);
         const o = Math.floor(y * SH / H) * SW * 3;
-        for (let k = 0; k < SW * 3; k++) flux[o + k] += row[k] * w;
+        let i = y * W * stride;
+        for (let c = 0; c < SW; c++) {
+            let r = 0, g = 0, b = 0;
+            const x1 = binStart[c + 1];
+            if (lut) {
+                for (let x = binStart[c]; x < x1; x++, i += stride) { r += lut[data[i]]; g += lut[data[i + 1]]; b += lut[data[i + 2]]; }
+            } else {
+                // Non-finite texels drop out instead of poisoning the whole map.
+                for (let x = binStart[c]; x < x1; x++, i += stride) {
+                    const vr = data[i], vg = data[i + 1], vb = data[i + 2];
+                    if (vr > -3e38 && vr < 3e38) r += vr;
+                    if (vg > -3e38 && vg < 3e38) g += vg;
+                    if (vb > -3e38 && vb < 3e38) b += vb;
+                }
+            }
+            flux[o + c * 3] += r * w; flux[o + c * 3 + 1] += g * w; flux[o + c * 3 + 2] += b * w;
+        }
     }
     const fr = new Float32Array(n), fg = new Float32Array(n), fb = new Float32Array(n);
     for (let i = 0; i < n; i++) { fr[i] = flux[i * 3] / Math.PI; fg[i] = flux[i * 3 + 1] / Math.PI; fb[i] = flux[i * 3 + 2] / Math.PI; }
