@@ -54,7 +54,7 @@
         const CELL_STYLES = {
             port: 'font-medium text-fg font-mono whitespace-nowrap',
             type: 'font-mono text-xs text-fg-soft break-words',
-            default: 'font-mono text-xs text-fg-secondary break-words',
+            default: 'font-mono text-xs text-fg-muted break-words',
             accepted_values: 'font-mono text-xs text-fg-muted break-words',
         };
 
@@ -80,6 +80,43 @@
                         : <span className="italic text-fg-muted">{tok}</span>}
                 </React.Fragment>
             ));
+        };
+
+        // Default values: the numeric range chips' font and colour (no box).
+        const DEFAULT_VALUE_CLASS = 'text-[0.9em] text-code-inline-fg';
+
+        // color3/color4 default swatch. Values are linear (lin_rec709 unless the
+        // document says otherwise), shown through the sRGB transfer, clamped.
+        const linearToSrgb = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+        const parseColorDefault = (type, value) => {
+            const n = type === 'color3' ? 3 : (type === 'color4' ? 4 : 0);
+            if (!n || typeof value !== 'string' || !value.trim()) return null;
+            let parts = value.split(/[\s,]+/).filter(Boolean).map(Number);
+            if (parts.some((v) => !Number.isFinite(v))) return null;
+            // A single number (e.g. a spec __zero__ / __one__ sentinel) fills every channel.
+            if (parts.length === 1) parts = new Array(n).fill(parts[0]);
+            if (parts.length !== n) return null;
+            const clamp = (v) => Math.min(1, Math.max(0, v));
+            const rgb = parts.slice(0, 3).map((v) => Math.round(linearToSrgb(clamp(v)) * 255));
+            return { rgb, alpha: n === 4 ? clamp(parts[3]) : 1, hasAlpha: n === 4, clamped: parts.some((v) => v < 0 || v > 1) };
+        };
+        const SWATCH_CHECKER = {
+            backgroundImage: 'conic-gradient(rgb(var(--mtlx-line-strong)) 25%, rgb(var(--mtlx-surface-raised)) 0 50%, rgb(var(--mtlx-line-strong)) 0 75%, rgb(var(--mtlx-surface-raised)) 0)',
+            backgroundSize: '6px 6px',
+        };
+        const DefaultSwatch = ({ type, value }) => {
+            const c = parseColorDefault(type, value);
+            if (!c) return null;
+            const title = 'Default ' + value.trim() + ' (' + type + ', linear). Swatch shown in sRGB'
+                + (c.clamped ? ', display clamped to [0, 1].' : '.');
+            const fill = 'rgba(' + c.rgb.join(', ') + ', ' + c.alpha + ')';
+            return (
+                <span title={title} aria-label={title} role="img"
+                    className="inline-block align-[-1px] mr-1.5 border border-line-strong overflow-hidden"
+                    style={{ width: 16, height: 10, borderRadius: 2, ...(c.hasAlpha ? SWATCH_CHECKER : {}) }}>
+                    <span className="block w-full h-full" style={{ background: fill }} />
+                </span>
+            );
         };
 
         const unionColumns = (tables) => {
@@ -292,6 +329,7 @@
             );
             const meta = table.portMeta || {};
             const labels = groupLabels(table);
+            const codeWords = React.useContext(DocsCodeWords);
             return (
                 <div className="overflow-x-auto rounded-xl border border-line">
                     <table
@@ -330,9 +368,14 @@
                                         const fillText = !cellText && libFill && libFill[portName] ? (libFill[portName][col] || '') : '';
                                         const uiname = col === 'port' && meta[portName] ? meta[portName].uiname : '';
                                         const rangeTitle = col === 'accepted_values' && meta[portName] && meta[portName].range ? LIB_RANGE_TITLE : undefined;
+                                        const swatchType = col === 'default' && cellText
+                                            ? ((typesOverride && typesOverride[portName]) || resolveType(table.ports, portName)) : '';
                                         return (
                                             <td key={col} className={`px-4 py-3 align-top border-r border-line/50 last:border-r-0 ${CELL_STYLES[col] || ''}`}>
-                                                {col === 'port'
+                                                <DocsCodeWords.Provider value={col === 'description' ? codeWords : null}>
+                                                {col === 'default' && cellText
+                                                    ? <span className={DEFAULT_VALUE_CLASS}><DefaultSwatch type={swatchType} value={cellText} /><MathText text={cellText} refs={refs} /></span>
+                                                    : col === 'port'
                                                     ? (uiname
                                                         ? <React.Fragment>{portName}<div className="font-sans font-normal text-xs text-fg-muted mt-0.5">{uiname}</div></React.Fragment>
                                                         : portName)
@@ -343,6 +386,7 @@
                                                     : rangeTitle
                                                     ? <span title={rangeTitle}><MathText text={cellText} refs={refs} /></span>
                                                     : <MathText text={cellText} refs={refs} />}
+                                                </DocsCodeWords.Provider>
                                             </td>
                                         );
                                     })}
@@ -399,7 +443,9 @@
                                         <td className="px-3 py-2 font-mono text-fg border-r border-line/50 last:border-r-0">{r.name}</td>
                                         <td className="px-3 py-2 text-fg-muted border-r border-line/50 last:border-r-0">{r.kind}</td>
                                         <td className="px-3 py-2 font-mono text-xs border-r border-line/50 last:border-r-0"><TypeCell text={r.types.join(', ')} /></td>
-                                        <td className="px-3 py-2 font-mono text-fg-secondary break-all border-r border-line/50 last:border-r-0">{r.value}</td>
+                                        <td className="px-3 py-2 font-mono text-xs text-fg-muted break-all border-r border-line/50 last:border-r-0">
+                                            {r.value && <span className={DEFAULT_VALUE_CLASS}>{r.types.length === 1 && <DefaultSwatch type={r.types[0]} value={r.value} />}{r.value}</span>}
+                                        </td>
                                         <td className="px-3 py-2 font-mono text-fg-muted break-words border-r border-line/50 last:border-r-0">{r.enums}</td>
                                     </tr>
                                 ))}
