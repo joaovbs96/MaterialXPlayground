@@ -75,6 +75,7 @@ test("a description that enumerates its values gets no range fill", () => {
   const NOISE = "The type of noise function to use.  One of 0 (Perlin), 1 (Cell), 2 (Worley), or 3 (Fractal)";
   assert.equal(enumeratesValues(NOISE), true);
   assert.equal(enumeratesValues('One of "linear" or "srgb"'), true);
+  assert.equal(enumeratesValues("One of: 0 (Off), 1 (On)"), true);
   assert.equal(enumeratesValues("Selects one of several streams."), false);
   assert.equal(enumeratesValues("One of two forms:"), false);
   const defs = [def("ND_n", {}, [

@@ -189,11 +189,11 @@ export const libraryRange = (el) => {
     return parts.join(', ') + (perChannel ? ' per channel' : '');
 };
 
-// True when a description lists its allowed values: "one of" followed by
+// True when a description lists its allowed values: "one of" (or "one of:") then
 // two or more numbers or quoted words, each optionally labelled "(Name)",
 // e.g. "One of 0 (Perlin), 1 (Cell), or 3 (Fractal)". No range then.
 const ENUM_VALUE = String.raw`(?:-?\d+(?:\.\d+)?|"[^"]*"|'[^']*')(?:\s*\([^)]*\))?`;
-const ENUMERATES_RE = new RegExp(String.raw`\bone of\s+` + ENUM_VALUE + String.raw`(?:\s*,\s*(?:or\s+)?|\s+or\s+)` + ENUM_VALUE, 'i');
+const ENUMERATES_RE = new RegExp(String.raw`\bone of:?\s+` + ENUM_VALUE + String.raw`(?:\s*,\s*(?:or\s+)?|\s+or\s+)` + ENUM_VALUE, 'i');
 export const enumeratesValues = (desc) => ENUMERATES_RE.test(String(desc || ''));
 
 // Inputs grouped by uifolder, groups in first-appearance order and nodedef

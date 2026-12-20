@@ -863,10 +863,8 @@
             // Chevron icons for the tree view now live in js/docs/sidebar.jsx
             // (moved with DocsSidebar, their only consumer).
 
-            // Memoized so portTables/columns/typesOverride/refs keep a
-            // stable identity for React.memo'd PortTable/MathText/RichBlocks
-            //, an inline recompute would defeat the memo on unrelated re-renders.
-            // Spec tables learn their output ports from the nodedefs here.
+            // Memoized (stable identity for the React.memo'd PortTable and
+            // MathText); spec tables learn their output ports from the nodedefs.
             const portTables = React.useMemo(() => {
                 if (!selectedNode) return EMPTY_TABLES;
                 const entry = genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name);
