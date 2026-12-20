@@ -33,7 +33,7 @@ import {
 } from "./lib/nodedef-extract.mjs";
 import { parsePresetCatalog, buildExampleUsage, makeExampleReader } from "./lib/example-usage.mjs";
 import { PLAYGROUND_ENTRIES } from "./build-gallery.mjs";
-import { decodeHistory, diffHistory, checkHistoryAgainstIndex } from "./lib/nodelib-history.mjs";
+import { decodeHistory, encodeHistory, serializeHistory, diffHistory, checkHistoryAgainstIndex, extractNodedefs, summarizeVersion } from "./lib/nodelib-history.mjs";
 import { buildRelated } from "./lib/related-nodes.mjs";
 import { extractTranslation, splitTranslationName } from "./lib/translation-tables.mjs";
 
@@ -325,11 +325,38 @@ async function buildExamples(index, meta) {
   return { meta: { tag: meta.tag }, ...usage };
 }
 
+/** The newest history version must summarise exactly like the committed
+ * libraries/ mirror (unpacked from the default WASM), read offline. */
+async function checkHistoryAgainstMirror(newest) {
+  const root = path.join(REPO_ROOT, "libraries");
+  const files = [];
+  const walk = async (dir) => {
+    for (const e of await readdir(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) await walk(p); else if (e.name.endsWith(".mtlx")) files.push(p);
+    }
+  };
+  await walk(root);
+  const raw = [];
+  for (const f of files.sort()) extractNodedefs(await readFile(f, "utf8"), path.relative(REPO_ROOT, f).split(path.sep).join("/")).forEach((d) => raw.push(d));
+  const mirror = summarizeVersion(raw);
+  const names = [...new Set([...Object.keys(mirror), ...Object.keys(newest.defs)])];
+  const bad = names.filter((nd) => JSON.stringify(mirror[nd]) !== JSON.stringify(newest.defs[nd]));
+  if (bad.length) fail(`scripts/data/nodelib-history.json ${newest.version} differs from the libraries/ mirror in ${bad.length} nodedefs (${bad.slice(0, 5).join(", ")}): run \`npm run nodelib:history\``);
+  log(`history: ${newest.version} matches the libraries/ mirror (${files.length} files, ${names.length} nodedefs)`);
+}
+
 /** Version history for the docs (js/gen/nodelib-changes.json): the committed
  * nodelib-history.json decoded and diffed, offline. Returns { changes, versions }. */
 async function buildChanges() {
   if (!existsSync(NODELIB_HISTORY_PATH)) fail("scripts/data/nodelib-history.json is missing: run `npm run nodelib:history` (needs network) and commit it");
-  const versions = decodeHistory(JSON.parse(await readFile(NODELIB_HISTORY_PATH, "utf8")));
+  const text = (await readFile(NODELIB_HISTORY_PATH, "utf8")).replace(/\r\n/g, "\n");
+  const json = JSON.parse(text);
+  const versions = decodeHistory(json);
+  if (serializeHistory(encodeHistory(versions, json.meta && json.meta.source)) !== text) {
+    fail("scripts/data/nodelib-history.json is not in canonical form (decode, encode, serialize differs): regenerate it with `npm run nodelib:history`");
+  }
+  await checkHistoryAgainstMirror(versions[versions.length - 1]);
   const diff = diffHistory(versions);
   log(`history: ${versions.length} versions (${diff.versions[0]} to ${diff.versions[diff.versions.length - 1]}), ${Object.keys(diff.nodes).length} nodes, ${diff.removedNodes.length} removed along the way`);
   return { versions, changes: { meta: { first: diff.versions[0], note: "Diffed from scripts/data/nodelib-history.json nodedefs, not specification text." }, versions: diff.versions, nodes: diff.nodes } };
