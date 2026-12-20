@@ -1,0 +1,1132 @@
+{
+ "translations": {
+  "open_pbr_surface_to_standard_surface": {
+   "source": "open_pbr_surface",
+   "target": "standard_surface",
+   "file": "libraries/bxdf/translation/open_pbr_to_standard_surface.mtlx",
+   "lib": "bxdf/translation",
+   "group": "translation",
+   "nodedef": "ND_open_pbr_surface_to_standard_surface",
+   "node": "open_pbr_surface_to_standard_surface",
+   "graph": "NG_open_pbr_surface_to_standard_surface",
+   "rows": [
+    {
+     "target": "base",
+     "sources": [
+      "base_weight"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "base_color",
+     "sources": [
+      "base_color",
+      "base_metalness",
+      "specular_weight",
+      "subsurface_weight",
+      "subsurface_color",
+      "coat_weight",
+      "coat_ior",
+      "coat_darkening"
+     ],
+     "how": "computed",
+     "via": [
+      "add",
+      "convert",
+      "divide",
+      "mix",
+      "multiply",
+      "subtract"
+     ]
+    },
+    {
+     "target": "diffuse_roughness",
+     "sources": [
+      "base_diffuse_roughness"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "metalness",
+     "sources": [
+      "base_metalness"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "specular",
+     "sources": [
+      "specular_weight"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "specular_color",
+     "sources": [
+      "specular_color"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "specular_roughness",
+     "sources": [
+      "specular_roughness",
+      "coat_weight",
+      "coat_roughness"
+     ],
+     "how": "computed",
+     "via": [
+      "mix"
+     ]
+    },
+    {
+     "target": "specular_IOR",
+     "sources": [
+      "specular_ior"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "specular_anisotropy",
+     "sources": [
+      "specular_roughness_anisotropy"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "transmission",
+     "sources": [
+      "transmission_weight"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "transmission_color",
+     "sources": [
+      "transmission_color"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "transmission_depth",
+     "sources": [
+      "transmission_depth"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "transmission_scatter",
+     "sources": [
+      "transmission_scatter"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "transmission_scatter_anisotropy",
+     "sources": [
+      "transmission_scatter_anisotropy"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "transmission_dispersion",
+     "sources": [
+      "transmission_dispersion_scale"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "subsurface",
+     "sources": [
+      "subsurface_weight"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "subsurface_color",
+     "sources": [
+      "base_color",
+      "base_metalness",
+      "specular_weight",
+      "subsurface_weight",
+      "subsurface_color",
+      "coat_weight",
+      "coat_ior",
+      "coat_darkening"
+     ],
+     "how": "computed",
+     "via": [
+      "add",
+      "convert",
+      "divide",
+      "mix",
+      "multiply",
+      "subtract"
+     ]
+    },
+    {
+     "target": "subsurface_radius",
+     "sources": [
+      "subsurface_radius_scale"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "subsurface_scale",
+     "sources": [
+      "subsurface_radius"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "subsurface_anisotropy",
+     "sources": [
+      "subsurface_scatter_anisotropy"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "sheen",
+     "sources": [
+      "fuzz_weight"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "sheen_color",
+     "sources": [
+      "fuzz_color"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "sheen_roughness",
+     "sources": [
+      "fuzz_roughness"
+     ],
+     "how": "computed",
+     "via": [
+      "power"
+     ]
+    },
+    {
+     "target": "coat",
+     "sources": [
+      "coat_weight"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "coat_color",
+     "sources": [
+      "coat_color"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "coat_roughness",
+     "sources": [
+      "coat_roughness"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "coat_anisotropy",
+     "sources": [
+      "coat_roughness_anisotropy"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "coat_IOR",
+     "sources": [
+      "coat_ior"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "coat_affect_roughness",
+     "sources": [],
+     "how": "constant",
+     "via": [
+      "constant"
+     ]
+    },
+    {
+     "target": "thin_film_thickness",
+     "sources": [
+      "thin_film_weight",
+      "thin_film_thickness"
+     ],
+     "how": "computed",
+     "via": [
+      "ifgreater",
+      "multiply"
+     ]
+    },
+    {
+     "target": "thin_film_IOR",
+     "sources": [
+      "thin_film_ior"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "emission",
+     "sources": [
+      "emission_luminance"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "emission_color",
+     "sources": [
+      "emission_color"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "opacity",
+     "sources": [
+      "geometry_opacity"
+     ],
+     "how": "computed",
+     "via": [
+      "convert"
+     ]
+    },
+    {
+     "target": "thin_walled",
+     "sources": [
+      "geometry_thin_walled"
+     ],
+     "how": "direct"
+    }
+   ],
+   "unmappedTargets": [
+    "specular_rotation",
+    "transmission_extra_roughness",
+    "coat_rotation",
+    "coat_normal",
+    "coat_affect_color",
+    "coat_affect_roughness",
+    "normal",
+    "tangent"
+   ],
+   "unusedSources": [
+    "transmission_dispersion_abbe_number",
+    "geometry_normal",
+    "geometry_coat_normal",
+    "geometry_tangent",
+    "geometry_coat_tangent"
+   ],
+   "extraSources": []
+  },
+  "standard_surface_to_gltf_pbr": {
+   "source": "standard_surface",
+   "target": "gltf_pbr",
+   "file": "libraries/bxdf/translation/standard_surface_to_gltf_pbr.mtlx",
+   "lib": "bxdf/translation",
+   "group": "translation",
+   "nodedef": "ND_standard_surface_to_gltf_pbr",
+   "node": "standard_surface_to_gltf_pbr",
+   "graph": "NG_standard_surface_to_gltf_pbr",
+   "rows": [
+    {
+     "target": "base_color",
+     "sources": [
+      "base",
+      "base_color",
+      "transmission",
+      "transmission_color",
+      "transmission_depth",
+      "coat",
+      "coat_color"
+     ],
+     "how": "computed",
+     "via": [
+      "convert",
+      "dotproduct",
+      "ifequal",
+      "ifgreater",
+      "mix",
+      "multiply"
+     ]
+    },
+    {
+     "target": "metallic",
+     "sources": [
+      "metalness"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "roughness",
+     "sources": [
+      "specular_anisotropy",
+      "specular_roughness"
+     ],
+     "how": "computed",
+     "via": [
+      "roughness_anisotropy",
+      "separate2",
+      "sqrt"
+     ]
+    },
+    {
+     "target": "specular",
+     "sources": [
+      "specular"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "specular_color",
+     "sources": [
+      "specular_color"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "ior",
+     "sources": [
+      "specular_IOR"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "anisotropy_strength",
+     "sources": [
+      "specular_anisotropy",
+      "specular_roughness"
+     ],
+     "how": "computed",
+     "via": [
+      "divide",
+      "ifgreatereq",
+      "roughness_anisotropy",
+      "separate2",
+      "sqrt",
+      "subtract"
+     ]
+    },
+    {
+     "target": "anisotropy_rotation",
+     "sources": [
+      "specular_rotation"
+     ],
+     "how": "computed",
+     "via": [
+      "constant",
+      "multiply"
+     ]
+    },
+    {
+     "target": "transmission",
+     "sources": [
+      "transmission"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "thickness",
+     "sources": [
+      "thin_walled"
+     ],
+     "how": "computed",
+     "via": [
+      "convert",
+      "subtract"
+     ]
+    },
+    {
+     "target": "attenuation_color",
+     "sources": [
+      "transmission",
+      "transmission_color",
+      "transmission_depth"
+     ],
+     "how": "computed",
+     "via": [
+      "ifgreater"
+     ]
+    },
+    {
+     "target": "attenuation_distance",
+     "sources": [
+      "transmission_depth"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "sheen_color",
+     "sources": [
+      "sheen",
+      "sheen_color"
+     ],
+     "how": "computed",
+     "via": [
+      "multiply"
+     ]
+    },
+    {
+     "target": "sheen_roughness",
+     "sources": [
+      "sheen",
+      "sheen_roughness"
+     ],
+     "how": "computed",
+     "via": [
+      "ifgreater",
+      "sqrt"
+     ]
+    },
+    {
+     "target": "clearcoat",
+     "sources": [
+      "coat",
+      "coat_color"
+     ],
+     "how": "computed",
+     "via": [
+      "convert",
+      "divide",
+      "dotproduct",
+      "ifequal",
+      "multiply"
+     ]
+    },
+    {
+     "target": "clearcoat_roughness",
+     "sources": [
+      "coat_roughness"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "iridescence",
+     "sources": [
+      "thin_film_thickness"
+     ],
+     "how": "computed",
+     "via": [
+      "ifgreater"
+     ]
+    },
+    {
+     "target": "iridescence_ior",
+     "sources": [
+      "thin_film_thickness",
+      "thin_film_IOR"
+     ],
+     "how": "computed",
+     "via": [
+      "ifgreater"
+     ]
+    },
+    {
+     "target": "iridescence_thickness",
+     "sources": [
+      "thin_film_thickness"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "dispersion",
+     "sources": [
+      "transmission_dispersion"
+     ],
+     "how": "computed",
+     "via": [
+      "divide",
+      "ifequal"
+     ]
+    },
+    {
+     "target": "emissive",
+     "sources": [
+      "emission_color"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "emissive_strength",
+     "sources": [
+      "emission"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "normal",
+     "sources": [
+      "normal"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "tangent",
+     "sources": [
+      "tangent"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "alpha",
+     "sources": [
+      "opacity"
+     ],
+     "how": "computed",
+     "via": [
+      "extract",
+      "luminance"
+     ]
+    },
+    {
+     "target": "alpha_mode",
+     "sources": [
+      "opacity"
+     ],
+     "how": "computed",
+     "via": [
+      "extract",
+      "ifequal",
+      "luminance"
+     ]
+    }
+   ],
+   "unmappedTargets": [
+    "occlusion",
+    "alpha_cutoff",
+    "clearcoat_normal"
+   ],
+   "unusedSources": [
+    "diffuse_roughness",
+    "transmission_scatter",
+    "transmission_scatter_anisotropy",
+    "transmission_extra_roughness",
+    "subsurface",
+    "subsurface_color",
+    "subsurface_radius",
+    "subsurface_scale",
+    "subsurface_anisotropy",
+    "coat_anisotropy",
+    "coat_rotation",
+    "coat_IOR",
+    "coat_normal",
+    "coat_affect_color",
+    "coat_affect_roughness"
+   ],
+   "extraSources": []
+  },
+  "standard_surface_to_open_pbr_surface": {
+   "source": "standard_surface",
+   "target": "open_pbr_surface",
+   "file": "libraries/bxdf/translation/standard_surface_to_open_pbr.mtlx",
+   "lib": "bxdf/translation",
+   "group": "translation",
+   "nodedef": "ND_standard_surface_to_open_pbr_surface",
+   "node": "standard_surface_to_open_pbr_surface",
+   "graph": "NG_standard_surface_to_open_pbr_surface",
+   "rows": [
+    {
+     "target": "base_weight",
+     "sources": [
+      "base"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "base_color",
+     "sources": [
+      "base_color",
+      "coat",
+      "coat_color"
+     ],
+     "how": "computed",
+     "via": [
+      "mix",
+      "multiply"
+     ]
+    },
+    {
+     "target": "base_diffuse_roughness",
+     "sources": [
+      "diffuse_roughness"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "base_metalness",
+     "sources": [
+      "metalness"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "specular_weight",
+     "sources": [
+      "metalness",
+      "specular"
+     ],
+     "how": "computed",
+     "via": [
+      "ifgreater"
+     ]
+    },
+    {
+     "target": "specular_color",
+     "sources": [
+      "specular_color"
+     ],
+     "how": "computed",
+     "via": [
+      "convert",
+      "dotproduct",
+      "ifequal"
+     ]
+    },
+    {
+     "target": "specular_roughness",
+     "sources": [
+      "specular_roughness"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "specular_ior",
+     "sources": [
+      "specular_IOR"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "specular_roughness_anisotropy",
+     "sources": [
+      "specular_anisotropy"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "transmission_weight",
+     "sources": [
+      "transmission"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "transmission_color",
+     "sources": [
+      "transmission_color"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "transmission_depth",
+     "sources": [
+      "transmission_depth"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "transmission_scatter",
+     "sources": [
+      "transmission_scatter"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "transmission_scatter_anisotropy",
+     "sources": [
+      "transmission_scatter_anisotropy"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "transmission_dispersion_scale",
+     "sources": [
+      "transmission_dispersion"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "subsurface_weight",
+     "sources": [
+      "subsurface"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "subsurface_color",
+     "sources": [
+      "subsurface_color"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "subsurface_radius",
+     "sources": [
+      "subsurface_scale"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "subsurface_radius_scale",
+     "sources": [
+      "subsurface_radius"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "subsurface_scatter_anisotropy",
+     "sources": [
+      "subsurface_anisotropy"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "fuzz_weight",
+     "sources": [
+      "sheen"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "fuzz_color",
+     "sources": [
+      "sheen_color"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "fuzz_roughness",
+     "sources": [
+      "sheen_roughness"
+     ],
+     "how": "computed",
+     "via": [
+      "power"
+     ]
+    },
+    {
+     "target": "coat_weight",
+     "sources": [
+      "metalness",
+      "coat"
+     ],
+     "how": "computed",
+     "via": [
+      "ifgreater",
+      "multiply"
+     ]
+    },
+    {
+     "target": "coat_color",
+     "sources": [
+      "coat_color"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "coat_roughness",
+     "sources": [
+      "coat_roughness"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "coat_roughness_anisotropy",
+     "sources": [
+      "coat_anisotropy"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "coat_ior",
+     "sources": [
+      "coat_IOR"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "coat_darkening",
+     "sources": [
+      "coat_affect_roughness"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "thin_film_weight",
+     "sources": [
+      "thin_film_thickness"
+     ],
+     "how": "computed",
+     "via": [
+      "ifgreater",
+      "multiply"
+     ]
+    },
+    {
+     "target": "thin_film_thickness",
+     "sources": [
+      "thin_film_thickness"
+     ],
+     "how": "computed",
+     "via": [
+      "multiply"
+     ]
+    },
+    {
+     "target": "thin_film_ior",
+     "sources": [
+      "thin_film_IOR"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "emission_luminance",
+     "sources": [
+      "emission"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "emission_color",
+     "sources": [
+      "emission_color"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "geometry_opacity",
+     "sources": [
+      "opacity"
+     ],
+     "how": "computed",
+     "via": [
+      "extract"
+     ]
+    },
+    {
+     "target": "geometry_thin_walled",
+     "sources": [
+      "thin_walled"
+     ],
+     "how": "direct"
+    }
+   ],
+   "unmappedTargets": [
+    "transmission_dispersion_abbe_number",
+    "geometry_normal",
+    "geometry_coat_normal",
+    "geometry_tangent",
+    "geometry_coat_tangent"
+   ],
+   "unusedSources": [
+    "specular_rotation",
+    "transmission_extra_roughness",
+    "coat_rotation",
+    "coat_normal",
+    "coat_affect_color",
+    "normal",
+    "tangent"
+   ],
+   "extraSources": []
+  },
+  "standard_surface_to_UsdPreviewSurface": {
+   "source": "standard_surface",
+   "target": "UsdPreviewSurface",
+   "file": "libraries/bxdf/translation/standard_surface_to_usd.mtlx",
+   "lib": "bxdf/translation",
+   "group": "translation",
+   "nodedef": "ND_standard_surface_to_UsdPreviewSurface",
+   "node": "standard_surface_to_UsdPreviewSurface",
+   "graph": "NG_standard_surface_to_UsdPreviewSurface",
+   "rows": [
+    {
+     "target": "diffuseColor",
+     "sources": [
+      "base",
+      "base_color",
+      "coat",
+      "coat_color",
+      "subsurface",
+      "subsurface_color"
+     ],
+     "how": "computed",
+     "via": [
+      "mix",
+      "multiply"
+     ]
+    },
+    {
+     "target": "emissiveColor",
+     "sources": [
+      "coat",
+      "coat_color",
+      "emission",
+      "emission_color"
+     ],
+     "how": "computed",
+     "via": [
+      "mix",
+      "multiply"
+     ]
+    },
+    {
+     "target": "metallic",
+     "sources": [
+      "metalness"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "roughness",
+     "sources": [
+      "specular_roughness"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "clearcoat",
+     "sources": [
+      "coat",
+      "coat_color"
+     ],
+     "how": "computed",
+     "via": [
+      "convert",
+      "divide",
+      "dotproduct",
+      "multiply"
+     ]
+    },
+    {
+     "target": "clearcoatRoughness",
+     "sources": [
+      "coat_roughness"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "opacity",
+     "sources": [
+      "opacity"
+     ],
+     "how": "computed",
+     "via": [
+      "convert",
+      "divide",
+      "dotproduct"
+     ]
+    },
+    {
+     "target": "ior",
+     "sources": [
+      "specular_IOR"
+     ],
+     "how": "direct"
+    },
+    {
+     "target": "normal",
+     "sources": [
+      "normal"
+     ],
+     "how": "computed",
+     "via": [
+      "multiply",
+      "subtract"
+     ]
+    }
+   ],
+   "unmappedTargets": [
+    "useSpecularWorkflow",
+    "specularColor",
+    "opacityMode",
+    "opacityThreshold",
+    "displacement",
+    "occlusion"
+   ],
+   "unusedSources": [
+    "diffuse_roughness",
+    "specular",
+    "specular_color",
+    "specular_anisotropy",
+    "specular_rotation",
+    "transmission",
+    "transmission_color",
+    "transmission_depth",
+    "transmission_scatter",
+    "transmission_scatter_anisotropy",
+    "transmission_dispersion",
+    "transmission_extra_roughness",
+    "subsurface_radius",
+    "subsurface_scale",
+    "subsurface_anisotropy",
+    "sheen",
+    "sheen_color",
+    "sheen_roughness",
+    "coat_anisotropy",
+    "coat_rotation",
+    "coat_IOR",
+    "coat_normal",
+    "coat_affect_color",
+    "coat_affect_roughness",
+    "thin_film_thickness",
+    "thin_film_IOR",
+    "thin_walled",
+    "tangent"
+   ],
+   "extraSources": []
+  }
+ },
+ "models": {
+  "open_pbr_surface": [
+   {
+    "id": "open_pbr_surface_to_standard_surface",
+    "dir": "to",
+    "other": "standard_surface"
+   },
+   {
+    "id": "standard_surface_to_open_pbr_surface",
+    "dir": "from",
+    "other": "standard_surface"
+   }
+  ],
+  "standard_surface": [
+   {
+    "id": "standard_surface_to_open_pbr_surface",
+    "dir": "to",
+    "other": "open_pbr_surface"
+   },
+   {
+    "id": "standard_surface_to_gltf_pbr",
+    "dir": "to",
+    "other": "gltf_pbr"
+   },
+   {
+    "id": "standard_surface_to_UsdPreviewSurface",
+    "dir": "to",
+    "other": "UsdPreviewSurface"
+   },
+   {
+    "id": "open_pbr_surface_to_standard_surface",
+    "dir": "from",
+    "other": "open_pbr_surface"
+   }
+  ],
+  "gltf_pbr": [
+   {
+    "id": "standard_surface_to_gltf_pbr",
+    "dir": "from",
+    "other": "standard_surface"
+   }
+  ],
+  "UsdPreviewSurface": [
+   {
+    "id": "standard_surface_to_UsdPreviewSurface",
+    "dir": "from",
+    "other": "standard_surface"
+   }
+  ]
+ }
+}

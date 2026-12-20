@@ -525,6 +525,14 @@
                     .then(setRelatedData)
                     .catch((err) => console.warn('Related nodes load failed', err));
             }, []);
+            // Shading-model translation tables (js/gen/nodelib-translations.json); optional.
+            const [translationsData, setTranslationsData] = React.useState(null);
+            React.useEffect(() => {
+                fetch('js/gen/nodelib-translations.json')
+                    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                    .then(setTranslationsData)
+                    .catch((err) => console.warn('Translation tables load failed', err));
+            }, []);
             const openRelated = React.useCallback((sel) => {
                 setExpandedLibs((p) => Object.assign({}, p, { [sel.lib]: true }));
                 setExpandedGroups((p) => Object.assign({}, p, { [`${sel.lib}-${sel.group}`]: true }));
@@ -1529,6 +1537,12 @@
                                                 refs={refs}
                                                 className="mt-8 pt-6 border-t border-line"
                                             />
+                                        )}
+
+                                        {/* Shading models: translation tables to and from the others (js/docs/translations.jsx). */}
+                                        {window.DocsTranslations && translationsData && (
+                                            <DocsTranslations data={translationsData} model={selectedNode.name} jsonData={jsonData} onOpenNode={openRelated}
+                                                inVSCode={IN_VSCODE} returnHash={inline ? '' : window.location.hash} />
                                         )}
 
                                         {/* Example materials using this node (js/docs/used-in.jsx). */}

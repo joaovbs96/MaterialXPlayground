@@ -5,7 +5,7 @@
 // database, nodelib-index.json = version groups, auto port tables, and
 // impl-target matrix) instead of parsing live in-browser via WASM, plus the
 // examples index, the version history diff (nodelib-changes.json) and the
-// Related strip (nodelib-related.json). All
+// Related strip (nodelib-related.json) and translation tables. All
 // are committed; --check verifies without writing, so CI catches drift.
 // Needs network unless vendor/materialx/ is populated.
 // Usage: node scripts/build-nodelib.mjs [--check]
@@ -35,6 +35,7 @@ import { parsePresetCatalog, buildExampleUsage, makeExampleReader } from "./lib/
 import { PLAYGROUND_ENTRIES } from "./build-gallery.mjs";
 import { decodeHistory, diffHistory, checkHistoryAgainstIndex } from "./lib/nodelib-history.mjs";
 import { buildRelated } from "./lib/related-nodes.mjs";
+import { extractTranslation, splitTranslationName } from "./lib/translation-tables.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -51,6 +52,8 @@ const NODELIB_CHANGES_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-changes.
 const RELATIVE_NODELIB_CHANGES_PATH = path.relative(REPO_ROOT, NODELIB_CHANGES_PATH);
 const NODELIB_RELATED_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-related.json");
 const RELATIVE_NODELIB_RELATED_PATH = path.relative(REPO_ROOT, NODELIB_RELATED_PATH);
+const NODELIB_TRANSLATIONS_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-translations.json");
+const RELATIVE_NODELIB_TRANSLATIONS_PATH = path.relative(REPO_ROOT, NODELIB_TRANSLATIONS_PATH);
 const RELATIVE_NODELIB_PATH = path.relative(REPO_ROOT, NODELIB_PATH);
 const RELATIVE_NODELIB_INDEX_PATH = path.relative(REPO_ROOT, NODELIB_INDEX_PATH);
 const RELATIVE_NODELIB_STATS_PATH = path.relative(REPO_ROOT, NODELIB_STATS_PATH);
@@ -350,6 +353,40 @@ function buildRelatedData(db, index) {
   return buildRelated(entries);
 }
 
+/** Input names of a shading model's default nodedef version, in nodedef order. */
+function modelInputs(index, model) {
+  const g = (index.nodes[model] && index.nodes[model].sigGroups[0]) || null;
+  const v = g && (g.versions.find((x) => x.isDefaultVersion) || g.versions[0]);
+  return v ? Object.keys(v.inputTypes || {}) : [];
+}
+
+/** Translation tables from the committed libraries/bxdf/translation graphs
+ * (scripts/lib/translation-tables.mjs), keyed by translation node name, plus
+ * per shading model the translations to and from it. */
+async function buildTranslations(db, index) {
+  const files = (await readdir(TRANSLATION_DIR)).filter((f) => f.toLowerCase().endsWith(".mtlx")).sort();
+  const translations = {};
+  const models = {};
+  const home = (name) => {
+    for (const lib of Object.keys(db)) for (const group of Object.keys(db[lib])) if (db[lib][group][name]) return { lib, group };
+    return null;
+  };
+  for (const f of files) {
+    const text = await readFile(path.join(TRANSLATION_DIR, f), "utf8");
+    const node = (/<nodedef\b[^>]*\bnode="([^"]+)"/.exec(text) || [])[1] || "";
+    const pair = splitTranslationName(node, SHADING_MODELS);
+    if (!pair) fail(`translation graph ${f}: node "${node}" is not <model>_to_<model> over SHADING_MODELS`);
+    const t = extractTranslation(text, { sourcePorts: modelInputs(index, pair.source), targetPorts: modelInputs(index, pair.target) });
+    const where = home(node);
+    translations[node] = { ...pair, file: "libraries/bxdf/translation/" + f, lib: where && where.lib, group: where && where.group, ...t };
+    (models[pair.source] = models[pair.source] || []).push({ id: node, dir: "to", other: pair.target });
+    (models[pair.target] = models[pair.target] || []).push({ id: node, dir: "from", other: pair.source });
+  }
+  const rank = (x) => (x.dir === "to" ? 0 : 10) + SHADING_MODELS.indexOf(x.other) / 100;
+  Object.values(models).forEach((list) => list.sort((a, b) => rank(a) - rank(b)));
+  return { translations, models };
+}
+
 /** One node per line, so a regenerated file diffs readably. */
 function serializeChanges(c) {
   const lines = Object.keys(c.nodes).map((n) => JSON.stringify(n) + ":" + JSON.stringify(c.nodes[n]));
@@ -486,6 +523,16 @@ function runSanityChecks(db, index, extra) {
     check((extra.related[k] || []).some((r) => r.name === want), `nodelib-related: ${k} does not list ${want}`);
   }
 
+  // Translation tables: the known direct and computed mappings.
+  const toOpenPbr = extra.translations.translations.standard_surface_to_open_pbr_surface;
+  check(!!toOpenPbr, "nodelib-translations has no standard_surface_to_open_pbr_surface");
+  if (toOpenPbr) {
+    const row = (t) => toOpenPbr.rows.find((r) => r.target === t) || {};
+    check(row("base_weight").how === "direct" && row("base_weight").sources[0] === "base", "nodelib-translations: base -> base_weight is not direct");
+    check(row("coat_weight").how === "computed", "nodelib-translations: coat_weight is not computed");
+  }
+  check((extra.translations.models.standard_surface || []).length >= 4, "nodelib-translations: standard_surface has fewer than 4 translations");
+
   // "Used in examples": the catalog parsed and the common shaders found.
   const ex = extra.examples;
   check(ex.examples.length >= 15, `nodelib-examples has ${ex.examples.length} examples, expected >= 15`);
@@ -527,6 +574,7 @@ async function main() {
   extra.historyVersions = hist.versions;
   extra.changes = hist.changes;
   extra.related = buildRelatedData(db, index);
+  extra.translations = await buildTranslations(db, index);
 
   const problems = runSanityChecks(db, index, extra);
   if (problems.length > 0) {
@@ -540,6 +588,7 @@ async function main() {
   const statsSerialized = serialize(buildStats(db, index, meta, extra));
   const examplesSerialized = serialize(extra.examples);
   const changesSerialized = serializeChanges(extra.changes);
+  const translationsSerialized = serialize(extra.translations);
   const relatedSerialized = "{\n" + Object.keys(extra.related).map((k) => JSON.stringify(k) + ":" + JSON.stringify(extra.related[k])).join(",\n") + "\n}\n";
 
   if (CHECK_MODE) {
@@ -552,6 +601,7 @@ async function main() {
       [RELATIVE_NODELIB_EXAMPLES_PATH, NODELIB_EXAMPLES_PATH, examplesSerialized],
       [RELATIVE_NODELIB_CHANGES_PATH, NODELIB_CHANGES_PATH, changesSerialized],
       [RELATIVE_NODELIB_RELATED_PATH, NODELIB_RELATED_PATH, relatedSerialized],
+      [RELATIVE_NODELIB_TRANSLATIONS_PATH, NODELIB_TRANSLATIONS_PATH, translationsSerialized],
     ]) {
       if (!existsSync(absPath)) {
         console.error(`${relPath}: js/gen is stale, run \`npm run build:nodelib\` (or \`npm run build\`) and commit`);
@@ -566,7 +616,7 @@ async function main() {
     }
 
     if (stale) process.exit(1);
-    log(`OK: ${RELATIVE_NODELIB_PATH}, ${RELATIVE_NODELIB_INDEX_PATH}, ${RELATIVE_NODELIB_STATS_PATH}, ${RELATIVE_NODELIB_EXAMPLES_PATH}, ${RELATIVE_NODELIB_CHANGES_PATH} and ${RELATIVE_NODELIB_RELATED_PATH} match a fresh build.`);
+    log(`OK: ${RELATIVE_NODELIB_PATH}, ${RELATIVE_NODELIB_INDEX_PATH}, ${RELATIVE_NODELIB_STATS_PATH}, ${RELATIVE_NODELIB_EXAMPLES_PATH}, ${RELATIVE_NODELIB_CHANGES_PATH}, ${RELATIVE_NODELIB_RELATED_PATH} and ${RELATIVE_NODELIB_TRANSLATIONS_PATH} match a fresh build.`);
     return;
   }
 
@@ -577,12 +627,14 @@ async function main() {
   await writeFile(NODELIB_EXAMPLES_PATH, examplesSerialized);
   await writeFile(NODELIB_CHANGES_PATH, changesSerialized);
   await writeFile(NODELIB_RELATED_PATH, relatedSerialized);
+  await writeFile(NODELIB_TRANSLATIONS_PATH, translationsSerialized);
   log(`wrote ${RELATIVE_NODELIB_PATH}: ${Buffer.byteLength(dbSerialized)} bytes`);
   log(`wrote ${RELATIVE_NODELIB_INDEX_PATH}: ${Buffer.byteLength(indexSerialized)} bytes`);
   log(`wrote ${RELATIVE_NODELIB_STATS_PATH}: ${Buffer.byteLength(statsSerialized)} bytes`);
   log(`wrote ${RELATIVE_NODELIB_EXAMPLES_PATH}: ${Buffer.byteLength(examplesSerialized)} bytes`);
   log(`wrote ${RELATIVE_NODELIB_CHANGES_PATH}: ${Buffer.byteLength(changesSerialized)} bytes`);
   log(`wrote ${RELATIVE_NODELIB_RELATED_PATH}: ${Buffer.byteLength(relatedSerialized)} bytes`);
+  log(`wrote ${RELATIVE_NODELIB_TRANSLATIONS_PATH}: ${Buffer.byteLength(translationsSerialized)} bytes`);
 }
 
 await main();
