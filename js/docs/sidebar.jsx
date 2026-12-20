@@ -371,7 +371,7 @@
                                     <li>The search box matches node names. The button beside it expands or collapses every group.</li>
                                     <li><span className="text-fg">Inputs</span> and <span className="text-fg">Outputs</span> keep nodes with a signature that takes or returns a type. Typing <code>in:color3</code> or <code>out:float</code> in the search box does the same and combines with a name.</li>
                                     <li><span className="text-fg">Filter by file</span> narrows the tree to the nodes used in the .mtlx files you pick (in VS Code, use the Filter Node Docs by Current File command).</li>
-                                    <li>Every node has its own link, <code>#/library/group/node</code>; <span className="text-fg">Copy link</span> copies it.</li>
+                                    <li>Every node has its own link, <code>#/library/group/node</code>; <span className="text-fg">Copy link</span> copies it (not shown in VS Code or the desktop app).</li>
                                 </ul>
                             </div>
                             <div>

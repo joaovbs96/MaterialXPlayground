@@ -94,11 +94,15 @@ function namedEntityTable() {
     return t;
 }
 const ENTITY_FALLBACK = namedEntityTable();
+// Out-of-range or surrogate numeric references stay literal instead of throwing.
+function codePoint(n, raw) {
+    return n > 0x10FFFF || (n >= 0xD800 && n <= 0xDFFF) ? raw : String.fromCodePoint(n);
+}
 function decodeEntities(val) {
     if (val.indexOf('&') === -1) return val;
     return val
-        .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(+d))
-        .replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16)))
+        .replace(/&#(\d+);/g, (m, d) => codePoint(+d, m))
+        .replace(/&#x([0-9a-f]+);/gi, (m, h) => codePoint(parseInt(h, 16), m))
         .replace(/&([A-Za-z][A-Za-z0-9]*);/g, (m, n) => (Object.prototype.hasOwnProperty.call(ENTITY_FALLBACK, n) ? ENTITY_FALLBACK[n] : m));
 }
 

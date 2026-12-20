@@ -150,6 +150,9 @@
         return t;
     };
 
+    // Out-of-range or surrogate numeric references stay literal instead of throwing.
+    const codePoint = (n, raw) => (n > 0x10FFFF || (n >= 0xD800 && n <= 0xDFFF) ? raw : String.fromCodePoint(n));
+
     // html.unescape equivalent. A textarea's content model is RCDATA, so
     // assigning innerHTML decodes character references but keeps tags like
     // <image> as literal text — exactly what the spec cells need.
@@ -167,8 +170,8 @@
             }
             // Non-DOM context (worker): minimal named/numeric decode.
             return val
-                .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(+d))
-                .replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16)))
+                .replace(/&#(\d+);/g, (m, d) => codePoint(+d, m))
+                .replace(/&#x([0-9a-f]+);/gi, (m, h) => codePoint(parseInt(h, 16), m))
                 .replace(/&([A-Za-z][A-Za-z0-9]*);/g, (m, n) => (Object.prototype.hasOwnProperty.call(FALLBACK, n) ? FALLBACK[n] : m));
         };
     })();

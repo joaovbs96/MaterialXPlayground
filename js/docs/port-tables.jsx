@@ -390,7 +390,8 @@
                                         const fillText = !cellText && libFill && libFill[portName] ? (libFill[portName][col] || '') : '';
                                         const uiname = col === 'port' && meta[portName] ? meta[portName].uiname : '';
                                         const rangeTitle = col === 'accepted_values' && meta[portName] && meta[portName].range ? LIB_RANGE_TITLE : undefined;
-                                        const swatchType = col === 'default' && cellText
+                                        // No swatch on outputs: their "default" is a placeholder, not a colour.
+                                        const swatchType = col === 'default' && cellText && !isOutputPort(table, portName)
                                             ? ((typesOverride && typesOverride[portName]) || resolveType(table.ports, portName)) : '';
                                         return (
                                             <td key={col} className={`px-4 py-3 align-top border-r border-line/50 last:border-r-0 ${CELL_STYLES[col] || ''}`}>
@@ -466,7 +467,7 @@
                                         <td className="px-3 py-2 text-fg-muted border-r border-line/50 last:border-r-0">{r.kind}</td>
                                         <td className="px-3 py-2 font-mono text-xs border-r border-line/50 last:border-r-0"><TypeCell text={r.types.join(', ')} /></td>
                                         <td className="px-3 py-2 font-mono text-xs text-fg-muted break-all border-r border-line/50 last:border-r-0">
-                                            {r.value && <span className={DEFAULT_VALUE_CLASS}>{r.types.length === 1 && <DefaultSwatch type={r.types[0]} value={r.value} />}{r.value}</span>}
+                                            {r.value && <span className={DEFAULT_VALUE_CLASS}>{r.kind !== 'output' && r.types.length === 1 && <DefaultSwatch type={r.types[0]} value={r.value} />}{r.value}</span>}
                                         </td>
                                         <td className="px-3 py-2 font-mono text-fg-muted break-words border-r border-line/50 last:border-r-0">{r.enums}</td>
                                     </tr>

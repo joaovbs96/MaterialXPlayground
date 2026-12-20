@@ -163,6 +163,12 @@ test('named and numeric character references decode the same on web and hover, u
   assert.equal(specDocs.cleanText(src, 'MaterialX.PBRSpec.md'), want);
 });
 
+test('out-of-range and surrogate numeric references stay literal on web and hover', () => {
+  const src = 'a &#x110000; b &#55296; c &#99999999999; d &#65;';
+  assert.equal(P.cleanText(src), 'a &#x110000; b &#55296; c &#99999999999; d A');
+  assert.equal(specDocs.cleanText(src, 'MaterialX.PBRSpec.md'), 'a &#x110000; b &#55296; c &#99999999999; d A');
+});
+
 test('keepCode keeps code-span backticks on web and hover, default strips them', () => {
   const src = 'set `useSpecularWorkflow` to *1*';
   assert.equal(P.cleanText(src, true), 'set `useSpecularWorkflow` to 1');
