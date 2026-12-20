@@ -9,7 +9,7 @@
         // Spec markdown may embed raw <sup>/<sub> HTML, e.g. "m<sup>−1</sup>"
         // — captured here at top priority so the angle-token styler
         // below doesn't mis-render it as a node-reference chip.
-        const RICH_SPLIT_RE = /(\$\$[^$]+\$\$|\$[^$\n]+\$|\[\^[^\]\s]+\]|<sup>[^<]*<\/sup>|<sub>[^<]*<\/sub>)/g;
+        const RICH_SPLIT_RE = /(\$\$[^$]+\$\$|\$[^$\n]+\$|\[\^[^\]\s]+\]|<sup>[^<]*<\/sup>|<sub>[^<]*<\/sub>|`[^`\n]+`)/g;
         const FOOTNOTE_RE = /^\[\^([^\]\s]+)\]$/;
 
         // Plain-prose styling: vectors like [0.001, 0.001, 0.01] and
@@ -17,7 +17,23 @@
         // comma-sep numbers; token must start with a letter ("a < b" is safe).
         const INLINE_STYLE_RE = /(\[\s*[+-]?\d[\d.eE+-]*(?:\s*,\s*[+-]?\d[\d.eE+-]*)+\s*\]|<[A-Za-z_][\w.:-]*>)/g;
         const MONO = 'font-mono text-[0.9em] bg-code-inline-bg/50 border border-line rounded px-1 py-px';
-        const styleInlinePlain = (text, kp) => {
+        // Code identifiers (spec code spans, port names): the font and colour
+        // of the numeric range chips, without the chip box.
+        const IDENT = 'font-mono text-[0.9em] text-code-inline-fg';
+        // Port names of the open node to style as code in its prose: null, or
+        // a RegExp with ONE capture group (see codeWordsRegExp below).
+        const DocsCodeWords = React.createContext(null);
+        const codeWordsRegExp = (names) => {
+            const esc = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length);
+            return esc.length ? new RegExp('(?<![A-Za-z0-9_])(' + esc.join('|') + ')(?![A-Za-z0-9_])') : null;
+        };
+        const styleCodeWords = (text, kp, words) => {
+            if (!words) return [<React.Fragment key={kp}>{text}</React.Fragment>];
+            return text.split(words).map((part, i) => (i % 2
+                ? <code key={kp + 'w' + i} className={IDENT}>{part}</code>
+                : (part ? <React.Fragment key={kp + 'x' + i}>{part}</React.Fragment> : null)));
+        };
+        const styleInlinePlain = (text, kp, words) => {
             const parts = String(text).split(INLINE_STYLE_RE);
             return parts.map((part, i) => {
                 if (!part) return null;
@@ -43,7 +59,7 @@
                     }
                     return <code key={kp + 'n' + i} className={MONO + ' text-accent-fg-strong'}>{part}</code>;
                 }
-                return <React.Fragment key={kp + 't' + i}>{part}</React.Fragment>;
+                return <React.Fragment key={kp + 't' + i}>{styleCodeWords(part, kp + 't' + i + '-', words)}</React.Fragment>;
             });
         };
         // Markdown links [text](https://...): a spec's #node-... anchor
@@ -62,13 +78,13 @@
             }
             window.open(url, '_blank', 'noopener');
         };
-        const styleInline = (text, kp) => {
+        const styleInline = (text, kp, words) => {
             const src = String(text);
             const out = [];
             let last = 0, m, i = 0;
             DOC_LINK_RE.lastIndex = 0;
             while ((m = DOC_LINK_RE.exec(src)) !== null) {
-                if (m.index > last) out.push(...styleInlinePlain(src.slice(last, m.index), kp + 'p' + i + '-'));
+                if (m.index > last) out.push(...styleInlinePlain(src.slice(last, m.index), kp + 'p' + i + '-', words));
                 const url = m[2];
                 out.push(
                     <a
@@ -82,7 +98,7 @@
                 last = m.index + m[0].length;
                 i++;
             }
-            if (last < src.length) out.push(...styleInlinePlain(src.slice(last), kp + 'e-'));
+            if (last < src.length) out.push(...styleInlinePlain(src.slice(last), kp + 'e-', words));
             return out;
         };
 
@@ -134,6 +150,7 @@
             // once KaTeX loads. Without it, React.memo (props unchanged)
             // would skip that re-render and raw-text spans would stick.
             useKatexReady();
+            const words = React.useContext(DocsCodeWords);
             if (text == null || text === '') return null;
             const parts = String(text).split(RICH_SPLIT_RE);
             return (
@@ -146,7 +163,14 @@
                         const supSub = part.match(/^<(sup|sub)>([^<]*)<\/\1>$/);
                         if (supSub) {
                             const Tag = supSub[1];
-                            return <Tag key={i}>{styleInline(supSub[2], 'ss' + i + '-')}</Tag>;
+                            return <Tag key={i}>{styleInline(supSub[2], 'ss' + i + '-', words)}</Tag>;
+                        }
+
+                        // Spec code span -> code; a lone <nodename> keeps its chip/link.
+                        if (part.length > 2 && part[0] === '`' && part[part.length - 1] === '`') {
+                            const body = part.slice(1, -1);
+                            if (/^<[A-Za-z_][\w.:-]*>$/.test(body)) return <span key={i}>{styleInlinePlain(body, 'cs' + i + '-', null)}</span>;
+                            return <code key={i} className={IDENT}>{body}</code>;
                         }
 
                         // Footnote reference -> superscript link [n]
@@ -181,7 +205,7 @@
                             }
                             return <span key={i}>{part}</span>; // parse failure: raw text
                         }
-                        return <span key={i}>{styleInline(part, i + '-')}</span>;
+                        return <span key={i}>{styleInline(part, i + '-', words)}</span>;
                     })}
                 </React.Fragment>
             );
@@ -238,5 +262,5 @@
         // outside this file (repo-wide grep checked) — used internally
         // only, so they're omitted from the export below.
         Object.assign(window, {
-            MathText, RichBlocks,
+            MathText, RichBlocks, DocsCodeWords, codeWordsRegExp,
         });

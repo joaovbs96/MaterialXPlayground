@@ -129,15 +129,33 @@
     // being parsed (set by parseMdDocs, like the Python global).
     let currentRepoFile = 'MaterialX.Specification.md';
 
+    // Named references the non-DOM decode knows (the build runs in Node):
+    // markup escapes, Greek letters, common math and typography. Unknown
+    // names stay literal. Mirrored in vscode_extension/src/specDocs.js.
+    const namedEntityTable = () => {
+        const t = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", nbsp: ' ' };
+        const greek = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigmaf sigma tau upsilon phi chi psi omega'.split(' ');
+        greek.forEach((n, i) => {
+            t[n] = String.fromCharCode(0x3B1 + i);
+            if (n !== 'sigmaf') t[n[0].toUpperCase() + n.slice(1)] = String.fromCharCode(0x391 + i);
+        });
+        const misc = { times: 0xD7, divide: 0xF7, deg: 0xB0, plusmn: 0xB1, minus: 0x2212, middot: 0xB7, sdot: 0x22C5,
+            hellip: 0x2026, ndash: 0x2013, le: 0x2264, ge: 0x2265, ne: 0x2260, asymp: 0x2248, infin: 0x221E,
+            sum: 0x2211, prod: 0x220F, radic: 0x221A, part: 0x2202, nabla: 0x2207, int: 0x222B, isin: 0x2208,
+            larr: 0x2190, rarr: 0x2192, harr: 0x2194, uarr: 0x2191, darr: 0x2193, rArr: 0x21D2, hArr: 0x21D4,
+            prime: 0x2032, Prime: 0x2033, micro: 0xB5, sup2: 0xB2, sup3: 0xB3, frac12: 0xBD, frac14: 0xBC, frac34: 0xBE,
+            lsquo: 0x2018, rsquo: 0x2019, ldquo: 0x201C, rdquo: 0x201D, laquo: 0xAB, raquo: 0xBB, bull: 0x2022,
+            copy: 0xA9, reg: 0xAE, trade: 0x2122, sect: 0xA7, para: 0xB6 };
+        Object.keys(misc).forEach((n) => { t[n] = String.fromCharCode(misc[n]); });
+        return t;
+    };
+
     // html.unescape equivalent. A textarea's content model is RCDATA, so
     // assigning innerHTML decodes character references but keeps tags like
     // <image> as literal text — exactly what the spec cells need.
     const decodeEntities = (() => {
         let ta = null;
-        const FALLBACK = {
-            '&lt;': '<', '&gt;': '>', '&amp;': '&',
-            '&quot;': '"', '&#39;': "'", '&nbsp;': ' ',
-        };
+        const FALLBACK = namedEntityTable();
         return (val) => {
             if (val.indexOf('&') === -1) return val;
             if (typeof document !== 'undefined') {
@@ -151,7 +169,7 @@
             return val
                 .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(+d))
                 .replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16)))
-                .replace(/&(lt|gt|amp|quot|#39|nbsp);/g, (m) => FALLBACK[m]);
+                .replace(/&([A-Za-z][A-Za-z0-9]*);/g, (m, n) => (Object.prototype.hasOwnProperty.call(FALLBACK, n) ? FALLBACK[n] : m));
         };
     })();
 
@@ -178,7 +196,9 @@
      * verbatim at the end and rendered by the viewer. Footnote references
      * like [^Oren1994] pass through untouched.
      */
-    const cleanText = (val) => {
+    // keepCode: code spans keep their backticks (prose and description
+    // cells), so the docs can style them as code; elsewhere they are bare.
+    const cleanText = (val, keepCode) => {
         if (!val) return '';
 
         const mathSpans = [];
@@ -201,7 +221,7 @@
         val = val.replace(ITALIC_RE, '$1');
         val = val.replace(ITALIC_AST_RE, '$1');
         val = val.replace(/`/g, '');
-        val = val.replace(/\u0002(\d+)\u0002/g, (m, i) => codeSpans[+i]);
+        val = val.replace(/\u0002(\d+)\u0002/g, (m, i) => (keepCode ? '`' + codeSpans[+i] + '`' : codeSpans[+i]));
 
         mathSpans.forEach((span, i) => {
             val = val.replace('' + i + '', () => span);
@@ -210,7 +230,7 @@
         return val.trim();
     };
 
-    const cleanCellValue = (val) => {
+    const cleanCellValue = (val, keepCode) => {
         if (!val) return '';
         val = val.trim();
 
@@ -219,7 +239,7 @@
             return SENTINEL_MAP[val];
         }
 
-        val = cleanText(val);
+        val = cleanText(val, keepCode);
 
         // Strip only *surrounding* symmetric quotes; never touch apostrophes
         // or quotes inside the text ("renderer's", "minframe-maxframe").
@@ -342,7 +362,7 @@
 
         const flushParagraph = () => {
             if (node !== null && paraBuffer.length) {
-                const paragraph = cleanText(paraBuffer.join(' '));
+                const paragraph = cleanText(paraBuffer.join(' '), true);
                 if (paragraph) targetParagraphs().push(paragraph);
             }
             paraBuffer = [];
@@ -522,7 +542,7 @@
                     const headers = currentTable.headers;
                     const rowData = {};
                     headers.forEach((h, i) => {
-                        rowData[h] = cleanCellValue(i < parts.length ? parts[i] : '');
+                        rowData[h] = cleanCellValue(i < parts.length ? parts[i] : '', h === 'description');
                     });
                     const portName = (rowData.port || '').trim();
                     delete rowData.port;

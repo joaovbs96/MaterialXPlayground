@@ -85,7 +85,7 @@
         // The docs are Markdown: keep link text, drop emphasis markers.
         const slxPlainText = (md) => String(md || '')
             .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-            .replace(/\*\*|__/g, '')
+            .replace(/\*\*|__|`/g, '')
             .replace(/\s+/g, ' ')
             .trim();
         const slxDocDescription = (entry) => {

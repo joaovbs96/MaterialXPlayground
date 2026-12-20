@@ -121,7 +121,7 @@ const BLOB = 'https://github.com/AcademySoftwareFoundation/MaterialX/blob/' + P.
 test('hover doc: standard_surface is named by its code signature', () => {
   const doc = specDocs.getNodeDoc(ROOT, 'standard_surface');
   assert.ok(doc, 'standard_surface has a hover doc');
-  assert.equal(doc.description, 'An über-shader for *.mtlx files.');
+  assert.equal(doc.description, 'An über-shader for `*.mtlx` files.');
   assert.equal(doc.specUrl, BLOB + 'documents/Specification/MaterialX.PBRSpec.md#node-standard-surface');
   assert.deepEqual(Object.keys(doc.port_tables[0].ports), ['base', 'base_color', 'out']);
   const md = nodeSignature.renderPortsMarkdown(doc.port_tables[0]);
@@ -154,6 +154,20 @@ test('hover doc: plain fences stay code blocks, footnote markers are dropped', (
 
 test('cleanText keeps code span contents and strips single-asterisk emphasis', () => {
   assert.equal(specDocs.cleanText('use `*.mtlx` or `*.exr`, *not* x * y', 'MaterialX.PBRSpec.md'), 'use *.mtlx or *.exr, not x * y');
+});
+
+test('named and numeric character references decode the same on web and hover, unknown names stay literal', () => {
+  const src = '(&alpha;<sub>x</sub>, &Omega;, &sigmaf; &#945; &#x3B1; &deg; &times; &le; &apos; &bogus; &amp;lt;)';
+  const want = '(\u03B1<sub>x</sub>, \u03A9, \u03C2 \u03B1 \u03B1 \u00B0 \u00D7 \u2264 \' &bogus; &lt;)';
+  assert.equal(P.cleanText(src), want);
+  assert.equal(specDocs.cleanText(src, 'MaterialX.PBRSpec.md'), want);
+});
+
+test('keepCode keeps code-span backticks on web and hover, default strips them', () => {
+  const src = 'set `useSpecularWorkflow` to *1*';
+  assert.equal(P.cleanText(src, true), 'set `useSpecularWorkflow` to 1');
+  assert.equal(specDocs.cleanText(src, 'MaterialX.PBRSpec.md', true), 'set `useSpecularWorkflow` to 1');
+  assert.equal(P.cleanText(src), 'set useSpecularWorkflow to 1');
 });
 
 // Hovers keep plain fences as code blocks and drop footnote markers; fold

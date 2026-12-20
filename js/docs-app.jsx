@@ -876,6 +876,15 @@
             const isAutoTable = portTables.length === 0 && autoReady && autoDoc.tables.length > 0;
             const effectiveTables = portTables.length > 0 ? portTables
                 : (isAutoTable ? autoDoc.tables : EMPTY_TABLES);
+            // Port names styled as code in this node's prose: only names that
+            // cannot be plain English (camelCase, snake_case, or with a digit).
+            const codeWords = React.useMemo(() => {
+                const names = new Set();
+                effectiveTables.forEach((t) => Object.keys(t.ports || {}).forEach((n) => {
+                    if (/[a-z][A-Z]|_|\d/.test(n)) names.add(n);
+                }));
+                return codeWordsRegExp([...names]);
+            }, [effectiveTables]);
             // Signature selection is driven by live nodedef VERSION GROUPS,
             // not by counting markdown tables, fractal3d has ELEVEN
             // nodedefs collapsed into ONE table, invisible to effectiveTables.length.
@@ -1004,6 +1013,7 @@
                 // The grid needs a `relative` host whose first child it can be,
                 // but the content column carries space-y-*, which would push
                 // that column's own first child down. Hence the extra shell.
+                <DocsCodeWords.Provider value={codeWords}>
                 <div ref={docsRootRef} className="relative md:h-full md:flex md:flex-col md:min-h-0">
                     {/* Page decoration only. Inside the graph editor's docs
                         dialog (inline) and in embed mode there is no page to
@@ -1343,7 +1353,7 @@
                                         {/* Library doc string standing in for a missing spec description. */}
                                         {isUndocumented(selectedNode.info) && libExtras.libDoc && (
                                             <div className="mb-8">
-                                                <p className="text-sm leading-6 text-fg-muted mb-1">{libExtras.libDoc.text}</p>
+                                                <p className="text-sm leading-6 text-fg-muted mb-1"><MathText text={libExtras.libDoc.text} /></p>
                                                 <div className="text-[11px] text-fg-subtle">
                                                     From the doc string of <span className="font-mono">{libExtras.libDoc.nodedef}</span>
                                                     {libExtras.libDoc.defs > 1 && (' (' + libExtras.libDoc.defsWithText + ' of ' + libExtras.libDoc.defs + ' nodedefs'
@@ -1416,6 +1426,7 @@
                     )}
                 </div>
                 </div>
+                </DocsCodeWords.Provider>
             );
         }
 

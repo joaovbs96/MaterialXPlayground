@@ -75,17 +75,31 @@ const MATH_RE = /\$\$[^$]+\$\$|\$[^$\n]+\$/g;
 
 // html.unescape equivalent. spec-parser.js does this via a throwaway
 // <textarea> (DOM RCDATA decoding); no DOM exists in the extension host,
-// so this ports its own non-DOM fallback branch verbatim.
-const ENTITY_FALLBACK = {
-    '&lt;': '<', '&gt;': '>', '&amp;': '&',
-    '&quot;': '"', '&#39;': "'", '&nbsp;': ' ',
-};
+// so this ports its own non-DOM fallback branch and named-reference table.
+function namedEntityTable() {
+    const t = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", nbsp: ' ' };
+    const greek = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigmaf sigma tau upsilon phi chi psi omega'.split(' ');
+    greek.forEach((n, i) => {
+        t[n] = String.fromCharCode(0x3B1 + i);
+        if (n !== 'sigmaf') t[n[0].toUpperCase() + n.slice(1)] = String.fromCharCode(0x391 + i);
+    });
+    const misc = { times: 0xD7, divide: 0xF7, deg: 0xB0, plusmn: 0xB1, minus: 0x2212, middot: 0xB7, sdot: 0x22C5,
+        hellip: 0x2026, ndash: 0x2013, le: 0x2264, ge: 0x2265, ne: 0x2260, asymp: 0x2248, infin: 0x221E,
+        sum: 0x2211, prod: 0x220F, radic: 0x221A, part: 0x2202, nabla: 0x2207, int: 0x222B, isin: 0x2208,
+        larr: 0x2190, rarr: 0x2192, harr: 0x2194, uarr: 0x2191, darr: 0x2193, rArr: 0x21D2, hArr: 0x21D4,
+        prime: 0x2032, Prime: 0x2033, micro: 0xB5, sup2: 0xB2, sup3: 0xB3, frac12: 0xBD, frac14: 0xBC, frac34: 0xBE,
+        lsquo: 0x2018, rsquo: 0x2019, ldquo: 0x201C, rdquo: 0x201D, laquo: 0xAB, raquo: 0xBB, bull: 0x2022,
+        copy: 0xA9, reg: 0xAE, trade: 0x2122, sect: 0xA7, para: 0xB6 };
+    Object.keys(misc).forEach((n) => { t[n] = String.fromCharCode(misc[n]); });
+    return t;
+}
+const ENTITY_FALLBACK = namedEntityTable();
 function decodeEntities(val) {
     if (val.indexOf('&') === -1) return val;
     return val
         .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(+d))
         .replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16)))
-        .replace(/&(lt|gt|amp|quot|#39|nbsp);/g, (m) => ENTITY_FALLBACK[m]);
+        .replace(/&([A-Za-z][A-Za-z0-9]*);/g, (m, n) => (Object.prototype.hasOwnProperty.call(ENTITY_FALLBACK, n) ? ENTITY_FALLBACK[n] : m));
 }
 
 // Same-file '#anchor' links resolve against repoFile; relative ones against
@@ -106,7 +120,8 @@ function resolveLinkTarget(target, repoFile) {
 // Mirrors scripts/lib/spec-parser.js's cleanText: math and code spans are
 // stashed so stripping cannot touch them, links stay markdown with an
 // absolute target (valid in a MarkdownString hover), emphasis is dropped.
-function cleanText(val, repoFile) {
+// keepCode keeps code-span backticks (prose, description cells).
+function cleanText(val, repoFile, keepCode) {
     if (!val) return '';
 
     const mathSpans = [];
@@ -128,7 +143,7 @@ function cleanText(val, repoFile) {
     val = val.replace(ITALIC_AST_RE, '$1');
     val = val.replace(/`/g, '');
     val = val.replace(FOOTNOTE_REF_RE, '');
-    val = val.replace(/\u0002(\d+)\u0002/g, (m, i) => codeSpans[+i]);
+    val = val.replace(/\u0002(\d+)\u0002/g, (m, i) => (keepCode ? '`' + codeSpans[+i] + '`' : codeSpans[+i]));
 
     mathSpans.forEach((span, i) => {
         val = val.replace('' + i + '', () => span);
@@ -156,7 +171,7 @@ const SENTINEL_MAP = {
 // cleanCellValue, with repoFile threaded through to cleanText (this
 // module's cleanText takes repoFile as an explicit arg rather than
 // reading a module-level currentRepoFile, per its own comment above).
-function cleanCellValue(val, repoFile) {
+function cleanCellValue(val, repoFile, keepCode) {
     if (!val) return '';
     val = val.trim();
 
@@ -165,7 +180,7 @@ function cleanCellValue(val, repoFile) {
         return SENTINEL_MAP[val];
     }
 
-    val = cleanText(val, repoFile);
+    val = cleanText(val, repoFile, keepCode);
 
     // Strip only *surrounding* symmetric quotes; never touch apostrophes
     // or quotes inside the text ("renderer's", "minframe-maxframe").
@@ -229,7 +244,7 @@ function parseSpecFile(text, repoFile) {
         if (node && paragraph && !node.port_tables.length) node.descParas.push(paragraph);
     };
     const flushParagraph = () => {
-        if (node && paraBuffer.length) pushDesc(cleanText(paraBuffer.join(' '), repoFile));
+        if (node && paraBuffer.length) pushDesc(cleanText(paraBuffer.join(' '), repoFile, true));
         paraBuffer = [];
     };
 
@@ -349,7 +364,7 @@ function parseSpecFile(text, repoFile) {
                 const headers = currentTable.headers;
                 const rowData = {};
                 headers.forEach((h, i) => {
-                    rowData[h] = cleanCellValue(i < parts.length ? parts[i] : '', repoFile);
+                    rowData[h] = cleanCellValue(i < parts.length ? parts[i] : '', repoFile, h === 'description');
                 });
                 const portName = (rowData.port || '').trim();
                 delete rowData.port;
