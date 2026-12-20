@@ -216,8 +216,8 @@ export const VENDOR_DEPS = [
   {
     id: "xml-parser-xo",
     name: "xml-parser-xo",
-    // xml-formatter's one runtime dependency. Flat, own top-level vendor
-    // dir (see the loader note above), not nested inside xml-formatter's.
+    // xml-formatter's one runtime dependency, flat in its own vendor dir (see the
+    // loader note above). Also required by scripts/lib/nodelib-history.mjs and translation-tables.mjs.
     source: { npm: "xml-parser-xo", files: { "dist/cjs/index.js": "index.js", LICENSE: "LICENSE.txt" } },
     license: { url: "https://github.com/chrisbottin/xml-parser/blob/HEAD/LICENSE", file: "LICENSE.txt" },
   },

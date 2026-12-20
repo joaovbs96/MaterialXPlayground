@@ -172,7 +172,7 @@
         // and passes it to Node3DPreview (which must not re-derive it from
         // nodedefs). Returns a notice string when unpreviewable, else null.
         const resolvePreviewDisabled = (selectedGroup, selectedVersion, selectedNode) => {
-            if (!selectedGroup || !selectedVersion) return null; // groups not loaded — previewer decides
+            if (!selectedGroup || !selectedVersion) return null; // groups not loaded: previewer decides
             const CLOSURE = ['BSDF', 'EDF', 'VDF'];
             const VIEWABLE = ['color3', 'color4', 'float', 'vector2', 'vector3', 'vector4'];
             const out = selectedGroup.type;
@@ -186,7 +186,7 @@
             // the VIEWABLE-ish gate below but renders as a meaningless black
             // ball, catch it before the generic previewable check.
             if (out === 'surfaceshader' && hasClosureInput) {
-                return `No preview for "${selectedNode.name}" — its closure inputs (BSDF/EDF) are unbound in an isolated preview; open it in the node graph editor and wire it up to see a result.`;
+                return `No preview for "${selectedNode.name}": its closure inputs (BSDF/EDF) are unbound in an isolated preview; open it in the node graph editor and wire it up to see a result.`;
             }
             const previewable = VIEWABLE.indexOf(out) !== -1
                 || out === 'surfaceshader'
@@ -195,9 +195,9 @@
                 || (out === 'EDF' && !hasClosureInput);
             if (previewable) return null;
             if (CLOSURE.indexOf(out) !== -1 && hasClosureInput) {
-                return `No preview for "${selectedNode.name}" — closure operators (BSDF/EDF/VDF in and out) aren't previewed in isolation. Open it in the node graph editor to see it in context.`;
+                return `No preview for "${selectedNode.name}": closure operators (BSDF/EDF/VDF in and out) aren't previewed in isolation. Open it in the node graph editor to see it in context.`;
             }
-            return `No preview for "${selectedNode.name}" — it outputs ${out}, which isn't a viewable color surface. Try it in the node graph editor.`;
+            return `No preview for "${selectedNode.name}": it outputs ${out}, which isn't a viewable color surface. Try it in the node graph editor.`;
         };
 
         function App({ active = true, inline = false, initialHash } = {}) {
@@ -573,7 +573,7 @@
             React.useEffect(() => {
                 const pending = pendingSigRef.current;
                 if (!pendingTargets(pending, selectedNode)) return;
-                if (!nodeVersionGroups) return; // groups not loaded yet — wait for the next run
+                if (!nodeVersionGroups) return; // groups not loaded yet: wait for the next run
                 const idx = matchSigHintToGroups(nodeVersionGroups, pending.hint);
                 // A name-only link (VS Code hover: `#/mix?sig=BSDF(...)`)
                 // resolves to the stdlib entry first; when the hinted
@@ -1146,7 +1146,7 @@
                         </div>
                     )}
 
-                    {/* Help popup — js/docs/sidebar.jsx's DocsHelpDialog. App
+                    {/* Help popup: js/docs/sidebar.jsx's DocsHelpDialog. App
                         keeps the showHelp state and useEscapeToClose above;
                         DocsHelpDialog just gets open/onClose. */}
                     {!chromeless && <DocsHelpDialog open={showHelp} onClose={() => setShowHelp(false)} />}
@@ -1334,7 +1334,7 @@
                                                 </button>
                                                 )}
                                                 {/* Signature + Version pickers live up here in
-                                                    the badge row — they drive the preview AND
+                                                    the badge row: they drive the preview AND
                                                     the port table below, so they shouldn't be
                                                     buried next to the tables. Right-aligned via
                                                     ml-auto; the sub-container is itself a
@@ -1401,7 +1401,7 @@
 
                                         {/* Wrapped in PreviewErrorBoundary since previews touch
                                             wasm/GL and a render throw here would otherwise blank
-                                            the whole page — no other error boundary exists. */}
+                                            the whole page: no other error boundary exists. */}
                                         <PreviewErrorBoundary>
                                         <Node3DPreview
                                             nodeName={selectedNode.name}
@@ -1444,10 +1444,8 @@
                                                 </button>
                                             ) : null}
                                         />
-                                        {/* Inline implementation-nodegraph preview
-                                            (js/docs/impl-preview.jsx), toggled by the
-                                            "View implementation" button at the end of the
-                                            Implementations row, opens right under it. */}
+                                        {/* Implementation source panel (js/docs/impl-source.jsx), toggled by
+                                            the View implementation button at the end of the Implementations row. */}
                                         {canViewSource && implPanelOpen && (
                                             <div className="-mt-3 mb-6">
                                                 <DocsImplSourcePanel

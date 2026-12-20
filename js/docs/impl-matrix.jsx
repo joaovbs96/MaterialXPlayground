@@ -1,12 +1,12 @@
-// impl-matrix.jsx — implementation-target matrix: which shading-language
+// impl-matrix.jsx: implementation-target matrix: which shading-language
 // targets the stdlib ships an <implementation> for, per nodedef signature.
-// Purely presentational — implRows/allTargets are pregenerated at build
+// Purely presentational: implRows/allTargets are pregenerated at build
 // time by scripts/build-nodelib.mjs (scripts/lib/nodedef-extract.mjs)
 // into js/gen/nodelib-index.json; this file does no WASM work itself.
 // Loaded as text/babel; Babel gives each file its own function scope,
 // so the public API is exported onto window at the bottom.
 
-        // Documentation aid, not a certification tool — renders nothing
+        // Documentation aid, not a certification tool: renders nothing
         // (rather than throwing) when the expected data isn't present.
         // Every MaterialX API call goes through mxSafe (js/mtlx-engine.js),
         // same convention as graph-app.jsx's local `safe` helper.
@@ -30,7 +30,7 @@
 
             // Deliberately ignores files/graphFile: two rows with the
             // same target sets but different source files still collapse
-            // to one row — only the ✓/✓*/– pattern needs to match.
+            // to one row: only the ✓/✓*/– pattern needs to match.
             const sameImpl = (a, b) => a.graph === b.graph
                 && a.targets.length === b.targets.length
                 && a.targets.every((t) => b.targets.indexOf(t) !== -1)
@@ -42,7 +42,7 @@
                 rows = [bySig[signature]];
             } else {
                 // Collapse to a single row when every signature shares the
-                // exact same implementation set — the common case.
+                // exact same implementation set: the common case.
                 rows = implRows.length > 1 && implRows.every((r) => sameImpl(r, implRows[0]))
                     ? [implRows[0]] : implRows;
             }
@@ -68,7 +68,7 @@
                                                 href={implFileUrl(row.graphFile)}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                title={'Nodegraph implementation — view source: ' + row.graphFile}
+                                                title={'Nodegraph implementation, view source: ' + row.graphFile}
                                                 aria-label="View nodegraph implementation source"
                                                 className={badgeBase + ' border-info-border/60 bg-info-bg/40 text-info'}
                                             >
@@ -100,8 +100,8 @@
                                             );
                                             if (href) {
                                                 const title = inherited
-                                                    ? 'Inherited from GLSL — no explicit implementation, but MaterialX falls back to the GLSL source at generation time. Source: ' + path
-                                                    : t + ' — view source: ' + path;
+                                                    ? 'Inherited from GLSL: no explicit implementation, but MaterialX falls back to the GLSL source at generation time. Source: ' + path
+                                                    : t + ', view source: ' + path;
                                                 return (
                                                     <a
                                                         key={t}
@@ -121,7 +121,7 @@
                                                     key={t}
                                                     title={
                                                         inherited
-                                                            ? 'Inherited from GLSL — no explicit implementation, but MaterialX falls back to the GLSL source at generation time.'
+                                                            ? 'Inherited from GLSL: no explicit implementation, but MaterialX falls back to the GLSL source at generation time.'
                                                             : t
                                                     }
                                                     className={badgeClassName}
@@ -144,7 +144,7 @@
 
         // ---- public API ---- (IMPL_TARGET_LABELS/friendlyTargetLabel
         // are internal-only; TARGET_INHERITANCE/getImplIndex no longer
-        // live here — see scripts/lib/nodedef-extract.mjs.)
+        // live here: see scripts/lib/nodedef-extract.mjs.)
         Object.assign(window, {
             ImplTargetMatrix,
         });

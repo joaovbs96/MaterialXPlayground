@@ -1,4 +1,4 @@
-// sidebar.jsx — docs page's left-hand node tree (DocsSidebar) and "?" Help
+// sidebar.jsx: docs page's left-hand node tree (DocsSidebar) and "?" Help
 // modal (DocsHelpDialog), extracted from js/docs-app.jsx's App. Loaded as
 // text/babel, so the API is exported onto window.
 
@@ -92,7 +92,7 @@
             );
         }
 
-        // DocsSidebar — the "Node Library" panel (header + lib/group/node
+        // DocsSidebar: the "Node Library" panel (header + lib/group/node
         // tree). Purely presentational: App owns all state and derived
         // data and passes it down as props.
         function DocsSidebar({
@@ -154,8 +154,8 @@
                                     aria-pressed={showPreviews}
                                     aria-label="Toggle 3D previews"
                                     title={showPreviews
-                                        ? '3D previews are on — click to disable the WebGL node previews (saves resources on slow machines)'
-                                        : '3D previews are off — click to enable the WebGL node previews'}
+                                        ? '3D previews are on. Click to disable the WebGL node previews (saves resources on slow machines)'
+                                        : '3D previews are off. Click to enable the WebGL node previews'}
                                     className={`p-1 rounded-md transition-colors ${
                                         showPreviews
                                             ? 'text-accent-fg hover:text-accent-fg-strong hover:bg-accent-wash/10'
@@ -415,7 +415,7 @@
                                                                     && selectedNode.name === nodeName
                                                                     && selectedNode.lib === lib
                                                                     && selectedNode.group === group;
-                                                                // Keys come from App's stats memo — avoids recomputing
+                                                                // Keys come from App's stats memo: avoids recomputing
                                                                 // isUndocumented (and rebuilding port tables) per keystroke.
                                                                 const undoc = stats && stats.undocKeys.has(`${lib}-${group}-${nodeName}`);
                                                                 const rowCls = isSelected
@@ -449,7 +449,7 @@
             );
         }
 
-        // DocsHelpDialog — the "?" Help modal. App keeps ownership of showHelp
+        // DocsHelpDialog: the "?" Help modal. App keeps ownership of showHelp
         // state and its useEscapeToClose(...) call (least change from the
         // original single-file App); this component just receives open/onClose.
         const HELP_LIST = 'list-disc pl-5 space-y-1.5 marker:text-fg-faint';
