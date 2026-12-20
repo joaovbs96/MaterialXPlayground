@@ -1,15 +1,9 @@
-// impl-matrix.jsx: implementation-target matrix: which shading-language
-// targets the stdlib ships an <implementation> for, per nodedef signature.
-// Purely presentational: implRows/allTargets are pregenerated at build
-// time by scripts/build-nodelib.mjs (scripts/lib/nodedef-extract.mjs)
-// into js/gen/nodelib-index.json; this file does no WASM work itself.
-// Loaded as text/babel; Babel gives each file its own function scope,
-// so the public API is exported onto window at the bottom.
+// impl-matrix.jsx: which shading-language targets ship an <implementation> per nodedef signature.
+// Presentational only: rows come pregenerated in js/gen/nodelib-index.json (scripts/build-nodelib.mjs).
+// Loaded as text/babel in its own scope; the public API is exported onto window at the bottom.
 
-        // Documentation aid, not a certification tool: renders nothing
-        // (rather than throwing) when the expected data isn't present.
-        // Every MaterialX API call goes through mxSafe (js/mtlx-engine.js),
-        // same convention as graph-app.jsx's local `safe` helper.
+        // Documentation aid, not a certification tool: renders nothing (rather than
+        // throwing) when the expected data is missing; MaterialX calls go through mxSafe.
         const IMPL_TARGET_LABELS = {
             genglsl: 'GLSL', genessl: 'ESSL', genosl: 'OSL', genmdl: 'MDL', genmsl: 'MSL',
         };

@@ -1333,17 +1333,8 @@
                                                     {xmlCopied ? 'Copied' : 'Copy XML'}
                                                 </button>
                                                 )}
-                                                {/* Signature + Version pickers live up here in
-                                                    the badge row: they drive the preview AND
-                                                    the port table below, so they shouldn't be
-                                                    buried next to the tables. Right-aligned via
-                                                    ml-auto; the sub-container is itself a
-                                                    wrappable flex row, so on narrow widths it
-                                                    drops to its own line(s) instead of
-                                                    squeezing the badges. Gated on sigCount
-                                                    alone (not the tables): multi-signature
-                                                    nodes deserve the picker even when only the
-                                                    auto-generated ports table renders. */}
+                                                {/* Signature + Version pickers sit in the badge row (they drive the preview and the port table),
+                                                    right-aligned and wrapping to their own line when narrow; shown for multi-signature nodes. */}
                                                 {(sigCount > 1 || showVersionPicker) && (
                                                     <div className="ml-auto flex items-center gap-2 flex-wrap justify-end">
                                                         {sigCount > 1 && (
