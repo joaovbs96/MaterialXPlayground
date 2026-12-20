@@ -322,9 +322,11 @@ const UTIF_SUPPORTED_COMPRESSION = new Set([1, 3, 4, 5, 6, 7, 8, 32767, 32773]);
 // so callers can warn instead of silently keeping an all-zero texture.
 const loadTifTexture = async (blob, path) => {
     if (typeof UTIF === 'undefined') {
-        // pako first: UTIF captures self.pako once, when its script runs.
-        await ensureVendorScript('pako', () => typeof pako !== 'undefined');
-        await ensureVendorScript('utif', () => typeof UTIF !== 'undefined');
+        // pako first: UTIF captures self.pako once, when its script runs, so a failed
+        // pako load must not load UTIF (it would keep a missing pako until reload).
+        if (await ensureVendorScript('pako', () => typeof pako !== 'undefined')) {
+            await ensureVendorScript('utif', () => typeof UTIF !== 'undefined');
+        }
     }
     if (typeof UTIF === 'undefined') {
         console.warn('mtlx-engine: UTIF unavailable (script blocked/offline); .tif textures keep the node default color.');

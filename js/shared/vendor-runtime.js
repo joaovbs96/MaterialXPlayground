@@ -79,9 +79,14 @@
         return !!depFor(id);
     }
 
-    // One plain script from a dependency's dir that is not its module entry
-    // (vendor/three/KTX2Loader.js is generated, so it has no registry entry of its own).
+    // Plain scripts the vendor step generates into a dependency's dir (no registry entry of their
+    // own, see scripts/lib/vendor/ktx2.mjs); anything else goes through a registry module.
+    var GENERATED_FILES = { three: ['KTX2Loader.js'] };
+
     function loadFile(id, relPath) {
+        if (!Object.prototype.hasOwnProperty.call(GENERATED_FILES, id) || GENERATED_FILES[id].indexOf(relPath) === -1) {
+            return Promise.reject(new Error('vendor file "' + id + '/' + relPath + '" is not a generated file; register it as a module'));
+        }
         var key = id + '/' + relPath;
         if (!loadCache[key]) {
             var src;
