@@ -112,8 +112,15 @@
             return m[2] ? `${resolved}, ${m[2]}` : resolved;
         };
 
-        const isOutputPort = (name, row) =>
-            name === 'out' || /^output\b/i.test(row.description || '');
+        // Outputs come from table.outputs (the nodedefs' output names, see
+        // withOutputPorts); the "Output..." description prefix is only the
+        // fallback for nodes without a nodedef.
+        const isOutputPort = (table, name) => (Array.isArray(table.outputs)
+            ? table.outputs.includes(name)
+            : name === 'out' || /^output\b/i.test(((table.ports || {})[name] || {}).description || ''));
+        const withOutputPorts = (tables, outputPorts) => (Array.isArray(outputPorts)
+            ? tables.map((t) => (Array.isArray(t.outputs) ? t : { ...t, outputs: outputPorts }))
+            : tables);
 
         // Splits resolved type strings into tokens and dedupes at the
         // token level, so e.g. "Same as in1 or float" on a matrixNN
@@ -133,10 +140,10 @@
             const ports = table.ports || {};
             const names = Object.keys(ports);
             const inTypes = uniqTypeTokens(names
-                .filter(n => !isOutputPort(n, ports[n]))
+                .filter(n => !isOutputPort(table, n))
                 .map(n => resolveType(ports, n)));
             const outTypes = uniqTypeTokens(names
-                .filter(n => isOutputPort(n, ports[n]))
+                .filter(n => isOutputPort(table, n))
                 .map(n => resolveType(ports, n)));
             if (!inTypes.length && !outTypes.length) return null;
             const inStr = inTypes.join(', ');
@@ -160,7 +167,7 @@
             const ports = (table && table.ports) || {};
             const names = Object.keys(ports);
             let tokens = uniqTypeTokens(names
-                .filter(n => isOutputPort(n, ports[n]))
+                .filter(n => isOutputPort(table, n))
                 .map(n => resolveType(ports, n)));
             if (!tokens.length) {
                 tokens = uniqTypeTokens(names.map(n => resolveType(ports, n)));
@@ -191,7 +198,7 @@
             for (const table of tables) {
                 const ports = table.ports || {};
                 const names = Object.keys(ports);
-                let outNames = names.filter(n => isOutputPort(n, ports[n]));
+                let outNames = names.filter(n => isOutputPort(table, n));
                 if (!outNames.length) outNames = names;
                 const tokens = uniqTypeTokens(outNames.map(n => resolveType(ports, n)));
                 const expanded = tokens.reduce((acc, t) => acc.concat(expandSigToken(t)), []);
@@ -214,7 +221,7 @@
                 const names = Object.keys(ports);
                 let score = 0;
                 let outHits = 0;
-                names.filter(n => isOutputPort(n, ports[n])).forEach((n) => {
+                names.filter(n => isOutputPort(table, n)).forEach((n) => {
                     if (outKeys.includes(n)) { score += 2; outHits += 1; }
                 });
                 Object.keys(inTypes).forEach((n) => {
@@ -258,8 +265,8 @@
             if (!Object.values(meta).some((m) => m.folder)) return {};
             const labels = {};
             let prev = null;
-            Object.entries(table.ports).forEach(([name, row]) => {
-                const folder = (meta[name] && meta[name].folder) || (prev === null ? null : (isOutputPort(name, row) ? 'Outputs' : 'Other'));
+            Object.keys(table.ports).forEach((name) => {
+                const folder = (meta[name] && meta[name].folder) || (prev === null ? null : (isOutputPort(table, name) ? 'Outputs' : 'Other'));
                 if (folder && folder !== prev) labels[name] = folder;
                 if (folder) prev = folder;
             });
@@ -402,7 +409,7 @@
         // Only helpers with consumers outside this file are exported;
         // internal-only helpers (signature/column-layout math) stay local.
         Object.assign(window, {
-            getPortTables, isUndocumented,
+            getPortTables, isUndocumented, withOutputPorts,
             unionColumns, signaturePreviewType, pickTableForType,
             pickTableForVersion, pickTableForInputs, PortTable,
             NodeDefPortsTable, AutoDocNotice,

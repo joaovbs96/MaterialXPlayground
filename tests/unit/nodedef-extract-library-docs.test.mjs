@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  libraryRange, libraryNodeDoc, buildSpecRangeFill, buildAutoTablesFromDefs, enumeratesValues,
+  libraryRange, libraryNodeDoc, buildSpecRangeFill, buildAutoTablesFromDefs, enumeratesValues, nodedefOutputNames,
 } from "../../scripts/lib/nodedef-extract.mjs";
 
 const el = (name, type, attrs = {}, value = "") => ({
@@ -97,4 +97,15 @@ test("auto tables group inputs by uifolder in first-appearance order", () => {
   ], [el("out", "BSDF")]);
   const [t] = buildAutoTablesFromDefs([d]);
   assert.deepEqual(Object.keys(t.ports), ["a", "c", "b", "e", "d", "out"]);
+});
+
+test("output ports come from the nodedefs, not from description text", () => {
+  const multi = def("ND_m", {}, [el("in", "float", { doc: "Output scale, an input." })],
+    [el("outr", "float"), el("outg", "float", { doc: "Green." })]);
+  const single = def("ND_s", {}, [el("in", "float")]);
+  assert.deepEqual(nodedefOutputNames([multi, single]), ["out", "outg", "outr"]);
+  const [t] = buildAutoTablesFromDefs([multi]);
+  assert.deepEqual(t.outputs, ["outg", "outr"]);
+  assert.equal(t.ports.outr.description, "Output");
+  assert.deepEqual(buildAutoTablesFromDefs([single])[0].outputs, ["out"]);
 });

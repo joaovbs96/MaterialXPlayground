@@ -24,6 +24,7 @@ import {
   buildDefPorts,
   libraryNodeDoc,
   buildSpecRangeFill,
+  nodedefOutputNames,
   buildImplIndex,
   buildImplRows,
 } from "./lib/nodedef-extract.mjs";
@@ -129,6 +130,8 @@ async function build() {
   // the db entry they're documented under.
   const buildEntry = (defs, info) => {
     const entry = { sigGroups: groupDefVersions(defs) };
+    // Which port-table rows are outputs, by name (js/docs/port-tables.jsx).
+    if (defs.length) entry.outputPorts = nodedefOutputNames(defs);
 
     if (isUndocumented(info)) {
       // Spec-less: the nodedef doc string stands in for a description.
@@ -207,6 +210,20 @@ async function build() {
       }
     }
   }
+
+  // Spec entries without a nodedef fall back to the "Output..." prefix rule
+  // when the docs page tells outputs from inputs; counted for the log.
+  let outputFallbackEntries = 0;
+  for (const lib of Object.keys(db)) {
+    for (const group of Object.keys(db[lib])) {
+      for (const category of Object.keys(db[lib][group])) {
+        const e = nodes[category];
+        const home = (e && e.homes && e.homes[lib] && e.homes[lib][group]) || e;
+        if (!home || !home.outputPorts) outputFallbackEntries++;
+      }
+    }
+  }
+  log(`output ports: ${outputFallbackEntries} spec entr${outputFallbackEntries === 1 ? "y uses" : "ies use"} the description-prefix fallback (no nodedef)`);
 
   const allTargets = [...allTargetsSet].sort();
   const index = {

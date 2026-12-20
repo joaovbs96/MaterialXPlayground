@@ -63,6 +63,9 @@
      "inSummary": "color3, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "libDoc": {
     "text": "The Disney Principled BSDF",
     "nodedef": "ND_disney_principled",
@@ -166,6 +169,9 @@
        "default": ""
       }
      },
+     "outputs": [
+      "out"
+     ],
      "portMeta": {
       "baseColor": {
        "folder": "Base"
@@ -303,6 +309,9 @@
      "ambiguous": false,
      "inSummary": "color3, float, vector3, integer"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "specFill": {
     "base_color": {
@@ -458,6 +467,9 @@
      "inSummary": "float, color3, boolean, vector3"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "specFill": {
     "base_color": {
      "accepted_values": "[0, 1] per channel"
@@ -552,6 +564,9 @@
      "inSummary": "float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "libDoc": {
     "text": "Computes anisotropic surface roughness as defined in the OpenPBR specification.",
     "nodedef": "ND_open_pbr_anisotropy",
@@ -582,7 +597,10 @@
        "type": "vector2",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -799,6 +817,9 @@
      "inSummary": "float, color3, vector3, boolean"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "specFill": {
     "base_color": {
      "accepted_values": "[0, 1] per channel"
@@ -919,6 +940,9 @@
      "inSummary": "color3, integer, float, vector3"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "specFill": {
     "diffuseColor": {
      "accepted_values": "[0, 1] per channel"
@@ -996,6 +1020,10 @@
      "ambiguous": false,
      "inSummary": "filename, color4, vector2, float, integer, string"
     }
+   ],
+   "outputPorts": [
+    "outa",
+    "outcolor"
    ],
    "autoTables": [
     {
@@ -1087,6 +1115,10 @@
        "default": ""
       }
      },
+     "outputs": [
+      "outa",
+      "outcolor"
+     ],
      "portMeta": {
       "file": {
        "folder": "Image"
@@ -1319,6 +1351,9 @@
      "inSummary": "filename, vector3, vector2, float, integer, string"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -1398,7 +1433,10 @@
        "type": "color3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -1478,7 +1516,10 @@
        "type": "color4",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -1558,7 +1599,10 @@
        "type": "float",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -1633,7 +1677,10 @@
        "type": "vector3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -1716,6 +1763,9 @@
      "inSummary": "filename, vector3, vector2, float, integer, string"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -1790,7 +1840,10 @@
        "type": "vector3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -1850,6 +1903,9 @@
      "ambiguous": false,
      "inSummary": "filename, vector3, vector2, float, string"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "autoTables": [
     {
@@ -1930,6 +1986,9 @@
        "default": ""
       }
      },
+     "outputs": [
+      "out"
+     ],
      "portMeta": {
       "file": {
        "folder": "Image"
@@ -2031,6 +2090,10 @@
      "inSummary": "filename, vector3, vector2, float, integer, string"
     }
    ],
+   "outputPorts": [
+    "anisotropy_rotation_out",
+    "anisotropy_strength_out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -2123,6 +2186,10 @@
        "default": ""
       }
      },
+     "outputs": [
+      "anisotropy_rotation_out",
+      "anisotropy_strength_out"
+     ],
      "portMeta": {
       "file": {
        "folder": "Image"
@@ -2257,6 +2324,14 @@
      "inSummary": "filename, vector2, string, color4"
     }
    ],
+   "outputPorts": [
+    "a",
+    "b",
+    "g",
+    "r",
+    "rgb",
+    "rgba"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -2334,7 +2409,15 @@
        "type": "color4",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "a",
+      "b",
+      "g",
+      "r",
+      "rgb",
+      "rgba"
+     ]
     },
     {
      "headers": [
@@ -2407,7 +2490,14 @@
        "type": "color3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "a",
+      "b",
+      "g",
+      "r",
+      "rgb"
+     ]
     }
    ],
    "impl": [
@@ -2624,6 +2714,9 @@
      "inSummary": "string, vector4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -2648,7 +2741,10 @@
        "type": "integer",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -2673,7 +2769,10 @@
        "type": "boolean",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -2698,7 +2797,10 @@
        "type": "string",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -2723,7 +2825,10 @@
        "type": "filename",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -2748,7 +2853,10 @@
        "type": "float",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -2773,7 +2881,10 @@
        "type": "vector2",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -2798,7 +2909,10 @@
        "type": "vector3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -2823,7 +2937,10 @@
        "type": "vector4",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -2924,6 +3041,9 @@
      "inSummary": "vector2, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -2958,7 +3078,10 @@
        "type": "vector2",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -3031,6 +3154,9 @@
      "inSummary": "EDF, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -3068,7 +3194,10 @@
        "type": "BSDF",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -3106,7 +3235,10 @@
        "type": "EDF",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -3172,6 +3304,9 @@
      "ambiguous": false,
      "inSummary": "color3, integer, vector3, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "libDoc": {
     "text": "Lama conductor",
@@ -3254,6 +3389,9 @@
        "default": ""
       }
      },
+     "outputs": [
+      "out"
+     ],
      "portMeta": {
       "tint": {
        "folder": "Main"
@@ -3355,6 +3493,9 @@
      "inSummary": "color3, integer, float, vector3"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "libDoc": {
     "text": "Lama dielectric",
     "nodedef": "ND_lama_dielectric",
@@ -3455,6 +3596,9 @@
        "default": ""
       }
      },
+     "outputs": [
+      "out"
+     ],
      "portMeta": {
       "reflectionTint": {
        "folder": "Main"
@@ -3543,6 +3687,9 @@
      "inSummary": "color3, float, vector3"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -3581,6 +3728,9 @@
        "default": ""
       }
      },
+     "outputs": [
+      "out"
+     ],
      "portMeta": {
       "energyCompensation": {
        "folder": "Advanced"
@@ -3624,6 +3774,9 @@
      "inSummary": "color3"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "libDoc": {
     "text": "Lama emission",
     "nodedef": "ND_lama_emission",
@@ -3650,6 +3803,9 @@
        "default": ""
       }
      },
+     "outputs": [
+      "out"
+     ],
      "portMeta": {
       "color": {
        "folder": "Main"
@@ -3722,6 +3878,9 @@
      "ambiguous": false,
      "inSummary": "color3, integer, vector3, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "libDoc": {
     "text": "Lama generalized schlick",
@@ -3832,6 +3991,9 @@
        "default": ""
       }
      },
+     "outputs": [
+      "out"
+     ],
      "portMeta": {
       "reflectionTint": {
        "folder": "Main"
@@ -3936,6 +4098,9 @@
      "inSummary": "float, vector3"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "libDoc": {
     "text": "Lama iridescence",
     "nodedef": "ND_lama_iridescence",
@@ -4005,6 +4170,9 @@
        "default": ""
       }
      },
+     "outputs": [
+      "out"
+     ],
      "portMeta": {
       "roughness": {
        "folder": "Main"
@@ -4081,6 +4249,9 @@
      "inSummary": "BSDF, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -4118,7 +4289,10 @@
        "type": "BSDF",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -4187,6 +4361,9 @@
      "inSummary": "EDF, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -4218,7 +4395,10 @@
        "type": "BSDF",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -4250,7 +4430,10 @@
        "type": "EDF",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -4301,6 +4484,9 @@
      "inSummary": "color3, float, vector3"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "libDoc": {
     "text": "Lama sheen",
     "nodedef": "ND_lama_sheen",
@@ -4339,6 +4525,9 @@
        "default": ""
       }
      },
+     "outputs": [
+      "out"
+     ],
      "portMeta": {
       "color": {
        "folder": "Main"
@@ -4413,6 +4602,9 @@
      "ambiguous": false,
      "inSummary": "color3, vector3, float, integer, string"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "libDoc": {
     "text": "Lama SSS",
@@ -4514,6 +4706,9 @@
        "default": ""
       }
      },
+     "outputs": [
+      "out"
+     ],
      "portMeta": {
       "color": {
        "folder": "Main"
@@ -4610,6 +4805,9 @@
      "inSummary": "BSDF, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -4639,7 +4837,10 @@
        "type": "material",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -4684,6 +4885,9 @@
      "inSummary": "color3, float, vector3"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -4722,6 +4926,9 @@
        "default": ""
       }
      },
+     "outputs": [
+      "out"
+     ],
      "portMeta": {
       "energyCompensation": {
        "folder": "Advanced"
@@ -4868,6 +5075,43 @@
      "ambiguous": false,
      "inSummary": "float, color3, boolean"
     }
+   ],
+   "outputPorts": [
+    "base_color_out",
+    "base_out",
+    "coat_IOR_out",
+    "coat_affect_roughness_out",
+    "coat_anisotropy_out",
+    "coat_color_out",
+    "coat_out",
+    "coat_roughness_out",
+    "diffuse_roughness_out",
+    "emission_color_out",
+    "emission_out",
+    "metalness_out",
+    "opacity_out",
+    "sheen_color_out",
+    "sheen_out",
+    "sheen_roughness_out",
+    "specular_IOR_out",
+    "specular_anisotropy_out",
+    "specular_color_out",
+    "specular_out",
+    "specular_roughness_out",
+    "subsurface_anisotropy_out",
+    "subsurface_color_out",
+    "subsurface_out",
+    "subsurface_radius_out",
+    "subsurface_scale_out",
+    "thin_film_IOR_out",
+    "thin_film_thickness_out",
+    "thin_walled_out",
+    "transmission_color_out",
+    "transmission_depth_out",
+    "transmission_dispersion_out",
+    "transmission_out",
+    "transmission_scatter_anisotropy_out",
+    "transmission_scatter_out"
    ],
    "autoTables": [
     {
@@ -5233,7 +5477,44 @@
        "type": "boolean",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "base_color_out",
+      "base_out",
+      "coat_IOR_out",
+      "coat_affect_roughness_out",
+      "coat_anisotropy_out",
+      "coat_color_out",
+      "coat_out",
+      "coat_roughness_out",
+      "diffuse_roughness_out",
+      "emission_color_out",
+      "emission_out",
+      "metalness_out",
+      "opacity_out",
+      "sheen_color_out",
+      "sheen_out",
+      "sheen_roughness_out",
+      "specular_IOR_out",
+      "specular_anisotropy_out",
+      "specular_color_out",
+      "specular_out",
+      "specular_roughness_out",
+      "subsurface_anisotropy_out",
+      "subsurface_color_out",
+      "subsurface_out",
+      "subsurface_radius_out",
+      "subsurface_scale_out",
+      "thin_film_IOR_out",
+      "thin_film_thickness_out",
+      "thin_walled_out",
+      "transmission_color_out",
+      "transmission_depth_out",
+      "transmission_dispersion_out",
+      "transmission_out",
+      "transmission_scatter_anisotropy_out",
+      "transmission_scatter_out"
+     ]
     }
    ],
    "impl": [
@@ -5348,6 +5629,34 @@
      "ambiguous": false,
      "inSummary": "float, color3, vector3, boolean"
     }
+   ],
+   "outputPorts": [
+    "alpha_mode_out",
+    "alpha_out",
+    "anisotropy_rotation_out",
+    "anisotropy_strength_out",
+    "attenuation_color_out",
+    "attenuation_distance_out",
+    "base_color_out",
+    "clearcoat_out",
+    "clearcoat_roughness_out",
+    "dispersion_out",
+    "emissive_out",
+    "emissive_strength_out",
+    "ior_out",
+    "iridescence_ior_out",
+    "iridescence_out",
+    "iridescence_thickness_out",
+    "metallic_out",
+    "normal_out",
+    "roughness_out",
+    "sheen_color_out",
+    "sheen_roughness_out",
+    "specular_color_out",
+    "specular_out",
+    "tangent_out",
+    "thickness_out",
+    "transmission_out"
    ],
    "autoTables": [
     {
@@ -5623,7 +5932,35 @@
        "type": "integer",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "alpha_mode_out",
+      "alpha_out",
+      "anisotropy_rotation_out",
+      "anisotropy_strength_out",
+      "attenuation_color_out",
+      "attenuation_distance_out",
+      "base_color_out",
+      "clearcoat_out",
+      "clearcoat_roughness_out",
+      "dispersion_out",
+      "emissive_out",
+      "emissive_strength_out",
+      "ior_out",
+      "iridescence_ior_out",
+      "iridescence_out",
+      "iridescence_thickness_out",
+      "metallic_out",
+      "normal_out",
+      "roughness_out",
+      "sheen_color_out",
+      "sheen_roughness_out",
+      "specular_color_out",
+      "specular_out",
+      "tangent_out",
+      "thickness_out",
+      "transmission_out"
+     ]
     }
    ],
    "impl": [
@@ -5764,6 +6101,44 @@
      "ambiguous": false,
      "inSummary": "float, color3, boolean"
     }
+   ],
+   "outputPorts": [
+    "base_color_out",
+    "base_diffuse_roughness_out",
+    "base_metalness_out",
+    "base_weight_out",
+    "coat_color_out",
+    "coat_darkening_out",
+    "coat_ior_out",
+    "coat_roughness_anisotropy_out",
+    "coat_roughness_out",
+    "coat_weight_out",
+    "emission_color_out",
+    "emission_luminance_out",
+    "fuzz_color_out",
+    "fuzz_roughness_out",
+    "fuzz_weight_out",
+    "geometry_opacity_out",
+    "geometry_thin_walled_out",
+    "specular_color_out",
+    "specular_ior_out",
+    "specular_roughness_anisotropy_out",
+    "specular_roughness_out",
+    "specular_weight_out",
+    "subsurface_color_out",
+    "subsurface_radius_out",
+    "subsurface_radius_scale_out",
+    "subsurface_scatter_anisotropy_out",
+    "subsurface_weight_out",
+    "thin_film_ior_out",
+    "thin_film_thickness_out",
+    "thin_film_weight_out",
+    "transmission_color_out",
+    "transmission_depth_out",
+    "transmission_dispersion_scale_out",
+    "transmission_scatter_anisotropy_out",
+    "transmission_scatter_out",
+    "transmission_weight_out"
    ],
    "autoTables": [
     {
@@ -6132,7 +6507,45 @@
        "type": "boolean",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "base_color_out",
+      "base_diffuse_roughness_out",
+      "base_metalness_out",
+      "base_weight_out",
+      "coat_color_out",
+      "coat_darkening_out",
+      "coat_ior_out",
+      "coat_roughness_anisotropy_out",
+      "coat_roughness_out",
+      "coat_weight_out",
+      "emission_color_out",
+      "emission_luminance_out",
+      "fuzz_color_out",
+      "fuzz_roughness_out",
+      "fuzz_weight_out",
+      "geometry_opacity_out",
+      "geometry_thin_walled_out",
+      "specular_color_out",
+      "specular_ior_out",
+      "specular_roughness_anisotropy_out",
+      "specular_roughness_out",
+      "specular_weight_out",
+      "subsurface_color_out",
+      "subsurface_radius_out",
+      "subsurface_radius_scale_out",
+      "subsurface_scatter_anisotropy_out",
+      "subsurface_weight_out",
+      "thin_film_ior_out",
+      "thin_film_thickness_out",
+      "thin_film_weight_out",
+      "transmission_color_out",
+      "transmission_depth_out",
+      "transmission_dispersion_scale_out",
+      "transmission_scatter_anisotropy_out",
+      "transmission_scatter_out",
+      "transmission_weight_out"
+     ]
     }
    ],
    "impl": [
@@ -6208,6 +6621,17 @@
      "ambiguous": false,
      "inSummary": "float, color3, vector3"
     }
+   ],
+   "outputPorts": [
+    "clearcoatRoughness_out",
+    "clearcoat_out",
+    "diffuseColor_out",
+    "emissiveColor_out",
+    "ior_out",
+    "metallic_out",
+    "normal_out",
+    "opacity_out",
+    "roughness_out"
    ],
    "autoTables": [
     {
@@ -6343,7 +6767,18 @@
        "type": "vector3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "clearcoatRoughness_out",
+      "clearcoat_out",
+      "diffuseColor_out",
+      "emissiveColor_out",
+      "ior_out",
+      "metallic_out",
+      "normal_out",
+      "opacity_out",
+      "roughness_out"
+     ]
     }
    ],
    "impl": [
@@ -6404,6 +6839,9 @@
      "inSummary": "color4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -6423,7 +6861,10 @@
        "type": "color3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -6443,7 +6884,10 @@
        "type": "color4",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -6512,6 +6956,9 @@
      "inSummary": "color4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -6531,7 +6978,10 @@
        "type": "color3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -6551,7 +7001,10 @@
        "type": "color4",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -6620,6 +7073,9 @@
      "inSummary": "color4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -6639,7 +7095,10 @@
        "type": "color3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -6659,7 +7118,10 @@
        "type": "color4",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -6728,6 +7190,9 @@
      "inSummary": "color4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -6747,7 +7212,10 @@
        "type": "color3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -6767,7 +7235,10 @@
        "type": "color4",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -6836,6 +7307,9 @@
      "inSummary": "color4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -6855,7 +7329,10 @@
        "type": "color3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -6875,7 +7352,10 @@
        "type": "color4",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -6944,6 +7424,9 @@
      "inSummary": "color4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -6963,7 +7446,10 @@
        "type": "color3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -6983,7 +7469,10 @@
        "type": "color4",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -7052,6 +7541,9 @@
      "inSummary": "color4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -7071,7 +7563,10 @@
        "type": "color3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -7091,7 +7586,10 @@
        "type": "color4",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -7160,6 +7658,9 @@
      "inSummary": "color4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -7179,7 +7680,10 @@
        "type": "color3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -7199,7 +7703,10 @@
        "type": "color4",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -7268,6 +7775,9 @@
      "inSummary": "color4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -7287,7 +7797,10 @@
        "type": "color3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -7307,7 +7820,10 @@
        "type": "color4",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -7376,6 +7892,9 @@
      "inSummary": "color4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -7395,7 +7914,10 @@
        "type": "color3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -7415,7 +7937,10 @@
        "type": "color4",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -7484,6 +8009,9 @@
      "inSummary": "color4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -7503,7 +8031,10 @@
        "type": "color3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -7523,7 +8054,10 @@
        "type": "color4",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -7592,6 +8126,9 @@
      "inSummary": "color4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -7611,7 +8148,10 @@
        "type": "color3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -7631,7 +8171,10 @@
        "type": "color4",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -7700,6 +8243,9 @@
      "inSummary": "color4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -7719,7 +8265,10 @@
        "type": "color3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -7739,7 +8288,10 @@
        "type": "color4",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -7808,6 +8360,9 @@
      "inSummary": "color4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -7827,7 +8382,10 @@
        "type": "color3",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -7847,7 +8405,10 @@
        "type": "color4",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -7900,6 +8461,9 @@
      "inSummary": "vector3, color3, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "libDoc": {
     "text": "A light shader node of 'point' type.",
     "nodedef": "ND_point_light",
@@ -7940,7 +8504,10 @@
        "type": "lightshader",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -7994,6 +8561,9 @@
      "inSummary": "vector3, color3, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "libDoc": {
     "text": "A light shader node of 'directional' type.",
     "nodedef": "ND_directional_light",
@@ -8029,7 +8599,10 @@
        "type": "lightshader",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -8091,6 +8664,9 @@
      "inSummary": "vector3, color3, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "libDoc": {
     "text": "A light shader node of 'spot' type.",
     "nodedef": "ND_spot_light",
@@ -8146,7 +8722,10 @@
        "type": "lightshader",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -8195,6 +8774,9 @@
      "ambiguous": false,
      "inSummary": "string"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -8253,6 +8835,9 @@
      "inSummary": "vector3, boolean"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|vector3,vector3,boolean,boolean",
@@ -8297,6 +8882,9 @@
      "inSummary": "color3, float, vector3"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "color3|color3,color3,float,float,vector3",
@@ -8340,6 +8928,9 @@
      "ambiguous": false,
      "inSummary": "float, color3, vector3, boolean"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -8398,6 +8989,9 @@
      "inSummary": "float, color3, vector3"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "BSDF|float,color3,float,vector3",
@@ -8452,6 +9046,9 @@
      "ambiguous": false,
      "inSummary": "float, color3, vector3"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -8524,6 +9121,9 @@
      "inSummary": "float, color3, vector2, boolean, vector3, string"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "BSDF|float,color3,float,vector2,boolean,float,float,vector3,vector3,string,string",
@@ -8592,6 +9192,9 @@
      "ambiguous": false,
      "inSummary": "float, color3, vector2, boolean, vector3, string"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -8668,6 +9271,9 @@
      "inSummary": "float, color3, vector2, boolean, vector3, string"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "BSDF|float,color3,color3,color3,float,vector2,boolean,float,float,vector3,vector3,string,string",
@@ -8727,6 +9333,9 @@
      "inSummary": "float, color3, vector3"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "BSDF|float,color3,color3,float,vector3",
@@ -8785,6 +9394,9 @@
      "ambiguous": false,
      "inSummary": "float, color3, vector3, string"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -8857,6 +9469,9 @@
      "inSummary": "color3, float, vector2, vector3"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "BSDF|color3,color3,color3,float,vector2,vector2,vector2,float,vector3,vector3,vector3",
@@ -8907,6 +9522,9 @@
      "ambiguous": false,
      "inSummary": "color3"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -8965,6 +9583,9 @@
      "inSummary": "color3, vector3, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "EDF|color3,vector3,float,float",
@@ -9008,6 +9629,9 @@
      "ambiguous": false,
      "inSummary": "color3, vector3, filename"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -9054,6 +9678,9 @@
      "ambiguous": false,
      "inSummary": "color3, float, EDF"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -9106,6 +9733,9 @@
      "inSummary": "vector3"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "VDF|vector3",
@@ -9149,6 +9779,9 @@
      "ambiguous": false,
      "inSummary": "vector3, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -9207,6 +9840,9 @@
      "inSummary": "BSDF, EDF, float, boolean"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "surfaceshader|BSDF,EDF,float,boolean",
@@ -9260,6 +9896,9 @@
      "inSummary": "VDF, EDF"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "volumeshader|VDF,EDF",
@@ -9303,6 +9942,9 @@
      "ambiguous": false,
      "inSummary": "EDF, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -9379,6 +10021,9 @@
      "inSummary": "vector3, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "libDoc": {
     "text": "A constructor node for the displacementshader type.",
     "nodedef": "ND_displacement_float",
@@ -9409,7 +10054,10 @@
        "type": "displacementshader",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     },
     {
      "headers": [
@@ -9434,7 +10082,10 @@
        "type": "displacementshader",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -9536,6 +10187,9 @@
      "ambiguous": true,
      "inSummary": "BSDF, VDF"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -10031,6 +10685,9 @@
      "inSummary": "volumeshader, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "BSDF|BSDF,BSDF,float",
@@ -10474,6 +11131,9 @@
         "inSummary": "VDF, float"
        }
       ],
+      "outputPorts": [
+       "out"
+      ],
       "impl": [
        {
         "key": "BSDF|BSDF,BSDF,float",
@@ -10903,6 +11563,9 @@
         "ambiguous": false,
         "inSummary": "volumeshader, float"
        }
+      ],
+      "outputPorts": [
+       "out"
       ],
       "impl": [
        {
@@ -11669,6 +12332,9 @@
      "inSummary": "matrix44, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "BSDF|BSDF,BSDF",
@@ -12174,6 +12840,9 @@
         "inSummary": "VDF"
        }
       ],
+      "outputPorts": [
+       "out"
+      ],
       "impl": [
        {
         "key": "BSDF|BSDF,BSDF",
@@ -12623,6 +13292,9 @@
         "ambiguous": true,
         "inSummary": "matrix44, float"
        }
+      ],
+      "outputPorts": [
+       "out"
       ],
       "impl": [
        {
@@ -13457,6 +14129,9 @@
      "inSummary": "vector4, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "BSDF|BSDF,color3",
@@ -14023,6 +14698,9 @@
         "inSummary": "VDF, float"
        }
       ],
+      "outputPorts": [
+       "out"
+      ],
       "impl": [
        {
         "key": "BSDF|BSDF,color3",
@@ -14459,6 +15137,9 @@
         "inSummary": "vector4, float"
        }
       ],
+      "outputPorts": [
+       "out"
+      ],
       "impl": [
        {
         "key": "float|float,float",
@@ -14791,6 +15472,9 @@
      "inSummary": "float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "vector2|float,float",
@@ -14841,6 +15525,9 @@
      "ambiguous": false,
      "inSummary": "vector2"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -14895,6 +15582,9 @@
      "inSummary": "float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "vector2|float,float",
@@ -14930,6 +15620,9 @@
      "ambiguous": false,
      "inSummary": "float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -14984,6 +15677,10 @@
      "ambiguous": false,
      "inSummary": "color3"
     }
+   ],
+   "outputPorts": [
+    "extinction",
+    "ior"
    ],
    "impl": [
     {
@@ -15042,6 +15739,9 @@
      "inSummary": "float, color3"
     }
    ],
+   "outputPorts": [
+    "absorption"
+   ],
    "impl": [
     {
      "key": "vector3|float,float,color3,color3",
@@ -15094,6 +15794,9 @@
      "ambiguous": false,
      "inSummary": "color3, float"
     }
+   ],
+   "outputPorts": [
+    "absorption"
    ],
    "impl": [
     {
@@ -15154,6 +15857,11 @@
      "inSummary": "float"
     }
    ],
+   "outputPorts": [
+    "roughness_R",
+    "roughness_TRT",
+    "roughness_TT"
+   ],
    "impl": [
     {
      "key": "vector2+vector2+vector2|float,float,float,float",
@@ -15209,6 +15917,9 @@
      "inSummary": "surfaceshader, displacementshader"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -15238,7 +15949,10 @@
        "type": "material",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -15292,6 +16006,9 @@
      "inSummary": "volumeshader"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -15311,7 +16028,10 @@
        "type": "material",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -15356,6 +16076,9 @@
      "ambiguous": false,
      "inSummary": "float, color3"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -16420,6 +17143,9 @@
      "inSummary": "boolean"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "color3|float",
@@ -17008,6 +17734,9 @@
         "ambiguous": true,
         "inSummary": "boolean"
        }
+      ],
+      "outputPorts": [
+       "out"
       ],
       "impl": [
        {
@@ -17937,6 +18666,9 @@
         "inSummary": "integer"
        }
       ],
+      "outputPorts": [
+       "out"
+      ],
       "impl": [
        {
         "key": "color3|float",
@@ -18528,6 +19260,9 @@
      "inSummary": "filename, string, vector4, vector2, integer"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|filename,string,float,vector2,string,string,string,string,integer,string",
@@ -18924,6 +19659,9 @@
      "inSummary": "filename, vector4, vector2, string, integer"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|filename,float,vector2,vector2,vector2,vector2,vector2,string,string,integer,string",
@@ -19005,6 +19743,9 @@
      "ambiguous": false,
      "inSummary": "filename, color3, vector3, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -19111,6 +19852,9 @@
      "ambiguous": false,
      "inSummary": "filename, color4, vector2, float, color3"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -19464,6 +20208,9 @@
      "inSummary": "filename, string, vector4, vector3, integer, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "specFill": {
     "blend": {
      "accepted_values": "[0.0, 1.0]"
@@ -19786,6 +20533,9 @@
      "ambiguous": false,
      "inSummary": "filename"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -20125,6 +20875,9 @@
      "inSummary": "integer, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float,float,float,integer",
@@ -20214,6 +20967,9 @@
      "ambiguous": false,
      "inSummary": "vector2, integer, float, color4"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "autoTables": [
     {
@@ -20373,7 +21129,10 @@
        "type": "color4",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -20427,6 +21186,9 @@
      "ambiguous": false,
      "inSummary": "float, color4, integer"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "autoTables": [
     {
@@ -20495,7 +21257,10 @@
        "type": "color4",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out"
+     ]
     }
    ],
    "impl": [
@@ -20667,6 +21432,9 @@
      "ambiguous": false,
      "inSummary": "vector4, vector2"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -20967,6 +21735,9 @@
      "ambiguous": false,
      "inSummary": "vector4, vector2"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -21292,6 +22063,9 @@
      "inSummary": "vector4, vector2"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float,float,float,float,vector2",
@@ -21513,6 +22287,9 @@
      "ambiguous": false,
      "inSummary": "vector4, float, vector2"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -21825,6 +22602,9 @@
      "ambiguous": false,
      "inSummary": "vector4, float, vector2"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -22255,6 +23035,9 @@
      "ambiguous": true,
      "inSummary": "float, vector2"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -22740,6 +23523,9 @@
      "inSummary": "float, integer, vector2"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float,integer,float,float,vector2",
@@ -22916,6 +23702,9 @@
      "inSummary": "vector2"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|vector2",
@@ -23022,6 +23811,9 @@
      "ambiguous": false,
      "inSummary": "vector2, float, integer"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -23142,6 +23934,9 @@
      "inSummary": "vector2, float, boolean, integer"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "specFill": {
     "jitter": {
      "accepted_values": "soft [0.0, 1.0]"
@@ -23200,6 +23995,12 @@
      "ambiguous": false,
      "inSummary": "float, vector2, vector3"
     }
+   ],
+   "outputPorts": [
+    "flakenormal",
+    "id",
+    "presence",
+    "rand"
    ],
    "impl": [
     {
@@ -23260,6 +24061,9 @@
      "inSummary": "color3, vector2"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "color3|color3,color3,vector2,vector2,vector2",
@@ -23304,6 +24108,9 @@
      "inSummary": "vector2, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|vector2,vector2,float,vector2,vector2",
@@ -23343,6 +24150,9 @@
      "ambiguous": false,
      "inSummary": "vector2, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -23384,6 +24194,9 @@
      "inSummary": "vector2, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|vector2,vector2,float",
@@ -23423,6 +24236,9 @@
      "ambiguous": false,
      "inSummary": "vector2, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -23468,6 +24284,9 @@
      "inSummary": "vector2, float, boolean"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "color3|vector2,vector2,vector2,float,boolean",
@@ -23511,6 +24330,9 @@
      "ambiguous": false,
      "inSummary": "vector2, float, boolean"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -23556,6 +24378,9 @@
      "inSummary": "vector2, float, boolean"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "color3|vector2,vector2,vector2,float,boolean",
@@ -23600,6 +24425,9 @@
      "inSummary": "vector2, float, boolean"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "color3|vector2,vector2,vector2,float,boolean",
@@ -23643,6 +24471,9 @@
      "ambiguous": false,
      "inSummary": "vector2, float, boolean"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -23943,6 +24774,9 @@
      "ambiguous": true,
      "inSummary": "float, vector3"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -24428,6 +25262,9 @@
      "inSummary": "float, integer, vector3"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float,integer,float,float,vector3",
@@ -24604,6 +25441,9 @@
      "inSummary": "vector3"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|vector3",
@@ -24710,6 +25550,9 @@
      "ambiguous": false,
      "inSummary": "vector3, float, integer"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -24830,6 +25673,9 @@
      "inSummary": "vector3, float, boolean, integer"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "specFill": {
     "jitter": {
      "accepted_values": "soft [0.0, 1.0]"
@@ -24888,6 +25734,12 @@
      "ambiguous": false,
      "inSummary": "float, vector3"
     }
+   ],
+   "outputPorts": [
+    "flakenormal",
+    "id",
+    "presence",
+    "rand"
    ],
    "impl": [
     {
@@ -24990,6 +25842,9 @@
      "inSummary": "integer, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "color3|float,float,float,float,float,float,float,integer",
@@ -25033,6 +25888,9 @@
      "ambiguous": false,
      "inSummary": "string"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -25084,6 +25942,9 @@
      "ambiguous": false,
      "inSummary": "string"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -25138,6 +25999,9 @@
      "inSummary": "string, integer"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "vector3|string,integer",
@@ -25190,6 +26054,9 @@
      "ambiguous": false,
      "inSummary": "string, integer"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -25263,6 +26130,9 @@
      "ambiguous": false,
      "inSummary": "integer"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -25381,6 +26251,9 @@
      "ambiguous": false,
      "inSummary": "integer"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -25649,6 +26522,9 @@
      "inSummary": "string, vector4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "integer|string,integer",
@@ -25887,6 +26763,9 @@
      "inSummary": "string, filename"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "string|string,string",
@@ -25969,6 +26848,9 @@
      "inSummary": "float, vector3"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "vector3|float,float,vector3,vector3,vector3",
@@ -26000,6 +26882,9 @@
      "ambiguous": false,
      "inSummary": ""
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -26051,6 +26936,9 @@
      "ambiguous": false,
      "inSummary": "float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -26464,6 +27352,9 @@
      "ambiguous": true,
      "inSummary": "matrix44, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -27151,6 +28042,9 @@
      "inSummary": "vector4, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float,float",
@@ -27720,6 +28614,9 @@
      "inSummary": "vector4, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float,float",
@@ -28110,6 +29007,9 @@
      "ambiguous": false,
      "inSummary": "vector4"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -28519,6 +29419,9 @@
      "inSummary": "vector4, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float,float",
@@ -28910,6 +29813,9 @@
      "inSummary": "vector4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float",
@@ -29207,6 +30113,9 @@
      "ambiguous": false,
      "inSummary": "float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -29529,6 +30438,9 @@
      "inSummary": "float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float",
@@ -29849,6 +30761,9 @@
      "ambiguous": false,
      "inSummary": "float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -30280,6 +31195,9 @@
      "ambiguous": true,
      "inSummary": "vector4, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -30804,6 +31722,9 @@
      "inSummary": "vector4, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float,float",
@@ -30985,6 +31906,9 @@
      "ambiguous": false,
      "inSummary": "vector4"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -31172,6 +32096,9 @@
      "inSummary": "vector4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float",
@@ -31357,6 +32284,9 @@
      "ambiguous": false,
      "inSummary": "vector4"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -31544,6 +32474,9 @@
      "inSummary": "vector4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float",
@@ -31729,6 +32662,9 @@
      "ambiguous": false,
      "inSummary": "vector4"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -31924,6 +32860,9 @@
      "inSummary": "vector4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float,float",
@@ -32109,6 +33048,9 @@
      "ambiguous": false,
      "inSummary": "vector4"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -32296,6 +33238,9 @@
      "inSummary": "vector4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float",
@@ -32481,6 +33426,9 @@
      "ambiguous": false,
      "inSummary": "vector4"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -32711,6 +33659,9 @@
      "ambiguous": false,
      "inSummary": "vector4"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -33141,6 +34092,9 @@
      "ambiguous": true,
      "inSummary": "vector4, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -33665,6 +34619,9 @@
      "inSummary": "vector4, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float,float",
@@ -34188,6 +35145,9 @@
      "inSummary": "vector4, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float,float",
@@ -34557,6 +35517,9 @@
      "inSummary": "vector4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|color3",
@@ -34713,6 +35676,9 @@
      "inSummary": "vector4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|color3",
@@ -34824,6 +35790,9 @@
      "ambiguous": false,
      "inSummary": "vector4"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -34965,6 +35934,9 @@
      "ambiguous": true,
      "inSummary": "vector4"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -35113,6 +36085,9 @@
      "inSummary": "vector4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|vector2,vector2",
@@ -35215,6 +36190,9 @@
      "inSummary": "vector4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|vector2,vector2",
@@ -35314,6 +36292,9 @@
      "inSummary": "vector3"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "vector3|vector3,vector3",
@@ -35368,6 +36349,9 @@
      "ambiguous": false,
      "inSummary": "vector3, string"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -35424,6 +36408,9 @@
      "inSummary": "vector3, string"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "vector3|vector3,string,string",
@@ -35478,6 +36465,9 @@
      "ambiguous": false,
      "inSummary": "vector3, string"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -35603,6 +36593,9 @@
      "ambiguous": false,
      "inSummary": "vector4, matrix44"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -35762,6 +36755,9 @@
      "inSummary": "vector3, vector2"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "vector3|vector3,float,vector3,vector3,vector3",
@@ -35866,6 +36862,9 @@
      "inSummary": "filename, vector3, vector2, float, boolean"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "vector3|filename,vector3,vector2,vector2,float,vector2,float,vector2,float,vector2,float,float,boolean,vector3,vector3,vector3",
@@ -35938,6 +36937,9 @@
      "ambiguous": false,
      "inSummary": "matrix44"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -36035,6 +37037,9 @@
      "inSummary": "matrix44"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|matrix33",
@@ -36131,6 +37136,9 @@
      "inSummary": "matrix44"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "matrix33|matrix33",
@@ -36207,6 +37215,9 @@
      "inSummary": "vector2, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "vector2|vector2,float",
@@ -36261,6 +37272,9 @@
      "ambiguous": false,
      "inSummary": "vector3, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -36323,6 +37337,9 @@
      "inSummary": "vector2, float, integer"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "vector2|vector2,vector2,vector2,float,vector2,integer",
@@ -36358,6 +37375,9 @@
      "ambiguous": false,
      "inSummary": "float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -36396,6 +37416,9 @@
      "ambiguous": false,
      "inSummary": "vector3"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -36436,6 +37459,9 @@
      "ambiguous": false,
      "inSummary": "vector3, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -36532,6 +37558,9 @@
      "ambiguous": true,
      "inSummary": "vector4"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -36937,6 +37966,9 @@
      "ambiguous": true,
      "inSummary": "vector4, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -37483,6 +38515,9 @@
      "inSummary": "vector4, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float,float,float",
@@ -37661,6 +38696,9 @@
      "inSummary": "color4, color3"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "color3|color3,color3",
@@ -37757,6 +38795,9 @@
      "inSummary": "color4"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "color3|color3",
@@ -37852,6 +38893,9 @@
      "ambiguous": false,
      "inSummary": "color4"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -38190,6 +39234,9 @@
      "ambiguous": true,
      "inSummary": "vector4, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -38659,6 +39706,9 @@
      "inSummary": "vector4, float, boolean"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float,float,float,float,float,float,boolean",
@@ -38801,6 +39851,9 @@
      "inSummary": "color4, vector3"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "color3|color3,vector3",
@@ -38874,6 +39927,9 @@
      "ambiguous": false,
      "inSummary": "color4, float, color3"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -38973,6 +40029,9 @@
      "inSummary": "color4, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "color3|color3,float,float,float,float,float,float,float,float",
@@ -39016,6 +40075,9 @@
      "ambiguous": false,
      "inSummary": "color4"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -39067,6 +40129,9 @@
      "ambiguous": false,
      "inSummary": "color4"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -39174,6 +40239,9 @@
      "ambiguous": false,
      "inSummary": "color4, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -39328,6 +40396,9 @@
      "inSummary": "color4, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float,float,float",
@@ -39480,6 +40551,9 @@
      "ambiguous": false,
      "inSummary": "color4, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -39634,6 +40708,9 @@
      "inSummary": "color4, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float,float,float",
@@ -39786,6 +40863,9 @@
      "ambiguous": false,
      "inSummary": "color4, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -39940,6 +41020,9 @@
      "inSummary": "color4, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float,float,float",
@@ -40093,6 +41176,9 @@
      "inSummary": "color4, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float,float,float",
@@ -40149,6 +41235,9 @@
      "inSummary": "color4, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "color4|color4,color4,float",
@@ -40203,6 +41292,9 @@
      "ambiguous": false,
      "inSummary": "color4, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -40259,6 +41351,9 @@
      "inSummary": "color4, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "color4|color4,color4,float",
@@ -40313,6 +41408,9 @@
      "ambiguous": false,
      "inSummary": "color4, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -40369,6 +41467,9 @@
      "inSummary": "color4, float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "color4|color4,color4,float",
@@ -40423,6 +41524,9 @@
      "ambiguous": false,
      "inSummary": "color4, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -40524,6 +41628,9 @@
      "ambiguous": false,
      "inSummary": "color4, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -40671,6 +41778,9 @@
      "ambiguous": false,
      "inSummary": "color4, float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -41298,6 +42408,9 @@
      "ambiguous": true,
      "inSummary": "integer"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -42316,6 +43429,9 @@
      "ambiguous": true,
      "inSummary": "integer"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -43610,6 +44726,9 @@
      "ambiguous": true,
      "inSummary": "boolean"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -44979,6 +46098,9 @@
      "inSummary": "matrix44, integer"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float,float,float,float,float,float,float,float,float,float,float",
@@ -45137,6 +46259,9 @@
      "inSummary": "boolean"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "boolean|boolean,boolean",
@@ -45189,6 +46314,9 @@
      "ambiguous": false,
      "inSummary": "boolean"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -45243,6 +46371,9 @@
      "inSummary": "boolean"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "boolean|boolean,boolean",
@@ -45278,6 +46409,9 @@
      "ambiguous": false,
      "inSummary": "boolean"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -45403,6 +46537,9 @@
      "ambiguous": true,
      "inSummary": "vector2"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -45554,6 +46691,9 @@
      "inSummary": "float"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "color3|float,float,float",
@@ -45661,6 +46801,9 @@
      "ambiguous": false,
      "inSummary": "float"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -45882,6 +47025,9 @@
      "inSummary": "matrix44, integer"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|color3,integer",
@@ -46072,6 +47218,10 @@
      "inSummary": "vector2"
     }
    ],
+   "outputPorts": [
+    "outx",
+    "outy"
+   ],
    "impl": [
     {
      "key": "float+float|vector2",
@@ -46133,6 +47283,14 @@
      "ambiguous": true,
      "inSummary": "vector3"
     }
+   ],
+   "outputPorts": [
+    "outb",
+    "outg",
+    "outr",
+    "outx",
+    "outy",
+    "outz"
    ],
    "impl": [
     {
@@ -46205,6 +47363,16 @@
      "ambiguous": true,
      "inSummary": "vector4"
     }
+   ],
+   "outputPorts": [
+    "outa",
+    "outb",
+    "outg",
+    "outr",
+    "outw",
+    "outx",
+    "outy",
+    "outz"
    ],
    "impl": [
     {
@@ -46384,6 +47552,9 @@
      "inSummary": "vector4, float, string"
     }
    ],
+   "outputPorts": [
+    "out"
+   ],
    "impl": [
     {
      "key": "float|float,float,string",
@@ -46463,6 +47634,9 @@
      "ambiguous": false,
      "inSummary": "float, vector2"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -46876,6 +48050,9 @@
      "ambiguous": false,
      "inSummary": "lightshader, string"
     }
+   ],
+   "outputPorts": [
+    "out"
    ],
    "impl": [
     {
@@ -47303,6 +48480,9 @@
      "inSummary": "integer, surfaceshader, material, BSDF, EDF, float, color3, color4, vector2, vector3, vector4, boolean, matrix33, matrix44, displacementshader"
     }
    ],
+   "outputPorts": [
+    "out_ci"
+   ],
    "autoTables": [
     {
      "headers": [
@@ -47397,7 +48577,10 @@
        "type": "material",
        "default": ""
       }
-     }
+     },
+     "outputs": [
+      "out_ci"
+     ]
     }
    ],
    "impl": [

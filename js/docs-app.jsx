@@ -866,10 +866,12 @@
             // Memoized so portTables/columns/typesOverride/refs keep a
             // stable identity for React.memo'd PortTable/MathText/RichBlocks
             //, an inline recompute would defeat the memo on unrelated re-renders.
-            const portTables = React.useMemo(
-                () => selectedNode ? getPortTables(selectedNode.info) : EMPTY_TABLES,
-                [selectedNode]
-            );
+            // Spec tables learn their output ports from the nodedefs here.
+            const portTables = React.useMemo(() => {
+                if (!selectedNode) return EMPTY_TABLES;
+                const entry = genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name);
+                return withOutputPorts(getPortTables(selectedNode.info), entry && entry.outputPorts);
+            }, [selectedNode, genData]);
             // For undocumented nodes, fall back to the nodedef-generated tables.
             const autoReady = autoDoc && selectedNode && autoDoc.key === selKey(selectedNode)
                 && autoDoc.status === 'ready';

@@ -208,6 +208,19 @@ export const groupInputsByFolder = (inputs) => {
     return keyed.sort((a, b) => a.r - b.r || a.i - b.i).map((k) => k.inp);
 };
 
+// Output port names the nodedefs declare (an <output>, or the implicit
+// "out" of a def without any), sorted. Port tables use it to tell outputs
+// from inputs instead of guessing from the description text.
+export const nodedefOutputNames = (defs) => {
+    const names = new Set();
+    for (const def of defs) {
+        const outs = defOutputs(def);
+        if (!outs.length) names.add('out');
+        for (const out of outs) { const nm = safe(() => out.getName(), ''); if (nm) names.add(nm); }
+    }
+    return [...names].sort();
+};
+
 // Port tables for spec-less nodes, one per SIGNATURE (callers pre-dedupe):
 // doc strings fill descriptions, UI bounds the accepted values, and
 // uiname/uifolder go to table.portMeta.
@@ -236,7 +249,8 @@ export const buildAutoTablesFromDefs = (defs) => {
             if (folder) meta.folder = folder;
             if (Object.keys(meta).length) portMeta[inp.getName()] = meta;
         }
-        // "Output" prefix: the viewer tells outputs apart by it.
+        // "Output" prefix matches the spec tables' wording; table.outputs is
+        // what marks the outputs.
         const outDesc = (el) => (docOf(el) ? 'Output: ' + docOf(el) : 'Output');
         const outs = defOutputs(def);
         if (outs.length === 0) {
@@ -252,7 +266,7 @@ export const buildAutoTablesFromDefs = (defs) => {
             const headers = anyAccepted
                 ? ['port', 'description', 'type', 'default', 'accepted_values']
                 : ['port', 'description', 'type', 'default'];
-            const table = { headers, ports };
+            const table = { headers, ports, outputs: nodedefOutputNames([def]) };
             if (Object.keys(portMeta).length) table.portMeta = portMeta;
             tables.push(table);
         }
