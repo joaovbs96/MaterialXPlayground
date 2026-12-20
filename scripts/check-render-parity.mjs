@@ -432,9 +432,8 @@ function checkRenderFeaturesDoc() {
 // ---------------------------------------------------------------------
 // (f) embed build/runtime consistency
 // ---------------------------------------------------------------------
-// Eager embed payload: every file embed/viewer.html fetches at boot, from its
-// stylesheets through embed/embed-boot.js. Measured 2026-12-20 at 1,901,852 bytes
-// (committed LF bytes, after the embed trim); budget is that total x 1.03, rounded up to 10 KB.
+// Eager embed payload: every file embed/viewer.html fetches at boot, through embed/embed-boot.js.
+// Measured 2026-12-20 at 1,901,852 committed (LF) bytes; budget is that x 1.03, rounded up to 10 KB.
 // Raise deliberately (with a comment on why) if the payload grows further.
 const EMBED_PAYLOAD_BUDGET = 1960000;
 
@@ -474,6 +473,21 @@ const EAGER_EMBED_FILES = [
   "embed/gen/viewer-app.js",
   "embed/embed-boot.js",
 ];
+
+// Boot fetches no tag in embed/viewer.html names: js/mtlx-assets.js reads the version list at load.
+const EAGER_EMBED_RUNTIME_FETCHES = ["js/gen/mtlx-versions.json"];
+
+// Every file embed/viewer.html loads at boot: <script src>, stylesheet <link href>,
+// the fetchAndRunInline engine and the REMAINING chain, all root-relative per its <base>.
+function viewerHtmlBootFiles(viewerHtml) {
+  const found = new Set();
+  for (const m of viewerHtml.matchAll(/<script\b[^>]*\bsrc\s*=\s*"([^"]+)"/g)) found.add(m[1]);
+  for (const m of viewerHtml.matchAll(/<link\b[^>]*\brel\s*=\s*"stylesheet"[^>]*\bhref\s*=\s*"([^"]+)"/g)) found.add(m[1]);
+  for (const m of viewerHtml.matchAll(/fetchAndRunInline\('([^']+)'\)/g)) found.add(m[1]);
+  const remaining = viewerHtml.match(/var REMAINING = \[([^\]]*)\]/);
+  if (remaining) for (const m of remaining[1].matchAll(/'([^']+)'/g)) found.add(m[1]);
+  return found;
+}
 
 function checkEmbedConsistency() {
   const problems = [];
@@ -517,6 +531,15 @@ function checkEmbedConsistency() {
     if (!embeddingDocs.includes(row.embed.attr)) {
       problems.push(`row "${row.key}" embed.attr "${row.embed.attr}" is not mentioned in docs/EMBEDDING.md`);
     }
+  }
+
+  // EAGER_EMBED_FILES must match what embed/viewer.html really loads at boot, both ways.
+  const bootFiles = viewerHtmlBootFiles(viewerHtml);
+  for (const f of bootFiles) {
+    if (!EAGER_EMBED_FILES.includes(f)) problems.push(`embed/viewer.html loads ${f} at boot but EAGER_EMBED_FILES does not count it (add it, so the payload budget sees it)`);
+  }
+  for (const f of EAGER_EMBED_FILES) {
+    if (!bootFiles.has(f) && !EAGER_EMBED_RUNTIME_FETCHES.includes(f)) problems.push(`EAGER_EMBED_FILES lists ${f}, which embed/viewer.html no longer loads at boot (remove it, or add it to EAGER_EMBED_RUNTIME_FETCHES)`);
   }
 
   // Eager embed payload budget.

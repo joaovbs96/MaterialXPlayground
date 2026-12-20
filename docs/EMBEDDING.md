@@ -493,6 +493,7 @@ these directories from your web root:
 - `models/`, the preview geometry GLBs (`shaderball`, `cloth`, etc.).
 - `env_maps/`, the default HDRI environment.
 - `vendor/three/` and `vendor/react/`, the rendering and UI runtime.
+- `vendor/utif/` and `vendor/pako/`, the TIFF decoder and its inflate helper, loaded on the first `.tif` texture.
 
 **The directory depth matters.** `embed/viewer.html` sets `<base href="../">` so that
 `js/mtlx-engine.js`'s asset resolution (which is written for a root-level page, e.g.
