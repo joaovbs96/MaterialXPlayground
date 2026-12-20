@@ -530,12 +530,9 @@ let SPECULAR_ENV_METHOD = (() => {
 })();
 const getSpecularEnvMethod = () => SPECULAR_ENV_METHOD;
 
-// Diffuse environment irradiance method. 'convolve' cosine-convolves the
-// radiance map into a lat-long irradiance map, on the GPU where it can and
-// exactly on the CPU otherwise (embeds, no float render targets); accurate
-// under small bright lights where the SH l<=2 reconstruction loses about 9%
-// of a studio softbox's energy. 'sh' is the approximate 9-coefficient
-// spherical-harmonic fit, kept selectable.
+// Diffuse environment irradiance method. 'convolve' is the exact cosine convolution
+// (GPU where possible, CPU in embeds and without float render targets); 'sh' is the
+// approximate 9-coefficient spherical-harmonic fit, kept selectable.
 let DIFFUSE_ENV_METHOD = (() => {
     try {
         if (window.MTLX_DIFFUSE_ENV === 'sh' || window.MTLX_DIFFUSE_ENV === 'convolve') return window.MTLX_DIFFUSE_ENV;
