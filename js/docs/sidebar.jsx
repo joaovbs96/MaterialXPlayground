@@ -13,9 +13,9 @@
         );
 
         // Search-match highlight and the ranked result list's section labels
-        // (js/docs/search-index.js tiers: name, port name, description).
+        // (js/docs/search-index.js tiers: name, port name, description, all words).
         const SEARCH_MARK = 'bg-accent-wash/20 text-accent-fg-strong rounded-[2px]';
-        const SEARCH_TIER_LABELS = ['Name matches', 'Port matches', 'Description matches'];
+        const SEARCH_TIER_LABELS = ['Name matches', 'Port matches', 'Description matches', 'All words match'];
         const Highlight = ({ text, at, len }) => (
             <React.Fragment>{text.slice(0, at)}<mark className={SEARCH_MARK}>{text.slice(at, at + len)}</mark>{text.slice(at + len)}</React.Fragment>
         );
@@ -30,6 +30,19 @@
                     <span>
                         {reason.kind === 'portdesc' && <React.Fragment>port <code className="font-mono text-fg-muted">{reason.port}</code>: </React.Fragment>}
                         {sn.before}<mark className={SEARCH_MARK}>{sn.match}</mark>{sn.after}
+                    </span>
+                );
+            }
+            if (reason.kind === 'words') {
+                return (
+                    <span>
+                        {reason.where.map((w, i) => (
+                            <React.Fragment key={w.word}>
+                                {i > 0 && ', '}
+                                <mark className={SEARCH_MARK}>{w.word}</mark>
+                                {' in '}{w.in === 'port' ? <React.Fragment>port <code className="font-mono text-fg-muted">{w.port}</code></React.Fragment> : w.in}
+                            </React.Fragment>
+                        ))}
                     </span>
                 );
             }
@@ -443,7 +456,7 @@
                                 <div className="font-semibold text-fg mb-1">Finding a node</div>
                                 <ul className={HELP_LIST}>
                                     <li>The left panel groups nodes by library, then node group. <span className="text-fg">All</span>, <span className="text-fg">Docs</span> and <span className="text-fg">No docs</span> switch between every node, nodes with a specification entry, and nodes without one (marked with a gray dot).</li>
-                                    <li>The search box matches node names, port names and descriptions. Results are ranked in that order, and each one says why it matched. The button beside it expands or collapses every group.</li>
+                                    <li>The search box matches node names, port names and descriptions. Results are ranked in that order, and each one says why it matched. With several words, nodes matching every word in any order follow the exact-phrase matches. The button beside it expands or collapses every group.</li>
                                     <li><span className="text-fg">Inputs</span> and <span className="text-fg">Outputs</span> keep nodes with a signature that takes or returns a type. Typing <code>in:color3</code> or <code>out:float</code> in the search box does the same and combines with a text search.</li>
                                     <li><span className="text-fg">Filter by file</span> narrows the tree to the nodes used in the .mtlx files you pick (in VS Code, use the Filter Node Docs by Current File command).</li>
                                     <li>Every node has its own link, <code>#/library/group/node</code>; <span className="text-fg">Copy link</span> copies it (not shown in VS Code or the desktop app).</li>

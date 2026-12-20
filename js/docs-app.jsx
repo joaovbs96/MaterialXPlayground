@@ -657,7 +657,8 @@
                 let outType = null, inType = null;
                 const nameParts = [];
                 String(searchQuery || '').split(/\s+/).forEach((tok) => {
-                    if (!tok) return;
+                    // A bare "in:" or "out:" (type not typed yet) is not a text word.
+                    if (!tok || /^(out|in):$/i.test(tok)) return;
                     const m = /^(out|in):(.+)$/i.exec(tok);
                     if (!m) { nameParts.push(tok); return; }
                     if (/^out$/i.test(m[1])) outType = m[2]; else inType = m[2];

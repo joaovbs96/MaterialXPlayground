@@ -49,3 +49,17 @@ test('one letter matches names only, the accept filter narrows results', () => {
 test('plainText strips markdown the docs render', () => {
   assert.equal(S.plainText('See [the `file` input](https://x/y) and $x^2$[^1].'), 'See the file input and x^2.');
 });
+
+test('multi-word queries AND the words in any order, after phrase matches', () => {
+  const r = S.search(index, 'coordinate texture');
+  assert.ok(r.length > 0);
+  assert.ok(r.every((x) => x.tier === 3 && x.reason.kind === 'words'));
+  assert.ok(r.some((x) => x.name === 'place2d'));
+  const phrase = S.search(index, 'texture coordinate');
+  const firstWords = phrase.findIndex((x) => x.tier === 3);
+  assert.ok(firstWords === -1 || phrase.slice(firstWords).every((x) => x.tier === 3));
+  assert.equal(S.search(index, 'roughness zzzqqq').length, 0);
+  const mixed = S.search(index, 'roughness dielectric');
+  const hit = mixed.find((x) => x.name === 'dielectric_bsdf');
+  assert.deepEqual(Array.from(hit.reason.where, (w) => w.in), ['port', 'name']);
+});

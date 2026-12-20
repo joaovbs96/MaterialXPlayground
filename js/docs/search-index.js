@@ -72,12 +72,27 @@
         };
     }
 
-    // Ranked matches for a phrase query: tier 0 node name, 1 port name, 2
-    // description (node, then port). `accept(entry)` applies the other
-    // sidebar filters. Returns [{ lib, group, name, tier, reason }].
+    // Tier 3: every word of a multi-word query matches somewhere (name, a
+    // port name, the description or a port description), in any order.
+    function wordsHit(e, words) {
+        const where = [];
+        for (const w of words) {
+            if (e.nl.indexOf(w) !== -1) { where.push({ word: w, in: 'name' }); continue; }
+            const port = w.length >= 2 && e.ports.find((p) => p.nl.indexOf(w) !== -1);
+            if (port) { where.push({ word: w, in: 'port', port: port.n }); continue; }
+            if (w.length >= 3 && (e.dl.indexOf(w) !== -1 || e.ports.some((p) => p.dl.indexOf(w) !== -1))) { where.push({ word: w, in: 'description' }); continue; }
+            return null;
+        }
+        return { tier: 3, sub: where.filter((x) => x.in === 'description').length, reason: { kind: 'words', where } };
+    }
+
+    // Ranked matches: the whole query as a phrase first (tier 0 node name, 1
+    // port name, 2 description), then all words in any order (tier 3).
+    // `accept(entry)` applies the other sidebar filters. Returns [{ lib, group, name, tier, reason }].
     function search(index, query, accept) {
-        const q = String(query || '').trim().toLowerCase();
+        const q = String(query || '').trim().toLowerCase().replace(/\s+/g, ' ');
         if (!q || !index) return [];
+        const words = Array.from(new Set(q.split(' ')));
         const out = [];
         index.entries.forEach((e) => {
             if (accept && !accept(e)) return;
@@ -111,11 +126,12 @@
                     }
                 }
             }
+            if (!hit && words.length > 1) hit = wordsHit(e, words);
             if (hit) out.push({ lib: e.lib, group: e.group, name: e.name, tier: hit.tier, sub: hit.sub, reason: hit.reason });
         });
         out.sort((a, b) => a.tier - b.tier || a.sub - b.sub || a.name.localeCompare(b.name) || a.lib.localeCompare(b.lib));
         return out;
     }
 
-    root.MtlxDocsSearch = { buildIndex, search, plainText, snippet };
+    root.MtlxDocsSearch = { buildIndex, search, plainText, snippet, wordsHit };
 })(typeof window !== 'undefined' ? window : globalThis);
