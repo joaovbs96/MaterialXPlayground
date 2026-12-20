@@ -656,6 +656,7 @@ void main() {
     // cached module-wide, not owned by any one view.
     const disposeFetchedEnv = (env) => {
         if (!env) return;
+        env.disposed = true; // lazy diffuse maps must not rebuild on a freed env
         try { if (env.radiance) env.radiance.dispose(); } catch (e) { /* already disposed/invalid */ }
         try { if (env.irradiance && env.irradiance !== env.radiance) env.irradiance.dispose(); } catch (e) { /* ditto */ }
         try { if (env.irradianceConvolved && env.irradianceConvolved !== env.irradiance && env.irradianceConvolved !== env.radiance) env.irradianceConvolved.dispose(); } catch (e) { /* ditto */ }

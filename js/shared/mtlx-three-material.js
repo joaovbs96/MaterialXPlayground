@@ -952,16 +952,22 @@ const envRadianceForShading = (env) => {
     return env.radiance;
 };
 
-// The irradiance sampler the SHADING path binds. env.irradiance (exact CPU
-// convolution) is the fallback; env.irradianceConvolved is the GPU result and
-// 'sh' builds the approximate SH map on first use.
+// Builds env[key] once through build(); a failed build or a disposed env never retries.
+const lazyEnvMap = (env, key, build) => {
+    if (!env[key] && build && !env.disposed && !(env.lazyTried && env.lazyTried[key])) {
+        (env.lazyTried = env.lazyTried || {})[key] = true;
+        env[key] = build() || null;
+    }
+    return env[key];
+};
+// The irradiance sampler the SHADING path binds: the GPU convolution when it
+// exists, else the CPU one (env.irradiance); 'sh' uses the approximate SH fit.
 const envIrradianceForShading = (env, method) => {
     if (!env) return null;
     if ((method || getDiffuseEnvMethod()) === 'sh') {
-        if (!env.irradianceSH && env.buildIrradianceSH) env.irradianceSH = env.buildIrradianceSH();
-        return env.irradianceSH || env.irradiance;
+        return lazyEnvMap(env, 'irradianceSH', env.buildIrradianceSH) || lazyEnvMap(env, 'irradiance', env.buildIrradiance);
     }
-    return env.irradianceConvolved || env.irradiance;
+    return env.irradianceConvolved || lazyEnvMap(env, 'irradiance', env.buildIrradiance);
 };
 
 // Create a detached uniform map for one scene object. Every call returns a

@@ -1080,17 +1080,16 @@ const buildEnvFromParsedTexture = (raw, keyOn = host.keyLightEnabled(), source =
     // pristine here whenever the soft fallback is actually needed.
     const softKeyDir = keyLight ? null : extractSoftKeyDir(raw);
     const radiance = prepareEnv(raw);
-    // The CPU convolution backs every path without the GPU convolve;
-    // the SH fit is built only on demand, for the explicit 'sh' setting.
-    const irrSrc = cpuIrradianceFromEquirect(raw) || shIrradianceFromEquirect(raw);
-    const irradiance = irrSrc ? prepareEnv(irrSrc) : radiance;
+    // Both diffuse maps are built on first use (envIrradianceForShading): the CPU
+    // convolution only where the GPU one is missing, the SH fit only for 'sh'.
+    const buildIrradiance = () => { const t = cpuIrradianceFromEquirect(radiance) || shIrradianceFromEquirect(radiance); return t ? prepareEnv(t) : radiance; };
     const buildIrradianceSH = () => { const t = shIrradianceFromEquirect(radiance); return t ? prepareEnv(t) : null; };
     const img = radiance.image;
     const mips = Math.trunc(Math.log2(Math.max(img.width, img.height))) + 1;
     // Correctly-oriented copy for the visible skybox mesh, see
     // makeBackgroundTexture and the env-prep header above.
     const background = makeBackgroundTexture(radiance);
-    return { radiance, irradiance, irradianceConvolved: null, irradianceSH: null, buildIrradianceSH, mips, background, prefilteredIrr: false, keyLight, softKeyDir, keyLightBuilt: !!keyOn, envSource: source };
+    return { radiance, irradiance: null, buildIrradiance, irradianceConvolved: null, irradianceSH: null, buildIrradianceSH, mips, background, prefilteredIrr: false, keyLight, softKeyDir, keyLightBuilt: !!keyOn, envSource: source };
 };
 
 // The same environment built with key light extraction on or off, without
