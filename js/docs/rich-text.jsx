@@ -3,13 +3,10 @@
 // sub-heading blocks. Loaded as text/babel, so each file runs in its
 // own function scope — the public API is exported onto window below.
 
-        // $inline$/$$display$$ math and [^footnote] refs render via
-        // KaTeX; unrendered/failed spans fall back to raw text so
-        // nothing is lost.
-        // Spec markdown may embed raw <sup>/<sub> HTML, e.g. "m<sup>−1</sup>"
-        // — captured here at top priority so the angle-token styler
-        // below doesn't mis-render it as a node-reference chip.
-        const RICH_SPLIT_RE = /(\$\$[^$]+\$\$|\$[^$\n]+\$|\[\^[^\]\s]+\]|<sup>[^<]*<\/sup>|<sub>[^<]*<\/sub>|`[^`\n]+`)/g;
+        // $inline$/$$display$$ math and [^footnote] refs render via KaTeX (raw text on failure).
+        // Raw <sup>/<sub> HTML (e.g. "m<sup>−1</sup>") is captured so the angle-token styler
+        // skips it; markdown links are captured whole so [`name`](url) stays one link.
+        const RICH_SPLIT_RE = /(\$\$[^$]+\$\$|\$[^$\n]+\$|\[\^[^\]\s]+\]|<sup>[^<]*<\/sup>|<sub>[^<]*<\/sub>|\[[^\]^][^\]]*\]\(https?:[^)\s]+\)|`[^`\n]+`)/g;
         const FOOTNOTE_RE = /^\[\^([^\]\s]+)\]$/;
 
         // Plain-prose styling: vectors like [0.001, 0.001, 0.01] and
@@ -78,6 +75,10 @@
             }
             window.open(url, '_blank', 'noopener');
         };
+        // Link text keeps its code spans styled as code.
+        const linkLabel = (label, kp) => label.split(/(`[^`\n]+`)/).map((p, i) => (i % 2
+            ? <code key={kp + i} className={IDENT}>{p.slice(1, -1)}</code>
+            : (p ? <React.Fragment key={kp + i}>{p}</React.Fragment> : null)));
         const styleInline = (text, kp, words) => {
             const src = String(text);
             const out = [];
@@ -93,7 +94,7 @@
                         onClick={(e) => { e.preventDefault(); openDocLink(url); }}
                         className="text-accent-fg hover:text-accent-fg-strong underline decoration-accent-wash/40 cursor-pointer"
                         title={url}
-                    >{m[1]}</a>
+                    >{linkLabel(m[1], kp + 'l' + i + '-')}</a>
                 );
                 last = m.index + m[0].length;
                 i++;
