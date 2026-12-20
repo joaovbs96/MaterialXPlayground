@@ -139,13 +139,11 @@
          viewer-app.js (precompiled from js/viewer-app.jsx) consumes it. -->
     <script src="js/shared/texture-formats.js"></script>
 
-    <!-- 360 GIF turntable recording: plain scripts, used by
-         RecordGifDialog (js/shared/mtlx-ui.jsx) on demand. -->
-    <script src="js/shared/gif-encoder.js"></script>
+    <!-- GIF recording (gif-encoder.js, mtlx-turntable.js) loads when the Record
+         dialog first opens (loadGifRecorderScripts, js/shared/mtlx-ui.jsx). -->
     <script src="js/shared/mesh-subdivision.js"></script>
     <script src="js/shared/mesh-displacement.js"></script>
     <script src="js/shared/mesh-udim.js"></script>
-    <script src="js/shared/mtlx-turntable.js"></script>
 
     <!-- Settings store: plain JS, no transform needed. Must precede
          embed/gen/mtlx-engine.js, whose setters route through it. -->
