@@ -57,6 +57,13 @@
         return (lang ? lang + ' implementation' : 'Implementation') + (g === 'graph' ? ' graph' : '');
     }
 
+    const langOf = (target) => TARGET_LABELS[target] || target;
+    function lineLangs(line) {
+        const out = [];
+        (line.items || [line.item]).forEach((it) => { const l = langOf(it.target); if (out.indexOf(l) === -1) out.push(l); });
+        return out;
+    }
+
     const REPO_URL = 'https://github.com/AcademySoftwareFoundation/MaterialX';
     const fileUrl = (version, file) => REPO_URL + '/blob/v' + version + '/libraries/' + file;
 
@@ -71,8 +78,10 @@
     function implLinks(line, row, prevVersion) {
         const it = line.item;
         const base = (row.files || [])[it.fi || 0];
-        const after = it.k !== 'impl-removed' ? (it.file || base) : null;
-        const before = it.k !== 'impl-added' ? (it.pfile || it.file || base) : null;
+        const removed = it.k === 'impl-removed' || it.k === 'lgraph-removed';
+        const added = it.k === 'impl-added' || it.k === 'lgraph-added';
+        const after = !removed ? (it.file || base) : null;
+        const before = !added ? (it.pfile || it.file || base) : null;
         const out = {};
         if (after) out.after = { file: after, url: fileUrl(row.version, after) };
         if (before && prevVersion) out.before = { file: before, url: fileUrl(prevVersion, before) };
@@ -97,10 +106,13 @@
         const byKey = new Map();
         items.forEach((it) => {
             const single = it.k === 'nd-added' || it.k === 'nd-removed';
-            const key = single ? it.k + (it.ver ? ':ver' : '') : JSON.stringify([it.k, it.io, it.port, it.type, it.value, it.old, it.new, it.target, it.file, it.pfile, it.fi]);
+            // Language-specific graph lines merge across languages (one link per language).
+            const key = single ? it.k + (it.ver ? ':ver' : '') : it.k.indexOf('lgraph') === 0 ? it.k
+                : JSON.stringify([it.k, it.io, it.port, it.type, it.value, it.old, it.new, it.target, it.file, it.pfile, it.fi]);
             let line = byKey.get(key);
-            if (!line) { line = { item: it, nds: [], types: [] }; byKey.set(key, line); lines.push(line); }
-            if (it.nd) line.nds.push(it.nd);
+            if (!line) { line = { item: it, items: [], nds: [], types: [] }; byKey.set(key, line); lines.push(line); }
+            line.items.push(it);
+            if (it.nd && line.nds.indexOf(it.nd) === -1) line.nds.push(it.nd);
             if (single) line.types.push((it.ver ? 'version ' + it.ver + ', ' : '') + (it.type || '?') + ' output');
         });
         return lines;
@@ -136,6 +148,15 @@
             case 'impl': return [implLabel(it.target) + ' changed'];
             case 'impl-added': return [implLabel(it.target) + ' added'];
             case 'impl-removed': return [implLabel(it.target) + ' removed'];
+            case 'lgraph-added': case 'lgraph-removed': case 'lgraph-changed': {
+                const langs = lineLangs(line);
+                const names = langs.length > 1 ? langs.slice(0, -1).join('-, ') + '- and ' + langs[langs.length - 1] : langs[0];
+                const list = langs.length > 1 ? langs.slice(0, -1).join(', ') + ' and ' + langs[langs.length - 1] : langs[0];
+                const head = names + '-specific graph' + (langs.length > 1 ? 's ' : ' ');
+                if (it.k === 'lgraph-added') return [head + 'added (' + (langs.length > 1 ? 'replace' : 'replaces') + ' the shared graph for ' + list + ')'];
+                if (it.k === 'lgraph-removed') return [head + 'removed (' + list + (langs.length > 1 ? ' use' : ' uses') + ' the shared graph again)'];
+                return [head + 'changed'];
+            }
             default: return [it.k];
         }
     }
@@ -166,5 +187,5 @@
         };
     }
 
-    root.MtlxDocsHistory = { entryHistory, changedVersions, signatureSince, groupItems, describe, buildFilterIndex, filterOptions, implLabel, rowLinks, implLinks, diffAnchor, fileUrl };
+    root.MtlxDocsHistory = { entryHistory, changedVersions, signatureSince, groupItems, describe, buildFilterIndex, filterOptions, implLabel, langOf, rowLinks, implLinks, diffAnchor, fileUrl };
 })(typeof window !== 'undefined' ? window : globalThis);

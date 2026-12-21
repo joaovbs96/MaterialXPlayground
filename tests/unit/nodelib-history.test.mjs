@@ -246,6 +246,32 @@ test('display names, folders, UI hints and implementation changes are items, wit
   assert.equal(H.implLabel('genmdl:graph'), 'MDL implementation graph');
 });
 
+test('language-specific graphs: added, changed and removed against the shared graph, identical ones silent', () => {
+  const graph = (v) => `<nodegraph name="NG_x_${v}" nodedef="ND_x"><multiply name="m" type="float"><input name="in1" type="float" interfacename="w" /><input name="in2" type="float" value="${v}" /></multiply><output name="out" type="float" nodename="m" /></nodegraph>`;
+  const doc = (body) => `<?xml version="1.0"?><materialx version="1.39">${body}</materialx>`;
+  const rel = (version, { glsl, mdl, osl }) => {
+    const files = [{ path: 'libraries/bxdf/x.mtlx', text: doc('<nodedef name="ND_x" node="x" nodegroup="pbr"><input name="w" type="float" value="1" /><output name="out" type="float" /></nodedef>' + graph(1)) }];
+    if (glsl) files.push({ path: 'libraries/bxdf/genglsl/x.mtlx', text: doc(graph(glsl)) });
+    if (mdl) files.push({ path: 'libraries/bxdf/genmdl/x.mtlx', text: doc(graph(mdl)) });
+    if (osl) files.push({ path: 'libraries/bxdf/genosl/x.mtlx', text: doc(graph(osl)) });
+    return { version, tag: 'v' + version, defs: summarizeFiles(files, new Map()) };
+  };
+  const vs = [rel('1.39.3', {}), rel('1.39.4', { glsl: 2, mdl: 3, osl: 1 }), rel('1.39.5', { glsl: 4, mdl: 3, osl: 1 }), rel('1.39.6', {})];
+  const d = diffHistory(vs);
+  const changes = { versions: d.versions, nodes: d.nodes };
+  const rows = H.entryHistory(changes, 'bxdf', 'pbr', 'x', false).versions;
+  const text = (v) => (rows.find((r) => r.version === v) ? Array.from(H.groupItems(rows.find((r) => r.version === v).items)).map((l) => JSON.parse(JSON.stringify(H.describe(l)))[0]) : []);
+  assert.deepEqual(text('1.39.4'), ['GLSL- and MDL-specific graphs added (replace the shared graph for GLSL and MDL)']);
+  assert.deepEqual(text('1.39.5'), ['GLSL-specific graph changed']);
+  assert.deepEqual(text('1.39.6'), ['GLSL- and MDL-specific graphs removed (GLSL and MDL use the shared graph again)']);
+  const line = H.groupItems(rows.find((r) => r.version === '1.39.4').items)[0];
+  assert.deepEqual(JSON.parse(JSON.stringify(line.items.map((it) => [it.target, it.file]))), [['genglsl', 'bxdf/genglsl/x.mtlx'], ['genmdl', 'bxdf/genmdl/x.mtlx']]);
+  assert.equal(H.implLinks({ item: line.items[1] }, rows.find((r) => r.version === '1.39.4'), '1.39.3').after.url, 'https://github.com/AcademySoftwareFoundation/MaterialX/blob/v1.39.4/libraries/bxdf/genmdl/x.mtlx');
+  // A language graph changing together with the shared graph is covered by the shared line.
+  const both = diffHistory([rel('1.39.4', { glsl: 2 }), { ...rel('1.39.5', { glsl: 5 }), defs: (() => { const r = rel('1.39.5', { glsl: 5 }).defs; r.ND_x = { ...r.ND_x, im: { ...r.ND_x.im, graph: ['changed', 'bxdf/x.mtlx'] } }; return r; })() }]);
+  assert.deepEqual(both.nodes.x.changes[0][1].map((i) => i.k), ['impl']);
+});
+
 test('git blob ids match git for LF and CRLF text', () => {
   assert.equal(gitBlobSha('hello\n'), 'ce013625030ba8dba906f756967f9e9ca394464a');
   assert.equal(gitBlobSha(Buffer.from('hello\r\n')), 'ce013625030ba8dba906f756967f9e9ca394464a');

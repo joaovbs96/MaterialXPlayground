@@ -18,6 +18,7 @@ const INPUT_ATTRS = [
   ["step", "uistep"], ["adv", "uiadvanced"], ["vis", "uivisible"], ["un", "uiname"], ["uf", "uifolder"],
 ];
 const UI_KEYS = ["min", "max", "smin", "smax", "step", "adv", "vis"];
+const LANG_GRAPH = /^gen[^:]*:graph$/;
 
 const sha1 = (s) => createHash("sha1").update(s).digest("hex");
 const short = (s) => sha1(s).slice(0, 10);
@@ -347,14 +348,27 @@ function diffNodedef(nd, a, b) {
   ports("input", a.in, b.in);
   ports("output", a.out, b.out);
   // Implementations per graph or target. A target's source appearing or going (new
-  // generators, MSL inheriting GLSL) is not listed; a graph appearing or going is.
+  // generators, MSL inheriting GLSL) is not listed; a shared graph appearing or going is.
   const ia = a.im, ib = b.im;
   if (ia && ib) {
+    const files = (x, y) => ({ ...(y && y[1] ? { file: y[1] } : {}), ...(x && x[1] ? { pfile: x[1] } : {}) });
+    const fp = (m, k) => (m[k] ? m[k][0] : null);
     Object.keys(ib).forEach((t) => {
-      if (!ia[t]) { if (t.endsWith("graph")) items.push({ ...base, k: "impl-added", target: t, ...(ib[t][1] ? { file: ib[t][1] } : {}) }); }
-      else if (ia[t][0] !== ib[t][0]) items.push({ ...base, k: "impl", target: t, ...(ib[t][1] ? { file: ib[t][1] } : {}), ...(ia[t][1] ? { pfile: ia[t][1] } : {}) });
+      if (LANG_GRAPH.test(t)) return;
+      if (!ia[t]) { if (t === "graph") items.push({ ...base, k: "impl-added", target: t, ...files(null, ib[t]) }); }
+      else if (ia[t][0] !== ib[t][0]) items.push({ ...base, k: "impl", target: t, ...files(ia[t], ib[t]) });
     });
-    Object.keys(ia).forEach((t) => { if (!ib[t] && t.endsWith("graph")) items.push({ ...base, k: "impl-removed", target: t, ...(ia[t][1] ? { pfile: ia[t][1] } : {}) }); });
+    Object.keys(ia).forEach((t) => { if (t === "graph" && !ib[t]) items.push({ ...base, k: "impl-removed", target: t, ...files(ia[t], null) }); });
+    // Language-specific graphs override the shared one for that language; one identical
+    // to the shared graph changes nothing, and a change is only news when the shared one held.
+    const langs = new Set([...Object.keys(ia), ...Object.keys(ib)].filter((t) => LANG_GRAPH.test(t)));
+    [...langs].sort().forEach((t) => {
+      const lang = t.split(":")[0];
+      const was = fp(ia, t), now = fp(ib, t);
+      if (!was && now && now !== fp(ib, "graph")) items.push({ ...base, k: "lgraph-added", target: lang, ...files(null, ib[t]) });
+      else if (was && !now && was !== fp(ia, "graph")) items.push({ ...base, k: "lgraph-removed", target: lang, ...files(ia[t], null) });
+      else if (was && now && was !== now && fp(ia, "graph") === fp(ib, "graph")) items.push({ ...base, k: "lgraph-changed", target: lang, ...files(ia[t], ib[t]) });
+    });
   }
   return items;
 }

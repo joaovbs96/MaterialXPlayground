@@ -35,7 +35,7 @@
 
         // Compare (same file in both releases, jumping to it in GitHub's compare view)
         // or Before / After links, plus View implementation when the page can show it.
-        function ImplLineLinks({ line, row, prevVersion, onViewImplementation }) {
+        function ImplLineLinks({ line, row, prevVersion, onViewImplementation, lang }) {
             const H = window.MtlxDocsHistory;
             const links = H.implLinks(line, row, prevVersion);
             const [anchor, setAnchor] = React.useState('');
@@ -47,7 +47,8 @@
             const base = (f) => f.split('/').pop();
             return (
                 <span className="ml-2 inline-flex flex-wrap items-center gap-x-2 align-baseline">
-                    {onViewImplementation && line.item.k !== 'impl-removed' && (
+                    {lang && <span className="text-[11px] text-fg-subtle">{lang}:</span>}
+                    {onViewImplementation && !lang && line.item.k !== 'impl-removed' && (
                         <button type="button" className={HISTORY_LINK} onClick={() => onViewImplementation(line.nds[0])}>View implementation</button>
                     )}
                     {links.compare ? (
@@ -111,6 +112,10 @@
                                                 {line.item.k.indexOf('impl') === 0 && (
                                                     <ImplLineLinks line={line} row={row} prevVersion={prevVersion} onViewImplementation={onViewImplementation} />
                                                 )}
+                                                {line.item.k.indexOf('lgraph') === 0 && line.items.map((it) => (
+                                                    <ImplLineLinks key={it.target + it.nd} line={{ item: it, nds: [it.nd] }} row={row} prevVersion={prevVersion}
+                                                        lang={H.langOf(it.target) + (line.nds.length > 1 ? ' ' + it.nd : '')} />
+                                                ))}
                                             </li>
                                         ))}
                                         {files.length > 1 && (
