@@ -546,6 +546,9 @@
             const usedIn = React.useMemo(() => (selectedNode && window.usedInExamples
                 ? window.usedInExamples(examplesData, genData, selectedNode.lib, selectedNode.group, selectedNode.name) : []),
             [examplesData, genData, selectedNode]);
+            // "On this page" index (js/docs/page-contents.jsx) over the sections tagged data-docs-toc.
+            const docsPageRef = React.useRef(null);
+            const pageContents = window.useDocsPageSections(docsPageRef, selectedNode ? selKey(selectedNode) : '');
 
             // Auto-generated port tables (nodes with no spec docs): read
             // straight off genData, the pregenerated Layer-2 index, no
@@ -1264,7 +1267,8 @@
                                        against the now-flush (md:-m-6) shell background. */
                                     + (!chromeless && sidebarCollapsed ? ' md:rounded-none md:border-0' : ''))}>
                                 {selectedNode ? (
-                                    <div>
+                                    <div className={inline ? '' : '2xl:flex 2xl:gap-8'}>
+                                    <div ref={docsPageRef} className="min-w-0 flex-1">
                                         <div className="mb-4">
                                             <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-fg-secondary mb-1">
                                                 {selectedNode.lib}<span className="text-fg-faint">/</span><span className="text-fg-muted">{selectedNode.group}</span>
@@ -1402,10 +1406,14 @@
                                             </div>
                                         </div>
 
+                                        {!inline && <DocsPageContentsTop key={selKey(selectedNode)} {...pageContents} />}
+
                                         {/* Related nodes: same family, type variants, close neighbours. */}
+                                        <div data-docs-toc="Related" className="outline-none">
                                         {window.DocsRelatedStrip && relatedData && (
                                             <DocsRelatedStrip items={relatedData[selKey(selectedNode)]} jsonData={jsonData} onOpen={openRelated} />
                                         )}
+                                        </div>
 
                                         {/* Wrapped in PreviewErrorBoundary since previews touch
                                             wasm/GL and a render throw here would otherwise blank
@@ -1484,6 +1492,7 @@
 
                                         {/* Description: paragraphs before the first table, or a
                                             styled placeholder when the spec has no entry at all. */}
+                                        <div data-docs-toc="Description" className="outline-none">
                                         {isUndocumented(selectedNode.info) ? (
                                             <div className="flex items-start gap-3 mt-4 mb-4">
                                                 <div className="w-9 h-9 rounded-[9px] bg-accent-wash/10 border border-accent-wash/25 flex items-center justify-center text-accent-fg shrink-0">
@@ -1517,9 +1526,12 @@
                                             </div>
                                         )}
 
+                                        </div>
+
                                         {/* Port tables: from the spec, or, for undocumented
                                             nodes, synthesized from the MaterialX nodedef with
                                             a disclaimer (suppressed above when already shown). */}
+                                        <div data-docs-toc="Inputs and outputs" className="outline-none">
                                         {effectiveTables.length > 0 ? (
                                             <div className="space-y-6">
                                                 {isAutoTable && !isUndocumented(selectedNode.info) && <AutoDocNotice />}
@@ -1535,35 +1547,44 @@
                                                 showNotice={!isUndocumented(selectedNode.info)}
                                             />
                                         )}
+                                        </div>
 
                                         {/* Notes: prose after/between tables (sub-headings, equations, ...) */}
                                         {selectedNode.info.notes && (
-                                            <RichBlocks
-                                                text={selectedNode.info.notes}
-                                                refs={refs}
-                                                className="mt-8 pt-6 border-t border-line"
-                                            />
+                                            <div data-docs-toc="Notes" className="outline-none">
+                                                <RichBlocks
+                                                    text={selectedNode.info.notes}
+                                                    refs={refs}
+                                                    className="mt-8 pt-6 border-t border-line"
+                                                />
+                                            </div>
                                         )}
 
                                         {/* Shading models: translation tables to and from the others (js/docs/translations.jsx). */}
+                                        <div data-docs-toc="Translations" className="outline-none">
                                         {window.DocsTranslations && translationsData && (
                                             <DocsTranslations data={translationsData} model={selectedNode.name} jsonData={jsonData} onOpenNode={openRelated}
                                                 inVSCode={IN_VSCODE} returnHash={inline ? '' : window.location.hash} />
                                         )}
+                                        </div>
 
                                         {/* Example materials using this node (js/docs/used-in.jsx). */}
+                                        <div data-docs-toc="Example materials" className="outline-none">
                                         <DocsUsedInExamples key={selKey(selectedNode)} examples={usedIn} canOpen={!IN_VSCODE && !chromeless} />
+                                        </div>
 
                                         {/* Definition changes per MaterialX version (js/docs/node-history.jsx). */}
+                                        <div data-docs-toc="History" className="outline-none">
                                         {window.DocsNodeHistory && changesData && (
                                             <DocsNodeHistory key={'h:' + selKey(selectedNode)} history={selectedHistory}
                                                 range={[changesData.versions[0], changesData.versions[changesData.versions.length - 1]]}
                                                 versions={changesData.versions} onViewImplementation={viewImplementationOf} />
                                         )}
+                                        </div>
 
                                         {/* References: footnotes cited by this node */}
                                         {references.length > 0 && (
-                                            <div className="mt-8 pt-6 border-t border-line">
+                                            <div className="mt-8 pt-6 border-t border-line outline-none" data-docs-toc="References">
                                                 <h4 className="text-[11px] font-medium text-fg-subtle mb-3">References</h4>
                                                 <ol className="space-y-2 text-sm text-fg-muted">
                                                     {references.map((r, i) => (
@@ -1583,6 +1604,8 @@
                                                 </ol>
                                             </div>
                                         )}
+                                    </div>
+                                    {!inline && <DocsPageContentsSide {...pageContents} />}
                                     </div>
                                 ) : (
                                     <div className="flex flex-col items-center justify-center gap-3 h-full">

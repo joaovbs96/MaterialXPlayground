@@ -163,6 +163,7 @@ const VIEW_DEPS = {
             'js/docs/node-history.jsx',
             'js/docs/related.jsx',
             'js/docs/translations.jsx',
+            'js/docs/page-contents.jsx',
             'js/node-preview.jsx',
         ],
         app: 'js/docs-app.jsx',
