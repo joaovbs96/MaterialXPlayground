@@ -8,7 +8,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import {
   extractNodedefs, summarizeVersion, encodeHistory, decodeHistory, serializeHistory, diffHistory, checkHistoryAgainstIndex,
-  summarizeFiles, codeHash, gitBlobSha,
+  summarizeFiles, codeHash, gitBlobSha, changeKey, changePath, changeNeedle,
 } from '../../scripts/lib/nodelib-history.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -270,6 +270,41 @@ test('language-specific graphs: added, changed and removed against the shared gr
   // A language graph changing together with the shared graph is covered by the shared line.
   const both = diffHistory([rel('1.39.4', { glsl: 2 }), { ...rel('1.39.5', { glsl: 5 }), defs: (() => { const r = rel('1.39.5', { glsl: 5 }).defs; r.ND_x = { ...r.ND_x, im: { ...r.ND_x.im, graph: ['changed', 'bxdf/x.mtlx'] } }; return r; })() }]);
   assert.deepEqual(both.nodes.x.changes[0][1].map((i) => i.k), ['impl']);
+});
+
+test('upstream attribution: keys, paths, needles, stored provenance and PR links', () => {
+  const it = { k: 'lgraph-added', nd: 'ND_open_pbr_surface_surfaceshader', target: 'genglsl', file: 'bxdf/genglsl/open_pbr_surface.mtlx' };
+  assert.equal(changeKey('1.39.4', 'open_pbr_surface', it), '1.39.4|open_pbr_surface|ND_open_pbr_surface_surfaceshader|lgraph-added|genglsl|');
+  assert.equal(changePath(it, ['bxdf/open_pbr_surface.mtlx']), 'libraries/bxdf/genglsl/open_pbr_surface.mtlx');
+  assert.equal(changePath({ k: 'uiname', fi: 1 }, ['a.mtlx', 'bxdf/open_pbr_surface.mtlx']), 'libraries/bxdf/open_pbr_surface.mtlx');
+  assert.deepEqual(changeNeedle(it), { status: 'added' });
+  assert.deepEqual(changeNeedle({ k: 'uiname', new: 'Transmission Scatter Anisotropy' }), { plus: 'uiname="Transmission Scatter Anisotropy"' });
+  assert.deepEqual(changeNeedle({ k: 'node-added' }, 'open_pbr_surface'), { plus: 'node="open_pbr_surface"' });
+  assert.deepEqual(changeNeedle({ k: 'impl', target: 'genglsl' }), { code: true });
+  assert.equal(changeNeedle({ k: 'impl', target: 'graph' }), null);
+  const prov = { commits: { '50cee47': [2539, 'Restrict optimized BSDF graphs to hardware targets (#2539)'], c86d69c: [2215, 'Refactor MDL graph'] },
+    attrib: { 'k|b': ['c86d69c'], 'k|a': ['50cee47', 'c86d69c'] } };
+  const text = serializeHistory(encodeHistory(versions, 'test', prov));
+  const json = JSON.parse(text);
+  assert.deepEqual(Object.keys(json.attrib), ['k|a', 'k|b']);
+  assert.equal(serializeHistory(encodeHistory(decodeHistory(json), 'test', { commits: json.commits, attrib: json.attrib })), text);
+  const line = { item: { c: ['50cee47'] }, items: [{ c: ['50cee47'] }, { c: ['c86d69c', 'abc1234'] }] };
+  assert.deepEqual(JSON.parse(JSON.stringify(H.commitLinks(line, prov.commits))), [
+    { sha: '50cee47', pr: 2539, title: 'Restrict optimized BSDF graphs to hardware targets (#2539)', label: '#2539', url: 'https://github.com/AcademySoftwareFoundation/MaterialX/pull/2539' },
+    { sha: 'c86d69c', pr: 2215, title: 'Refactor MDL graph', label: '#2215', url: 'https://github.com/AcademySoftwareFoundation/MaterialX/pull/2215' },
+    { sha: 'abc1234', pr: null, title: '', label: 'abc1234', url: 'https://github.com/AcademySoftwareFoundation/MaterialX/commit/abc1234' },
+  ]);
+});
+
+test('the committed attribution matches the known open_pbr_surface pull requests', () => {
+  const json = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'data', 'nodelib-history.json'), 'utf8'));
+  const pr = (key) => (json.attrib[key] || []).map((sha) => json.commits[sha][0]);
+  const nd = 'ND_open_pbr_surface_surfaceshader';
+  assert.deepEqual(pr('1.39.4|open_pbr_surface|' + nd + '|lgraph-added|genglsl|'), [2539]);
+  assert.deepEqual(pr('1.39.4|open_pbr_surface|' + nd + '|lgraph-added|genmdl|'), [2215]);
+  assert.deepEqual(pr('1.39.5|open_pbr_surface|' + nd + '|lgraph-removed|genglsl|'), [2832]);
+  assert.deepEqual(pr('1.39.5|open_pbr_surface|' + nd + '|lgraph-removed|genmdl|'), [2832]);
+  assert.equal(json.attrib['1.39.4|open_pbr_surface|' + nd + '|lgraph-added|genglsl|'][0], '50cee47');
 });
 
 test('git blob ids match git for LF and CRLF text', () => {

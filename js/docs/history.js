@@ -22,7 +22,7 @@
         const versions = (node.changes || [])
             .map(([v, items, files]) => ({ version: v, items: items.filter(own), files: files || [] }))
             .filter((x) => x.items.length);
-        return { since, sig: node.sig || {}, versions };
+        return { since, sig: node.sig || {}, versions, commits: changes.commits || {} };
     }
 
     // Versions a sidebar entry changed in (node-added excluded: that is New in).
@@ -89,6 +89,16 @@
             out.compare = { file: after, url: REPO_URL + '/compare/v' + prevVersion + '...v' + row.version };
         }
         return out;
+    }
+
+    // Upstream commits behind a line (union over its items): [{ sha, pr, title, url, label }].
+    function commitLinks(line, commits) {
+        const seen = [];
+        (line.items || [line.item]).forEach((it) => (it.c || []).forEach((sha) => { if (seen.indexOf(sha) === -1) seen.push(sha); }));
+        return seen.map((sha) => {
+            const [pr, title] = (commits && commits[sha]) || [null, ''];
+            return { sha, pr, title, label: pr ? '#' + pr : sha, url: pr ? REPO_URL + '/pull/' + pr : REPO_URL + '/commit/' + sha };
+        });
     }
 
     // GitHub's per-file anchor in a compare view: "diff-" + sha256 of the repo path.
@@ -187,5 +197,5 @@
         };
     }
 
-    root.MtlxDocsHistory = { entryHistory, changedVersions, signatureSince, groupItems, describe, buildFilterIndex, filterOptions, implLabel, langOf, rowLinks, implLinks, diffAnchor, fileUrl };
+    root.MtlxDocsHistory = { entryHistory, changedVersions, signatureSince, groupItems, describe, buildFilterIndex, filterOptions, implLabel, langOf, rowLinks, implLinks, commitLinks, diffAnchor, fileUrl };
 })(typeof window !== 'undefined' ? window : globalThis);

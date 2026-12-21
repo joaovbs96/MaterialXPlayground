@@ -63,6 +63,23 @@
             );
         }
 
+        // "PR #2539" or "one of #2759, #2832": the upstream change(s) behind a line.
+        function CommitLinks({ line, commits }) {
+            const links = window.MtlxDocsHistory.commitLinks(line, commits);
+            if (!links.length) return null;
+            return (
+                <span className="ml-2 inline-flex flex-wrap items-center gap-x-1.5 align-baseline text-[11px] text-fg-subtle">
+                    {links.length === 1 ? (links[0].pr ? 'PR' : 'Commit') : 'One of'}
+                    {links.map((l) => <ExtLink key={l.sha} href={l.url} title={(l.title || l.sha) + (l.pr ? ' (commit ' + l.sha + ')' : '')}>{l.label}</ExtLink>)}
+                </span>
+            );
+        }
+
+        // A merged language-graph line whose languages came from different upstream changes
+        // shows each language's PR beside its links, not a misleading "One of".
+        const splitCommits = (line) => line.item.k.indexOf('lgraph') === 0 && line.items.length > 1
+            && new Set(line.items.map((it) => (it.c || []).join(','))).size > 1;
+
         // history: MtlxDocsHistory.entryHistory(...); range: [first, last] covered versions;
         // versions: every covered version (previous-release links); onViewImplementation(nd).
         function DocsNodeHistory({ history, range, versions, onViewImplementation }) {
@@ -112,9 +129,13 @@
                                                 {line.item.k.indexOf('impl') === 0 && (
                                                     <ImplLineLinks line={line} row={row} prevVersion={prevVersion} onViewImplementation={onViewImplementation} />
                                                 )}
+                                                {!splitCommits(line) && <CommitLinks line={line} commits={history.commits} />}
                                                 {line.item.k.indexOf('lgraph') === 0 && line.items.map((it) => (
-                                                    <ImplLineLinks key={it.target + it.nd} line={{ item: it, nds: [it.nd] }} row={row} prevVersion={prevVersion}
-                                                        lang={H.langOf(it.target) + (line.nds.length > 1 ? ' ' + it.nd : '')} />
+                                                    <React.Fragment key={it.target + it.nd}>
+                                                        <ImplLineLinks line={{ item: it, nds: [it.nd] }} row={row} prevVersion={prevVersion}
+                                                            lang={H.langOf(it.target) + (line.nds.length > 1 ? ' ' + it.nd : '')} />
+                                                        {splitCommits(line) && <CommitLinks line={{ item: it }} commits={history.commits} />}
+                                                    </React.Fragment>
                                                 ))}
                                             </li>
                                         ))}

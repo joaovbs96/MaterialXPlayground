@@ -33,7 +33,7 @@ import {
 } from "./lib/nodedef-extract.mjs";
 import { parsePresetCatalog, buildExampleUsage, makeExampleReader } from "./lib/example-usage.mjs";
 import { PLAYGROUND_ENTRIES } from "./build-gallery.mjs";
-import { decodeHistory, encodeHistory, serializeHistory, diffHistory, checkHistoryAgainstIndex, summarizeFiles, codeHash } from "./lib/nodelib-history.mjs";
+import { decodeHistory, encodeHistory, serializeHistory, diffHistory, checkHistoryAgainstIndex, summarizeFiles, codeHash, changeKey } from "./lib/nodelib-history.mjs";
 import { buildRelated } from "./lib/related-nodes.mjs";
 import { extractTranslation, splitTranslationName } from "./lib/translation-tables.mjs";
 
@@ -358,13 +358,24 @@ async function buildChanges() {
   const text = (await readFile(NODELIB_HISTORY_PATH, "utf8")).replace(/\r\n/g, "\n");
   const json = JSON.parse(text);
   const versions = decodeHistory(json);
-  if (serializeHistory(encodeHistory(versions, json.meta && json.meta.source)) !== text) {
+  const provenance = json.commits ? { commits: json.commits, attrib: json.attrib || {} } : null;
+  if (serializeHistory(encodeHistory(versions, json.meta && json.meta.source, provenance)) !== text) {
     fail("scripts/data/nodelib-history.json is not in canonical form (decode, encode, serialize differs): regenerate it with `npm run nodelib:history`");
   }
   await checkHistoryAgainstMirror(versions[versions.length - 1]);
   const diff = diffHistory(versions);
+  // Upstream commits per change item (recorded by npm run nodelib:history), and the ones used.
+  const commits = {};
+  if (provenance) {
+    Object.keys(diff.nodes).forEach((node) => (diff.nodes[node].changes || []).forEach(([version, items]) => items.forEach((it) => {
+      const shas = provenance.attrib[changeKey(version, node, it)];
+      if (!shas) return;
+      it.c = shas;
+      shas.forEach((sha) => { if (provenance.commits[sha]) commits[sha] = provenance.commits[sha]; });
+    })));
+  }
   log(`history: ${versions.length} versions (${diff.versions[0]} to ${diff.versions[diff.versions.length - 1]}), ${Object.keys(diff.nodes).length} nodes, ${diff.removedNodes.length} removed along the way`);
-  return { versions, changes: { meta: { first: diff.versions[0], note: "Diffed from scripts/data/nodelib-history.json nodedefs, not specification text." }, versions: diff.versions, nodes: diff.nodes, removed: diff.removed } };
+  return { versions, changes: { meta: { first: diff.versions[0], note: "Diffed from scripts/data/nodelib-history.json nodedefs, not specification text." }, versions: diff.versions, nodes: diff.nodes, removed: diff.removed, commits } };
 }
 
 /** Related strip per sidebar entry (scripts/lib/related-nodes.mjs), described
@@ -422,7 +433,7 @@ async function buildTranslations(db, index) {
 /** One node per line, so a regenerated file diffs readably. */
 function serializeChanges(c) {
   const lines = Object.keys(c.nodes).map((n) => JSON.stringify(n) + ":" + JSON.stringify(c.nodes[n]));
-  return `{"meta":${JSON.stringify(c.meta)},\n"versions":${JSON.stringify(c.versions)},\n"removed":${JSON.stringify(c.removed || [])},\n"nodes":{\n${lines.join(",\n")}\n}}\n`;
+  return `{"meta":${JSON.stringify(c.meta)},\n"versions":${JSON.stringify(c.versions)},\n"removed":${JSON.stringify(c.removed || [])},\n"commits":${JSON.stringify(c.commits || {})},\n"nodes":{\n${lines.join(",\n")}\n}}\n`;
 }
 
 /** Runs sanity checks against the in-memory db/index (never committed

@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // scripts/build-nodelib-history.mjs: one-off fetch of every HISTORY_TAGS release's
 // library .mtlx files into scripts/data/nodelib-history.json (npm run nodelib:history).
-// Needs network, run only when a release is added; GITHUB_TOKEN optional.
+// Needs network, run only when a release is added. Uses GITHUB_TOKEN or `gh auth token`
+// for the GitHub API (commit and PR attribution of each change); never at runtime.
 
 import { writeFile, rename } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { MTLX_VERSIONS, DEFAULT_MTLX_VERSION } from "./lib/mtlx-versions.mjs";
-import { summarizeFiles, gitBlobSha, codeHash, encodeHistory, serializeHistory, decodeHistory } from "./lib/nodelib-history.mjs";
+import { summarizeFiles, gitBlobSha, codeHash, encodeHistory, serializeHistory, decodeHistory, diffHistory, changeKey, changePath, changeNeedle } from "./lib/nodelib-history.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_PATH = path.join(REPO_ROOT, "scripts", "data", "nodelib-history.json");
@@ -22,7 +24,10 @@ const HISTORY_TAGS = [
 ];
 
 const headers = { "User-Agent": "materialx-playground-nodelib-history" };
-if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+const ghToken = () => { try { return execFileSync("gh", ["auth", "token"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return ""; } };
+const TOKEN = process.env.GITHUB_TOKEN || ghToken();
+if (TOKEN) headers.Authorization = `Bearer ${TOKEN}`;
+else console.warn("nodelib:history: no GITHUB_TOKEN and no `gh auth token`; the GitHub API allows 60 unauthenticated requests per hour, so attribution will likely stop at the rate limit");
 
 async function fetchText(url, attempts = 3) {
   let last;
@@ -31,6 +36,9 @@ async function fetchText(url, attempts = 3) {
       const res = await fetch(url, { headers });
       if (res.ok) return await res.text();
       last = new Error(`HTTP ${res.status} for ${url}`);
+      if ((res.status === 403 || res.status === 429) && res.headers.get("x-ratelimit-remaining") === "0") {
+        throw new Error(`GitHub API rate limit reached (resets ${new Date(1000 * Number(res.headers.get("x-ratelimit-reset"))).toISOString()}); set GITHUB_TOKEN or run \`gh auth login\``);
+      }
       if (res.status === 403 || res.status === 404) break;
     } catch (e) {
       last = new Error(`${e.message} for ${url}`);
@@ -63,6 +71,86 @@ async function mapLimit(items, limit, fn) {
   return out;
 }
 
+// A changed source line that is more than a comment or whitespace.
+const codeLine = (l) => l.replace(/\/\/.*$/, "").replace(/\/\*.*?\*\//g, "").replace(/^\s*\*.*$/, "").replace(/^\s*\/\*.*$/, "").trim() !== "";
+const api = async (p) => JSON.parse(await fetchText(`https://api.github.com/repos/${REPO}/${p}`));
+
+/** Commit ids reachable from `head` but not from `base`. */
+async function rangeShas(base, head) {
+  const out = new Set();
+  for (let page = 1; ; page++) {
+    const j = await api(`compare/${base}...${head}?per_page=100&page=${page}`);
+    j.commits.forEach((c) => out.add(c.sha));
+    if (j.commits.length < 100 || out.size >= j.total_commits) return out;
+  }
+}
+
+/** Commits in `range` that touched `file` (newest first), from its path history at `head`. */
+async function pathCommits(file, head, range) {
+  const out = [];
+  for (let page = 1; page < 10; page++) {
+    const list = await api(`commits?sha=${head}&path=${encodeURIComponent(file)}&per_page=100&page=${page}`);
+    const inRange = list.filter((c) => range.has(c.sha));
+    out.push(...inRange);
+    if (list.length < 100 || inRange.length < list.length) break;
+  }
+  return out;
+}
+
+// Upstream squash merges end their title with "(#1234)"; merge commits say "Merge pull request #1234".
+const prOf = (message) => { const m = /\(#(\d+)\)\s*$/m.exec(message.split("\n")[0]) || /^Merge pull request #(\d+)/.exec(message); return m ? Number(m[1]) : null; };
+
+/** { commits: { sha7: [pr, title] }, attrib: { changeKey: [sha7...] } } for every change item. */
+async function attribute(versions) {
+  const diff = diffHistory(versions);
+  const tagOf = new Map(versions.map((v) => [v.version, v.tag]));
+  const order = versions.map((v) => v.version);
+  const jobs = new Map();
+  Object.keys(diff.nodes).forEach((node) => (diff.nodes[node].changes || []).forEach(([version, items, files]) => items.forEach((it) => {
+    const file = changePath(it, files);
+    if (!file) return;
+    if (!jobs.has(version)) jobs.set(version, []);
+    jobs.get(version).push({ key: changeKey(version, node, it), node, it, file });
+  })));
+  const commits = {}, attrib = {}, details = new Map();
+  const detail = async (sha) => { if (!details.has(sha)) details.set(sha, await api(`commits/${sha}`)); return details.get(sha); };
+  const counts = { one: 0, several: 0, none: 0 };
+  for (const version of order) {
+    const list = jobs.get(version);
+    if (!list) continue;
+    const tag = tagOf.get(version), prev = tagOf.get(order[order.indexOf(version) - 1]);
+    const range = await rangeShas(prev, tag);
+    const byFile = new Map();
+    for (const file of new Set(list.map((j) => j.file))) byFile.set(file, await pathCommits(file, tag, range));
+    for (const { key, node, it, file } of list) {
+      let cands = byFile.get(file);
+      const needle = changeNeedle(it, node);
+      if (cands.length > 1 && needle) {
+        const hits = [];
+        for (const c of cands) {
+          const f = ((await detail(c.sha)).files || []).find((x) => x.filename === file || x.previous_filename === file);
+          if (!f) continue;
+          const lines = (f.patch || "").split("\n");
+          const ok = needle.status ? f.status === needle.status
+            : needle.code ? lines.some((l) => (l[0] === "+" || l[0] === "-") && !/^[+-]{3}/.test(l) && codeLine(l.slice(1)))
+            : needle.plus ? lines.some((l) => l[0] === "+" && l.includes(needle.plus))
+              : needle.minus ? lines.some((l) => l[0] === "-" && l.includes(needle.minus))
+                : lines.some((l) => (l[0] === "+" || l[0] === "-") && l.includes(needle.any));
+          if (ok || !f.patch) hits.push(c);
+        }
+        if (hits.length) cands = hits;
+      }
+      counts[cands.length === 0 ? "none" : cands.length === 1 ? "one" : "several"]++;
+      if (!cands.length) continue;
+      attrib[key] = cands.map((c) => c.sha.slice(0, 7));
+      cands.forEach((c) => { commits[c.sha.slice(0, 7)] = [prOf(c.commit.message), c.commit.message.split("\n")[0].slice(0, 120)]; });
+    }
+    console.log(`attribution ${tag}: ${list.length} items over ${byFile.size} files, ${range.size} commits in range`);
+  }
+  console.log(`attribution: ${counts.one} items to one commit, ${counts.several} to several, ${counts.none} to none`);
+  return { commits, attrib };
+}
+
 async function main() {
   const newest = HISTORY_TAGS[HISTORY_TAGS.length - 1];
   if (newest !== `v${DEFAULT_MTLX_VERSION}`) throw new Error(`HISTORY_TAGS ends at ${newest}, the default MaterialX version is ${DEFAULT_MTLX_VERSION}: add the new tag`);
@@ -86,7 +174,8 @@ async function main() {
     versions.push({ version: tag.slice(1), tag, defs });
   }
 
-  const encoded = encodeHistory(versions, `github.com/${REPO} libraries/ at each release tag`);
+  const provenance = await attribute(versions);
+  const encoded = encodeHistory(versions, `github.com/${REPO} libraries/ at each release tag`, provenance);
   const text = serializeHistory(encoded);
   // Round trip before writing: the committed text must decode to what was fetched.
   const back = decodeHistory(JSON.parse(text));

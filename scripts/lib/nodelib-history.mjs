@@ -259,8 +259,13 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** [{version, tag, defs}] oldest first -> committed shape: the first
  * version in full, every later one as { changed, removed } against the previous. */
-export function encodeHistory(versions, source) {
+export function encodeHistory(versions, source, provenance = null) {
   const out = { meta: { source, note: "Nodedef summaries per MaterialX release; regenerate with npm run nodelib:history." }, versions: [] };
+  if (provenance) {
+    const sorted = (m) => { const o = {}; Object.keys(m).sort().forEach((k) => { o[k] = m[k]; }); return o; };
+    out.commits = sorted(provenance.commits);
+    out.attrib = sorted(provenance.attrib);
+  }
   let prev = null;
   for (const v of versions) {
     if (!prev) {
@@ -306,7 +311,41 @@ export function serializeHistory(json) {
     if (v.defs) return head + `   "defs": {\n${defLines(v.defs)}\n   } }`;
     return head + `   "removed": ${JSON.stringify(v.removed)},\n   "changed": {\n${defLines(v.changed)}\n   } }`;
   });
-  return `{ "meta": ${JSON.stringify(json.meta)},\n "versions": [\n${parts.join(",\n")}\n ] }\n`;
+  const table = (m) => "{\n" + Object.keys(m).map((k) => "  " + JSON.stringify(k) + ": " + JSON.stringify(m[k])).join(",\n") + "\n }";
+  const prov = json.commits ? `,\n "commits": ${table(json.commits)},\n "attrib": ${table(json.attrib)}` : "";
+  return `{ "meta": ${JSON.stringify(json.meta)},\n "versions": [\n${parts.join(",\n")}\n ]${prov} }\n`;
+}
+
+/** Stable id of one change item, for its upstream commit attribution. */
+export function changeKey(version, node, it) {
+  return [version, node, it.nd || "", it.k, it.port || it.target || "", it.k === "node-added" ? it.lib + "/" + (it.group || "") : ""].join("|");
+}
+
+/** The library file a change item is about ("libraries/..."), from its row's files. */
+export function changePath(it, files) {
+  const f = it.file || it.pfile || (files || [])[it.fi || 0];
+  return f ? "libraries/" + f : "";
+}
+
+/** Text a commit's patch must touch to have made this change, or null when any edit of the file could. */
+export function changeNeedle(it, node) {
+  switch (it.k) {
+    case "node-added": return { plus: 'node="' + node + '"' };
+    case "impl": return it.target === "graph" || /:graph$/.test(it.target) ? null : { code: true };
+    case "uiname": return { plus: 'uiname="' + it.new + '"' };
+    case "uifolder": return { plus: 'uifolder="' + it.new + '"' };
+    case "nd-added": case "renamed": return { plus: 'name="' + it.nd + '"' };
+    case "nd-removed": return { minus: 'name="' + it.nd + '"' };
+    case "input-added": case "output-added": return { plus: 'name="' + it.port + '"' };
+    case "input-removed": case "output-removed": return { minus: 'name="' + it.port + '"' };
+    case "default": case "ui": case "enum": case "uniform": case "type": return { any: 'name="' + it.port + '"' };
+    case "version": case "nodegroup": case "deprecated": return { any: 'name="' + it.nd + '"' };
+    case "lgraph-added": return { status: "added" };
+    case "impl-added": return { plus: 'nodedef="' + it.nd + '"' };
+    case "lgraph-removed": return { status: "removed" };
+    case "impl-removed": return { minus: 'nodedef="' + it.nd + '"' };
+    default: return null;
+  }
 }
 
 const outSummary = (d) => (d.out.length === 1 ? d.out[0].t : d.out.map((o) => o.t).join("+")) || "";
