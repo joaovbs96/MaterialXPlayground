@@ -17,8 +17,8 @@
         const abs = Math.abs(n);
         let out;
         if (abs !== 0 && abs < 0.01) out = trimZeros(n.toPrecision(decimals)).replace('e+', 'e');
-        else if (abs >= 1e6) out = trimZeros(n.toExponential(decimals)).replace('e+', 'e');
         else {
+            // Fixed notation at any size: integer digits are never dropped.
             let d = decimals;
             out = trimZeros(n.toFixed(d));
             while (!Number.isInteger(n) && out.indexOf('.') === -1 && d < 15) out = trimZeros(n.toFixed(++d));
@@ -38,8 +38,9 @@
             let clash = false;
             const out = text.replace(NUMBER_RE, (m) => {
                 const f = formatNumber(m, d);
-                if (seen.has(f) && Number(seen.get(f)) !== Number(m)) clash = true;
-                seen.set(f, m);
+                const v = Number(f);
+                if (seen.has(v) && seen.get(v) !== Number(m)) clash = true;
+                seen.set(v, Number(m));
                 return f;
             });
             if (!clash || d >= 15) return out;

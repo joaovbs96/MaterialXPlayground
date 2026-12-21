@@ -3,16 +3,16 @@
 // nodes often connected in the example materials, and shading-model translations.
 
 // Per-group caps; a node listed by an earlier group is not repeated.
-const CAPS = { variant: 2, family: 4, nearby: 2, often: 3, translates: 3 };
+const CAPS = { variant: 2, family: 4, nearby: 2, often: 3, usedwith: 2, translates: 3 };
 // A connection counts as "often" when at least this many different examples make it.
 const MIN_EXAMPLES = 3;
-// Spec sections (or spec-less nodegroups) up to this size give neighbour suggestions.
-const SMALL_GROUP = 8;
+// Spec sections up to this size give neighbour suggestions.
+const SMALL_GROUP = 4;
 // Utility nodes wired everywhere: "often connected" says nothing about them.
 const HUBS = new Set(["add", "subtract", "multiply", "divide", "mix", "dot", "constant", "convert", "clamp", "extract", "combine2", "combine3", "combine4", "separate2", "separate3", "separate4"]);
 
-// members: "name" or "group/name" (for names filed in several groups).
-// lines: target -> difference line, worded from that node's spec description.
+// members: "name" or "group/name" (for names filed in several groups); sets: the closest
+// siblings, listed first on a member's page; lines: target -> one-liner from its spec text.
 export const FAMILIES = [
   {
     id: "image", members: ["image", "tiledimage", "hextiledimage", "triplanarprojection", "latlongimage"],
@@ -41,6 +41,7 @@ export const FAMILIES = [
   },
   {
     id: "ramp", members: ["ramplr", "ramptb", "ramp4", "splitlr", "splittb", "ramp", "ramp_gradient"],
+    sets: [["ramplr", "ramptb", "ramp4"], ["splitlr", "splittb"], ["ramp", "ramp_gradient", "ramp4"]],
     lines: {
       ramplr: "Linear ramp from left to right.",
       ramptb: "Linear ramp from top to bottom.",
@@ -51,6 +52,7 @@ export const FAMILIES = [
   },
   {
     id: "blend", members: ["compositing/mix", "over", "plus", "minus", "difference", "screen", "overlay", "burn", "dodge"],
+    sets: [["burn", "dodge"], ["screen", "overlay"], ["plus", "minus", "difference"], ["compositing/mix", "over"]],
     lines: {
       "compositing/mix": "Linear blend from bg to fg by the mix amount.",
       over: "Composites fg over bg using their color4 alpha.",
@@ -111,6 +113,8 @@ export const FAMILIES = [
   },
   {
     id: "channel", members: ["separate2", "separate3", "separate4", "combine2", "combine3", "combine4", "extract"],
+    sets: [["combine2", "separate2"], ["combine3", "separate3"], ["combine4", "separate4"], ["combine2", "combine3", "combine4"],
+      ["separate2", "separate3", "separate4", "extract"]],
     lines: {
       separate2: "Splits a 2-channel stream into float outputs.",
       separate3: "Splits a 3-channel stream into float outputs.",
@@ -123,7 +127,7 @@ export const FAMILIES = [
   },
   // Families without curated lines: the cards show each target's own first sentence.
   { id: "arithmetic", members: ["math/add", "subtract", "math/multiply", "divide", "modulo"], lines: {} },
-  { id: "trig", members: ["sin", "cos", "tan", "asin", "acos", "atan2"], lines: {} },
+  { id: "trig", members: ["sin", "cos", "tan", "asin", "acos", "atan2"], sets: [["sin", "asin"], ["cos", "acos"], ["tan", "atan2"], ["asin", "acos", "atan2"]], lines: {} },
   { id: "rounding", members: ["floor", "ceil", "round", "fract"], lines: {} },
   { id: "minmax", members: ["min", "max", "clamp", "mincomponent", "maxcomponent"], lines: {} },
   { id: "geometry-streams", members: ["position", "normal", "tangent", "bitangent", "texcoord"], lines: {} },
@@ -135,9 +139,14 @@ export const FAMILIES = [
   { id: "vector-math", members: ["dotproduct", "crossproduct", "normalize", "magnitude", "distance"], lines: {} },
   { id: "exponent", members: ["power", "safepower", "sqrt", "exp", "ln"], lines: {} },
   { id: "gltf-images", members: ["gltf_image", "gltf_colorimage", "gltf_normalmap", "gltf_anisotropy_image", "gltf_iridescence_thickness"], lines: {} },
-  { id: "lama-closures", members: ["LamaDiffuse", "LamaConductor", "LamaDielectric", "LamaGeneralizedSchlick", "LamaSheen", "LamaSSS", "LamaTranslucent", "LamaIridescence", "LamaEmission"], lines: {} },
+  {
+    id: "lama-closures", lines: {},
+    members: ["LamaDiffuse", "LamaConductor", "LamaDielectric", "LamaGeneralizedSchlick", "LamaSheen", "LamaSSS", "LamaTranslucent", "LamaIridescence", "LamaEmission"],
+    sets: [["LamaDiffuse", "LamaSSS", "LamaTranslucent", "LamaEmission"], ["LamaConductor", "LamaDielectric", "LamaGeneralizedSchlick", "LamaIridescence"],
+      ["LamaSheen", "LamaDiffuse", "LamaIridescence", "LamaEmission"]],
+  },
   { id: "lama-combine", members: ["LamaLayer", "LamaMix", "LamaAdd", "LamaSurface"], lines: {} },
-  // sets: members of the same colour space are listed first.
+  // Sets group each colour space; scene-linear wide gamuts last.
   {
     id: "colour-transforms", lines: {},
     members: ["g18_rec709_to_lin_rec709", "g22_rec709_to_lin_rec709", "rec709_display_to_lin_rec709", "srgb_texture_to_lin_rec709",
@@ -146,7 +155,8 @@ export const FAMILIES = [
       "lin_rec2020_scene_to_lin_rec709", "lin_ciexyzd65_scene_to_lin_rec709"],
     sets: [["g18_rec709_to_lin_rec709", "g22_rec709_to_lin_rec709", "rec709_display_to_lin_rec709", "srgb_texture_to_lin_rec709"],
       ["acescg_to_lin_rec709", "g22_ap1_to_lin_rec709", "srgb_ap1_scene_to_lin_rec709", "lin_ap0_scene_to_lin_rec709"],
-      ["adobergb_to_lin_rec709", "lin_adobergb_to_lin_rec709"], ["srgb_displayp3_to_lin_rec709", "lin_displayp3_to_lin_rec709"]],
+      ["adobergb_to_lin_rec709", "lin_adobergb_to_lin_rec709"], ["srgb_displayp3_to_lin_rec709", "lin_displayp3_to_lin_rec709"],
+      ["lin_rec2020_scene_to_lin_rec709", "lin_ciexyzd65_scene_to_lin_rec709", "lin_ap0_scene_to_lin_rec709", "lin_displayp3_to_lin_rec709", "lin_adobergb_to_lin_rec709"]],
   },
   // Pairs: a node and its closest counterpart elsewhere in the library.
   { id: "npr-view", members: ["viewdirection", "facingratio"], lines: {} },
@@ -154,9 +164,13 @@ export const FAMILIES = [
   { id: "usd-transform", members: ["UsdTransform2d", "place2d"], lines: {} },
   { id: "usd-texture", members: ["UsdUVTexture", "image"], lines: {} },
   { id: "surface-unlit", members: ["surface_unlit", "pbr/surface"], lines: {} },
-  { id: "displacement", members: ["displacement", "surfacematerial"], lines: {} },
+  { id: "materials", members: ["surfacematerial", "volumematerial"], lines: {} },
+  { id: "random", members: ["randomfloat", "randomcolor"], lines: {} },
   { id: "translation", members: ["standard_surface_to_open_pbr_surface", "open_pbr_surface_to_standard_surface", "standard_surface_to_gltf_pbr", "standard_surface_to_UsdPreviewSurface"], lines: {} },
 ];
+
+// "Used with": a node and the node it is wired into, curated (not a family).
+export const USED_WITH = [["displacement", "surfacematerial"]];
 
 /** Spec markdown to one plain sentence (backticks kept for code), at most ~140 characters. */
 export function firstSentence(md) {
@@ -178,7 +192,7 @@ const shapeStem = (n) => n.toLowerCase().replace(/^(hex)?tiled/, "").replace(/s$
 
 /** entries: [{ lib, group, name, desc, section }] in spec order; links: { "a:t>b:t": [examples] };
  * homeOf(name, type) -> entry key or null; translations: nodelib-translations.json. Returns
- * { key: [{ lib, group, name, kind, line?, curated?, n? }] }, kind: variant|family|nearby|often|translates. */
+ * { key: [{ lib, group, name, kind, line?, curated?, n? }] }, kind: variant|family|nearby|often|usedwith|translates. */
 export function buildRelated(entries, { links = {}, homeOf = () => null, translations = null } = {}) {
   const key = (e) => e.lib + "/" + e.group + "/" + e.name;
   const byKey = new Map(entries.map((e, i) => [key(e), { ...e, order: i }]));
@@ -200,6 +214,10 @@ export function buildRelated(entries, { links = {}, homeOf = () => null, transla
     familyOf.get(key(e)).push(f);
     if (f.lines[m] && !curated.has(key(e))) curated.set(key(e), f.lines[m]);
   }));
+  FAMILIES.forEach((f) => (f.sets || []).flat().forEach((m) => {
+    if (!f.members.includes(m)) throw new Error(`related family ${f.id}: set lists non-member ${m}`);
+  }));
+  USED_WITH.flat().forEach((m) => { if (!resolve(m)) throw new Error(`related used-with: ${m} does not resolve to exactly one node`); });
   FAMILIES.forEach((f) => Object.keys(f.lines).forEach((m) => {
     if (!f.members.includes(m)) throw new Error(`related family ${f.id}: line for non-member ${m}`);
   }));
@@ -255,30 +273,32 @@ export function buildRelated(entries, { links = {}, homeOf = () => null, transla
       if (own) tr.push(...(byName.get(own.source) || []), ...(byName.get(own.target) || []));
     }
     take("translates", tr);
-    // Family: curated members (same dimension first), tiled shape variants, and for a spec-less
-    // node without a curated family its small nodegroup. Spec neighbours only in small sections.
+    // Family: per curated family its closest sets first (same dimension first), families
+    // interleaved, then tiled shape variants. Spec neighbours only for small spec sections.
     const fams = familyOf.get(k) || [];
-    const famCands = [];
     const sameDim = (t) => { const td = dimStem(t.name); return !ed || !td || td.dim === ed.dim; };
-    fams.forEach((f) => {
-      const set = (f.sets || []).find((x) => x.some((m) => resolve(m) === e)) || [];
-      const ms = [...set, ...f.members.filter((m) => !set.includes(m))].map(resolve);
-      famCands.push(...ms.filter(sameDim), ...ms.filter((t) => !sameDim(t)));
+    const perFam = fams.map((f) => {
+      const near = (f.sets || []).filter((x) => x.some((m) => resolve(m) === e)).flat();
+      const ms = [...new Set([...near, ...f.members])].map(resolve);
+      return [...ms.filter(sameDim), ...ms.filter((t) => !sameDim(t))];
     });
+    const famCands = [];
+    for (let i = 0; perFam.some((l) => i < l.length); i++) perFam.forEach((l) => { if (i < l.length) famCands.push(l[i]); });
     famCands.push(...all.filter((t) => t.group === e.group && t !== e && shapeStem(t.name) === shapeStem(e.name)));
-    const small = (peers.get(groupOf(e)) || []).length <= SMALL_GROUP;
-    const near = small && !fams.length ? (peers.get(groupOf(e)) || []).filter((t) => t !== e)
-      .sort((a, b) => Math.abs(a.order - e.order) - Math.abs(b.order - e.order) || b.order - a.order) : [];
-    if (!e.section) famCands.push(...near);
     take("family", famCands);
-    if (e.section) take("nearby", near);
+    const small = e.section && (peers.get(groupOf(e)) || []).length <= SMALL_GROUP;
+    if (small && !fams.length) {
+      take("nearby", (peers.get(groupOf(e)) || []).filter((t) => t !== e)
+        .sort((a, b) => Math.abs(a.order - e.order) - Math.abs(b.order - e.order) || b.order - a.order));
+    }
     // Often connected in the example materials.
     const conn = [...(often.get(k) || new Map()).entries()]
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
       .map(([o, n]) => ({ t: byKey.get(o), n }));
     take("often", conn);
+    take("usedwith", USED_WITH.filter((p) => p.includes(e.name)).map((p) => resolve(p[0] === e.name ? p[1] : p[0])));
     if (list.length) {
-      const ORDER = ["variant", "family", "nearby", "often", "translates"];
+      const ORDER = ["variant", "family", "nearby", "often", "usedwith", "translates"];
       list.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
       out[k] = list.map(({ t, kind, n }) => {
         const r = { lib: t.lib, group: t.group, name: t.name, kind };

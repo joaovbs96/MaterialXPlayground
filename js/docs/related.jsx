@@ -15,6 +15,7 @@
             ['family', 'Same family'],
             ['nearby', 'Nearby in the specification'],
             ['often', 'Often connected'],
+            ['usedwith', 'Used with'],
             ['translates', 'Translates to/from'],
         ];
 

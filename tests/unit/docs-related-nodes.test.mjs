@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { buildRelated, firstSentence, FAMILIES } from '../../scripts/lib/related-nodes.mjs';
+import { buildRelated, firstSentence, FAMILIES, USED_WITH } from '../../scripts/lib/related-nodes.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -23,6 +23,7 @@ function syntheticEntries() {
     seen.add(id);
     entries.push({ lib: 'lib', group, name, desc: 'The ' + name + ' node. More text.' });
   }));
+  USED_WITH.flat().filter((n) => !entries.some((e) => e.name === n)).forEach((name) => entries.push({ lib: 'lib', group: 'used', name, desc: '' }));
   entries.push({ lib: 'lib', group: 'shapes', name: 'circle', desc: 'A [disk](https://x) pattern[^1]. Second.' });
   entries.push({ lib: 'lib', group: 'shapes', name: 'tiledcircles', desc: '' });
   entries.push({ lib: 'lib', group: 'xf', name: 'transformpoint', desc: 'Point.' });
@@ -47,17 +48,16 @@ test('2D/3D twins first, then the family; per-group caps', () => {
   assert.equal(img.find((x) => x.name === 'tiledimage').curated, 1);
 });
 
-test('without a curated family: tiled variants, two spec neighbours in small sections only, nodegroup when spec-less', () => {
+test('without a curated family: tiled variants, two spec neighbours in sections of four or fewer, no nodegroup fallback', () => {
   const entries = syntheticEntries();
-  entries.push(...['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7'].map((name) => ({ lib: 'lib', group: 'small', name, desc: '', section: 'Small Nodes' })));
-  entries.push(...['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9'].map((name) => ({ lib: 'lib', group: 'big', name, desc: '', section: 'Big Nodes' })));
+  entries.push(...['a1', 'a2', 'a3', 'a4'].map((name) => ({ lib: 'lib', group: 'small', name, desc: '', section: 'Small Nodes' })));
+  entries.push(...['b1', 'b2', 'b3', 'b4', 'b5'].map((name) => ({ lib: 'lib', group: 'big', name, desc: '', section: 'Big Nodes' })));
   const r = buildRelated(entries);
   assert.deepEqual(r['lib/shapes/circle'].map((x) => [x.name, x.kind]), [['tiledcircles', 'family']]);
   assert.equal(r['lib/shapes/tiledcircles'][0].line, 'A disk pattern.');
-  assert.deepEqual(r['lib/small/a4'].map((x) => [x.name, x.kind]), [['a5', 'nearby'], ['a3', 'nearby']]);
-  assert.equal(r['lib/big/b5'], undefined);
-  assert.deepEqual(r['lib/xf/transformpoint'].map((x) => x.name), ['transformvector']);
-  assert.ok(!r['lib/xf/transformpoint'].some((x) => x.name === 'transformnormal'));
+  assert.deepEqual(r['lib/small/a2'].map((x) => [x.name, x.kind]), [['a3', 'nearby'], ['a1', 'nearby']]);
+  assert.equal(r['lib/big/b3'], undefined);
+  assert.equal(r['lib/xf/transformpoint'], undefined);
 });
 
 test('often connected needs three examples and skips hubs; translations list the partner models', () => {
@@ -101,4 +101,15 @@ test('the committed Related data covers the common families', () => {
   assert.ok(rel['bxdf/lama/pbr/LamaLayer'].some((x) => x.name === 'LamaMix'));
   // Same colour space first.
   assert.deepEqual(rel['cmlib/colortransform/lin_displayp3_to_lin_rec709'][0].name, 'srgb_displayp3_to_lin_rec709');
+});
+
+test('every curated family member is listed as a target on at least one page', () => {
+  const rel = JSON.parse(fs.readFileSync(path.join(ROOT, 'js', 'gen', 'nodelib-related.json'), 'utf8'));
+  const targets = new Set(Object.values(rel).flat().map((r) => r.group + '/' + r.name).concat(Object.values(rel).flat().map((r) => r.name)));
+  const missing = FAMILIES.flatMap((f) => f.members).filter((m) => !targets.has(m));
+  assert.deepEqual(missing, []);
+  // No spec-less nodegroup fallback: the OpenPBR helper is not paired with disney_principled.
+  assert.ok(!(rel['bxdf/pbr/open_pbr_anisotropy'] || []).some((x) => x.name === 'disney_principled'));
+  assert.deepEqual(rel['pbrlib/pbr/displacement'].map((x) => [x.name, x.kind]), [['surfacematerial', 'usedwith']]);
+  assert.deepEqual(rel['stdlib/channel/combine3'].map((x) => x.name).slice(0, 1), ['separate3']);
 });
