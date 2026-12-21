@@ -3702,7 +3702,7 @@ const MtlxSelect = ({
     const triggerCap = typeof maxWidth === 'number' ? maxWidth : SELECT_TRIGGER_MAX_PX;
     const hasCallerMaxW = typeof className === 'string' && /(^|\s)max-w-/.test(className);
     // size="lg" is already full-width via SELECT_SIZE_CLS (sidebar
-    // fields): the plan keeps those at their container's width, only
+    // fields): those stay at their container's width, only
     // letting the LIST widen past them.
     const fitStyle = (block || size === 'lg' || hasCallerMaxW) ? undefined : {
         minWidth: Math.min(longestLabelPx + selectTriggerChromePx(size, hasIcon, hasDot), triggerCap),

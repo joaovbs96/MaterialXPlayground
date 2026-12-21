@@ -5,7 +5,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
-// P6 S4: the Scene's EXR/HDR/TIF/KTX2 and bitmap textures go through its
+// The Scene's EXR/HDR/TIF/KTX2 and bitmap textures go through its
 // texture session (acquireSceneTexture / bindSceneTexture); a stub session
 // records each acquire so sampler modes, tiers and the KTX2 fallback are checked.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');

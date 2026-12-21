@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ENGINE_SOURCE = fs.readFileSync(path.join(ROOT, 'js', 'mtlx-engine.js'), 'utf8');
 const CORE_SOURCE = fs.readFileSync(path.join(ROOT, 'js', 'shared', 'mtlx-gen-core.js'), 'utf8');
-// The Scene's own copies were deleted in P6 S4; their frozen pre-P6 text is the oracle.
+// The Scene's own copies were deleted; their frozen text is the oracle.
 const SCENE_SOURCE = fs.readFileSync(path.join(ROOT, 'tests', 'unit', 'fixtures', 'scene-legacy-p5.js'), 'utf8');
 
 // Grabs one top-level `const NAME = ...;` statement verbatim, tracking
@@ -57,7 +57,7 @@ function loadEngineResolvers() {
 function loadSceneResolvers() {
     const combined = [
         // Stub: canonicalizeSceneFilenameInputs is Scene-only XML rewriting the
-        // engine's exact resolveIncludes does not perform (design section 4);
+        // engine's exact resolveIncludes does not perform;
         // resolveSceneIncludes calls it, so a passthrough keeps the slice runnable.
         'const canonicalizeSceneFilenameInputs = (xml) => xml;',
         extractStatement(SCENE_SOURCE, 'sceneNormPath', 'usd-scene-renderer.js'),

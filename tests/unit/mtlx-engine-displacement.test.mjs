@@ -25,7 +25,7 @@ test('standalone displacement generation inherits surface safety and sampler sem
 test('preview displacement preserves geomprops and cancels stale evaluations', () => {
   assert.match(source, /geomprops = Object\.keys\(nonIndexed\.attributes\)/);
   assert.match(source, /for \(const stream of welded\.geomprops \|\| \[\]\)/);
-  // P4d stage 1: the token/state/settle bookkeeping moved into
+  // The token/state/settle bookkeeping moved into
   // createDisplacementRunner; the preview delegates through dispRunner.
   assert.match(source, /bindDisplacementGeomprops\(\);\s*await dispRunner\.evaluate\(\)/);
   assert.match(source, /dispRunner\.cancel\(\);\s*if \(dispRunner\.getState\(\)\.state !== 'off'\)/);

@@ -13,7 +13,7 @@ import { downloadAndUnzipVSCode, runTests } from '@vscode/test-electron';
 import { generateFixtures } from './lib/fixtures.mjs';
 
 // This harness itself often runs under an Electron-hosted shell (VS Code's
-// own terminal, an agent shell, etc.), which sets ELECTRON_RUN_AS_NODE=1 for
+// own terminal, an IDE-hosted shell, etc.), which sets ELECTRON_RUN_AS_NODE=1 for
 // itself. That var is inherited by spawned children, so the Code.exe
 // runTests() launches would boot as plain Node instead of as VS Code
 // (fails with "Cannot find module <workspace path>"). Strip it before any

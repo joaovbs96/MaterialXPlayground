@@ -111,8 +111,8 @@ test('@smoke render baseline: generated shader sources match the committed hashe
   const errors = await page.evaluate((j) => window.__viewers[j].__events.filter((e) => e.type === 'mtlx-error'), idx);
   expect(errors).toEqual([]);
 
-  // Render fingerprint (P3 S0): renderer/camera/controls/scene state that
-  // must not drift while the render session is extracted in later slices.
+  // Render fingerprint: renderer/camera/controls/scene state that
+  // must not drift across render session refactors.
   // Read off the plain material's handle, default backdrop (studio).
   results.fingerprint = await iframe.evaluate(() => {
     const h = window.__mtlxViewerHandle;

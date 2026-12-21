@@ -17,7 +17,7 @@
 // require('xml-parser-xo') to the vendored file, without patching it.
 //
 // resolveXmlFormatter() also checks MTLX_XML_FORMATTER_DIR, a test-only
-// override still used by the fmt-spike scratch install comparison (a real
+// override for comparing against a local scratch install (a real
 // npm install there, so a plain require() already resolves it).
 'use strict';
 

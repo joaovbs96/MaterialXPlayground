@@ -141,8 +141,8 @@ function shReference(N) {
     return Math.max(0, r / Math.PI);
 }
 
-// CPU transcription of IRRADIANCE_GLSL (js/mtlx-engine.js section 2.2 of
-// the design), the normative definition of the shipped shader: box-average
+// CPU transcription of IRRADIANCE_GLSL (js/mtlx-engine.js), the
+// normative definition of the shipped shader: box-average
 // grid at IRRADIANCE_CONV_W x IRRADIANCE_CONV_H, dirB's own solid-angle
 // weight (dPhi*dTheta*sinT, sinT = sqrt(1 - L.y^2)), 1/PI scale.
 const IRRADIANCE_CONV_W = 128;

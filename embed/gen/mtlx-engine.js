@@ -121,7 +121,7 @@ const parseBoolFlag=raw=>{const s=String(raw).trim().toLowerCase();if(s==='1'||s
 let DISPLACEMENT_ENABLED=(()=>{try{return!!window.MtlxRenderSettings.get('displacement',{surface:'viewer'});}catch(e){return true;}})();const getDisplacementEnabled=()=>DISPLACEMENT_ENABLED;const setDisplacementEnabled=(v,{persist=true}={})=>{DISPLACEMENT_ENABLED=!!v;try{window.MtlxRenderSettings.set('displacement',DISPLACEMENT_ENABLED,{surface:'viewer',persist});}catch(e){/* best-effort */}LIVE_VIEWS.forEach(view=>{try{view.refreshDisplacement&&view.refreshDisplacement();}catch(e){/* view mid-teardown */}});try{window.dispatchEvent(new CustomEvent('mtlx-settings-changed',{detail:{key:'displacement',value:DISPLACEMENT_ENABLED}}));}catch(e){/* best-effort */}};// "Texture Anisotropy" (Settings dialog, default 8). Sessions apply this
 // live via textureSession.setAnisotropy on every LIVE_VIEWS handle that has
 // one; configureLoadedTexture's own default (8) covers callers with no
-// session (Scene until P6, the legacy Map path).
+// session (the legacy Map path).
 let TEXTURE_ANISOTROPY=(()=>{try{return Number(window.MtlxRenderSettings.get('textureAnisotropy',{surface:'viewer'}))||8;}catch(e){return 8;}})();const getTextureAnisotropy=()=>TEXTURE_ANISOTROPY;const setTextureAnisotropy=(v,{persist=true}={})=>{TEXTURE_ANISOTROPY=Number(v)||8;try{window.MtlxRenderSettings.set('textureAnisotropy',TEXTURE_ANISOTROPY,{surface:'viewer',persist});}catch(e){/* best-effort */}LIVE_VIEWS.forEach(view=>{try{view.textureSession&&view.textureSession.setAnisotropy(TEXTURE_ANISOTROPY);}catch(e){/* view mid-teardown */}});};// Displacement shading-normal mode (Settings/test hook): 'analytic' derives
 // the normal from two extra tangent-offset evaluations of the displacement
 // network per vertex (crisp creases, matches the analytic surface); 'mesh'
@@ -292,12 +292,12 @@ const next=needsResize?boxDownsampleTexture(tex,maxSize):tex;next.generateMipmap
 const boxDownsampleTexture=(tex,maxSize)=>{const w=tex.image.width,h=tex.image.height;const factor=Math.max(1,Math.round(Math.max(w,h)/maxSize));const outW=Math.max(1,Math.floor(w/factor));const outH=Math.max(1,Math.floor(h/factor));const src=tex.image.data;const channels=4;const out=new src.constructor(outW*outH*channels);const isFloat=src instanceof Float32Array||src instanceof Float64Array;for(let oy=0;oy<outH;oy+=1){for(let ox=0;ox<outW;ox+=1){const acc=[0,0,0,0];let n=0;for(let fy=0;fy<factor;fy+=1){const sy=oy*factor+fy;if(sy>=h)continue;for(let fx=0;fx<factor;fx+=1){const sx=ox*factor+fx;if(sx>=w)continue;const si=(sy*w+sx)*channels;acc[0]+=src[si];acc[1]+=src[si+1];acc[2]+=src[si+2];acc[3]+=src[si+3];n+=1;}}const di=(oy*outW+ox)*channels;for(let c=0;c<channels;c+=1)out[di+c]=isFloat?acc[c]/n:Math.round(acc[c]/n);}}const next=new THREE.DataTexture(out,outW,outH,tex.format,tex.type);next.minFilter=next.magFilter=THREE.LinearFilter;tex.dispose&&tex.dispose();return next;};// Binds dropped textures onto the shader's filename sampler uniforms.
 // Cache hits assign synchronously; misses load async (TextureLoader, or
 // the .exr/.hdr parsers above). `onBound` fires per texture that lands.
-const bindDroppedTextures=(view,fileMap,onBound)=>{if(view&&typeof view.onDisplacementFileMap==='function')view.onDisplacementFileMap(fileMap);if(view&&typeof view.bindTextureFileMap==='function')view.bindTextureFileMap(fileMap);const bound=[],missing=[],udimFirstTile=[];// P4d stage 2: one entry per <UDIM> ref this drop touched, however it
+const bindDroppedTextures=(view,fileMap,onBound)=>{if(view&&typeof view.onDisplacementFileMap==='function')view.onDisplacementFileMap(fileMap);if(view&&typeof view.bindTextureFileMap==='function')view.bindTextureFileMap(fileMap);const bound=[],missing=[],udimFirstTile=[];// One entry per <UDIM> ref this drop touched, however it
 // was resolved (single first-tile bind here, or a full per-mesh split
 // via bindTextureFileMap above, which a live view reports separately
 // through getUdimTileCount()); a diagnostics-only report field.
 const udimTiles=[];const pending=[];const session=view&&view.textureSession;const cache=view.textureCache||TEXTURE_CACHE;const isAlive=()=>typeof view.isAlive!=='function'||view.isAlive();let ktx2Substituted=0;for(const u of view.introspected){if(u.type!=='filename')continue;let ref='';try{if(typeof u.data==='string')ref=u.data;else if(u.data!=null)ref=String(u.data);}catch(e){ref='';}if(!ref)continue;// no file reference recorded
-// F3: a preview handle's own textureSession owns decode/refcount/
+// A preview handle's own textureSession owns decode/refcount/
 // dispose instead of the shared TEXTURE_CACHE Map, so a rebuild does
 // not leak the previous GL copies. Falls back to the Map path below
 // when the view has no session (Scene, legacy callers).
@@ -323,7 +323,7 @@ if(hasBlobIdentity(blob)){const loadPromise=bindWithRawKey(textureCacheKey(blob,
 // after their last release (no-flash rebind); each session clones a proto
 // into one wrapper per (source, samplerModes) via configureLoadedTexture,
 // uploaded only on that session's own renderer. TEXTURE_CACHE above stays
-// for the legacy Map path (Scene, until P6).
+// for the legacy Map path.
 // ------------------------------------------------------------------
 const TEXTURE_SOURCE_IDLE_BUDGET=256*1024*1024;const TEXTURE_SOURCES=new Map();// key -> { proto, bytes, refs }
 let textureSourceIdleBytes=0;const textureSourceIdleOrder=[];// keys with refs === 0, oldest first
@@ -707,7 +707,7 @@ const pixels=readbackFormat==='rgba32f'?new Float32Array(W*H*4):new Uint8Array(W
 const runPass=()=>{const passOffsets=new Float32Array(N*3);for(let c=0;c<3;c++){uniforms.u_dispComponent.value=c;renderer.setRenderTarget(target);renderer.setClearColor(0x000000,0);renderer.clear(true,true,true);renderer.render(scene,camera);renderer.readRenderTargetPixels(target,0,0,W,H,pixels);for(let i=0;i<N;i++){const p=i*4;if(readbackFormat==='rgba32f'){byteView.setUint8(0,Math.round(pixels[p]*255)&0xFF);byteView.setUint8(1,Math.round(pixels[p+1]*255)&0xFF);byteView.setUint8(2,Math.round(pixels[p+2]*255)&0xFF);byteView.setUint8(3,Math.round(pixels[p+3]*255)&0xFF);}else{byteView.setUint8(0,pixels[p]);byteView.setUint8(1,pixels[p+1]);byteView.setUint8(2,pixels[p+2]);byteView.setUint8(3,pixels[p+3]);}passOffsets[i*3+c]=byteView.getFloat32(0,true);}}return passOffsets;};const offsets=runPass();let offsetsTangent=null,offsetsBitangent=null,analyticFrame=null;if(wantAnalytic){try{const posAttr2=evalGeometry.getAttribute('i_position')||evalGeometry.getAttribute('position');const normAttr2=evalGeometry.getAttribute('i_normal')||evalGeometry.getAttribute('normal');const tanAttr2=evalGeometry.getAttribute('i_tangent');const bitanAttr2=evalGeometry.getAttribute('i_bitangent');const idx2=baseGeometry.getIndex();if(posAttr2&&normAttr2&&posAttr2.count===N){analyticFrame=MtlxMeshDisplacement.computeAnalyticNormalFrame({positions:posAttr2.array,normals:normAttr2.array,tangents:tanAttr2?tanAttr2.array:null,bitangents:bitanAttr2?bitanAttr2.array:null,indices:idx2?idx2.array:null});const basePos=posAttr2.array;const posName=evalGeometry.getAttribute('i_position')?'i_position':'position';const buildOffsetPositions=dir=>{const out=new Float32Array(N*3);for(let i=0;i<N;i++){const e=analyticFrame.eps[i];out[i*3]=basePos[i*3]+dir[i*3]*e;out[i*3+1]=basePos[i*3+1]+dir[i*3+1]*e;out[i*3+2]=basePos[i*3+2]+dir[i*3+2]*e;}return out;};evalGeometry.setAttribute(posName,new THREE.BufferAttribute(buildOffsetPositions(analyticFrame.tangent),3));offsetsTangent=runPass();evalGeometry.setAttribute(posName,new THREE.BufferAttribute(buildOffsetPositions(analyticFrame.bitangent),3));offsetsBitangent=runPass();evalGeometry.setAttribute(posName,new THREE.BufferAttribute(basePos,3));}}catch(e){offsetsTangent=null;offsetsBitangent=null;analyticFrame=null;notices.push('Analytic displacement normals unavailable, using the mesh recompute: '+(e&&e.message?e.message:String(e)));}}if(perf)perf.readbackMs=performance.now()-__compileStart-perf.compileMs;return{offsets,offsetsTangent,offsetsBitangent,analyticFrame,mode,notices,readbackFormat,perf};}finally{restore();}}catch(error){notices.push('Displacement evaluation failed: '+(error&&error.message?error.message:String(error)));return{offsets:null,mode,notices};}finally{if(target)target.dispose();if(material)material.dispose();if(evalGeometry)evalGeometry.dispose();}};// ------------------------------------------------------------------
 // createTriangleBudget / prepareDisplacementBase / buildDisplacedGeometry /
 // createDisplacementRunner: displacement pipeline pieces shared out of the
-// preview's createMtlxRenderView (P4d stage 1). Stateless helpers first,
+// preview's createMtlxRenderView. Stateless helpers first,
 // the stateful runner last; a future per-tile evaluate (UDIM)
 // and the Scene reuse these instead of their own copies.
 // ------------------------------------------------------------------
@@ -756,7 +756,7 @@ evalPromise.then(result=>land(t,result,'failed'));}else{land(t,raced,'failed');}
 // every intermediate value. `prepare` runs just before evaluate, once
 // this call is still the latest debounced call, and may return false
 // to skip the evaluate (e.g. displacement got disabled meanwhile).
-const debouncedEvaluate=prepare=>{const gen=++debounceGen;return new Promise(resolve=>{setTimeout(()=>{if(gen!==debounceGen){resolve();return;}const proceed=prepare?prepare():true;if(proceed===false){resolve();return;}Promise.resolve(evaluate()).then(resolve);},debounceMs);});};return{setSource:newSource=>{source=newSource||null;sourceKey=source?source.key:null;},getSourceKey:()=>sourceKey,setFileMap:map=>{fileMap=map||null;},setState,reset,off:()=>setState('off'),pushNotice,build,getBaseGeometry:()=>baseGeometry,evaluate,runFirstBuild,debouncedEvaluate,cancel,getState:()=>({state,mode:source?source.mode:null,level:subdivLevel||0,capped:!!cappedNotice,triangles,notices:currentNotices()}),settled:()=>runInFlight?settlePromise||Promise.resolve():Promise.resolve(),dispose:()=>{cancel();},// P4d stage 2: per-call evaluate for a caller-supplied geometry
+const debouncedEvaluate=prepare=>{const gen=++debounceGen;return new Promise(resolve=>{setTimeout(()=>{if(gen!==debounceGen){resolve();return;}const proceed=prepare?prepare():true;if(proceed===false){resolve();return;}Promise.resolve(evaluate()).then(resolve);},debounceMs);});};return{setSource:newSource=>{source=newSource||null;sourceKey=source?source.key:null;},getSourceKey:()=>sourceKey,setFileMap:map=>{fileMap=map||null;},setState,reset,off:()=>setState('off'),pushNotice,build,getBaseGeometry:()=>baseGeometry,evaluate,runFirstBuild,debouncedEvaluate,cancel,getState:()=>({state,mode:source?source.mode:null,level:subdivLevel||0,capped:!!cappedNotice,triangles,notices:currentNotices()}),settled:()=>runInFlight?settlePromise||Promise.resolve():Promise.resolve(),dispose:()=>{cancel();},// Per-call evaluate for a caller-supplied geometry
 // (a UDIM tile's vertex subset), independent of build()/evaluate()'s
 // own token/state bookkeeping. The caller scatters the returned
 // offsets back onto the shared base and runs buildDisplacedGeometry
@@ -771,7 +771,7 @@ const findUdimRefs=introspected=>(introspected||[]).filter(u=>u.type==='filename
 // (name -> texture). shareSlots true (Preview): every OTHER slot object is
 // the SAME reference as base's, so setUniforms/env setters/peel/tryRefresh/
 // sliders that mutate a slot's `.value` in place reach every variant for
-// free. shareSlots false (Scene, P6): sceneCloneUniforms behavior instead
+// free. shareSlots false (Scene): sceneCloneUniforms behavior instead
 // (js/usd-scene-renderer.js ~1287): value objects cloned, textures shared.
 const createUdimVariantUniforms=(base,tileBindings,{shareSlots=true}={})=>{const names=Object.keys(tileBindings||{});const out=shareSlots?Object.assign({},base):Object.fromEntries(Object.entries(base||{}).map(([name,slot])=>{const value=slot&&slot.value;let cloned=value;if(value&&!value.isTexture&&typeof value.clone==='function')cloned=value.clone();else if(Array.isArray(value))cloned=value.slice();return[name,Object.assign({},slot,{value:cloned})];}));for(const name of names)out[name]={value:tileBindings[name]};return out;};// ------------------------------------------------------------------
 // tryRefreshRenderView, attempts a cheap in-place refresh of an
@@ -949,7 +949,7 @@ mat.depthTest=false;}renderer.setRenderTarget(peel.accumRT);renderer.render(scen
 restoreRenderDestination(renderer,outputDestination);peel.quadMesh.material=peel.finalMat;peel.finalMat.uniforms.tAccum.value=peel.accumRT.texture;if(peelLinearOk){peel.finalMat.uniforms.tOpaque.value=peel.opaqueRT.texture;peel.finalMat.uniforms.u_displayTransform.value=opts.outputLinear?2:displayTransformId(getDT());peel.finalMat.uniforms.u_displayExposure.value=opts.outputLinear?1:getExposure();}renderer.render(peel.quadScene,peel.quadCam);}finally{// restore GL state even if a pass above threw
 restoreRenderDestination(renderer,outputDestination);renderer.autoClear=prevAutoClear;renderer.setClearColor(prevClearColor,prevClearAlpha);renderer.shadowMap.autoUpdate=prevShadowAutoUpdate;meshes.forEach(m=>{if(m.material.uniforms&&m.material.uniforms.u_peelMode)m.material.uniforms.u_peelMode.value=0;});linearUniforms.forEach((value,uniform)=>{uniform.value=value;});if(hidden.length){hidden.forEach(o=>{o.visible=true;});hidden.length=0;}}};return{render,setMeshMode:applyPeelMaterialMode,peelLinearOk,dispose:()=>{freePeel();}};};// ------------------------------------------------------------------
 // createPreviewContent: the preview content adapter driven by
-// MtlxRender.createRenderSession (js/shared/render-session.js, P6-CONTRACT.md):
+// MtlxRender.createRenderSession (js/shared/render-session.js):
 // codegen, the GLB shaderball scene, framing, geometry, displacement, UDIM, material binding.
 // ------------------------------------------------------------------
 const createPreviewContent=({canvas,mx,gen,genContext,renderable,lightData,label,needsLighting,geomName,isMounted=()=>true,debugKind='',// Opt-out for views whose sliders write uniforms with no regeneration
@@ -980,7 +980,7 @@ let mesh=null,material=null,geometry=null,uniforms=null;// Displacement: origina
 let originalGeometry=null,baseGeometry=null,displacedGeometry=null;let displacementSources=null;let materialNotices=[];let dispRunner=null;// Custom-geometry UDIM split: child meshes per tile beyond the lowest,
 // the original index, partitionTriangles() cached per (epoch, ref), and
 // the one notice covering crossing/missing/over-cap tiles.
-let udimParts=[],udimFullIndex=null,udimSplitActive=false;let udimBucketsKey=null,udimBuckets=null,udimFileMap=null;let udimNoticeText=null,udimTileCount=0;const PREVIEW_UDIM_MAX_TILES=64;// This view's refcounted texture session (F3); disposed before the renderer.
+let udimParts=[],udimFullIndex=null,udimSplitActive=false;let udimBucketsKey=null,udimBuckets=null,udimFileMap=null;let udimNoticeText=null,udimTileCount=0;const PREVIEW_UDIM_MAX_TILES=64;// This view's refcounted texture session; disposed before the renderer.
 let textureSession=null;let unsubTextureAnisotropy=null;// Scene-mode state: instantiated GLB root and its per-view material clones.
 let sceneInst=null,sceneGroup=null,sceneOwnedMaterials=[];let fullScene=false;// Raw srcs.transparent of the live material (peel verdict input).
 let viewIsTransparent=false;// Full-scene framing: authored fov/aspect/pose, fullscreen fit, cached
@@ -1015,7 +1015,7 @@ geometry.computeBoundingSphere();};// Silhouette-bottom floor placement, factore
 const updateStudioFloor=()=>host.boundsChanged();// Current, complete set of displacement-derived notices
 // (subdivision cap/drop, plus the latest evaluation run's
 // own notices), for getDisplacementState() and the status
-// event; owned by dispRunner (P4d stage 1).
+// event; owned by dispRunner.
 const currentDispNotices=()=>dispRunner.getState().notices;// Rebuilt, never appended, so re-runs cannot stack stale copies.
 const syncHandleNotices=()=>{const handle=handleRef();if(handle)handle.notices=materialNotices.concat(currentDispNotices(),udimNoticeText?[udimNoticeText]:[]);};const dispDispatchStatus=()=>{const handle=handleRef();if(!handle)return;try{window.dispatchEvent(new CustomEvent('mtlx-displacement-status',{detail:{view:handle,state:dispRunner.getState().state,notices:currentDispNotices()}}));}catch(e){/* best-effort */}};// Sets `mesh.geometry`/`geometry` to `g`; a genuine
 // displaced result is disposed on the NEXT swap, the base/
@@ -1030,7 +1030,7 @@ const swapMeshGeometry=g=>{const prevDisplaced=displacedGeometry;displacedGeomet
 const ensureBaseGeometry=()=>{const result=dispRunner.build(originalGeometry,getPreviewSubdivisionLevel());baseGeometry=dispRunner.getBaseGeometry();syncHandleNotices();return result;};// Evaluates the current displacementSources/baseGeometry
 // and lands the result; shared by settings toggles, a
 // material debounce and an arriving file map.
-const runDisplacement=async()=>{if(stopped||flat2d||!displacementSources||!baseGeometry)return;bindDisplacementGeomprops();await dispRunner.evaluate();};// P4d stage 2: custom-geometry UDIM split. Removes any
+const runDisplacement=async()=>{if(stopped||flat2d||!displacementSources||!baseGeometry)return;bindDisplacementGeomprops();await dispRunner.evaluate();};// Custom-geometry UDIM split. Removes any
 // previous split's child meshes and restores mesh.geometry's
 // full index; a no-op when there is nothing to tear down.
 const teardownUdimParts=()=>{if(udimParts.length){udimParts.forEach(p=>{try{mesh.remove(p);}catch(e){/* mesh mid-teardown */}try{p.geometry.dispose();}catch(e){/* shares base attrs, index-only */}try{p.material.dispose();}catch(e){/* already disposed/invalid */}});udimParts=[];}if(udimSplitActive&&mesh&&mesh.geometry){if(udimFullIndex)mesh.geometry.setIndex(udimFullIndex);udimSplitActive=false;}if(udimNoticeText){udimNoticeText=null;syncHandleNotices();}};// A fresh BufferGeometry sharing baseGeom's attribute
@@ -1132,7 +1132,7 @@ syncMeshMaterialMode();};const content={// studio is read before the renderer ex
 capabilities:()=>({lit:!!needsLighting,threeD:!flat2d,studio:wantsStudio,sceneEnvironment:!!sceneInst,autoRotate:!fullScene&&!flat2d,camera:flat2d?'ortho':fullScene&&!sceneOrbit?'fixed':'orbit',// Settings surface the session reads its preview Quality effects from.
 surface:renderSurface}),// Codegen, then the driver pre-warm BEFORE the display renderer
 // exists (the old after-renderer placement stalled WebGLRenderer init).
-prepare:async h=>{host=h;const srcs=await generatePreviewSourcesWithinBudget({mx,gen,genContext,renderable,label,materialName,isMounted,stageLightCount:PREVIEW_STAGE_LIGHT_COUNT,sceneFeatureOptions:previewFeatureOptions(renderSurface),allowConstInputs,transmission:getPreviewTransmission(renderSurface)});if(!srcs)return false;firstSrcs=srcs;prewarmDisplacementSources(srcs,isMounted,label);const warmResult=await prewarmShaderCompile({vs:srcs.vs,fs:srcs.fs,isMounted,label});if(warmResult==='bailed'||!isMounted())return false;return true;},attach:h=>{renderer=h.renderer;// F3: one texture session per preview handle (unbounded, like
+prepare:async h=>{host=h;const srcs=await generatePreviewSourcesWithinBudget({mx,gen,genContext,renderable,label,materialName,isMounted,stageLightCount:PREVIEW_STAGE_LIGHT_COUNT,sceneFeatureOptions:previewFeatureOptions(renderSurface),allowConstInputs,transmission:getPreviewTransmission(renderSurface)});if(!srcs)return false;firstSrcs=srcs;prewarmDisplacementSources(srcs,isMounted,label);const warmResult=await prewarmShaderCompile({vs:srcs.vs,fs:srcs.fs,isMounted,label});if(warmResult==='bailed'||!isMounted())return false;return true;},attach:h=>{renderer=h.renderer;// One texture session per preview handle (unbounded, like
 // today's preview loads); tiers/exact are the Scene's knobs.
 textureSession=createTextureSession({renderer,isAlive:()=>!stopped,anisotropy:getTextureAnisotropy()});unsubTextureAnisotropy=window.MtlxRenderSettings&&window.MtlxRenderSettings.subscribe?window.MtlxRenderSettings.subscribe(detail=>{// Stage-profile writes belong to the Scene's own sessions.
 if(detail&&detail.key==='textureAnisotropy'&&detail.profile!=='stage'&&textureSession)textureSession.setAnisotropy(detail.value);}):null;dispRunner=createDisplacementRunner({renderer,isAlive:()=>!stopped,budget:createTriangleBudget({perMesh:triangleBudget,total:Infinity,enabled:true}),textureSession,cacheKey:level=>baseGeomCacheKey(modelUrl?'url:'+modelUrl:geomName,sceneMode,level),creaseByNormals:true,firstBuildTimeoutMs:4000,debounceMs:150,onGeometry:built=>swapMeshGeometry(built||originalGeometry),onStatus:()=>{syncHandleNotices();dispDispatchStatus();},getWorldMatrix:()=>mesh?mesh.matrixWorld:new THREE.Matrix4()});},// Instantiates the scene-mode GLB BEFORE the camera: full-scene mode
@@ -1164,13 +1164,13 @@ updateKeyLightUniformEntry(uniforms,rigCount,e.keyLight,e.rotation,e.exposure);s
 if(uniforms.u_envLightIntensity)uniforms.u_envLightIntensity.value=e.exposure;updateKeyLightUniformEntry(uniforms,rigCount,e.keyLight,e.rotation,e.exposure);if(sceneGroup){sceneGroup.traverse(obj=>{if(obj.isMesh&&obj!==mesh&&obj.material&&'envMapIntensity'in obj.material){obj.material.envMapIntensity=e.exposure;}});}}else if(what==='environment'){// Same shader source createMtlxSceneUniforms parsed at bind time.
 const declared=material?parseUniforms(material.fragmentShader).concat(parseUniforms(material.vertexShader)):[];bindEnvironmentSamplers(uniforms,declared,env);if(uniforms.u_envRadianceMips)uniforms.u_envRadianceMips.value=env.mips;updateKeyLightUniformEntry(uniforms,rigCount,e.keyLight,e.rotation,e.exposure);}},// Camera exposure and the transform id are uniforms: one write each.
 displayChanged:({scale,id})=>{const push=u=>{if(!u)return;if(u.u_displayExposure)u.u_displayExposure.value=scale;if(u.u_displayTransform)u.u_displayTransform.value=id;};push(uniforms);sceneOwnedMaterials.forEach(m=>push(m.uniforms));},// Re-derives blend/depth flags in place; returns the peel verdict.
-renderModeChanged:()=>{syncMeshMaterialMode();return viewIsTransparent&&FORCE_TRANSPARENCY;},// Called by the P3 setters through LIVE_VIEWS on every live
+renderModeChanged:()=>{syncMeshMaterialMode();return viewIsTransparent&&FORCE_TRANSPARENCY;},// Called by the render-settings setters through LIVE_VIEWS on every live
 // view; a no-op for flat2d or a material with no displacement.
 refreshDisplacement:()=>{if(flat2d||!displacementSources)return;if(!getDisplacementEnabled()){dispRunner.cancel();if(dispRunner.getState().state!=='off'){swapMeshGeometry(originalGeometry);dispRunner.off();dispDispatchStatus();}return;}const prevLevel=dispRunner.getState().level;const wasOff=dispRunner.getState().state==='off'||dispRunner.getState().state==='none';ensureBaseGeometry();if(wasOff||prevLevel!==dispRunner.getState().level)runDisplacement();},extras:{// True while OrbitControls is dragged and for 600 ms after (damping).
 // False without controls and for autorotate.
 isInteracting:()=>!!controls&&(orbitDragging||performance.now()-orbitEndedAt<600),// Texture session stats (wrapper/source counts, reserved bytes,
 // current anisotropy). Not a core handle-contract name; the
-// Textures card UI itself is deferred (P4-DESIGN.md section 3).
+// Textures card UI itself is not built yet.
 getTextureStats:()=>textureSession?textureSession.stats():null,// Fullscreen "fit to ball" toggle: keeps the whole shaderball
 // visible while fullscreen, FOV-only (camera position/
 // orientation untouched). No-op outside full-scene mode.
@@ -1190,7 +1190,7 @@ if(!srcs||!isMounted()||stopped)return null;prewarmDisplacementSources(srcs,isMo
 if(warmResult==='bailed'||!isMounted()||stopped)return null;applyMaterialInternal(srcs,label);// Updates the handle's public fields IN PLACE: the
 // object-literal shorthand below captures a snapshot,
 // not a live binding, so every swap must re-assign these.
-const handle=handleRef();handle.uniforms=uniforms;handle.introspected=srcs.introspected;handle.vs=srcs.vs;handle.fs=srcs.fs;materialNotices=srcs.notices||[];syncHandleNotices();handle.isTransparent=!!srcs.transparent;handle.syncDisplacementSources(srcs.displacement||null);// P4d stage 2: a material swap can change which (if any)
+const handle=handleRef();handle.uniforms=uniforms;handle.introspected=srcs.introspected;handle.vs=srcs.vs;handle.fs=srcs.fs;materialNotices=srcs.notices||[];syncHandleNotices();handle.isTransparent=!!srcs.transparent;handle.syncDisplacementSources(srcs.displacement||null);// A material swap can change which (if any)
 // UDIM refs are present; rebuild the split against the last
 // file map this view saw, if any.
 if(udimFileMap)applyUdimSplit(srcs.introspected,udimFileMap);if(window.MTLX_PERF_LOG){console.log('[mtlx-perf] applyMaterial total: '+(performance.now()-__applyPerfStart).toFixed(1)+'ms (target: '+label+')');}return handle;},// Syncs geometry to a (possibly unchanged) displacement program. Called by
@@ -1209,7 +1209,7 @@ getDisplacementState:()=>dispRunner.getState(),// Resolves once no evaluation is
 whenDisplacementSettled:()=>dispRunner.settled(),// bindDroppedTextures calls this once per drop for every live
 // view (see its header comment below); re-runs only when the
 // displacement program actually samples a file.
-onDisplacementFileMap:fileMap=>{dispRunner.setFileMap(fileMap);if(!flat2d&&getDisplacementEnabled()&&hasDisplacementFileRef(displacementSources)){runDisplacement();}},// P4d stage 2: bindDroppedTextures calls this once per drop for
+onDisplacementFileMap:fileMap=>{dispRunner.setFileMap(fileMap);if(!flat2d&&getDisplacementEnabled()&&hasDisplacementFileRef(displacementSources)){runDisplacement();}},// bindDroppedTextures calls this once per drop for
 // every live view (same pattern as onDisplacementFileMap above);
 // splits custom geometry into per-UDIM-tile sub-meshes when the
 // current material has UDIM refs. Not a core handle-contract
@@ -1225,7 +1225,7 @@ dispose:()=>{stopped=true;if(dispRunner)dispRunner.cancel();try{if(material)mate
 try{const dispGeoms=new Set([originalGeometry,baseGeometry,displacedGeometry].filter(Boolean));dispGeoms.delete(geometry);dispGeoms.forEach(g=>{try{g.dispose();}catch(e2){/* already disposed/invalid */}});}catch(e){/* best-effort */}// UDIM part meshes own their material clones; their geometries
 // only own an index over shared attributes.
 try{udimParts.forEach(p=>{try{if(p.material)p.material.dispose();}catch(e2){/* already disposed/invalid */}});udimParts=[];}catch(e){/* best-effort */}// Per-view GLB material clones; geometries are shared with other views.
-try{if(sceneGroup){if(scene)scene.remove(sceneGroup);sceneOwnedMaterials.forEach(m=>{try{m.dispose();}catch(e){/* already disposed/invalid */}});}}catch(e){/* already disposed/invalid */}// F3: wrapper clones BEFORE the renderer (renderer.dispose clears
+try{if(sceneGroup){if(scene)scene.remove(sceneGroup);sceneOwnedMaterials.forEach(m=>{try{m.dispose();}catch(e){/* already disposed/invalid */}});}}catch(e){/* already disposed/invalid */}// Wrapper clones BEFORE the renderer (renderer.dispose clears
 // the properties map onTextureDispose needs).
 if(unsubTextureAnisotropy){unsubTextureAnisotropy();unsubTextureAnisotropy=null;}try{if(textureSession)textureSession.dispose();}catch(e){/* already disposed/invalid */}}};return content;};// createMtlxRenderView: persistent render-pipeline shell for one preview
 // surface (renderer/scene/camera/env built ONCE; applyMaterial() swaps

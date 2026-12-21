@@ -39,7 +39,7 @@ test('bindEngine accepts a complete deps object', () => {
     displayExposureScale: () => 1,
     clockTick: () => {},
   };
-  // createRenderSession's engine helpers (P6 S1), stubbed by name.
+  // createRenderSession's engine helpers, stubbed by name.
   ['createPeelPipeline', 'getForceTransparency', 'getEnvironment', 'getEnvOverride', 'resolveShadingEnv',
     'makeEnvTexture', 'makeBackgroundTexture', 'parseEnvBuffer', 'buildEnvFromParsedTexture',
     'displayTransformId', 'fullscreenElement', 'registerLiveView', 'unregisterLiveView',
@@ -245,7 +245,7 @@ test('createCaptureController.endCapture restores pixel ratio and visibility, an
   assert.equal(pixelRatio, 2);
 });
 
-// --- Sticky linear toggler (S4) ---------------------------------------
+// --- Sticky linear toggler --------------------------------------------
 
 test('createLinearToggle only calls apply on a real transition, never a repeat', () => {
   const MtlxRender = loadRenderSession();
@@ -277,7 +277,7 @@ test('createLinearToggle drives stub materials exactly like setSceneLinear', () 
   assert.deepEqual(materials.map((m) => m.toneMapped), [true, true]);
 });
 
-// --- Compile diagnostics detection (S4) --------------------------------
+// --- Compile diagnostics detection -------------------------------------
 
 test('findBadProgram finds the first unrunnable program, ignoring clean ones', () => {
   const MtlxRender = loadRenderSession();
@@ -288,7 +288,7 @@ test('findBadProgram finds the first unrunnable program, ignoring clean ones', (
   assert.equal(MtlxRender.findBadProgram({ info: {} }), undefined);
 });
 
-// --- Sleep controller (S4, P3-DESIGN.md section 5) ---------------------
+// --- Sleep controller ---------------------------------------------------
 
 test('computeAwake: awake only while explicitly active, not hidden, not context-lost', () => {
   const MtlxRender = loadRenderSession();
