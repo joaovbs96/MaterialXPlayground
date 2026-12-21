@@ -1,6 +1,6 @@
 // page-contents.jsx: the node page's "On this page" index. Sections opt in with a
-// data-docs-toc="Label" wrapper; a sticky side column on wide screens, a collapsible
-// block on narrow ones. No hash changes (deep links stay #/lib/group/node), no global listeners.
+// data-docs-toc="Label" wrapper; its own column beside the page from 1280px, a compact
+// menu above the page below that. No hash changes (deep links stay #/lib/group/node).
 
         // Nearest scrolling ancestor (the docs content card at md+, the dialog scroller
         // inline), or null for the viewport.
@@ -83,29 +83,27 @@
             );
         }
 
-        // Wide screens: sticky right column beside the page.
-        function DocsPageContentsSide({ sections, active, goTo }) {
+        // Wide screens (xl, 1280px): a column outside the page card, which scrolls on its own,
+        // so the index stays put while the page moves.
+        function DocsPageContentsSide({ sections, active, goTo, className = '' }) {
             if (sections.length < 2) return null;
             return (
-                <nav aria-label="On this page" className="hidden 2xl:block w-48 shrink-0 self-start sticky top-0 pt-1">
-                    <div className="text-[11px] font-medium text-fg-subtle px-2 mb-1.5">On this page</div>
+                <nav aria-label="On this page" className={'hidden xl:block w-48 2xl:w-56 shrink-0 bg-surface-raised overflow-y-auto custom-scrollbar ' + className}>
+                    <div className="text-xs font-semibold text-fg-soft px-2 mb-2">On this page</div>
                     <ContentsList sections={sections} active={active} goTo={goTo} />
                 </nav>
             );
         }
 
-        // Narrow screens: a collapsible Contents block at the top of the page.
+        // Narrower screens: a compact menu at the top of the page.
         function DocsPageContentsTop({ sections, active, goTo }) {
-            const [open, setOpen] = React.useState(false);
+            const options = React.useMemo(() => sections.map((label, i) => ({ value: i, label })), [sections]);
             if (sections.length < 2) return null;
             return (
-                <nav aria-label="Contents" className="2xl:hidden mb-6 rounded-xl border border-line px-2 py-1.5">
-                    <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
-                        className="flex items-center gap-1 px-1 text-[11px] font-medium text-fg-subtle hover:text-fg-soft">
-                        <MtlxIcon name={open ? 'chevron-down' : 'chevron-right'} className="w-3.5 h-3.5" />
-                        Contents <span className="tabular-nums text-fg-faint">{sections.length}</span>
-                    </button>
-                    {open && <div className="mt-1"><ContentsList sections={sections} active={active} goTo={goTo} /></div>}
+                <nav aria-label="On this page" className="xl:hidden mt-4">
+                    <MtlxSelect value={Math.min(active, sections.length - 1)} options={options} onChange={goTo}
+                        defValue={null} valuePrefix="On this page: " title="Jump to a section of this page"
+                        ariaLabel="On this page" size="md" variant="field" commitFocus="none" className="max-w-full" />
                 </nav>
             );
         }

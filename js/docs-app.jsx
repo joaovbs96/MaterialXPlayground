@@ -108,7 +108,7 @@
         // checks: the name alone can't tell pbrlib's `mix` from stdlib's.
         const selKey = (sel) => sel ? sel.lib + '/' + sel.group + '/' + sel.name : null;
         // Sections the contents index jumps to: a visible ring when focused from the keyboard.
-        const DOCS_TOC_SECTION = 'rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-fill/60 focus-visible:ring-offset-4 focus-visible:ring-offset-surface-raised';
+        const DOCS_TOC_SECTION = 'empty:hidden scroll-mt-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-fill/60 focus-visible:ring-offset-4 focus-visible:ring-offset-surface-raised';
         // Whether a pending `?sig=`/`?ver=` hint ({keys, ...}) targets `sel`.
         const pendingTargets = (pending, sel) => !!(pending && sel && pending.keys.includes(selKey(sel)));
 
@@ -550,6 +550,11 @@
             [usesData, genData, selectedNode]);
             // "On this page" index (js/docs/page-contents.jsx) over the sections tagged data-docs-toc.
             const docsPageRef = React.useRef(null);
+            // The page card keeps its scroll across nodes, so start each node at its top.
+            React.useEffect(() => {
+                const card = !inline && docsPageRef.current && docsPageRef.current.parentElement;
+                if (card) card.scrollTop = 0;
+            }, [selectedNode ? selKey(selectedNode) : '']);
             const pageContents = window.useDocsPageSections(docsPageRef, selectedNode ? selKey(selectedNode) : '', !inline);
 
             // Auto-generated port tables (nodes with no spec docs): read
@@ -1058,6 +1063,8 @@
             // which works fine in the docs-only vscode webview too; only
             // the panel's own "View in Graph Editor" button (a real handoff)
             // stays IN_VSCODE-gated, like the other editor handoffs above.
+            const implRows = genData && selectedNode
+                ? ((genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name) || {}).impl || []) : null;
             const implRowForSig = React.useMemo(() => {
                 if (!genData || !selectedNode || !selectedGroup) return null;
                 const entry = genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name);
@@ -1121,8 +1128,10 @@
             }, [genData, selectedNode]);
             // Column set for the displayed table(s).
             const columns = React.useMemo(
-                () => displayTables.length > 0 ? unionColumns(displayTables) : EMPTY_COLUMNS,
-                [displayTables]
+                () => displayTables.length > 0
+                    ? withoutEmptyColumns(unionColumns(displayTables), displayTables, isAutoTable ? null : libExtras.specFill)
+                    : EMPTY_COLUMNS,
+                [displayTables, isAutoTable, libExtras]
             );
             // Footnote references: map key -> {n, url, text}, numbered by
             // order of first appearance (the parser preserves that order).
@@ -1254,9 +1263,11 @@
                                 />
                             )}
 
-                            {/* Right Content Area: Node Details */}
+                            {/* Right Content Area: Node Details, with the contents index as its own
+                                column outside the card from xl up. */}
                             <div className={(chromeless || sidebarCollapsed ? '' : 'md:col-span-3 ')
-                                + 'bg-surface-raised p-4 sm:p-6'
+                                + (inline ? '' : 'min-w-0 md:flex md:min-h-0 ' + (sidebarCollapsed && !chromeless ? '' : 'xl:gap-6'))}>
+                            <div className={'min-w-0 md:flex-1 bg-surface-raised p-4 sm:p-6'
                                 /* Inline (the graph editor's docs dialog): the DialogFrame
                                    panel is the edge and its scroller already reserves a
                                    gutter, so card chrome would box a box and a second
@@ -1269,9 +1280,8 @@
                                        against the now-flush (md:-m-6) shell background. */
                                     + (!chromeless && sidebarCollapsed ? ' md:rounded-none md:border-0' : ''))}>
                                 {selectedNode ? (
-                                    <div className={inline ? '' : '2xl:flex 2xl:gap-8'}>
-                                    <div ref={docsPageRef} className="min-w-0 flex-1">
-                                        <div className="mb-4">
+                                    <div ref={docsPageRef} className="min-w-0 flex flex-col gap-12">
+                                        <div>
                                             <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-fg-secondary mb-1">
                                                 {selectedNode.lib}<span className="text-fg-faint">/</span><span className="text-fg-muted">{selectedNode.group}</span>
                                             </div>
@@ -1406,91 +1416,14 @@
                                                     </div>
                                                 )}
                                             </div>
+                                            {!inline && <DocsPageContentsTop key={selKey(selectedNode)} {...pageContents} />}
                                         </div>
-
-                                        {!inline && <DocsPageContentsTop key={selKey(selectedNode)} {...pageContents} />}
-
-
-                                        {/* Wrapped in PreviewErrorBoundary since previews touch
-                                            wasm/GL and a render throw here would otherwise blank
-                                            the whole page: no other error boundary exists. */}
-                                        <PreviewErrorBoundary>
-                                        <Node3DPreview
-                                            nodeName={selectedNode.name}
-                                            library={selectedNode.lib}
-                                            nodegroup={selectedNode.group}
-                                            preferredType={previewType}
-                                            preferredDef={selectedVersion ? selectedVersion.name : null}
-                                            disabledNotice={previewDisabled}
-                                            enabled={showPreviews}
-                                            onEnable={togglePreviews}
-                                            active={active}
-                                            embed={chromeless}
-                                        />
-                                        </PreviewErrorBoundary>
-
-                                        {/* Implementation-target matrix: which shading
-                                            languages the standard library ships an
-                                            implementation for, per signature. */}
-                                        <ImplTargetMatrix
-                                            nodeName={selectedNode.name}
-                                            signature={selectedGroup ? selectedGroup.key : null}
-                                            implRows={genData && selectedNode
-                                                ? ((genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name) || {}).impl || [])
-                                                : null}
-                                            allTargets={genData ? genData.allTargets : []}
-                                            action={(canViewImpl || canViewSource) ? (
-                                                <button
-                                                    type="button"
-                                                    onClick={toggleImplPanel}
-                                                    title={canViewImpl ? "Show this node's library implementation graph inline" : "Show this signature's implementation source code inline, per shading language"}
-                                                    aria-pressed={implPanelOpen}
-                                                    className={'inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[11px] font-medium transition-colors ' + (
-                                                        implPanelOpen
-                                                            ? 'bg-accent-fill-pressed/30 border-accent-fill/60 text-accent-fg-strong'
-                                                            : 'border-line-strong/50 bg-chrome/70 text-fg-muted hover:bg-hover hover:border-line-strong hover:text-fg'
-                                                    )}
-                                                >
-                                                    <MtlxIcon name="transfer" className="w-3.5 h-3.5" />
-                                                    View implementation
-                                                </button>
-                                            ) : null}
-                                        />
-                                        {/* Implementation source panel (js/docs/impl-source.jsx), toggled by
-                                            the View implementation button at the end of the Implementations row. */}
-                                        {canViewSource && implPanelOpen && (
-                                            <div className="-mt-3 mb-6" data-docs-impl-anchor="">
-                                                <DocsImplSourcePanel
-                                                    lib={selectedNode.lib}
-                                                    group={selectedNode.group}
-                                                    nodeName={selectedNode.name}
-                                                    implRow={implRowForSig}
-                                                    ndNames={implNdNames}
-                                                    onClose={() => setImplPanelOpen(false)}
-                                                />
-                                            </div>
-                                        )}
-                                        {canViewImpl && implPanelOpen && (
-                                            <div className="-mt-3 mb-6" data-docs-impl-anchor="">
-                                                <DocsImplPreviewPanel
-                                                    open={implPanelOpen}
-                                                    lib={selectedNode.lib}
-                                                    group={selectedNode.group}
-                                                    nodeName={selectedNode.name}
-                                                    ndName={selectedVersion.name}
-                                                    outType={selectedGroup.type}
-                                                    returnHash={inline ? '' : window.location.hash}
-                                                    onClose={() => setImplPanelOpen(false)}
-                                                    inVSCode={IN_VSCODE}
-                                                />
-                                            </div>
-                                        )}
 
                                         {/* Description: paragraphs before the first table, or a
                                             styled placeholder when the spec has no entry at all. */}
-                                        <div data-docs-toc="Description" className={DOCS_TOC_SECTION}>
+                                        <div data-docs-toc="Description" className={'-mt-6 ' + DOCS_TOC_SECTION}>
                                         {isUndocumented(selectedNode.info) ? (
-                                            <div className="flex items-start gap-3 mt-4 mb-4">
+                                            <div className="flex items-start gap-3">
                                                 <div className="w-9 h-9 rounded-[9px] bg-accent-wash/10 border border-accent-wash/25 flex items-center justify-center text-accent-fg shrink-0">
                                                     <MtlxIcon name="info-circle" className="w-[18px] h-[18px]" />
                                                 </div>
@@ -1506,13 +1439,13 @@
                                             <RichBlocks
                                                 text={selectedNode.info.description}
                                                 refs={refs}
-                                                className="mb-8"
+                                                className="[&>*:last-child]:mb-0"
                                             />
                                         )}
 
                                         {/* Library doc string standing in for a missing spec description. */}
                                         {isUndocumented(selectedNode.info) && libExtras.libDoc && (
-                                            <div className="mb-8">
+                                            <div className="mt-4">
                                                 <p className="text-sm leading-6 text-fg-muted mb-1"><DocsGlossary.Provider value={true}><MathText text={libExtras.libDoc.text} /></DocsGlossary.Provider></p>
                                                 <div className="text-[11px] text-fg-subtle">
                                                     From the doc string of <span className="font-mono">{libExtras.libDoc.nodedef}</span>
@@ -1528,6 +1461,7 @@
                                             nodes, synthesized from the MaterialX nodedef with
                                             a disclaimer (suppressed above when already shown). */}
                                         <div data-docs-toc="Inputs and outputs" className={DOCS_TOC_SECTION}>
+                                        <DocsSectionHeading>Inputs and outputs</DocsSectionHeading>
                                         {effectiveTables.length > 0 ? (
                                             <div className="space-y-6">
                                                 {isAutoTable && !isUndocumented(selectedNode.info) && <AutoDocNotice />}
@@ -1545,15 +1479,101 @@
                                         )}
                                         </div>
 
+                                        {/* Wrapped in PreviewErrorBoundary since previews touch
+                                            wasm/GL and a render throw here would otherwise blank
+                                            the whole page: no other error boundary exists. */}
+                                        <section data-docs-toc="Preview" className={DOCS_TOC_SECTION}>
+                                        <DocsSectionHeading>Preview</DocsSectionHeading>
+                                        <div className="[&>*]:my-0">
+                                        <PreviewErrorBoundary>
+                                        <Node3DPreview
+                                            nodeName={selectedNode.name}
+                                            library={selectedNode.lib}
+                                            nodegroup={selectedNode.group}
+                                            preferredType={previewType}
+                                            preferredDef={selectedVersion ? selectedVersion.name : null}
+                                            disabledNotice={previewDisabled}
+                                            enabled={showPreviews}
+                                            onEnable={togglePreviews}
+                                            active={active}
+                                            embed={chromeless}
+                                        />
+                                        </PreviewErrorBoundary>
+                                        </div>
+                                        </section>
+
                                         {/* Notes: prose after/between tables (sub-headings, equations, ...) */}
                                         {selectedNode.info.notes && (
                                             <div data-docs-toc="Notes" className={DOCS_TOC_SECTION}>
+                                            <DocsSectionHeading>Notes</DocsSectionHeading>
                                                 <RichBlocks
                                                     text={selectedNode.info.notes}
                                                     refs={refs}
-                                                    className="mt-8 pt-6 border-t border-line"
+                                                    className="[&>*:last-child]:mb-0"
                                                 />
                                             </div>
+                                        )}
+
+                                        {/* Implementation-target matrix: which shading
+                                            languages the standard library ships an
+                                            implementation for, per signature. */}
+                                        {implRows && implRows.length > 0 && (
+                                        <section data-docs-toc="Implementations" className={DOCS_TOC_SECTION}>
+                                        <DocsSectionHeading action={(canViewImpl || canViewSource) ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={toggleImplPanel}
+                                                    title={canViewImpl ? "Show this node's library implementation graph inline" : "Show this signature's implementation source code inline, per shading language"}
+                                                    aria-pressed={implPanelOpen}
+                                                    className={'inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[11px] font-medium transition-colors ' + (
+                                                        implPanelOpen
+                                                            ? 'bg-accent-fill-pressed/30 border-accent-fill/60 text-accent-fg-strong'
+                                                            : 'border-line-strong/50 bg-chrome/70 text-fg-muted hover:bg-hover hover:border-line-strong hover:text-fg'
+                                                    )}
+                                                >
+                                                    <MtlxIcon name="transfer" className="w-3.5 h-3.5" />
+                                                    View implementation
+                                                </button>
+                                            ) : null}>
+                                            <GlossaryTerm term="implementation">Implementations</GlossaryTerm>
+                                        </DocsSectionHeading>
+                                        <ImplTargetMatrix
+                                            nodeName={selectedNode.name}
+                                            signature={selectedGroup ? selectedGroup.key : null}
+                                            implRows={implRows}
+                                            allTargets={genData ? genData.allTargets : []}
+                                            bare
+                                        />
+                                        {/* Implementation source panel (js/docs/impl-source.jsx), toggled by
+                                            the View implementation button in the Implementations heading. */}
+                                        {canViewSource && implPanelOpen && (
+                                            <div className="mt-4" data-docs-impl-anchor="">
+                                                <DocsImplSourcePanel
+                                                    lib={selectedNode.lib}
+                                                    group={selectedNode.group}
+                                                    nodeName={selectedNode.name}
+                                                    implRow={implRowForSig}
+                                                    ndNames={implNdNames}
+                                                    onClose={() => setImplPanelOpen(false)}
+                                                />
+                                            </div>
+                                        )}
+                                        {canViewImpl && implPanelOpen && (
+                                            <div className="mt-4" data-docs-impl-anchor="">
+                                                <DocsImplPreviewPanel
+                                                    open={implPanelOpen}
+                                                    lib={selectedNode.lib}
+                                                    group={selectedNode.group}
+                                                    nodeName={selectedNode.name}
+                                                    ndName={selectedVersion.name}
+                                                    outType={selectedGroup.type}
+                                                    returnHash={inline ? '' : window.location.hash}
+                                                    onClose={() => setImplPanelOpen(false)}
+                                                    inVSCode={IN_VSCODE}
+                                                />
+                                            </div>
+                                        )}
+                                        </section>
                                         )}
 
                                         {/* Shading models: translation tables to and from the others (js/docs/translations.jsx). */}
@@ -1580,8 +1600,8 @@
 
                                         {/* References: footnotes cited by this node */}
                                         {references.length > 0 && (
-                                            <div className={'mt-8 pt-6 border-t border-line ' + DOCS_TOC_SECTION} data-docs-toc="References">
-                                                <h4 className="text-[11px] font-medium text-fg-subtle mb-3">References</h4>
+                                            <div className={DOCS_TOC_SECTION} data-docs-toc="References">
+                                                <DocsSectionHeading>References</DocsSectionHeading>
                                                 <ol className="space-y-2 text-sm text-fg-muted">
                                                     {references.map((r, i) => (
                                                         <li key={r.key} className="flex gap-2">
@@ -1602,13 +1622,11 @@
                                         )}
 
                                         {/* Related nodes, last: variants, family, often connected, translations (js/docs/related.jsx). */}
-                                        <div data-docs-toc="Related" className={DOCS_TOC_SECTION}>
+                                        <div data-docs-toc="Related nodes" className={DOCS_TOC_SECTION}>
                                         {window.DocsRelatedStrip && relatedData && (
                                             <DocsRelatedStrip items={relatedData[selKey(selectedNode)]} jsonData={jsonData} onOpen={openRelated} />
                                         )}
                                         </div>
-                                    </div>
-                                    {!inline && <DocsPageContentsSide {...pageContents} />}
                                     </div>
                                 ) : (
                                     <div className="flex flex-col items-center justify-center gap-3 h-full">
@@ -1618,6 +1636,10 @@
                                         <div className="text-sm text-fg-subtle">Select a node from the tree to view its details.</div>
                                     </div>
                                 )}
+                            </div>
+                            {!inline && selectedNode && (
+                                <DocsPageContentsSide {...pageContents} className={!chromeless && sidebarCollapsed ? 'border-l border-line-subtle px-4 py-6' : 'self-start max-h-full rounded-xl border border-line-subtle px-2 py-4'} />
+                            )}
                             </div>
                         </div>
                     )}

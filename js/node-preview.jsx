@@ -166,7 +166,7 @@
             const viewportRef = React.useRef(null);
             // Preview/params row: layout by the ROW's own width, not the
             // window's, so a narrow VS Code panel stacks instead of
-            // squeezing. 720px clears the fixed 24rem viewport plus a
+            // squeezing. 840px clears the fixed 24rem viewport plus a
             // usable params column; picked empirically, not a Tailwind bp.
             const previewRowRef = React.useRef(null);
             const [rowWide, setRowWide] = React.useState(true);
@@ -175,7 +175,7 @@
                 if (!el || typeof ResizeObserver === 'undefined') return undefined;
                 const ro = new ResizeObserver((entries) => {
                     const w = entries[0] && entries[0].contentRect ? entries[0].contentRect.width : el.clientWidth;
-                    setRowWide(w >= 720);
+                    setRowWide(w >= 840);
                 });
                 ro.observe(el);
                 return () => ro.disconnect();
