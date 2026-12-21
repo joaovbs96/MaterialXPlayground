@@ -9,16 +9,239 @@
    "nodedef": "ND_open_pbr_surface_to_standard_surface",
    "node": "open_pbr_surface_to_standard_surface",
    "graph": "NG_open_pbr_surface_to_standard_surface",
+   "inputs": [
+    {
+     "n": "base_weight",
+     "t": "float",
+     "v": 1
+    },
+    {
+     "n": "base_color",
+     "t": "color3",
+     "v": [
+      0.8,
+      0.8,
+      0.8
+     ]
+    },
+    {
+     "n": "base_diffuse_roughness",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "base_metalness",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "specular_weight",
+     "t": "float",
+     "v": 1
+    },
+    {
+     "n": "specular_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "specular_roughness",
+     "t": "float",
+     "v": 0.3
+    },
+    {
+     "n": "specular_ior",
+     "t": "float",
+     "v": 1.5
+    },
+    {
+     "n": "specular_roughness_anisotropy",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "transmission_weight",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "transmission_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "transmission_depth",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "transmission_scatter",
+     "t": "color3",
+     "v": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "n": "transmission_scatter_anisotropy",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "transmission_dispersion_scale",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "subsurface_weight",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "subsurface_color",
+     "t": "color3",
+     "v": [
+      0.8,
+      0.8,
+      0.8
+     ]
+    },
+    {
+     "n": "subsurface_radius",
+     "t": "float",
+     "v": 1
+    },
+    {
+     "n": "subsurface_radius_scale",
+     "t": "color3",
+     "v": [
+      1,
+      0.5,
+      0.25
+     ]
+    },
+    {
+     "n": "subsurface_scatter_anisotropy",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "fuzz_weight",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "fuzz_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "fuzz_roughness",
+     "t": "float",
+     "v": 0.5
+    },
+    {
+     "n": "coat_weight",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "coat_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "coat_roughness",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "coat_roughness_anisotropy",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "coat_ior",
+     "t": "float",
+     "v": 1.6
+    },
+    {
+     "n": "coat_darkening",
+     "t": "float",
+     "v": 1
+    },
+    {
+     "n": "thin_film_weight",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "thin_film_thickness",
+     "t": "float",
+     "v": 0.5
+    },
+    {
+     "n": "thin_film_ior",
+     "t": "float",
+     "v": 1.4
+    },
+    {
+     "n": "emission_luminance",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "emission_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "geometry_opacity",
+     "t": "float",
+     "v": 1
+    },
+    {
+     "n": "geometry_thin_walled",
+     "t": "boolean",
+     "v": false
+    }
+   ],
    "rows": [
     {
      "target": "base",
+     "type": "float",
      "sources": [
       "base_weight"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "base_weight"
+     }
     },
     {
      "target": "base_color",
+     "type": "color3",
      "sources": [
       "base_color",
       "base_metalness",
@@ -37,38 +260,391 @@
       "mix",
       "multiply",
       "subtract"
+     ],
+     "expr": {
+      "op": "multiply",
+      "t": "color3",
+      "a": {
+       "in1": {
+        "i": "base_color"
+       },
+       "in2": {
+        "op": "mix",
+        "t": "color3",
+        "a": {
+         "fg": {
+          "op": "divide",
+          "t": "color3",
+          "a": {
+           "in1": {
+            "op": "convert",
+            "t": "color3",
+            "a": {
+             "in": {
+              "op": "subtract",
+              "t": "float",
+              "a": {
+               "in1": {
+                "v": 1,
+                "t": "float"
+               },
+               "in2": {
+                "op": "subtract",
+                "t": "float",
+                "a": {
+                 "in1": {
+                  "v": 1,
+                  "t": "float"
+                 },
+                 "in2": {
+                  "op": "divide",
+                  "t": "float",
+                  "a": {
+                   "in1": {
+                    "op": "subtract",
+                    "t": "float",
+                    "a": {
+                     "in1": {
+                      "v": 1,
+                      "t": "float"
+                     },
+                     "in2": {
+                      "op": "multiply",
+                      "t": "float",
+                      "a": {
+                       "in1": {
+                        "op": "divide",
+                        "t": "float",
+                        "a": {
+                         "in1": {
+                          "op": "subtract",
+                          "t": "float",
+                          "a": {
+                           "in1": {
+                            "i": "coat_ior"
+                           },
+                           "in2": {
+                            "v": 1,
+                            "t": "float"
+                           }
+                          }
+                         },
+                         "in2": {
+                          "op": "add",
+                          "t": "float",
+                          "a": {
+                           "in1": {
+                            "v": 1,
+                            "t": "float"
+                           },
+                           "in2": {
+                            "i": "coat_ior"
+                           }
+                          }
+                         }
+                        }
+                       },
+                       "in2": {
+                        "op": "divide",
+                        "t": "float",
+                        "a": {
+                         "in1": {
+                          "op": "subtract",
+                          "t": "float",
+                          "a": {
+                           "in1": {
+                            "i": "coat_ior"
+                           },
+                           "in2": {
+                            "v": 1,
+                            "t": "float"
+                           }
+                          }
+                         },
+                         "in2": {
+                          "op": "add",
+                          "t": "float",
+                          "a": {
+                           "in1": {
+                            "v": 1,
+                            "t": "float"
+                           },
+                           "in2": {
+                            "i": "coat_ior"
+                           }
+                          }
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   },
+                   "in2": {
+                    "op": "multiply",
+                    "t": "float",
+                    "a": {
+                     "in1": {
+                      "i": "coat_ior"
+                     },
+                     "in2": {
+                      "i": "coat_ior"
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           },
+           "in2": {
+            "op": "subtract",
+            "t": "color3",
+            "a": {
+             "in1": {
+              "v": [
+               1,
+               1,
+               1
+              ],
+              "t": "color3"
+             },
+             "in2": {
+              "op": "multiply",
+              "t": "color3",
+              "a": {
+               "in1": {
+                "op": "mix",
+                "t": "color3",
+                "a": {
+                 "fg": {
+                  "op": "multiply",
+                  "t": "color3",
+                  "a": {
+                   "in1": {
+                    "i": "base_color"
+                   },
+                   "in2": {
+                    "i": "specular_weight"
+                   }
+                  }
+                 },
+                 "bg": {
+                  "op": "mix",
+                  "t": "color3",
+                  "a": {
+                   "fg": {
+                    "i": "subsurface_color"
+                   },
+                   "bg": {
+                    "i": "base_color"
+                   },
+                   "mix": {
+                    "i": "subsurface_weight"
+                   }
+                  }
+                 },
+                 "mix": {
+                  "i": "base_metalness"
+                 }
+                }
+               },
+               "in2": {
+                "op": "subtract",
+                "t": "float",
+                "a": {
+                 "in1": {
+                  "v": 1,
+                  "t": "float"
+                 },
+                 "in2": {
+                  "op": "divide",
+                  "t": "float",
+                  "a": {
+                   "in1": {
+                    "op": "subtract",
+                    "t": "float",
+                    "a": {
+                     "in1": {
+                      "v": 1,
+                      "t": "float"
+                     },
+                     "in2": {
+                      "op": "multiply",
+                      "t": "float",
+                      "a": {
+                       "in1": {
+                        "op": "divide",
+                        "t": "float",
+                        "a": {
+                         "in1": {
+                          "op": "subtract",
+                          "t": "float",
+                          "a": {
+                           "in1": {
+                            "i": "coat_ior"
+                           },
+                           "in2": {
+                            "v": 1,
+                            "t": "float"
+                           }
+                          }
+                         },
+                         "in2": {
+                          "op": "add",
+                          "t": "float",
+                          "a": {
+                           "in1": {
+                            "v": 1,
+                            "t": "float"
+                           },
+                           "in2": {
+                            "i": "coat_ior"
+                           }
+                          }
+                         }
+                        }
+                       },
+                       "in2": {
+                        "op": "divide",
+                        "t": "float",
+                        "a": {
+                         "in1": {
+                          "op": "subtract",
+                          "t": "float",
+                          "a": {
+                           "in1": {
+                            "i": "coat_ior"
+                           },
+                           "in2": {
+                            "v": 1,
+                            "t": "float"
+                           }
+                          }
+                         },
+                         "in2": {
+                          "op": "add",
+                          "t": "float",
+                          "a": {
+                           "in1": {
+                            "v": 1,
+                            "t": "float"
+                           },
+                           "in2": {
+                            "i": "coat_ior"
+                           }
+                          }
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   },
+                   "in2": {
+                    "op": "multiply",
+                    "t": "float",
+                    "a": {
+                     "in1": {
+                      "i": "coat_ior"
+                     },
+                     "in2": {
+                      "i": "coat_ior"
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         "bg": {
+          "v": [
+           1,
+           1,
+           1
+          ],
+          "t": "color3"
+         },
+         "mix": {
+          "op": "multiply",
+          "t": "float",
+          "a": {
+           "in1": {
+            "i": "coat_weight"
+           },
+           "in2": {
+            "i": "coat_darkening"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "notes": [
+      "approximate Kcoat, \"internal diffuse reflection coefficient\" of coat",
+      "approximate base metal albedo estimate, Emetal",
+      "approximate base dielectric albedo estimate, Edielectric",
+      "thus calculate overall base albedo estimate approximation, Ebase",
+      "final base darkening factor due to coat: base_darkening = (1 - Kcoat) / (1 - Ebase*Kcoat)"
      ]
     },
     {
      "target": "diffuse_roughness",
+     "type": "float",
      "sources": [
       "base_diffuse_roughness"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "base_diffuse_roughness"
+     }
     },
     {
      "target": "metalness",
+     "type": "float",
      "sources": [
       "base_metalness"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "base_metalness"
+     }
     },
     {
      "target": "specular",
+     "type": "float",
      "sources": [
       "specular_weight"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "specular_weight"
+     }
     },
     {
      "target": "specular_color",
+     "type": "color3",
      "sources": [
       "specular_color"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "specular_color"
+     }
     },
     {
      "target": "specular_roughness",
+     "type": "float",
      "sources": [
       "specular_roughness",
       "coat_weight",
@@ -77,73 +653,132 @@
      "how": "computed",
      "via": [
       "mix"
+     ],
+     "expr": {
+      "op": "mix",
+      "t": "float",
+      "a": {
+       "fg": {
+        "i": "coat_roughness"
+       },
+       "bg": {
+        "i": "specular_roughness"
+       },
+       "mix": {
+        "i": "coat_weight"
+       }
+      }
+     },
+     "formula": "mix(specular_roughness, coat_roughness, coat_weight)",
+     "notes": [
+      "Allows override of specular_roughness by coat_roughness for materials with coat, but not for simpler materials that don't leverage coat at all."
      ]
     },
     {
      "target": "specular_IOR",
+     "type": "float",
      "sources": [
       "specular_ior"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "specular_ior"
+     }
     },
     {
      "target": "specular_anisotropy",
+     "type": "float",
      "sources": [
       "specular_roughness_anisotropy"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "specular_roughness_anisotropy"
+     },
+     "notes": [
+      "The logic for anisotropic specular is noticeably different between Standard Surface and OpenPBR, so the translation between these concepts will take more thought."
+     ]
     },
     {
      "target": "transmission",
+     "type": "float",
      "sources": [
       "transmission_weight"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "transmission_weight"
+     }
     },
     {
      "target": "transmission_color",
+     "type": "color3",
      "sources": [
       "transmission_color"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "transmission_color"
+     }
     },
     {
      "target": "transmission_depth",
+     "type": "float",
      "sources": [
       "transmission_depth"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "transmission_depth"
+     }
     },
     {
      "target": "transmission_scatter",
+     "type": "color3",
      "sources": [
       "transmission_scatter"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "transmission_scatter"
+     }
     },
     {
      "target": "transmission_scatter_anisotropy",
+     "type": "float",
      "sources": [
       "transmission_scatter_anisotropy"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "transmission_scatter_anisotropy"
+     }
     },
     {
      "target": "transmission_dispersion",
+     "type": "float",
      "sources": [
       "transmission_dispersion_scale"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "transmission_dispersion_scale"
+     }
     },
     {
      "target": "subsurface",
+     "type": "float",
      "sources": [
       "subsurface_weight"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "subsurface_weight"
+     }
     },
     {
      "target": "subsurface_color",
+     "type": "color3",
      "sources": [
       "base_color",
       "base_metalness",
@@ -162,99 +797,506 @@
       "mix",
       "multiply",
       "subtract"
+     ],
+     "expr": {
+      "op": "multiply",
+      "t": "color3",
+      "a": {
+       "in1": {
+        "i": "subsurface_color"
+       },
+       "in2": {
+        "op": "mix",
+        "t": "color3",
+        "a": {
+         "fg": {
+          "op": "divide",
+          "t": "color3",
+          "a": {
+           "in1": {
+            "op": "convert",
+            "t": "color3",
+            "a": {
+             "in": {
+              "op": "subtract",
+              "t": "float",
+              "a": {
+               "in1": {
+                "v": 1,
+                "t": "float"
+               },
+               "in2": {
+                "op": "subtract",
+                "t": "float",
+                "a": {
+                 "in1": {
+                  "v": 1,
+                  "t": "float"
+                 },
+                 "in2": {
+                  "op": "divide",
+                  "t": "float",
+                  "a": {
+                   "in1": {
+                    "op": "subtract",
+                    "t": "float",
+                    "a": {
+                     "in1": {
+                      "v": 1,
+                      "t": "float"
+                     },
+                     "in2": {
+                      "op": "multiply",
+                      "t": "float",
+                      "a": {
+                       "in1": {
+                        "op": "divide",
+                        "t": "float",
+                        "a": {
+                         "in1": {
+                          "op": "subtract",
+                          "t": "float",
+                          "a": {
+                           "in1": {
+                            "i": "coat_ior"
+                           },
+                           "in2": {
+                            "v": 1,
+                            "t": "float"
+                           }
+                          }
+                         },
+                         "in2": {
+                          "op": "add",
+                          "t": "float",
+                          "a": {
+                           "in1": {
+                            "v": 1,
+                            "t": "float"
+                           },
+                           "in2": {
+                            "i": "coat_ior"
+                           }
+                          }
+                         }
+                        }
+                       },
+                       "in2": {
+                        "op": "divide",
+                        "t": "float",
+                        "a": {
+                         "in1": {
+                          "op": "subtract",
+                          "t": "float",
+                          "a": {
+                           "in1": {
+                            "i": "coat_ior"
+                           },
+                           "in2": {
+                            "v": 1,
+                            "t": "float"
+                           }
+                          }
+                         },
+                         "in2": {
+                          "op": "add",
+                          "t": "float",
+                          "a": {
+                           "in1": {
+                            "v": 1,
+                            "t": "float"
+                           },
+                           "in2": {
+                            "i": "coat_ior"
+                           }
+                          }
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   },
+                   "in2": {
+                    "op": "multiply",
+                    "t": "float",
+                    "a": {
+                     "in1": {
+                      "i": "coat_ior"
+                     },
+                     "in2": {
+                      "i": "coat_ior"
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           },
+           "in2": {
+            "op": "subtract",
+            "t": "color3",
+            "a": {
+             "in1": {
+              "v": [
+               1,
+               1,
+               1
+              ],
+              "t": "color3"
+             },
+             "in2": {
+              "op": "multiply",
+              "t": "color3",
+              "a": {
+               "in1": {
+                "op": "mix",
+                "t": "color3",
+                "a": {
+                 "fg": {
+                  "op": "multiply",
+                  "t": "color3",
+                  "a": {
+                   "in1": {
+                    "i": "base_color"
+                   },
+                   "in2": {
+                    "i": "specular_weight"
+                   }
+                  }
+                 },
+                 "bg": {
+                  "op": "mix",
+                  "t": "color3",
+                  "a": {
+                   "fg": {
+                    "i": "subsurface_color"
+                   },
+                   "bg": {
+                    "i": "base_color"
+                   },
+                   "mix": {
+                    "i": "subsurface_weight"
+                   }
+                  }
+                 },
+                 "mix": {
+                  "i": "base_metalness"
+                 }
+                }
+               },
+               "in2": {
+                "op": "subtract",
+                "t": "float",
+                "a": {
+                 "in1": {
+                  "v": 1,
+                  "t": "float"
+                 },
+                 "in2": {
+                  "op": "divide",
+                  "t": "float",
+                  "a": {
+                   "in1": {
+                    "op": "subtract",
+                    "t": "float",
+                    "a": {
+                     "in1": {
+                      "v": 1,
+                      "t": "float"
+                     },
+                     "in2": {
+                      "op": "multiply",
+                      "t": "float",
+                      "a": {
+                       "in1": {
+                        "op": "divide",
+                        "t": "float",
+                        "a": {
+                         "in1": {
+                          "op": "subtract",
+                          "t": "float",
+                          "a": {
+                           "in1": {
+                            "i": "coat_ior"
+                           },
+                           "in2": {
+                            "v": 1,
+                            "t": "float"
+                           }
+                          }
+                         },
+                         "in2": {
+                          "op": "add",
+                          "t": "float",
+                          "a": {
+                           "in1": {
+                            "v": 1,
+                            "t": "float"
+                           },
+                           "in2": {
+                            "i": "coat_ior"
+                           }
+                          }
+                         }
+                        }
+                       },
+                       "in2": {
+                        "op": "divide",
+                        "t": "float",
+                        "a": {
+                         "in1": {
+                          "op": "subtract",
+                          "t": "float",
+                          "a": {
+                           "in1": {
+                            "i": "coat_ior"
+                           },
+                           "in2": {
+                            "v": 1,
+                            "t": "float"
+                           }
+                          }
+                         },
+                         "in2": {
+                          "op": "add",
+                          "t": "float",
+                          "a": {
+                           "in1": {
+                            "v": 1,
+                            "t": "float"
+                           },
+                           "in2": {
+                            "i": "coat_ior"
+                           }
+                          }
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   },
+                   "in2": {
+                    "op": "multiply",
+                    "t": "float",
+                    "a": {
+                     "in1": {
+                      "i": "coat_ior"
+                     },
+                     "in2": {
+                      "i": "coat_ior"
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         "bg": {
+          "v": [
+           1,
+           1,
+           1
+          ],
+          "t": "color3"
+         },
+         "mix": {
+          "op": "multiply",
+          "t": "float",
+          "a": {
+           "in1": {
+            "i": "coat_weight"
+           },
+           "in2": {
+            "i": "coat_darkening"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "notes": [
+      "approximate Kcoat, \"internal diffuse reflection coefficient\" of coat",
+      "approximate base metal albedo estimate, Emetal",
+      "approximate base dielectric albedo estimate, Edielectric",
+      "thus calculate overall base albedo estimate approximation, Ebase",
+      "final base darkening factor due to coat: base_darkening = (1 - Kcoat) / (1 - Ebase*Kcoat)"
      ]
     },
     {
      "target": "subsurface_radius",
+     "type": "color3",
      "sources": [
       "subsurface_radius_scale"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "subsurface_radius_scale"
+     }
     },
     {
      "target": "subsurface_scale",
+     "type": "float",
      "sources": [
       "subsurface_radius"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "subsurface_radius"
+     }
     },
     {
      "target": "subsurface_anisotropy",
+     "type": "float",
      "sources": [
       "subsurface_scatter_anisotropy"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "subsurface_scatter_anisotropy"
+     }
     },
     {
      "target": "sheen",
+     "type": "float",
      "sources": [
       "fuzz_weight"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "fuzz_weight"
+     }
     },
     {
      "target": "sheen_color",
+     "type": "color3",
      "sources": [
       "fuzz_color"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "fuzz_color"
+     }
     },
     {
      "target": "sheen_roughness",
+     "type": "float",
      "sources": [
       "fuzz_roughness"
      ],
      "how": "computed",
      "via": [
       "power"
+     ],
+     "expr": {
+      "op": "power",
+      "t": "float",
+      "a": {
+       "in1": {
+        "i": "fuzz_roughness"
+       },
+       "in2": {
+        "v": 2.5,
+        "t": "float"
+       }
+      }
+     },
+     "formula": "fuzz_roughness ^ 2.5",
+     "notes": [
+      "Sheen roughness translation is approximated by eye, and could potentially be improved with an analytic or ML-based solution."
      ]
     },
     {
      "target": "coat",
+     "type": "float",
      "sources": [
       "coat_weight"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "coat_weight"
+     }
     },
     {
      "target": "coat_color",
+     "type": "color3",
      "sources": [
       "coat_color"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "coat_color"
+     }
     },
     {
      "target": "coat_roughness",
+     "type": "float",
      "sources": [
       "coat_roughness"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "coat_roughness"
+     }
     },
     {
      "target": "coat_anisotropy",
+     "type": "float",
      "sources": [
       "coat_roughness_anisotropy"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "coat_roughness_anisotropy"
+     }
     },
     {
      "target": "coat_IOR",
+     "type": "float",
      "sources": [
       "coat_ior"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "coat_ior"
+     }
     },
     {
      "target": "coat_affect_roughness",
+     "type": "float",
      "sources": [],
      "how": "constant",
      "value": "1.0",
      "via": [
       "constant"
-     ]
+     ],
+     "expr": {
+      "op": "constant",
+      "t": "float",
+      "a": {
+       "value": {
+        "v": 1,
+        "t": "float"
+       }
+      }
+     },
+     "formula": "1.0"
     },
     {
      "target": "thin_film_thickness",
+     "type": "float",
      "sources": [
       "thin_film_weight",
       "thin_film_thickness"
@@ -263,45 +1305,103 @@
      "via": [
       "ifgreater",
       "multiply"
-     ]
+     ],
+     "expr": {
+      "op": "ifgreater",
+      "t": "float",
+      "a": {
+       "value1": {
+        "i": "thin_film_weight"
+       },
+       "value2": {
+        "v": 0,
+        "t": "float"
+       },
+       "in1": {
+        "op": "multiply",
+        "t": "float",
+        "a": {
+         "in1": {
+          "i": "thin_film_thickness"
+         },
+         "in2": {
+          "v": 1000,
+          "t": "float"
+         }
+        }
+       },
+       "in2": {
+        "v": 0,
+        "t": "float"
+       }
+      }
+     },
+     "formula": "thin_film_weight > 0.0 ? thin_film_thickness * 1000.0 : 0.0"
     },
     {
      "target": "thin_film_IOR",
+     "type": "float",
      "sources": [
       "thin_film_ior"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "thin_film_ior"
+     }
     },
     {
      "target": "emission",
+     "type": "float",
      "sources": [
       "emission_luminance"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "emission_luminance"
+     }
     },
     {
      "target": "emission_color",
+     "type": "color3",
      "sources": [
       "emission_color"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "emission_color"
+     }
     },
     {
      "target": "opacity",
+     "type": "color3",
      "sources": [
       "geometry_opacity"
      ],
      "how": "computed",
      "via": [
       "convert"
-     ]
+     ],
+     "expr": {
+      "op": "convert",
+      "t": "color3",
+      "a": {
+       "in": {
+        "i": "geometry_opacity"
+       }
+      }
+     },
+     "formula": "color3(geometry_opacity)"
     },
     {
      "target": "thin_walled",
+     "type": "boolean",
      "sources": [
       "geometry_thin_walled"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "geometry_thin_walled"
+     }
     }
    ],
    "unmappedTargets": [
@@ -332,9 +1432,175 @@
    "nodedef": "ND_standard_surface_to_gltf_pbr",
    "node": "standard_surface_to_gltf_pbr",
    "graph": "NG_standard_surface_to_gltf_pbr",
+   "inputs": [
+    {
+     "n": "base",
+     "t": "float",
+     "v": 1
+    },
+    {
+     "n": "base_color",
+     "t": "color3",
+     "v": [
+      0.8,
+      0.8,
+      0.8
+     ]
+    },
+    {
+     "n": "metalness",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "specular",
+     "t": "float",
+     "v": 1
+    },
+    {
+     "n": "specular_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "specular_anisotropy",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "specular_rotation",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "specular_roughness",
+     "t": "float",
+     "v": 0.2
+    },
+    {
+     "n": "specular_IOR",
+     "t": "float",
+     "v": 1.5
+    },
+    {
+     "n": "transmission",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "transmission_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "transmission_depth",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "transmission_dispersion",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "sheen",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "sheen_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "sheen_roughness",
+     "t": "float",
+     "v": 0.3
+    },
+    {
+     "n": "coat",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "coat_color",
+     "t": "color3",
+     "v": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "n": "coat_roughness",
+     "t": "float",
+     "v": 0.1
+    },
+    {
+     "n": "emission",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "emission_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "normal",
+     "t": "vector3",
+     "geom": "Nworld"
+    },
+    {
+     "n": "tangent",
+     "t": "vector3",
+     "geom": "Tworld"
+    },
+    {
+     "n": "opacity",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "thin_walled",
+     "t": "boolean",
+     "v": false
+    },
+    {
+     "n": "thin_film_thickness",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "thin_film_IOR",
+     "t": "float",
+     "v": 1.5
+    }
+   ],
    "rows": [
     {
      "target": "base_color",
+     "type": "color3",
      "sources": [
       "base",
       "base_color",
@@ -352,17 +1618,147 @@
       "ifgreater",
       "mix",
       "multiply"
-     ]
+     ],
+     "expr": {
+      "op": "mix",
+      "t": "color3",
+      "a": {
+       "fg": {
+        "op": "ifgreater",
+        "t": "color3",
+        "a": {
+         "value1": {
+          "i": "transmission_depth"
+         },
+         "value2": {
+          "v": 0,
+          "t": "float"
+         },
+         "in1": {
+          "v": [
+           1,
+           1,
+           1
+          ],
+          "t": "color3"
+         },
+         "in2": {
+          "i": "transmission_color"
+         }
+        }
+       },
+       "bg": {
+        "op": "ifequal",
+        "t": "color3",
+        "a": {
+         "value1": {
+          "op": "dotproduct",
+          "t": "float",
+          "a": {
+           "in1": {
+            "op": "convert",
+            "t": "vector3",
+            "a": {
+             "in": {
+              "i": "coat_color"
+             }
+            }
+           },
+           "in2": {
+            "v": [
+             1,
+             1,
+             1
+            ],
+            "t": "vector3"
+           }
+          }
+         },
+         "value2": {
+          "v": 0,
+          "t": "float"
+         },
+         "in1": {
+          "op": "multiply",
+          "t": "color3",
+          "a": {
+           "in1": {
+            "i": "base_color"
+           },
+           "in2": {
+            "i": "base"
+           }
+          }
+         },
+         "in2": {
+          "op": "multiply",
+          "t": "color3",
+          "a": {
+           "in1": {
+            "op": "multiply",
+            "t": "color3",
+            "a": {
+             "in1": {
+              "i": "base_color"
+             },
+             "in2": {
+              "i": "base"
+             }
+            }
+           },
+           "in2": {
+            "op": "mix",
+            "t": "color3",
+            "a": {
+             "fg": {
+              "i": "coat_color"
+             },
+             "bg": {
+              "v": [
+               1,
+               1,
+               1
+              ],
+              "t": "color3"
+             },
+             "mix": {
+              "i": "coat"
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "mix": {
+        "op": "multiply",
+        "t": "float",
+        "a": {
+         "in1": {
+          "i": "transmission"
+         },
+         "in2": {
+          "i": "transmission"
+         }
+        }
+       }
+      }
+     }
     },
     {
      "target": "metallic",
+     "type": "float",
      "sources": [
       "metalness"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "metalness"
+     }
     },
     {
      "target": "roughness",
+     "type": "float",
      "sources": [
       "specular_anisotropy",
       "specular_roughness"
@@ -372,31 +1768,70 @@
       "roughness_anisotropy",
       "separate2",
       "sqrt"
-     ]
+     ],
+     "expr": {
+      "op": "sqrt",
+      "t": "float",
+      "a": {
+       "in": {
+        "op": "separate2",
+        "t": "multioutput",
+        "a": {
+         "in": {
+          "op": "roughness_anisotropy",
+          "t": "vector2",
+          "a": {
+           "roughness": {
+            "i": "specular_roughness"
+           },
+           "anisotropy": {
+            "i": "specular_anisotropy"
+           }
+          }
+         }
+        },
+        "o": "outy"
+       }
+      }
+     },
+     "formula": "sqrt(roughness_anisotropy(specular_roughness, specular_anisotropy).y)"
     },
     {
      "target": "specular",
+     "type": "float",
      "sources": [
       "specular"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "specular"
+     }
     },
     {
      "target": "specular_color",
+     "type": "color3",
      "sources": [
       "specular_color"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "specular_color"
+     }
     },
     {
      "target": "ior",
+     "type": "float",
      "sources": [
       "specular_IOR"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "specular_IOR"
+     }
     },
     {
      "target": "anisotropy_strength",
+     "type": "float",
      "sources": [
       "specular_anisotropy",
       "specular_roughness"
@@ -409,10 +1844,139 @@
       "separate2",
       "sqrt",
       "subtract"
-     ]
+     ],
+     "expr": {
+      "op": "ifgreatereq",
+      "t": "float",
+      "a": {
+       "value1": {
+        "v": 0,
+        "t": "float"
+       },
+       "value2": {
+        "op": "subtract",
+        "t": "float",
+        "a": {
+         "in1": {
+          "v": 1,
+          "t": "float"
+         },
+         "in2": {
+          "op": "separate2",
+          "t": "multioutput",
+          "a": {
+           "in": {
+            "op": "roughness_anisotropy",
+            "t": "vector2",
+            "a": {
+             "roughness": {
+              "i": "specular_roughness"
+             },
+             "anisotropy": {
+              "i": "specular_anisotropy"
+             }
+            }
+           }
+          },
+          "o": "outy"
+         }
+        }
+       },
+       "in1": {
+        "v": 0,
+        "t": "float"
+       },
+       "in2": {
+        "op": "sqrt",
+        "t": "float",
+        "a": {
+         "in": {
+          "op": "divide",
+          "t": "float",
+          "a": {
+           "in1": {
+            "op": "subtract",
+            "t": "float",
+            "a": {
+             "in1": {
+              "op": "separate2",
+              "t": "multioutput",
+              "a": {
+               "in": {
+                "op": "roughness_anisotropy",
+                "t": "vector2",
+                "a": {
+                 "roughness": {
+                  "i": "specular_roughness"
+                 },
+                 "anisotropy": {
+                  "i": "specular_anisotropy"
+                 }
+                }
+               }
+              },
+              "o": "outx"
+             },
+             "in2": {
+              "op": "separate2",
+              "t": "multioutput",
+              "a": {
+               "in": {
+                "op": "roughness_anisotropy",
+                "t": "vector2",
+                "a": {
+                 "roughness": {
+                  "i": "specular_roughness"
+                 },
+                 "anisotropy": {
+                  "i": "specular_anisotropy"
+                 }
+                }
+               }
+              },
+              "o": "outy"
+             }
+            }
+           },
+           "in2": {
+            "op": "subtract",
+            "t": "float",
+            "a": {
+             "in1": {
+              "v": 1,
+              "t": "float"
+             },
+             "in2": {
+              "op": "separate2",
+              "t": "multioutput",
+              "a": {
+               "in": {
+                "op": "roughness_anisotropy",
+                "t": "vector2",
+                "a": {
+                 "roughness": {
+                  "i": "specular_roughness"
+                 },
+                 "anisotropy": {
+                  "i": "specular_anisotropy"
+                 }
+                }
+               }
+              },
+              "o": "outy"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
     },
     {
      "target": "anisotropy_rotation",
+     "type": "float",
      "sources": [
       "specular_rotation"
      ],
@@ -420,17 +1984,42 @@
      "via": [
       "constant",
       "multiply"
-     ]
+     ],
+     "expr": {
+      "op": "multiply",
+      "t": "float",
+      "a": {
+       "in1": {
+        "i": "specular_rotation"
+       },
+       "in2": {
+        "op": "constant",
+        "t": "float",
+        "a": {
+         "value": {
+          "v": -6.283,
+          "t": "float"
+         }
+        }
+       }
+      }
+     },
+     "formula": "specular_rotation * -6.283"
     },
     {
      "target": "transmission",
+     "type": "float",
      "sources": [
       "transmission"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "transmission"
+     }
     },
     {
      "target": "thickness",
+     "type": "float",
      "sources": [
       "thin_walled"
      ],
@@ -438,10 +2027,31 @@
      "via": [
       "convert",
       "subtract"
-     ]
+     ],
+     "expr": {
+      "op": "subtract",
+      "t": "float",
+      "a": {
+       "in1": {
+        "v": 1,
+        "t": "float"
+       },
+       "in2": {
+        "op": "convert",
+        "t": "float",
+        "a": {
+         "in": {
+          "i": "thin_walled"
+         }
+        }
+       }
+      }
+     },
+     "formula": "1.0 - float(thin_walled)"
     },
     {
      "target": "attenuation_color",
+     "type": "color3",
      "sources": [
       "transmission",
       "transmission_color",
@@ -450,17 +2060,67 @@
      "how": "computed",
      "via": [
       "ifgreater"
-     ]
+     ],
+     "expr": {
+      "op": "ifgreater",
+      "t": "color3",
+      "a": {
+       "value1": {
+        "i": "transmission"
+       },
+       "value2": {
+        "v": 0,
+        "t": "float"
+       },
+       "in1": {
+        "op": "ifgreater",
+        "t": "color3",
+        "a": {
+         "value1": {
+          "i": "transmission_depth"
+         },
+         "value2": {
+          "v": 0,
+          "t": "float"
+         },
+         "in1": {
+          "i": "transmission_color"
+         },
+         "in2": {
+          "v": [
+           1,
+           1,
+           1
+          ],
+          "t": "color3"
+         }
+        }
+       },
+       "in2": {
+        "v": [
+         1,
+         1,
+         1
+        ],
+        "t": "color3"
+       }
+      }
+     }
     },
     {
      "target": "attenuation_distance",
+     "type": "float",
      "sources": [
       "transmission_depth"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "transmission_depth"
+     }
     },
     {
      "target": "sheen_color",
+     "type": "color3",
      "sources": [
       "sheen",
       "sheen_color"
@@ -468,10 +2128,24 @@
      "how": "computed",
      "via": [
       "multiply"
-     ]
+     ],
+     "expr": {
+      "op": "multiply",
+      "t": "color3",
+      "a": {
+       "in1": {
+        "i": "sheen_color"
+       },
+       "in2": {
+        "i": "sheen"
+       }
+      }
+     },
+     "formula": "sheen_color * sheen"
     },
     {
      "target": "sheen_roughness",
+     "type": "float",
      "sources": [
       "sheen",
       "sheen_roughness"
@@ -480,10 +2154,38 @@
      "via": [
       "ifgreater",
       "sqrt"
-     ]
+     ],
+     "expr": {
+      "op": "sqrt",
+      "t": "float",
+      "a": {
+       "in": {
+        "op": "ifgreater",
+        "t": "float",
+        "a": {
+         "value1": {
+          "i": "sheen"
+         },
+         "value2": {
+          "v": 0,
+          "t": "float"
+         },
+         "in1": {
+          "i": "sheen_roughness"
+         },
+         "in2": {
+          "v": 0,
+          "t": "float"
+         }
+        }
+       }
+      }
+     },
+     "formula": "sqrt(sheen > 0.0 ? sheen_roughness : 0.0)"
     },
     {
      "target": "clearcoat",
+     "type": "float",
      "sources": [
       "coat",
       "coat_color"
@@ -495,27 +2197,135 @@
       "dotproduct",
       "ifequal",
       "multiply"
-     ]
+     ],
+     "expr": {
+      "op": "ifequal",
+      "t": "float",
+      "a": {
+       "value1": {
+        "op": "dotproduct",
+        "t": "float",
+        "a": {
+         "in1": {
+          "op": "convert",
+          "t": "vector3",
+          "a": {
+           "in": {
+            "i": "coat_color"
+           }
+          }
+         },
+         "in2": {
+          "v": [
+           1,
+           1,
+           1
+          ],
+          "t": "vector3"
+         }
+        }
+       },
+       "value2": {
+        "v": 0,
+        "t": "float"
+       },
+       "in1": {
+        "i": "coat"
+       },
+       "in2": {
+        "op": "dotproduct",
+        "t": "float",
+        "a": {
+         "in1": {
+          "op": "convert",
+          "t": "vector3",
+          "a": {
+           "in": {
+            "op": "multiply",
+            "t": "color3",
+            "a": {
+             "in1": {
+              "i": "coat_color"
+             },
+             "in2": {
+              "i": "coat"
+             }
+            }
+           }
+          }
+         },
+         "in2": {
+          "op": "convert",
+          "t": "vector3",
+          "a": {
+           "in": {
+            "op": "divide",
+            "t": "float",
+            "a": {
+             "in1": {
+              "v": 1,
+              "t": "float"
+             },
+             "in2": {
+              "v": 3,
+              "t": "float"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
     },
     {
      "target": "clearcoat_roughness",
+     "type": "float",
      "sources": [
       "coat_roughness"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "coat_roughness"
+     }
     },
     {
      "target": "iridescence",
+     "type": "float",
      "sources": [
       "thin_film_thickness"
      ],
      "how": "computed",
      "via": [
       "ifgreater"
-     ]
+     ],
+     "expr": {
+      "op": "ifgreater",
+      "t": "float",
+      "a": {
+       "value1": {
+        "i": "thin_film_thickness"
+       },
+       "value2": {
+        "v": 0,
+        "t": "float"
+       },
+       "in1": {
+        "v": 1,
+        "t": "float"
+       },
+       "in2": {
+        "v": 0,
+        "t": "float"
+       }
+      }
+     },
+     "formula": "thin_film_thickness > 0.0 ? 1.0 : 0.0"
     },
     {
      "target": "iridescence_ior",
+     "type": "float",
      "sources": [
       "thin_film_thickness",
       "thin_film_IOR"
@@ -523,17 +2333,43 @@
      "how": "computed",
      "via": [
       "ifgreater"
-     ]
+     ],
+     "expr": {
+      "op": "ifgreater",
+      "t": "float",
+      "a": {
+       "value1": {
+        "i": "thin_film_thickness"
+       },
+       "value2": {
+        "v": 0,
+        "t": "float"
+       },
+       "in1": {
+        "i": "thin_film_IOR"
+       },
+       "in2": {
+        "v": 1.3,
+        "t": "float"
+       }
+      }
+     },
+     "formula": "thin_film_thickness > 0.0 ? thin_film_IOR : 1.3"
     },
     {
      "target": "iridescence_thickness",
+     "type": "float",
      "sources": [
       "thin_film_thickness"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "thin_film_thickness"
+     }
     },
     {
      "target": "dispersion",
+     "type": "float",
      "sources": [
       "transmission_dispersion"
      ],
@@ -541,38 +2377,86 @@
      "via": [
       "divide",
       "ifequal"
-     ]
+     ],
+     "expr": {
+      "op": "ifequal",
+      "t": "float",
+      "a": {
+       "value1": {
+        "i": "transmission_dispersion"
+       },
+       "value2": {
+        "v": 0,
+        "t": "float"
+       },
+       "in1": {
+        "v": 0,
+        "t": "float"
+       },
+       "in2": {
+        "op": "divide",
+        "t": "float",
+        "a": {
+         "in1": {
+          "v": 20,
+          "t": "float"
+         },
+         "in2": {
+          "i": "transmission_dispersion"
+         }
+        }
+       }
+      }
+     },
+     "formula": "transmission_dispersion == 0.0 ? 0.0 : 20.0 / transmission_dispersion"
     },
     {
      "target": "emissive",
+     "type": "color3",
      "sources": [
       "emission_color"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "emission_color"
+     }
     },
     {
      "target": "emissive_strength",
+     "type": "float",
      "sources": [
       "emission"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "emission"
+     }
     },
     {
      "target": "normal",
+     "type": "vector3",
      "sources": [
       "normal"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "normal"
+     }
     },
     {
      "target": "tangent",
+     "type": "vector3",
      "sources": [
       "tangent"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "tangent"
+     }
     },
     {
      "target": "alpha",
+     "type": "float",
      "sources": [
       "opacity"
      ],
@@ -580,10 +2464,39 @@
      "via": [
       "extract",
       "luminance"
-     ]
+     ],
+     "expr": {
+      "op": "extract",
+      "t": "float",
+      "a": {
+       "in": {
+        "op": "luminance",
+        "t": "color3",
+        "a": {
+         "in": {
+          "i": "opacity"
+         },
+         "lumacoeffs": {
+          "v": [
+           0.2722287,
+           0.6740818,
+           0.0536895
+          ],
+          "t": "color3"
+         }
+        }
+       },
+       "index": {
+        "v": 0,
+        "t": "integer"
+       }
+      }
+     },
+     "formula": "luminance(opacity, (0.272229, 0.674082, 0.0536895))[0]"
     },
     {
      "target": "alpha_mode",
+     "type": "integer",
      "sources": [
       "opacity"
      ],
@@ -592,7 +2505,52 @@
       "extract",
       "ifequal",
       "luminance"
-     ]
+     ],
+     "expr": {
+      "op": "ifequal",
+      "t": "integer",
+      "a": {
+       "value1": {
+        "op": "extract",
+        "t": "float",
+        "a": {
+         "in": {
+          "op": "luminance",
+          "t": "color3",
+          "a": {
+           "in": {
+            "i": "opacity"
+           },
+           "lumacoeffs": {
+            "v": [
+             0.2722287,
+             0.6740818,
+             0.0536895
+            ],
+            "t": "color3"
+           }
+          }
+         },
+         "index": {
+          "v": 0,
+          "t": "integer"
+         }
+        }
+       },
+       "value2": {
+        "v": 1,
+        "t": "float"
+       },
+       "in1": {
+        "v": 0,
+        "t": "integer"
+       },
+       "in2": {
+        "v": 2,
+        "t": "integer"
+       }
+      }
+     }
     }
    ],
    "unmappedTargets": [
@@ -628,16 +2586,238 @@
    "nodedef": "ND_standard_surface_to_open_pbr_surface",
    "node": "standard_surface_to_open_pbr_surface",
    "graph": "NG_standard_surface_to_open_pbr_surface",
+   "inputs": [
+    {
+     "n": "base",
+     "t": "float",
+     "v": 0.8
+    },
+    {
+     "n": "base_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "diffuse_roughness",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "metalness",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "specular",
+     "t": "float",
+     "v": 1
+    },
+    {
+     "n": "specular_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "specular_roughness",
+     "t": "float",
+     "v": 0.2
+    },
+    {
+     "n": "specular_IOR",
+     "t": "float",
+     "v": 1.5
+    },
+    {
+     "n": "specular_anisotropy",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "transmission",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "transmission_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "transmission_depth",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "transmission_scatter",
+     "t": "color3",
+     "v": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "n": "transmission_scatter_anisotropy",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "transmission_dispersion",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "subsurface",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "subsurface_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "subsurface_radius",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "subsurface_scale",
+     "t": "float",
+     "v": 1
+    },
+    {
+     "n": "subsurface_anisotropy",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "sheen",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "sheen_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "sheen_roughness",
+     "t": "float",
+     "v": 0.3
+    },
+    {
+     "n": "coat",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "coat_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "coat_roughness",
+     "t": "float",
+     "v": 0.1
+    },
+    {
+     "n": "coat_anisotropy",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "coat_IOR",
+     "t": "float",
+     "v": 1.5
+    },
+    {
+     "n": "coat_affect_roughness",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "thin_film_thickness",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "thin_film_IOR",
+     "t": "float",
+     "v": 1.5
+    },
+    {
+     "n": "emission",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "emission_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "opacity",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "thin_walled",
+     "t": "boolean",
+     "v": false
+    }
+   ],
    "rows": [
     {
      "target": "base_weight",
+     "type": "float",
      "sources": [
       "base"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "base"
+     }
     },
     {
      "target": "base_color",
+     "type": "color3",
      "sources": [
       "base_color",
       "coat",
@@ -647,24 +2827,63 @@
      "via": [
       "mix",
       "multiply"
-     ]
+     ],
+     "expr": {
+      "op": "multiply",
+      "t": "color3",
+      "a": {
+       "in1": {
+        "i": "base_color"
+       },
+       "in2": {
+        "op": "mix",
+        "t": "color3",
+        "a": {
+         "fg": {
+          "i": "coat_color"
+         },
+         "bg": {
+          "v": [
+           1,
+           1,
+           1
+          ],
+          "t": "color3"
+         },
+         "mix": {
+          "i": "coat"
+         }
+        }
+       }
+      }
+     },
+     "formula": "base_color * mix((1.0, 1.0, 1.0), coat_color, coat)"
     },
     {
      "target": "base_diffuse_roughness",
+     "type": "float",
      "sources": [
       "diffuse_roughness"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "diffuse_roughness"
+     }
     },
     {
      "target": "base_metalness",
+     "type": "float",
      "sources": [
       "metalness"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "metalness"
+     }
     },
     {
      "target": "specular_weight",
+     "type": "float",
      "sources": [
       "metalness",
       "specular"
@@ -672,10 +2891,35 @@
      "how": "computed",
      "via": [
       "ifgreater"
+     ],
+     "expr": {
+      "op": "ifgreater",
+      "t": "float",
+      "a": {
+       "value1": {
+        "i": "metalness"
+       },
+       "value2": {
+        "v": 0,
+        "t": "float"
+       },
+       "in1": {
+        "v": 1,
+        "t": "float"
+       },
+       "in2": {
+        "i": "specular"
+       }
+      }
+     },
+     "formula": "metalness > 0.0 ? 1.0 : specular",
+     "notes": [
+      "In OpenPBR Surface, specular_weight controls the strength of the metallic layer, while it Standard Surface it has no effect on the metallic layer."
      ]
     },
     {
      "target": "specular_color",
+     "type": "color3",
      "sources": [
       "specular_color"
      ],
@@ -684,132 +2928,262 @@
       "convert",
       "dotproduct",
       "ifequal"
+     ],
+     "expr": {
+      "op": "ifequal",
+      "t": "color3",
+      "a": {
+       "value1": {
+        "v": 0,
+        "t": "float"
+       },
+       "value2": {
+        "op": "dotproduct",
+        "t": "float",
+        "a": {
+         "in1": {
+          "op": "convert",
+          "t": "vector3",
+          "a": {
+           "in": {
+            "i": "specular_color"
+           }
+          }
+         },
+         "in2": {
+          "v": [
+           1,
+           1,
+           1
+          ],
+          "t": "vector3"
+         }
+        }
+       },
+       "in1": {
+        "v": [
+         1,
+         1,
+         1
+        ],
+        "t": "color3"
+       },
+       "in2": {
+        "i": "specular_color"
+       }
+      }
+     },
+     "notes": [
+      "Intentionally ignoring the original specular_color input for metals, since the translation between these concepts will take more thought."
      ]
     },
     {
      "target": "specular_roughness",
+     "type": "float",
      "sources": [
       "specular_roughness"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "specular_roughness"
+     }
     },
     {
      "target": "specular_ior",
+     "type": "float",
      "sources": [
       "specular_IOR"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "specular_IOR"
+     }
     },
     {
      "target": "specular_roughness_anisotropy",
+     "type": "float",
      "sources": [
       "specular_anisotropy"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "specular_anisotropy"
+     }
     },
     {
      "target": "transmission_weight",
+     "type": "float",
      "sources": [
       "transmission"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "transmission"
+     }
     },
     {
      "target": "transmission_color",
+     "type": "color3",
      "sources": [
       "transmission_color"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "transmission_color"
+     }
     },
     {
      "target": "transmission_depth",
+     "type": "float",
      "sources": [
       "transmission_depth"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "transmission_depth"
+     }
     },
     {
      "target": "transmission_scatter",
+     "type": "color3",
      "sources": [
       "transmission_scatter"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "transmission_scatter"
+     }
     },
     {
      "target": "transmission_scatter_anisotropy",
+     "type": "float",
      "sources": [
       "transmission_scatter_anisotropy"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "transmission_scatter_anisotropy"
+     }
     },
     {
      "target": "transmission_dispersion_scale",
+     "type": "float",
      "sources": [
       "transmission_dispersion"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "transmission_dispersion"
+     }
     },
     {
      "target": "subsurface_weight",
+     "type": "float",
      "sources": [
       "subsurface"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "subsurface"
+     }
     },
     {
      "target": "subsurface_color",
+     "type": "color3",
      "sources": [
       "subsurface_color"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "subsurface_color"
+     }
     },
     {
      "target": "subsurface_radius",
+     "type": "float",
      "sources": [
       "subsurface_scale"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "subsurface_scale"
+     }
     },
     {
      "target": "subsurface_radius_scale",
+     "type": "color3",
      "sources": [
       "subsurface_radius"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "subsurface_radius"
+     }
     },
     {
      "target": "subsurface_scatter_anisotropy",
+     "type": "float",
      "sources": [
       "subsurface_anisotropy"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "subsurface_anisotropy"
+     }
     },
     {
      "target": "fuzz_weight",
+     "type": "float",
      "sources": [
       "sheen"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "sheen"
+     }
     },
     {
      "target": "fuzz_color",
+     "type": "color3",
      "sources": [
       "sheen_color"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "sheen_color"
+     }
     },
     {
      "target": "fuzz_roughness",
+     "type": "float",
      "sources": [
       "sheen_roughness"
      ],
      "how": "computed",
      "via": [
       "power"
+     ],
+     "expr": {
+      "op": "power",
+      "t": "float",
+      "a": {
+       "in1": {
+        "i": "sheen_roughness"
+       },
+       "in2": {
+        "v": 0.4,
+        "t": "float"
+       }
+      }
+     },
+     "formula": "sheen_roughness ^ 0.4",
+     "notes": [
+      "Fuzz roughness translation is approximated by eye, and could potentially be improved with an analytic or ML-based solution."
      ]
     },
     {
      "target": "coat_weight",
+     "type": "float",
      "sources": [
       "metalness",
       "coat"
@@ -818,45 +3192,99 @@
      "via": [
       "ifgreater",
       "multiply"
+     ],
+     "expr": {
+      "op": "ifgreater",
+      "t": "float",
+      "a": {
+       "value1": {
+        "op": "multiply",
+        "t": "float",
+        "a": {
+         "in1": {
+          "i": "coat"
+         },
+         "in2": {
+          "i": "metalness"
+         }
+        }
+       },
+       "value2": {
+        "v": 0,
+        "t": "float"
+       },
+       "in1": {
+        "v": 0,
+        "t": "float"
+       },
+       "in2": {
+        "i": "coat"
+       }
+      }
+     },
+     "formula": "coat * metalness > 0.0 ? 0.0 : coat",
+     "notes": [
+      "Standard Surface takes the approach of tinting the surface underneath by the color of this clearcoat, and that technique is how artists often create colored metals in Standard Surface. If this approach was taken, then coat_weight is set to 0 so that the color is not added redundantly."
      ]
     },
     {
      "target": "coat_color",
+     "type": "color3",
      "sources": [
       "coat_color"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "coat_color"
+     }
     },
     {
      "target": "coat_roughness",
+     "type": "float",
      "sources": [
       "coat_roughness"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "coat_roughness"
+     }
     },
     {
      "target": "coat_roughness_anisotropy",
+     "type": "float",
      "sources": [
       "coat_anisotropy"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "coat_anisotropy"
+     }
     },
     {
      "target": "coat_ior",
+     "type": "float",
      "sources": [
       "coat_IOR"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "coat_IOR"
+     }
     },
     {
      "target": "coat_darkening",
+     "type": "float",
      "sources": [
       "coat_affect_roughness"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "coat_affect_roughness"
+     }
     },
     {
      "target": "thin_film_weight",
+     "type": "float",
      "sources": [
       "thin_film_thickness"
      ],
@@ -864,55 +3292,133 @@
      "via": [
       "ifgreater",
       "multiply"
-     ]
+     ],
+     "expr": {
+      "op": "ifgreater",
+      "t": "float",
+      "a": {
+       "value1": {
+        "op": "multiply",
+        "t": "float",
+        "a": {
+         "in1": {
+          "i": "thin_film_thickness"
+         },
+         "in2": {
+          "v": 0.001,
+          "t": "float"
+         }
+        }
+       },
+       "value2": {
+        "v": 0,
+        "t": "float"
+       },
+       "in1": {
+        "v": 1,
+        "t": "float"
+       },
+       "in2": {
+        "v": 0,
+        "t": "float"
+       }
+      }
+     },
+     "formula": "thin_film_thickness * 0.001 > 0.0 ? 1.0 : 0.0"
     },
     {
      "target": "thin_film_thickness",
+     "type": "float",
      "sources": [
       "thin_film_thickness"
      ],
      "how": "computed",
      "via": [
       "multiply"
-     ]
+     ],
+     "expr": {
+      "op": "multiply",
+      "t": "float",
+      "a": {
+       "in1": {
+        "i": "thin_film_thickness"
+       },
+       "in2": {
+        "v": 0.001,
+        "t": "float"
+       }
+      }
+     },
+     "formula": "thin_film_thickness * 0.001"
     },
     {
      "target": "thin_film_ior",
+     "type": "float",
      "sources": [
       "thin_film_IOR"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "thin_film_IOR"
+     }
     },
     {
      "target": "emission_luminance",
+     "type": "float",
      "sources": [
       "emission"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "emission"
+     }
     },
     {
      "target": "emission_color",
+     "type": "color3",
      "sources": [
       "emission_color"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "emission_color"
+     }
     },
     {
      "target": "geometry_opacity",
+     "type": "float",
      "sources": [
       "opacity"
      ],
      "how": "computed",
      "via": [
       "extract"
-     ]
+     ],
+     "expr": {
+      "op": "extract",
+      "t": "float",
+      "a": {
+       "in": {
+        "i": "opacity"
+       },
+       "index": {
+        "v": 0,
+        "t": "integer"
+       }
+      }
+     },
+     "formula": "opacity[0]"
     },
     {
      "target": "geometry_thin_walled",
+     "type": "boolean",
      "sources": [
       "thin_walled"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "thin_walled"
+     }
     }
    ],
    "unmappedTargets": [
@@ -942,9 +3448,120 @@
    "nodedef": "ND_standard_surface_to_UsdPreviewSurface",
    "node": "standard_surface_to_UsdPreviewSurface",
    "graph": "NG_standard_surface_to_UsdPreviewSurface",
+   "inputs": [
+    {
+     "n": "metalness",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "base",
+     "t": "float",
+     "v": 1
+    },
+    {
+     "n": "base_color",
+     "t": "color3",
+     "v": [
+      0.8,
+      0.8,
+      0.8
+     ]
+    },
+    {
+     "n": "specular",
+     "t": "float",
+     "v": 1
+    },
+    {
+     "n": "specular_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "specular_IOR",
+     "t": "float",
+     "v": 1.5
+    },
+    {
+     "n": "specular_roughness",
+     "t": "float",
+     "v": 0.2
+    },
+    {
+     "n": "coat",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "coat_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "coat_roughness",
+     "t": "float",
+     "v": 0.1
+    },
+    {
+     "n": "subsurface",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "subsurface_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "emission",
+     "t": "float",
+     "v": 0
+    },
+    {
+     "n": "emission_color",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "opacity",
+     "t": "color3",
+     "v": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "n": "normal",
+     "t": "vector3",
+     "v": [
+      0.5,
+      0.5,
+      1
+     ]
+    }
+   ],
    "rows": [
     {
      "target": "diffuseColor",
+     "type": "color3",
      "sources": [
       "base",
       "base_color",
@@ -957,10 +3574,61 @@
      "via": [
       "mix",
       "multiply"
-     ]
+     ],
+     "expr": {
+      "op": "multiply",
+      "t": "color3",
+      "a": {
+       "in1": {
+        "op": "mix",
+        "t": "color3",
+        "a": {
+         "fg": {
+          "i": "subsurface_color"
+         },
+         "bg": {
+          "op": "multiply",
+          "t": "color3",
+          "a": {
+           "in1": {
+            "i": "base_color"
+           },
+           "in2": {
+            "i": "base"
+           }
+          }
+         },
+         "mix": {
+          "i": "subsurface"
+         }
+        }
+       },
+       "in2": {
+        "op": "mix",
+        "t": "color3",
+        "a": {
+         "fg": {
+          "i": "coat_color"
+         },
+         "bg": {
+          "v": [
+           1,
+           1,
+           1
+          ],
+          "t": "color3"
+         },
+         "mix": {
+          "i": "coat"
+         }
+        }
+       }
+      }
+     }
     },
     {
      "target": "emissiveColor",
+     "type": "color3",
      "sources": [
       "coat",
       "coat_color",
@@ -971,24 +3639,72 @@
      "via": [
       "mix",
       "multiply"
-     ]
+     ],
+     "expr": {
+      "op": "multiply",
+      "t": "color3",
+      "a": {
+       "in1": {
+        "op": "multiply",
+        "t": "color3",
+        "a": {
+         "in1": {
+          "i": "emission_color"
+         },
+         "in2": {
+          "i": "emission"
+         }
+        }
+       },
+       "in2": {
+        "op": "mix",
+        "t": "color3",
+        "a": {
+         "fg": {
+          "i": "coat_color"
+         },
+         "bg": {
+          "v": [
+           1,
+           1,
+           1
+          ],
+          "t": "color3"
+         },
+         "mix": {
+          "i": "coat"
+         }
+        }
+       }
+      }
+     },
+     "formula": "emission_color * emission * mix((1.0, 1.0, 1.0), coat_color, coat)"
     },
     {
      "target": "metallic",
+     "type": "float",
      "sources": [
       "metalness"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "metalness"
+     }
     },
     {
      "target": "roughness",
+     "type": "float",
      "sources": [
       "specular_roughness"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "specular_roughness"
+     }
     },
     {
      "target": "clearcoat",
+     "type": "float",
      "sources": [
       "coat",
       "coat_color"
@@ -999,17 +3715,67 @@
       "divide",
       "dotproduct",
       "multiply"
-     ]
+     ],
+     "expr": {
+      "op": "dotproduct",
+      "t": "float",
+      "a": {
+       "in1": {
+        "op": "convert",
+        "t": "vector3",
+        "a": {
+         "in": {
+          "op": "multiply",
+          "t": "color3",
+          "a": {
+           "in1": {
+            "i": "coat_color"
+           },
+           "in2": {
+            "i": "coat"
+           }
+          }
+         }
+        }
+       },
+       "in2": {
+        "op": "convert",
+        "t": "vector3",
+        "a": {
+         "in": {
+          "op": "divide",
+          "t": "float",
+          "a": {
+           "in1": {
+            "v": 1,
+            "t": "float"
+           },
+           "in2": {
+            "v": 3,
+            "t": "float"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "formula": "dot(vector3(coat_color * coat), vector3(1.0 / 3.0))"
     },
     {
      "target": "clearcoatRoughness",
+     "type": "float",
      "sources": [
       "coat_roughness"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "coat_roughness"
+     }
     },
     {
      "target": "opacity",
+     "type": "float",
      "sources": [
       "opacity"
      ],
@@ -1018,17 +3784,58 @@
       "convert",
       "divide",
       "dotproduct"
-     ]
+     ],
+     "expr": {
+      "op": "dotproduct",
+      "t": "float",
+      "a": {
+       "in1": {
+        "op": "convert",
+        "t": "vector3",
+        "a": {
+         "in": {
+          "i": "opacity"
+         }
+        }
+       },
+       "in2": {
+        "op": "convert",
+        "t": "vector3",
+        "a": {
+         "in": {
+          "op": "divide",
+          "t": "float",
+          "a": {
+           "in1": {
+            "v": 1,
+            "t": "float"
+           },
+           "in2": {
+            "v": 3,
+            "t": "float"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "formula": "dot(vector3(opacity), vector3(1.0 / 3.0))"
     },
     {
      "target": "ior",
+     "type": "float",
      "sources": [
       "specular_IOR"
      ],
-     "how": "direct"
+     "how": "direct",
+     "expr": {
+      "i": "specular_IOR"
+     }
     },
     {
      "target": "normal",
+     "type": "vector3",
      "sources": [
       "normal"
      ],
@@ -1036,7 +3843,31 @@
      "via": [
       "multiply",
       "subtract"
-     ]
+     ],
+     "expr": {
+      "op": "multiply",
+      "t": "vector3",
+      "a": {
+       "in1": {
+        "op": "subtract",
+        "t": "vector3",
+        "a": {
+         "in1": {
+          "i": "normal"
+         },
+         "in2": {
+          "v": 0.5,
+          "t": "float"
+         }
+        }
+       },
+       "in2": {
+        "v": 2,
+        "t": "float"
+       }
+      }
+     },
+     "formula": "(normal - 0.5) * 2.0"
     }
    ],
    "unmappedTargets": [

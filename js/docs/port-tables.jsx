@@ -502,5 +502,5 @@
             getPortTables, isUndocumented, withOutputPorts, withSpecFolders,
             unionColumns, signaturePreviewType, pickTableForType,
             pickTableForVersion, pickTableForInputs, PortTable,
-            NodeDefPortsTable, AutoDocNotice,
+            NodeDefPortsTable, AutoDocNotice, DocsDefaultSwatch: DefaultSwatch,
         });

@@ -406,6 +406,26 @@ function modelInputs(index, model) {
 /** Translation tables from the committed libraries/bxdf/translation graphs
  * (scripts/lib/translation-tables.mjs), keyed by translation node name, plus
  * per shading model the translations to and from it. */
+/** Defaults of the nodedef a graph node resolves to (category, output type, given input
+ * types): { input: { t, v } or { t, geom } }, for inputs the graph leaves unconnected. */
+function nodeDefaults(index, category, type, types) {
+  const entry = index.nodes[category];
+  if (!entry) return {};
+  for (const g of entry.sigGroups) for (const v of g.versions) {
+    const outs = Object.values(v.outputTypes || {});
+    if (!outs.includes(type) && !(outs.length > 1 && type === "multioutput")) continue;
+    if (Object.keys(types).some((k) => v.inputTypes[k] !== types[k])) continue;
+    const out = {};
+    Object.keys(v.inputTypes).forEach((k) => {
+      const d = (v.defaults || {})[k];
+      if (d != null && d !== "") out[k] = { t: v.inputTypes[k], v: d };
+      else if ((v.geomDefaults || {})[k]) out[k] = { t: v.inputTypes[k], geom: v.geomDefaults[k] };
+    });
+    return out;
+  }
+  return {};
+}
+
 async function buildTranslations(db, index) {
   const files = (await readdir(TRANSLATION_DIR)).filter((f) => f.toLowerCase().endsWith(".mtlx")).sort();
   const translations = {};
@@ -419,7 +439,7 @@ async function buildTranslations(db, index) {
     const node = (/<nodedef\b[^>]*\bnode="([^"]+)"/.exec(text) || [])[1] || "";
     const pair = splitTranslationName(node, SHADING_MODELS);
     if (!pair) fail(`translation graph ${f}: node "${node}" is not <model>_to_<model> over SHADING_MODELS`);
-    const t = extractTranslation(text, { sourcePorts: modelInputs(index, pair.source), targetPorts: modelInputs(index, pair.target) });
+    const t = extractTranslation(text, { sourcePorts: modelInputs(index, pair.source), targetPorts: modelInputs(index, pair.target), nodeDefaults: (cat, type, types) => nodeDefaults(index, cat, type, types) });
     const where = home(node);
     translations[node] = { ...pair, file: "libraries/bxdf/translation/" + f, lib: where && where.lib, group: where && where.group, ...t };
     (models[pair.source] = models[pair.source] || []).push({ id: node, dir: "to", other: pair.target });
