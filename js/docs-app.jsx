@@ -1126,6 +1126,8 @@
                     Object.values(t.ports || {}).some((r) => r.description && r.description !== 'Output'));
                 return { libDoc: (entry && entry.libDoc) || null, specFill: (entry && entry.specFill) || null, autoHasDescriptions };
             }, [genData, selectedNode]);
+            const translation = React.useMemo(() => (genData && selectedNode ? window.MtlxDocsPortGroups.translationModels(selectedNode.name, genData.nodes) : null),
+                [genData, selectedNode]);
             // Footnote references: map key -> {n, url, text}, numbered by
             // order of first appearance (the parser preserves that order).
             const references = (selectedNode && selectedNode.info.references) || [];
@@ -1186,11 +1188,16 @@
                 {effectiveTables.length > 0 ? (
                     <div className="space-y-6">
                         {isAutoTable && !isUndocumented(selectedNode.info) && <AutoDocNotice />}
-                        {displayTables.map((table, i) => (
-                            <PortTable key={sigCount > 1 ? (sig + ':' + i) : i} table={table} refs={refs}
-                                defaultsOverride={defaultsOverride} typesOverride={typesOverride}
-                                libFill={isAutoTable ? null : libExtras.specFill} />
-                        ))}
+                        {/* Keyed by node, not signature: the open port group survives a signature change. */}
+                        {displayTables.map((table, i) => {
+                            const Table = translation ? TranslationPortTables : PortTable;
+                            return (
+                                <Table key={selKey(selectedNode) + ':' + i} table={table} refs={refs}
+                                    defaultsOverride={defaultsOverride} typesOverride={typesOverride}
+                                    libFill={isAutoTable ? null : libExtras.specFill} focusPort={selectedNode.port || null}
+                                    {...(translation ? { models: translation, nodes: genData.nodes } : null)} />
+                            );
+                        })}
                     </div>
                 ) : (
                     <NodeDefPortsTable

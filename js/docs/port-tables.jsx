@@ -306,20 +306,6 @@
         const LIB_RANGE_TITLE = 'From the library nodedef (uimin and uimax): the limits an editor should allow. The shader does not clamp to them.';
         const SOFT_RANGE_TITLE = 'The range of the slider in an editor (uisoftmin and uisoftmax in the library nodedef). Values beyond it are allowed.';
         const joinTitle = (...lines) => lines.filter(Boolean).join('\n') || undefined;
-        // Group label rows from uifolder; unfoldered rows after a group get "Outputs" or "Other".
-        const groupLabels = (table) => {
-            const meta = table.portMeta || {};
-            if (!Object.values(meta).some((m) => m.folder)) return {};
-            const labels = {};
-            let prev = null;
-            Object.keys(table.ports).forEach((name) => {
-                const folder = (meta[name] && meta[name].folder) || (prev === null ? null : (isOutputPort(table, name) ? 'Outputs' : 'Other'));
-                if (folder && folder !== prev) labels[name] = folder;
-                if (folder) prev = folder;
-            });
-            return labels;
-        };
-
         // One port as the table shows it. `defaultsOverride` / `typesOverride` ({portName: value})
         // come from the signature and version pickers and win over the spec's own cells.
         const portCells = (table, name, { defaultsOverride, typesOverride, libFill }) => {
@@ -390,76 +376,225 @@
             ));
         };
 
+        // hidden="until-found" keeps closed groups reachable from the browser's own search;
+        // elsewhere they are plainly hidden. React 18 only writes hidden="", so it is set here.
+        const FINDS_HIDDEN = typeof document !== 'undefined' && 'onbeforematch' in document.documentElement;
+        const PortPanel = ({ hidden, onReveal, children }) => {
+            const ref = React.useRef(null);
+            const reveal = React.useRef(onReveal);
+            reveal.current = onReveal;
+            React.useLayoutEffect(() => {
+                if (hidden) ref.current.setAttribute('hidden', FINDS_HIDDEN ? 'until-found' : '');
+                else ref.current.removeAttribute('hidden');
+            }, [hidden]);
+            React.useEffect(() => {
+                const el = ref.current, onMatch = () => reveal.current();
+                el.addEventListener('beforematch', onMatch);
+                return () => el.removeEventListener('beforematch', onMatch);
+            }, []);
+            return <div ref={ref}>{children}</div>;
+        };
+
+        // The tab strip on top of the table card: as few full-width rows as hold every label on one line.
+        // A label's own width does not depend on the split, so measuring cannot loop.
+        const PortTabs = ({ tabs, active, onPick, panelId, label }) => {
+            const { splitRows, fitRows } = window.MtlxDocsPortGroups;
+            const ref = React.useRef(null);
+            const [rows, setRows] = React.useState(1);
+            const id = React.useId();
+            React.useLayoutEffect(() => {
+                const strip = ref.current;
+                const measure = () => {
+                    const available = strip.clientWidth;
+                    if (!available) return;
+                    const widths = Array.from(strip.querySelectorAll('[data-tab-label]'), (el) => Math.ceil(el.getBoundingClientRect().width) + 21);
+                    setRows(fitRows(widths, available));
+                };
+                measure();
+                if (typeof ResizeObserver === 'undefined') return undefined;
+                // flushSync: the new split shows in the same frame as the new width.
+                const ro = new ResizeObserver(() => ReactDOM.flushSync(measure));
+                ro.observe(strip);
+                let live = true;
+                if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (live) measure(); });
+                return () => { live = false; ro.disconnect(); };
+            }, [tabs]);
+            const onKeyDown = (e) => {
+                const at = tabs.findIndex((t) => t.key === active), last = tabs.length - 1;
+                const to = { ArrowRight: at === last ? 0 : at + 1, ArrowLeft: at === 0 ? last : at - 1, Home: 0, End: last }[e.key];
+                if (to === undefined) return;
+                e.preventDefault();
+                onPick(tabs[to].key);
+                ref.current.querySelectorAll('[role="tab"]')[to].focus();
+            };
+            let at = 0;
+            return (
+                <div ref={ref} role="tablist" aria-label={label} onKeyDown={onKeyDown} className="bg-chip/60">
+                    {splitRows(tabs.length, rows).map((size, r) => {
+                        const row = tabs.slice(at, at + size);
+                        at += size;
+                        return (
+                            <div key={r} role="presentation" className="flex border-b border-line">
+                                {row.map((t, i) => (
+                                    <button key={t.key} type="button" role="tab" id={id + t.key} aria-selected={t.key === active} aria-controls={panelId}
+                                        tabIndex={t.key === active ? 0 : -1} onClick={() => onPick(t.key)}
+                                        className={'flex-1 basis-0 min-w-0 px-2.5 py-2.5 text-sm font-medium text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-fill '
+                                            + (i ? 'border-l border-line ' : '')
+                                            + (r === 0 && i === 0 ? 'rounded-tl-[11px] ' : '') + (r === 0 && i === size - 1 ? 'rounded-tr-[11px] ' : '')
+                                            + (t.key === active ? 'bg-surface-raised text-accent-fg shadow-[inset_0_-2px_rgb(var(--mtlx-accent-fill))]' : 'text-fg-muted hover:bg-hover-strong/60 hover:text-fg')}>
+                                        <span data-tab-label className="inline-block whitespace-nowrap">{t.label} <span className="text-xs font-normal text-fg-muted">{t.names.length}</span></span>
+                                    </button>
+                                ))}
+                            </div>
+                        );
+                    })}
+                </div>
+            );
+        };
+
+        const PORT_CELL = 'px-3 pt-3 pb-2.5 align-baseline';
+        const ALL_TAB = '(all)';
+
+        // Ports with library folders get one tab per folder, long tables without them a short list
+        // with "See all" (js/docs/port-groups.js). `folderOf` defaults to the table's own folders;
+        // `focusPort` ({name}) opens the group holding that port.
         // React.memo: js/docs-app.jsx stabilizes these props, so this
         // skips re-rendering (and re-running per-cell MathText) on
         // unrelated renders, e.g. sidebar-search keystrokes.
-        const PortTable = React.memo(function PortTable({ table, refs, defaultsOverride, typesOverride, libFill }) {
+        const PortTable = React.memo(function PortTable({ table, refs, defaultsOverride, typesOverride, libFill, folderOf = null, focusPort = null, label = 'Ports' }) {
             const id = React.useId();
             const codeWords = React.useContext(DocsCodeWords);
-            const ports = React.useMemo(() => Object.keys(table.ports).map((name) => portCells(table, name, { defaultsOverride, typesOverride, libFill })),
+            const ports = React.useMemo(() => new Map(Object.keys(table.ports).map((name) => [name, portCells(table, name, { defaultsOverride, typesOverride, libFill })])),
                 [table, defaultsOverride, typesOverride, libFill]);
-            const labels = groupLabels(table);
+            const view = React.useMemo(() => {
+                const folders = folderOf || Object.fromEntries(Object.entries(table.portMeta || {}).filter(([, m]) => m.folder).map(([n, m]) => [n, m.folder]));
+                return window.MtlxDocsPortGroups.portView(Object.keys(table.ports), folders, (n) => isOutputPort(table, n));
+            }, [table, folderOf]);
+            const names = [...ports.keys()], list = [...ports.values()];
+            const tabs = React.useMemo(() => (view.mode === 'tabs' ? [...view.groups, { key: ALL_TAB, label: 'All', names }] : null), [view]);
+            // The open group is kept by name, so it survives a signature change that still has it.
+            const [picked, setPicked] = React.useState(null);
+            const active = tabs && (tabs.some((t) => t.key === picked) ? picked : tabs[0].key);
+            const [expanded, setExpanded] = React.useState(false);
+            const isOpen = (g) => (tabs ? active === ALL_TAB || g.key === active : g.key !== 'hidden' || expanded);
+            const open = (g) => { if (tabs) setPicked(g.key); else setExpanded(true); };
+            React.useEffect(() => {
+                const g = focusPort && view.groups.find((x) => x.names.includes(focusPort.name));
+                if (g && !isOpen(g)) open(g);
+            }, [focusPort]);
+            // Collapsing keeps the button where the reader clicked it.
+            const moreRef = React.useRef(null);
+            const moreTop = React.useRef(null);
+            const toggleMore = () => {
+                moreTop.current = expanded ? moreRef.current.getBoundingClientRect().top : null;
+                setExpanded(!expanded);
+            };
+            React.useLayoutEffect(() => {
+                if (moreTop.current === null) return;
+                (docsScrollParent(moreRef.current) || window).scrollBy({ top: moreRef.current.getBoundingClientRect().top - moreTop.current, behavior: 'instant' });
+                moreTop.current = null;
+            }, [expanded]);
             // Spec terms are marked once per table (glossaryCellOwners in rich-text.jsx).
-            const glossOwners = React.useMemo(() => glossaryCellOwners(ports.filter((p) => p.description).map((p) => [p.name, p.description])), [ports]);
-            // A column no port of the table uses is left out.
-            const defaults = ports.filter((p) => p.value), hasValid = ports.some((p) => p.validValues);
+            const glossOwners = React.useMemo(() => glossaryCellOwners(list.filter((p) => p.description).map((p) => [p.name, p.description])), [ports]);
+            // Columns and widths come from the whole table, so they hold still across tabs;
+            // one no port uses is left out.
+            const defaults = list.filter((p) => p.value), hasValid = list.some((p) => p.validValues);
             const columns = 1 + (defaults.length ? 1 : 0) + (hasValid ? 1 : 0);
             const defaultRem = defaults.length ? defaultColRem(defaults) : 0;
             const minRem = PORT_MIN_REM + defaultRem + (hasValid ? VALUES_MIN_REM : 0);
             const head = 'px-3 py-3 text-xs font-semibold text-fg';
-            return (
-                <div className="overflow-x-auto rounded-xl border border-line">
-                    <table style={{ '--tbl-min': minRem + 'rem' }} className="port-table w-full table-fixed text-sm text-left text-fg-secondary">
-                        <colgroup>
-                            <col />
-                            {defaults.length > 0 && <col style={{ width: defaultRem + 'rem' }} />}
-                            {hasValid && <col style={{ width: '35%' }} />}
-                        </colgroup>
-                        <thead>
-                            <tr>
-                                <th scope="col" className={head}>Port</th>
-                                {defaults.length > 0 && <th scope="col" className={head}>Default</th>}
-                                {hasValid && <th scope="col" className={head}>Valid values</th>}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {ports.map((p) => (
-                                <React.Fragment key={p.name}>
-                                    {labels[p.name] && (
-                                        <tr className="border-t border-line">
-                                            <th scope="colgroup" colSpan={columns} className="px-3 pt-5 pb-2 text-sm font-semibold text-fg">{labels[p.name]}</th>
-                                        </tr>
-                                    )}
-                                    <tr className="border-t border-line">
-                                        <th scope="row" id={id + p.name} aria-describedby={p.description ? id + p.name + '-about' : undefined}
-                                            className="px-3 pt-3 pb-2.5 align-baseline font-normal">
-                                            <span className="font-mono text-[13px] font-medium text-fg break-words"><PortName name={p.name} /></span>
-                                            <span className="block mt-1 font-mono text-xs text-fg-muted break-words">
-                                                <TypeCell text={p.type} />
-                                                {p.uiname && <span className="font-sans ml-2">{p.uiname}</span>}
-                                            </span>
-                                        </th>
-                                        {defaults.length > 0 && <td className="px-3 pt-3 pb-2.5 align-baseline"><DefaultCell cells={p} refs={refs} /></td>}
-                                        {hasValid && <td className="px-3 pt-3 pb-2.5 align-baseline"><ValidValuesCell cells={p} refs={refs} /></td>}
+            // The bare "Output" note says nothing under an Outputs heading or tab.
+            const outputsOnly = names.every((n) => isOutputPort(table, n));
+            const aboutOf = (p) => (p.description === 'Output' && (tabs || outputsOnly) ? '' : p.description);
+            const rowsOf = (p, first) => (
+                <React.Fragment key={p.name}>
+                    <tr className={first ? '' : 'border-t border-line'}>
+                        <th scope="row" id={id + p.name} aria-describedby={aboutOf(p) ? id + p.name + '-about' : undefined} className={PORT_CELL + ' font-normal'}>
+                            <span className="font-mono text-[13px] font-medium text-fg break-words"><PortName name={p.name} /></span>
+                            <span className="block mt-1 font-mono text-xs text-fg-muted break-words">
+                                <TypeCell text={p.type} />
+                                {p.uiname && <span className="font-sans ml-2">{p.uiname}</span>}
+                            </span>
+                        </th>
+                        {defaults.length > 0 && <td className={PORT_CELL}><DefaultCell cells={p} refs={refs} /></td>}
+                        {hasValid && <td className={PORT_CELL}><ValidValuesCell cells={p} refs={refs} /></td>}
+                    </tr>
+                    {aboutOf(p) && (
+                        <tr>
+                            <td colSpan={columns} headers={id + p.name} id={id + p.name + '-about'} className="px-3 py-2 bg-accent-wash/[0.06] text-fg-muted">
+                                <DocsGlossary.Provider value={glossOwners[p.name] ? { only: glossOwners[p.name] } : false}>
+                                <DocsCodeWords.Provider value={codeWords}>
+                                    <MathText text={p.description} refs={refs} />
+                                </DocsCodeWords.Provider>
+                                </DocsGlossary.Provider>
+                            </td>
+                        </tr>
+                    )}
+                </React.Fragment>
+            );
+            // One table per group, with the same columns; only the first open one shows its header.
+            const firstOpen = view.groups.findIndex(isOpen);
+            const groupTable = (g, i) => {
+                const labelled = active === ALL_TAB;
+                return (
+                    <PortPanel key={g.key} hidden={!isOpen(g)} onReveal={() => open(g)}>
+                        <table style={{ '--tbl-min': minRem + 'rem' }} aria-label={tabs ? g.label : label}
+                            className={'port-table w-full table-fixed text-sm text-left text-fg-secondary' + (isOpen(g) && i !== firstOpen ? ' border-t border-line' : '')}>
+                            <colgroup>
+                                <col />
+                                {defaults.length > 0 && <col style={{ width: defaultRem + 'rem' }} />}
+                                {hasValid && <col style={{ width: '35%' }} />}
+                            </colgroup>
+                            <thead className={isOpen(g) && i !== firstOpen ? 'sr-only' : 'border-b border-line'}>
+                                <tr>
+                                    <th scope="col" className={head}>Port</th>
+                                    {defaults.length > 0 && <th scope="col" className={head}>Default</th>}
+                                    {hasValid && <th scope="col" className={head}>Valid values</th>}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {labelled && (
+                                    <tr className="border-b border-line">
+                                        <th scope="colgroup" colSpan={columns} className="px-3 pt-5 pb-2 text-sm font-semibold text-fg">{g.label}</th>
                                     </tr>
-                                    {p.description && (
-                                        <tr>
-                                            <td colSpan={columns} headers={id + p.name} id={id + p.name + '-about'} className="px-3 py-2 bg-accent-wash/[0.06] text-fg-muted">
-                                                <DocsGlossary.Provider value={glossOwners[p.name] ? { only: glossOwners[p.name] } : false}>
-                                                <DocsCodeWords.Provider value={codeWords}>
-                                                    <MathText text={p.description} refs={refs} />
-                                                </DocsCodeWords.Provider>
-                                                </DocsGlossary.Provider>
-                                            </td>
-                                        </tr>
-                                    )}
-                                </React.Fragment>
-                            ))}
-                        </tbody>
-                    </table>
+                                )}
+                                {g.names.map((n, k) => rowsOf(ports.get(n), k === 0))}
+                            </tbody>
+                        </table>
+                    </PortPanel>
+                );
+            };
+            const scroller = <div className="overflow-x-auto">{view.groups.map(groupTable)}</div>;
+            return (
+                <div className="rounded-xl border border-line overflow-hidden">
+                    {tabs ? (
+                        <React.Fragment>
+                            <PortTabs tabs={tabs} active={active} onPick={setPicked} panelId={id + 'panel'} label={label + ' by group'} />
+                            <div role="tabpanel" id={id + 'panel'} aria-label={tabs.find((t) => t.key === active).label}>{scroller}</div>
+                        </React.Fragment>
+                    ) : scroller}
+                    {view.mode === 'list' && (
+                        <button ref={moreRef} type="button" onClick={toggleMore} aria-expanded={expanded}
+                            className="block w-full border-t border-line px-3 py-3 text-center rounded-b-[11px] hover:bg-hover/60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-fill">
+                            <span className="text-sm font-semibold text-accent-fg">{expanded ? 'Collapse' : 'See all ' + names.length + ' ports'}</span>
+                            {!expanded && <span className="block mt-1 font-mono text-xs leading-5 text-fg-muted break-words">{view.groups[1].names.join(', ')}</span>}
+                        </button>
+                    )}
                 </div>
             );
         });
+
+        // Translation nodes: an Inputs and an Outputs table, each grouped like the model it belongs to.
+        const MODEL_LABELS = { open_pbr_surface: 'OpenPBR', standard_surface: 'Standard Surface', gltf_pbr: 'glTF PBR', UsdPreviewSurface: 'USD Preview Surface' };
+        const TranslationPortTables = ({ table, models, nodes, ...rest }) => {
+            const sides = React.useMemo(() => window.MtlxDocsPortGroups.translationTables(table, models, nodes, (n) => isOutputPort(table, n)), [table, models, nodes]);
+            return sides.map((s) => (
+                <div key={s.title}>
+                    <h3 className="mb-2 text-base font-semibold text-fg">{s.title} <span className="ml-1 text-sm font-normal text-fg-muted">{MODEL_LABELS[s.model] || s.model}</span></h3>
+                    <PortTable {...rest} table={s.table} folderOf={s.folderOf} label={s.title} />
+                </div>
+            ));
+        };
 
         // Shared banner for auto-generated port data (spec-less nodes):
         // used both here and by js/docs-app.jsx's isAutoTable case, so
@@ -503,5 +638,5 @@
             getPortTables, isUndocumented, withOutputPorts, withSpecFolders,
             signaturePreviewType, pickTableForType,
             pickTableForVersion, pickTableForInputs, PortTable,
-            NodeDefPortsTable, AutoDocNotice, DocsDefaultSwatch: DefaultSwatch,
+            TranslationPortTables, NodeDefPortsTable, AutoDocNotice, DocsDefaultSwatch: DefaultSwatch,
         });

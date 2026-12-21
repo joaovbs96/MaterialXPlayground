@@ -126,4 +126,4 @@
         }
 
         // ---- public API ----
-        Object.assign(window, { useDocsPageSections, useDocsContentsColumn, DocsPageContentsSide, DocsPageContentsRow });
+        Object.assign(window, { docsScrollParent, useDocsPageSections, useDocsContentsColumn, DocsPageContentsSide, DocsPageContentsRow });

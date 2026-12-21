@@ -145,6 +145,7 @@ const VIEW_DEPS = {
             'js/docs/history.js',
             'js/docs/number-format.js',
             'js/docs/port-values.js',
+            'js/docs/port-groups.js',
             'js/docs/translation-eval.js',
             'js/shared/node-uses.js',
         ],

@@ -19,6 +19,12 @@
         const Highlight = ({ text, at, len }) => (
             <React.Fragment>{text.slice(0, at)}<mark className={SEARCH_MARK}>{text.slice(at, at + len)}</mark>{text.slice(at + len)}</React.Fragment>
         );
+        // The port a result matched on, so its page opens with that port showing.
+        const matchedPort = (reason) => {
+            const name = reason.port || ((reason.where || []).find((w) => w.port) || {}).port;
+            return name ? { name } : null;
+        };
+
         // Why a result matched: the port name, or a short description snippet.
         function SearchReason({ reason }) {
             if (reason.kind === 'port') {
@@ -68,7 +74,7 @@
                                 )}
                                 <button
                                     type="button"
-                                    onClick={() => setSelectedNode({ lib: r.lib, group: r.group, name: r.name, info: jsonData[r.lib][r.group][r.name] })}
+                                    onClick={() => setSelectedNode({ lib: r.lib, group: r.group, name: r.name, info: jsonData[r.lib][r.group][r.name], port: matchedPort(r.reason) })}
                                     aria-current={isSelected ? 'true' : undefined}
                                     className={'w-full text-left py-1 px-2 rounded ' + (isSelected
                                         ? 'bg-selection/20 text-accent-fg-strong'
@@ -505,7 +511,7 @@
                                 <ul className={HELP_LIST}>
                                     <li><span className="text-fg">Related</span>, at the bottom of the page, links nearby nodes grouped by reason, each with a one-line summary: the <span className="text-fg">2D/3D variant</span>; the <span className="text-fg">Same family</span>, from hand-picked families (such as image, tiledimage and hextiledimage) with the closest siblings first, plus tiled shape variants; up to two nodes <span className="text-fg">Nearby in the specification</span> when the node has no family and its specification section has four nodes or fewer; nodes <span className="text-fg">Often connected</span> to this one in at least three example materials (common utility nodes such as add, multiply and mix left out); hand-picked nodes it is <span className="text-fg">Used with</span>; and the shading models a model <span className="text-fg">Translates to/from</span>.</li>
                                     <li><span className="text-fg">Signature</span> picks one of the node's type signatures, and <span className="text-fg">Version</span> one of its nodedef versions (same ports, different defaults). The tables and the preview follow the choice.</li>
-                                    <li>Port tables list inputs and outputs with type, default and valid values, each with its description below. Color defaults show a swatch in sRGB, with a second half over a checkerboard for the alpha of color4; hover it for the raw linear value. Group rows such as <span className="text-fg">Base</span> or <span className="text-fg">Coat</span> come from the library's UI folders.</li>
+                                    <li>Port tables list inputs and outputs with type, default and valid values, each with its description below. Color defaults show a swatch in sRGB, with a second half over a checkerboard for the alpha of color4; hover it for the raw linear value. Tabs such as <span className="text-fg">Base</span> or <span className="text-fg">Coat</span> come from the library's UI folders; other long tables show their first ports and a button for the rest. A search result that matched a port opens the page with that port showing.</li>
                                     <li>Hover a range to see whether it comes from the specification or the library nodedef. A <span className="text-fg">soft limit</span> is the range of an editor's slider: values beyond it are allowed. Neither limit clamps the shader.</li>
                                     <li>Nodes without a specification entry get tables generated from their nodedefs, with a notice saying so.</li>
                                     <li>Terms with a dotted underline, such as BSDF or nodedef, show a short definition and the specification section it comes from on hover or keyboard focus.</li>
