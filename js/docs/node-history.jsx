@@ -89,12 +89,14 @@
         // One change line: text, nodedef note, implementation and upstream links.
         function HistoryLine({ line, row, prevVersion, commits, onViewImplementation }) {
             const H = window.MtlxDocsHistory;
-            const multi = line.nds.length > 1 && line.item.k !== 'nd-added' && line.item.k !== 'nd-removed';
+            // Signature lines already spell out their nodedefs.
+            const named = line.item.k === 'nd-added' || line.item.k === 'nd-removed';
+            const multi = line.nds.length > 1 && !named;
             return (
                 <li className="break-words">
                     <HistoryParts parts={H.describe(line)} />
                     {multi && <span className="text-xs text-fg-subtle" title={line.nds.join('\n')}> on {line.nds.length} nodedefs</span>}
-                    {line.nds.length === 1 && line.item.k !== 'node-added' && (
+                    {line.nds.length === 1 && !named && line.item.k !== 'node-added' && (
                         <span className="text-xs font-mono text-fg-faint"> {line.nds[0]}</span>
                     )}
                     {line.item.k.indexOf('impl') === 0 && (
