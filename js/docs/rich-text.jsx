@@ -301,7 +301,7 @@
             const long = lines.length > CODE_BLOCK_VISIBLE_LINES + 4;
             const shown = long && !open ? lines.slice(0, CODE_BLOCK_VISIBLE_LINES).join('\n') : code;
             return (
-                <div className="mb-4">
+                <div className="mb-4 flow-root">
                     <pre className={CODE_BLOCK_CLASS + ' whitespace-pre-wrap break-normal [overflow-wrap:anywhere]'
                         + (long && !open ? ' rounded-b-none border-b-0 [mask-image:linear-gradient(to_bottom,black_70%,transparent)]' : '')}>{shown}</pre>
                     {long && (
@@ -317,8 +317,8 @@
         }
 
         // Node page section heading; count is an optional muted number, action a right-aligned control.
-        // open/onToggle turn the heading into a disclosure button.
-        function DocsSectionHeading({ children, count, action, open, onToggle }) {
+        // open/onToggle turn the heading into a disclosure button; headingRef makes it focusable.
+        function DocsSectionHeading({ children, count, action, open, onToggle, headingRef }) {
             const label = (
                 <React.Fragment>
                     {onToggle && <MtlxIcon name={open ? 'chevron-down' : 'chevron-right'} className="w-4 h-4 self-center text-fg-subtle" />}
@@ -328,7 +328,7 @@
             );
             return (
                 <div className={'flex items-center flex-wrap gap-x-3 gap-y-2 pb-2 border-b border-line-subtle ' + (onToggle && !open ? 'mb-0' : 'mb-5')}>
-                    <h3 className="text-lg font-semibold leading-7 text-fg tracking-[-0.01em]">
+                    <h3 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="text-lg font-semibold leading-7 text-fg tracking-[-0.01em] rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-fill/60">
                         {onToggle ? (
                             <button type="button" onClick={onToggle} aria-expanded={!!open}
                                 className="flex items-baseline gap-2 text-left hover:text-accent-fg-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-fill/60 rounded">

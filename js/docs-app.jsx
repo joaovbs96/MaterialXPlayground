@@ -555,6 +555,7 @@
                 const card = !inline && docsPageRef.current && docsPageRef.current.parentElement;
                 if (card) card.scrollTop = 0;
             }, [selectedNode ? selKey(selectedNode) : '']);
+            const [contentsColumnRef, contentsColumn] = window.useDocsContentsColumn();
             const pageContents = window.useDocsPageSections(docsPageRef, selectedNode ? selKey(selectedNode) : '', !inline);
 
             // Auto-generated port tables (nodes with no spec docs): read
@@ -1146,6 +1147,67 @@
                 return map;
             }, [selectedNode]);
 
+            // Description: paragraphs before the first table, or a placeholder
+            // when the spec has no entry at all.
+            const descriptionLead = selectedNode && (
+                <div data-docs-toc="Description" className={DOCS_TOC_SECTION}>
+                {isUndocumented(selectedNode.info) ? (
+                    <div className="flex items-start gap-3">
+                        <div className="w-9 h-9 rounded-[9px] bg-accent-wash/10 border border-accent-wash/25 flex items-center justify-center text-accent-fg shrink-0">
+                            <MtlxIcon name="info-circle" className="w-[18px] h-[18px]" />
+                        </div>
+                        <div className="min-w-0 text-sm leading-5 text-fg-muted pt-0.5">
+                            <div className="text-fg-soft font-medium">No specification entry for this node.</div>
+                            <div className="mt-0.5">{(libExtras.libDoc ? 'The description, ports, types' : 'Ports, types')
+                                + (libExtras.autoHasDescriptions ? ', defaults and port descriptions below are read from its MaterialX ' : ' and defaults below are read from its MaterialX ')}
+                                <GlossaryTerm term="nodedef">nodedef</GlossaryTerm>
+                                {libExtras.autoHasDescriptions ? '.' : '; ' + (libExtras.libDoc ? 'port ' : '') + 'descriptions are unavailable.'}</div>
+                        </div>
+                    </div>
+                ) : (
+                    <RichBlocks
+                        text={selectedNode.info.description}
+                        refs={refs}
+                        className="[&>*:last-child]:mb-0"
+                    />
+                )}
+
+                {/* Library doc string standing in for a missing spec description. */}
+                {isUndocumented(selectedNode.info) && libExtras.libDoc && (
+                    <div className="mt-4">
+                        <p className="text-sm leading-6 text-fg-muted mb-1"><DocsGlossary.Provider value={true}><MathText text={libExtras.libDoc.text} /></DocsGlossary.Provider></p>
+                        <div className="text-[11px] text-fg-subtle">
+                            From the doc string of <span className="font-mono">{libExtras.libDoc.nodedef}</span>
+                            {libExtras.libDoc.defs > 1 && (' (' + libExtras.libDoc.defsWithText + ' of ' + libExtras.libDoc.defs + ' nodedefs'
+                                + (libExtras.libDoc.variants ? ', most common of ' + libExtras.libDoc.variants + ' differing texts' : '') + ')')}
+                        </div>
+                    </div>
+                )}
+
+                </div>
+            );
+            // Port tables: from the spec, or, for undocumented nodes, synthesized from the
+            // nodedef with a disclaimer (suppressed when the description already shows it).
+            const portsSection = selectedNode && (
+                <div data-docs-toc="Inputs and outputs" className={DOCS_TOC_SECTION}>
+                <DocsSectionHeading>Inputs and outputs</DocsSectionHeading>
+                {effectiveTables.length > 0 ? (
+                    <div className="space-y-6">
+                        {isAutoTable && !isUndocumented(selectedNode.info) && <AutoDocNotice />}
+                        {displayTables.map((table, i) => (
+                            <PortTable key={sigCount > 1 ? (sig + ':' + i) : i} table={table} columns={columns} refs={refs}
+                                defaultsOverride={defaultsOverride} typesOverride={typesOverride}
+                                libFill={isAutoTable ? null : libExtras.specFill} />
+                        ))}
+                    </div>
+                ) : (
+                    <NodeDefPortsTable
+                        rows={(genData && selectedNode && (genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name) || {}).defPorts) || []}
+                        showNotice={!isUndocumented(selectedNode.info)}
+                    />
+                )}
+                </div>
+            );
             return (
                 // The grid needs a `relative` host whose first child it can be,
                 // but the content column carries space-y-*, which would push
@@ -1264,9 +1326,9 @@
                             )}
 
                             {/* Right Content Area: Node Details, with the contents index as its own
-                                column outside the card from xl up. */}
-                            <div className={(chromeless || sidebarCollapsed ? '' : 'md:col-span-3 ')
-                                + (inline ? '' : 'min-w-0 md:flex md:min-h-0 ' + (sidebarCollapsed && !chromeless ? '' : 'xl:gap-6'))}>
+                                column outside the card where both fit. */}
+                            <div ref={contentsColumnRef} className={(chromeless || sidebarCollapsed ? '' : 'md:col-span-3 ')
+                                + (inline ? '' : 'min-w-0 md:flex md:min-h-0 ' + (sidebarCollapsed && !chromeless ? '' : contentsColumn ? 'gap-4 xl:gap-6' : ''))}>
                             <div className={'min-w-0 md:flex-1 bg-surface-raised p-4 sm:p-6'
                                 /* Inline (the graph editor's docs dialog): the DialogFrame
                                    panel is the edge and its scroller already reserves a
@@ -1416,76 +1478,12 @@
                                                     </div>
                                                 )}
                                             </div>
-                                            {!inline && <DocsPageContentsTop key={selKey(selectedNode)} {...pageContents} />}
+                                            {!inline && !contentsColumn && <DocsPageContentsRow {...pageContents} />}
                                         </div>
 
-                                        {/* Description: paragraphs before the first table, or a
-                                            styled placeholder when the spec has no entry at all. */}
-                                        <div data-docs-toc="Description" className={'-mt-6 ' + DOCS_TOC_SECTION}>
-                                        {isUndocumented(selectedNode.info) ? (
-                                            <div className="flex items-start gap-3">
-                                                <div className="w-9 h-9 rounded-[9px] bg-accent-wash/10 border border-accent-wash/25 flex items-center justify-center text-accent-fg shrink-0">
-                                                    <MtlxIcon name="info-circle" className="w-[18px] h-[18px]" />
-                                                </div>
-                                                <div className="min-w-0 text-sm leading-5 text-fg-muted pt-0.5">
-                                                    <div className="text-fg-soft font-medium">No specification entry for this node.</div>
-                                                    <div className="mt-0.5">{(libExtras.libDoc ? 'The description, ports, types' : 'Ports, types')
-                                                        + (libExtras.autoHasDescriptions ? ', defaults and port descriptions below are read from its MaterialX ' : ' and defaults below are read from its MaterialX ')}
-                                                        <GlossaryTerm term="nodedef">nodedef</GlossaryTerm>
-                                                        {libExtras.autoHasDescriptions ? '.' : '; ' + (libExtras.libDoc ? 'port ' : '') + 'descriptions are unavailable.'}</div>
-                                                </div>
-                                            </div>
-                                        ) : (
-                                            <RichBlocks
-                                                text={selectedNode.info.description}
-                                                refs={refs}
-                                                className="[&>*:last-child]:mb-0"
-                                            />
-                                        )}
-
-                                        {/* Library doc string standing in for a missing spec description. */}
-                                        {isUndocumented(selectedNode.info) && libExtras.libDoc && (
-                                            <div className="mt-4">
-                                                <p className="text-sm leading-6 text-fg-muted mb-1"><DocsGlossary.Provider value={true}><MathText text={libExtras.libDoc.text} /></DocsGlossary.Provider></p>
-                                                <div className="text-[11px] text-fg-subtle">
-                                                    From the doc string of <span className="font-mono">{libExtras.libDoc.nodedef}</span>
-                                                    {libExtras.libDoc.defs > 1 && (' (' + libExtras.libDoc.defsWithText + ' of ' + libExtras.libDoc.defs + ' nodedefs'
-                                                        + (libExtras.libDoc.variants ? ', most common of ' + libExtras.libDoc.variants + ' differing texts' : '') + ')')}
-                                                </div>
-                                            </div>
-                                        )}
-
-                                        </div>
-
-                                        {/* Port tables: from the spec, or, for undocumented
-                                            nodes, synthesized from the MaterialX nodedef with
-                                            a disclaimer (suppressed above when already shown). */}
-                                        <div data-docs-toc="Inputs and outputs" className={DOCS_TOC_SECTION}>
-                                        <DocsSectionHeading>Inputs and outputs</DocsSectionHeading>
-                                        {effectiveTables.length > 0 ? (
-                                            <div className="space-y-6">
-                                                {isAutoTable && !isUndocumented(selectedNode.info) && <AutoDocNotice />}
-                                                {displayTables.map((table, i) => (
-                                                    <PortTable key={sigCount > 1 ? (sig + ':' + i) : i} table={table} columns={columns} refs={refs}
-                                                        defaultsOverride={defaultsOverride} typesOverride={typesOverride}
-                                                        libFill={isAutoTable ? null : libExtras.specFill} />
-                                                ))}
-                                            </div>
-                                        ) : (
-                                            <NodeDefPortsTable
-                                                rows={(genData && selectedNode && (genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name) || {}).defPorts) || []}
-                                                showNotice={!isUndocumented(selectedNode.info)}
-                                            />
-                                        )}
-                                        </div>
-
-                                        {/* Wrapped in PreviewErrorBoundary since previews touch
-                                            wasm/GL and a render throw here would otherwise blank
-                                            the whole page: no other error boundary exists. */}
-                                        <section data-docs-toc="Preview" className={DOCS_TOC_SECTION}>
-                                        <DocsSectionHeading>Preview</DocsSectionHeading>
-                                        <div className="[&>*]:my-0">
-                                        <PreviewErrorBoundary>
+                                        {/* Description with the preview card, Inputs and outputs, then the Preview
+                                            section: one component, since both previews share a viewer. */}
+                                        <DocsPreviewBoundary lead={descriptionLead} between={portsSection}>
                                         <Node3DPreview
                                             nodeName={selectedNode.name}
                                             library={selectedNode.lib}
@@ -1497,10 +1495,12 @@
                                             onEnable={togglePreviews}
                                             active={active}
                                             embed={chromeless}
-                                        />
-                                        </PreviewErrorBoundary>
-                                        </div>
-                                        </section>
+                                            lead={descriptionLead}
+                                            sectionClass={DOCS_TOC_SECTION}
+                                        >
+                                            {portsSection}
+                                        </Node3DPreview>
+                                        </DocsPreviewBoundary>
 
                                         {/* Notes: prose after/between tables (sub-headings, equations, ...) */}
                                         {selectedNode.info.notes && (
@@ -1637,7 +1637,7 @@
                                     </div>
                                 )}
                             </div>
-                            {!inline && selectedNode && (
+                            {!inline && contentsColumn && selectedNode && (
                                 <DocsPageContentsSide {...pageContents} className={!chromeless && sidebarCollapsed ? 'border-l border-line-subtle px-4 py-6' : 'self-start max-h-full rounded-xl border border-line-subtle px-2 py-4'} />
                             )}
                             </div>

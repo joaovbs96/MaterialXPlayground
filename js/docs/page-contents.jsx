@@ -1,6 +1,6 @@
 // page-contents.jsx: the node page's "On this page" index. Sections opt in with a
-// data-docs-toc="Label" wrapper; its own column beside the page from 1280px, a compact
-// menu above the page below that. No hash changes (deep links stay #/lib/group/node).
+// data-docs-toc="Label" wrapper; always open, as its own column beside the page or, without
+// room for one, a row of links under the title. No hash changes (deep links stay as they are).
 
         // Nearest scrolling ancestor (the docs content card at md+, the dialog scroller
         // inline), or null for the viewport.
@@ -66,7 +66,7 @@
             return { sections: found.labels, active, goTo };
         }
 
-        const CONTENTS_ITEM = 'block w-full text-left px-2 py-1 rounded-md text-[12px] leading-4 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-fill/60';
+        const CONTENTS_ITEM = 'text-left px-2 py-1 rounded-md text-[12px] leading-4 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-fill/60';
 
         function ContentsList({ sections, active, goTo }) {
             return (
@@ -74,7 +74,7 @@
                     {sections.map((label, i) => (
                         <li key={label + i}>
                             <button type="button" onClick={() => goTo(i)} aria-current={i === active ? 'location' : undefined}
-                                className={CONTENTS_ITEM + (i === active ? ' text-accent-fg-strong bg-accent-wash/10' : ' text-fg-muted hover:text-fg hover:bg-hover')}>
+                                className={CONTENTS_ITEM + ' block w-full' + (i === active ? ' text-accent-fg-strong bg-accent-wash/10' : ' text-fg-muted hover:text-fg hover:bg-hover')}>
                                 {label}
                             </button>
                         </li>
@@ -83,30 +83,47 @@
             );
         }
 
-        // Wide screens (xl, 1280px): a column outside the page card, which scrolls on its own,
-        // so the index stays put while the page moves.
+        // Whether page plus index column fit: measured on their shared wrapper, so an open or
+        // collapsed library panel counts. Returns [callback ref, fits].
+        const CONTENTS_COLUMN_MIN = 760;
+        function useDocsContentsColumn() {
+            const [fits, setFits] = React.useState(false);
+            const ro = React.useRef(null);
+            const ref = React.useCallback((el) => {
+                if (ro.current) { ro.current.disconnect(); ro.current = null; }
+                if (!el) return;
+                const measure = () => { if (el.clientWidth) setFits(el.clientWidth >= CONTENTS_COLUMN_MIN); };
+                measure();
+                if (typeof ResizeObserver !== 'undefined') { ro.current = new ResizeObserver(measure); ro.current.observe(el); }
+            }, []);
+            return [ref, fits];
+        }
+
+        // Column outside the page card, which scrolls on its own, so the index stays put.
         function DocsPageContentsSide({ sections, active, goTo, className = '' }) {
             if (sections.length < 2) return null;
             return (
-                <nav aria-label="On this page" className={'hidden xl:block w-48 2xl:w-56 shrink-0 bg-surface-raised overflow-y-auto custom-scrollbar ' + className}>
+                <nav aria-label="On this page" className={'hidden md:block w-40 xl:w-48 2xl:w-56 shrink-0 bg-surface-raised overflow-y-auto custom-scrollbar ' + className}>
                     <div className="text-xs font-semibold text-fg-soft px-2 mb-2">On this page</div>
                     <ContentsList sections={sections} active={active} goTo={goTo} />
                 </nav>
             );
         }
 
-        // Narrower screens: a compact menu at the top of the page.
-        function DocsPageContentsTop({ sections, active, goTo }) {
-            const options = React.useMemo(() => sections.map((label, i) => ({ value: i, label })), [sections]);
+        // No room for the column: every section as a wrapping row of links under the title.
+        function DocsPageContentsRow({ sections, active, goTo }) {
             if (sections.length < 2) return null;
             return (
-                <nav aria-label="On this page" className="xl:hidden mt-4">
-                    <MtlxSelect value={Math.min(active, sections.length - 1)} options={options} onChange={goTo}
-                        defValue={null} valuePrefix="On this page: " title="Jump to a section of this page"
-                        ariaLabel="On this page" size="md" variant="field" commitFocus="none" className="max-w-full" />
+                <nav aria-label="On this page" className="mt-3 -mx-2 flex flex-wrap gap-y-0.5">
+                    {sections.map((label, i) => (
+                        <button key={label + i} type="button" onClick={() => goTo(i)} aria-current={i === active ? 'location' : undefined}
+                            className={CONTENTS_ITEM + (i === active ? ' text-accent-fg-strong bg-accent-wash/10' : ' text-accent-fg hover:text-accent-fg-strong hover:bg-hover')}>
+                            {label}
+                        </button>
+                    ))}
                 </nav>
             );
         }
 
         // ---- public API ----
-        Object.assign(window, { useDocsPageSections, DocsPageContentsSide, DocsPageContentsTop });
+        Object.assign(window, { useDocsPageSections, useDocsContentsColumn, DocsPageContentsSide, DocsPageContentsRow });
