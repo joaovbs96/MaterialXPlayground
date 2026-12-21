@@ -3,6 +3,8 @@
 // stores them delta-encoded, and diffs consecutive versions (build-nodelib.mjs).
 
 import { createRequire } from "node:module";
+import { createHash } from "node:crypto";
+import path from "node:path";
 
 const require = createRequire(import.meta.url);
 // The vendored xml-parser-xo (scripts/vendor-deps.mjs), CommonJS.
@@ -13,8 +15,19 @@ const parseXml = xmlParserXo.default || xmlParserXo;
 const INPUT_ATTRS = [
   ["v", "value"], ["dg", "defaultgeomprop"], ["u", "uniform"], ["e", "enum"], ["ev", "enumvalues"],
   ["min", "uimin"], ["max", "uimax"], ["smin", "uisoftmin"], ["smax", "uisoftmax"],
+  ["step", "uistep"], ["adv", "uiadvanced"], ["vis", "uivisible"], ["un", "uiname"], ["uf", "uifolder"],
 ];
-const UI_KEYS = ["min", "max", "smin", "smax"];
+const UI_KEYS = ["min", "max", "smin", "smax", "step", "adv", "vis"];
+
+const sha1 = (s) => createHash("sha1").update(s).digest("hex");
+const short = (s) => sha1(s).slice(0, 10);
+/** Git's blob id of a file's bytes (CRLF read as LF), so a checkout matches the tree API sha. */
+export function gitBlobSha(content) {
+  const text = (Buffer.isBuffer(content) ? content : Buffer.from(String(content), "utf8")).toString("latin1");
+  const b = Buffer.from(text.replace(/\r\n/g, "\n"), "latin1");
+  return createHash("sha1").update(`blob ${b.length}\0`).update(b).digest("hex");
+}
+const libRel = (p) => p.replace(/\\/g, "/").replace(/^libraries\//, "");
 
 const decodeEntities = (s) => String(s)
   .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
@@ -46,6 +59,109 @@ export function extractNodedefs(xmlText, relPath) {
   return out;
 }
 
+const kids = (el) => (el.children || []).filter((c) => c.type === "Element");
+const SKIP_ATTRS = new Set(["name", "nodename", "xpos", "ypos", "doc"]);
+const attrText = (a) => Object.keys(a || {}).filter((k) => !SKIP_ATTRS.has(k)).sort().map((k) => k + "=" + decodeEntities(a[k])).join(",");
+
+/** Fingerprint of a nodegraph: node categories, attributes, values and connections
+ * hashed upstream from its outputs, so internal node names, unused nodes,
+ * comments and layout do not count. */
+export function graphFingerprint(g) {
+  const nodes = new Map();
+  const outputs = [], ifaces = [];
+  kids(g).forEach((c) => {
+    if (c.name === "output") outputs.push(c);
+    else if (c.name === "input") ifaces.push(c);
+    else nodes.set((c.attributes || {}).name, c);
+  });
+  const memo = new Map(), stack = new Set();
+  const ref = (a) => (a.nodename ? "@" + nodeHash(a.nodename) + (a.output ? "." + a.output : "") : "");
+  const port = (c) => c.name + ":" + (c.attributes || {}).name + "(" + attrText(c.attributes) + ref(c.attributes || {}) + ")";
+  function nodeHash(n) {
+    if (memo.has(n)) return memo.get(n);
+    if (stack.has(n)) return "cycle";
+    const el = nodes.get(n);
+    if (!el) return "missing:" + n;
+    stack.add(n);
+    const h = short(el.name + "[" + attrText(el.attributes) + "]{" + kids(el).map(port).sort().join(";") + "}");
+    stack.delete(n);
+    memo.set(n, h);
+    return h;
+  }
+  return short(outputs.map(port).sort().join(";") + "|" + ifaces.map(port).sort().join(";"));
+}
+
+/** Implementations and nodegraphs in one .mtlx document, for summarizeVersion's
+ * per-nodedef implementation fingerprints. File references resolve later. */
+export function extractImplementations(xmlText, relPath) {
+  const doc = parseXml(xmlText);
+  const out = { impls: [], graphs: [] };
+  kids(doc.root).forEach((c) => {
+    const a = c.attributes || {};
+    const at = (k) => (a[k] == null ? "" : decodeEntities(a[k]));
+    if (c.name === "implementation" && a.nodedef) {
+      out.impls.push({
+        nd: at("nodedef"), target: at("target"), file: at("file"), fn: at("function"), src: at("sourcecode"),
+        graph: at("nodegraph"), extra: kids(c).map((k) => k.name + "(" + (k.attributes || {}).name + ":" + attrText(k.attributes) + ")").join(";"), from: relPath,
+      });
+    } else if (c.name === "nodegraph") {
+      out.graphs.push({ name: at("name"), nd: at("nodedef"), fp: graphFingerprint(c), file: relPath });
+    }
+  });
+  return out;
+}
+
+const genDir = (p) => { const m = /(^|\/)(gen[^/]*)\//.exec(p || ""); return m ? m[2] : ""; };
+// Old target names ("osl" before 1.38.4) read as today's generator names.
+const targetKey = (t) => (!t ? "any" : t.startsWith("gen") ? t : "gen" + t);
+
+/** Hash of source code with comments and whitespace runs removed. */
+export function codeHash(text) {
+  const code = String(text).replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ").replace(/\s+/g, " ").trim();
+  return short(code);
+}
+
+/** A source file named by an implementation in `from`: beside it, under libraries/,
+ * or the only library file ending with that path. `paths`: Set of library file paths. */
+export function resolveImplFile(from, file, paths) {
+  const near = path.posix.normalize(path.posix.dirname(from) + "/" + file);
+  if (paths.has(near)) return near;
+  for (const c of [path.posix.normalize("libraries/" + file), path.posix.normalize(file)]) if (paths.has(c)) return c;
+  const tail = "/" + file.replace(/^(\.\.?\/)+/, "");
+  const hits = [...paths].filter((p) => p.endsWith(tail));
+  if (hits.length === 1) return hits[0];
+  const dir = path.posix.dirname(from) + "/";
+  const near2 = hits.filter((p) => p.startsWith(dir));
+  return near2.length === 1 ? near2[0] : "";
+}
+
+/** { nd: { key: [fingerprint, file?] } }: key "graph" (or "<gendir>:graph") for
+ * nodegraphs, else the target. Source fingerprints hash the code (file content
+ * or inline sourcecode), not its path or function name. */
+function implementationMap(impl) {
+  const out = new Map();
+  const set = (nd, key, fp, file) => {
+    if (!out.has(nd)) out.set(nd, {});
+    const m = out.get(nd);
+    if (!m[key]) m[key] = file ? [fp, libRel(file)] : [fp];
+  };
+  const graphs = new Map(impl.graphs.map((g) => [g.name, g]));
+  const ordered = impl.graphs.slice().sort((x, y) => (genDir(x.file) ? 1 : 0) - (genDir(y.file) ? 1 : 0));
+  ordered.forEach((g) => { if (g.nd) set(g.nd, genDir(g.file) && out.get(g.nd) && out.get(g.nd).graph ? genDir(g.file) + ":graph" : "graph", g.fp, g.file); });
+  const paths = new Set(impl.code.keys());
+  impl.impls.forEach((i) => {
+    if (i.graph) {
+      const g = graphs.get(i.graph);
+      set(i.nd, i.target ? targetKey(i.target) + ":graph" : "graph", g ? g.fp : short("missing " + i.graph), g && g.file);
+      return;
+    }
+    const file = i.file ? resolveImplFile(i.from, i.file, paths) : "";
+    const code = file ? impl.code.get(file) : i.file ? "unresolved " + path.posix.basename(i.file) : codeHash(i.src);
+    set(i.nd, targetKey(i.target), short(code + "#" + i.extra), file);
+  });
+  return out;
+}
+
 function readNodedef(el, lib) {
   const a = el.attributes || {};
   const attr = (k) => (a[k] == null ? undefined : decodeEntities(a[k]));
@@ -72,7 +188,7 @@ function readNodedef(el, lib) {
 
 /** Applies `inherit` (parent ports first, the child's own override by name)
  * and returns the compact per-version map { ndName: summary }. */
-export function summarizeVersion(allDefs) {
+export function summarizeVersion(allDefs, impl = null) {
   // A name defined twice (1.39.4 ships per-target copies such as
   // bxdf/genglsl/open_pbr_surface.mtlx): keep the shared, non-gen* file's copy.
   const genFile = (d) => /(^|\/)gen[^/]*\//.test(d.file || "");
@@ -105,6 +221,7 @@ export function summarizeVersion(allDefs) {
       outputs = merge(p.out, d.outputs);
     }
     const s = { node: d.node, group: d.group, lib: d.lib };
+    if (d.file) s.f = libRel(d.file);
     if (d.version) s.ver = d.version;
     if (d.isdefault) s.def = 1;
     if (d.deprecated) s.dep = 1;
@@ -113,11 +230,28 @@ export function summarizeVersion(allDefs) {
     resolved.set(d.name, s);
     return s;
   };
+  const ims = impl ? implementationMap(impl) : new Map();
   const out = {};
   [...rawDefs].sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0)).forEach((d) => {
-    out[d.name] = resolve(d);
+    const s = { ...resolve(d) };
+    const im = ims.get(d.name);
+    if (im) { s.im = {}; Object.keys(im).sort().forEach((k) => { s.im[k] = im[k]; }); }
+    out[d.name] = s;
   });
   return out;
+}
+
+/** One release from its library files: mtlx [{ path, text }] (paths keep the
+ * libraries/ prefix) and code Map(path -> codeHash) of every other library file. */
+export function summarizeFiles(mtlx, code) {
+  const raw = [], impl = { impls: [], graphs: [], code };
+  mtlx.forEach(({ path: p, text }) => {
+    extractNodedefs(text, p).forEach((d) => raw.push(d));
+    const x = extractImplementations(text, p);
+    impl.impls.push(...x.impls);
+    impl.graphs.push(...x.graphs);
+  });
+  return summarizeVersion(raw, impl);
 }
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -182,7 +316,7 @@ const defaultOf = (p) => (p.v != null ? p.v : p.dg != null ? "geomprop " + p.dg 
 /** Changes between two nodedef summaries of one name: [{k, ...}]. */
 function diffNodedef(nd, a, b) {
   const items = [];
-  const base = { nd, lib: b.lib, group: b.group };
+  const base = { nd, lib: b.lib, group: b.group, ...(b.f ? { f: b.f } : {}) };
   if (a.group !== b.group) items.push({ ...base, k: "nodegroup", old: a.group, new: b.group });
   if ((a.ver || "") !== (b.ver || "") || !!a.def !== !!b.def) {
     items.push({ ...base, k: "version", old: (a.ver || "") + (a.def ? " (default)" : ""), new: (b.ver || "") + (b.def ? " (default)" : "") });
@@ -205,16 +339,28 @@ function diffNodedef(nd, a, b) {
       if ((q.u === "true") !== (p.u === "true")) items.push({ ...base, k: "uniform", port: p.n, old: q.u === "true", new: p.u === "true" });
       if (enumOf(q) !== enumOf(p)) items.push({ ...base, k: "enum", port: p.n, old: enumOf(q), new: enumOf(p) });
       if (uiOf(q) !== uiOf(p)) items.push({ ...base, k: "ui", port: p.n, old: uiOf(q), new: uiOf(p) });
+      if ((q.un || "") !== (p.un || "")) items.push({ ...base, k: "uiname", port: p.n, old: q.un || "", new: p.un || "" });
+      if ((q.uf || "") !== (p.uf || "")) items.push({ ...base, k: "uifolder", port: p.n, old: q.uf || "", new: p.uf || "" });
     });
     la.forEach((q) => { if (!mb.has(q.n)) items.push({ ...base, k: kind + "-removed", port: q.n, type: q.t }); });
   };
   ports("input", a.in, b.in);
   ports("output", a.out, b.out);
+  // Implementations per graph or target. A target's source appearing or going (new
+  // generators, MSL inheriting GLSL) is not listed; a graph appearing or going is.
+  const ia = a.im, ib = b.im;
+  if (ia && ib) {
+    Object.keys(ib).forEach((t) => {
+      if (!ia[t]) { if (t.endsWith("graph")) items.push({ ...base, k: "impl-added", target: t, ...(ib[t][1] ? { file: ib[t][1] } : {}) }); }
+      else if (ia[t][0] !== ib[t][0]) items.push({ ...base, k: "impl", target: t, ...(ib[t][1] ? { file: ib[t][1] } : {}), ...(ia[t][1] ? { pfile: ia[t][1] } : {}) });
+    });
+    Object.keys(ia).forEach((t) => { if (!ib[t] && t.endsWith("graph")) items.push({ ...base, k: "impl-removed", target: t, ...(ia[t][1] ? { pfile: ia[t][1] } : {}) }); });
+  }
   return items;
 }
 
 /** Per node of the newest version: { since (null = first version), homes? ("lib/group": since,
- * multi-group names only), sig: {nd: version}, changes: [[version, items]] newest first },
+ * multi-group names only), sig: {nd: version}, changes: [[version, items, files]] newest first },
  * plus versions, removedNodes (names) and removed ([{ node, last, lib, group }]). */
 export function diffHistory(versions) {
   if (!versions.length) return { versions: [], nodes: {}, removedNodes: [] };
@@ -232,10 +378,20 @@ export function diffHistory(versions) {
   const ndSince = new Map();
   const changes = new Map();
   const removedNodes = new Set();
+  // A row is [version, items, files]: items point at their defining file by index
+  // (fi, omitted for 0); implementation paths stay only where they differ from it.
   const push = (node, version, items) => {
     if (!items.length) return;
+    const files = [...new Set(items.map((it) => it.f).filter(Boolean))].sort();
+    items.forEach((it) => {
+      if (it.file && it.file === it.f) delete it.file;
+      if (it.pfile && it.pfile === it.f) delete it.pfile;
+      const i = files.indexOf(it.f);
+      delete it.f;
+      if (i > 0) it.fi = i;
+    });
     if (!changes.has(node)) changes.set(node, []);
-    changes.get(node).push([version, items]);
+    changes.get(node).push(files.length ? [version, items, files] : [version, items]);
   };
   const homeOf = (d) => d.lib + "/" + (d.group || "uncategorized");
   const homeSince = new Map();
@@ -286,7 +442,7 @@ export function diffHistory(versions) {
       });
       if (!prev) return;
       if (!prevNodes.has(node)) {
-        byHome(v.defs, nds).forEach((ds) => items.push({ k: "node-added", lib: ds[0].lib, group: ds[0].group, count: ds.length }));
+        byHome(v.defs, nds).forEach((ds) => items.push({ k: "node-added", lib: ds[0].lib, group: ds[0].group, f: ds[0].f, count: ds.length }));
         removedNodes.delete(node);
       } else {
         const renamedFrom = new Set(renames.values());
@@ -299,20 +455,20 @@ export function diffHistory(versions) {
           const old = renames.get(nd);
           if (old) {
             if (ndSince.get(nd) === v.version) ndSince.set(nd, ndSince.get(old));
-            items.push({ k: "renamed", nd, lib: b.lib, group: b.group, old, new: nd });
+            items.push({ k: "renamed", nd, lib: b.lib, group: b.group, f: b.f, old, new: nd });
             diffNodedef(nd, prev[old], b).forEach((x) => items.push(x));
           } else if (prev[nd]) {
             diffNodedef(nd, prev[nd], b).forEach((x) => items.push(x));
           } else if (!prevHomes.has(homeOf(b))) {
             newHome.push(nd);
           } else {
-            items.push({ k: "nd-added", nd, lib: b.lib, group: b.group, type: outSummary(b), ...(b.ver ? { ver: b.ver } : {}) });
+            items.push({ k: "nd-added", nd, lib: b.lib, group: b.group, f: b.f, type: outSummary(b), ...(b.ver ? { ver: b.ver } : {}) });
           }
         });
         // First nodedefs of a name in another lib/group: added to that home.
-        byHome(v.defs, newHome).forEach((ds) => items.push({ k: "node-added", home: true, lib: ds[0].lib, group: ds[0].group, count: ds.length }));
+        byHome(v.defs, newHome).forEach((ds) => items.push({ k: "node-added", home: true, lib: ds[0].lib, group: ds[0].group, f: ds[0].f, count: ds.length }));
         prevNodes.get(node).forEach((nd) => {
-          if (!v.defs[nd] && !renamedFrom.has(nd)) items.push({ k: "nd-removed", nd, lib: prev[nd].lib, group: prev[nd].group, type: outSummary(prev[nd]), ...(prev[nd].ver ? { ver: prev[nd].ver } : {}) });
+          if (!v.defs[nd] && !renamedFrom.has(nd)) items.push({ k: "nd-removed", nd, lib: prev[nd].lib, group: prev[nd].group, f: prev[nd].f, type: outSummary(prev[nd]), ...(prev[nd].ver ? { ver: prev[nd].ver } : {}) });
         });
       }
       push(node, v.version, items);

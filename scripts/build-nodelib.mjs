@@ -33,7 +33,7 @@ import {
 } from "./lib/nodedef-extract.mjs";
 import { parsePresetCatalog, buildExampleUsage, makeExampleReader } from "./lib/example-usage.mjs";
 import { PLAYGROUND_ENTRIES } from "./build-gallery.mjs";
-import { decodeHistory, encodeHistory, serializeHistory, diffHistory, checkHistoryAgainstIndex, extractNodedefs, summarizeVersion } from "./lib/nodelib-history.mjs";
+import { decodeHistory, encodeHistory, serializeHistory, diffHistory, checkHistoryAgainstIndex, summarizeFiles, codeHash } from "./lib/nodelib-history.mjs";
 import { buildRelated } from "./lib/related-nodes.mjs";
 import { extractTranslation, splitTranslationName } from "./lib/translation-tables.mjs";
 
@@ -333,17 +333,22 @@ async function checkHistoryAgainstMirror(newest) {
   const walk = async (dir) => {
     for (const e of await readdir(dir, { withFileTypes: true })) {
       const p = path.join(dir, e.name);
-      if (e.isDirectory()) await walk(p); else if (e.name.endsWith(".mtlx")) files.push(p);
+      if (e.isDirectory()) await walk(p); else files.push(p);
     }
   };
   await walk(root);
-  const raw = [];
-  for (const f of files.sort()) extractNodedefs(await readFile(f, "utf8"), path.relative(REPO_ROOT, f).split(path.sep).join("/")).forEach((d) => raw.push(d));
-  const mirror = summarizeVersion(raw);
+  const code = new Map();
+  const mtlx = [];
+  for (const f of files.sort()) {
+    const rel = path.relative(REPO_ROOT, f).split(path.sep).join("/");
+    const text = await readFile(f, "utf8");
+    if (rel.endsWith(".mtlx")) mtlx.push({ path: rel, text }); else code.set(rel, codeHash(text));
+  }
+  const mirror = summarizeFiles(mtlx, code);
   const names = [...new Set([...Object.keys(mirror), ...Object.keys(newest.defs)])];
   const bad = names.filter((nd) => JSON.stringify(mirror[nd]) !== JSON.stringify(newest.defs[nd]));
   if (bad.length) fail(`scripts/data/nodelib-history.json ${newest.version} differs from the libraries/ mirror in ${bad.length} nodedefs (${bad.slice(0, 5).join(", ")}): run \`npm run nodelib:history\``);
-  log(`history: ${newest.version} matches the libraries/ mirror (${files.length} files, ${names.length} nodedefs)`);
+  log(`history: ${newest.version} matches the libraries/ mirror (${mtlx.length} mtlx of ${files.length} files, ${names.length} nodedefs)`);
 }
 
 /** Version history for the docs (js/gen/nodelib-changes.json): the committed

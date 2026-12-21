@@ -7,7 +7,7 @@ import { writeFile, rename } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { MTLX_VERSIONS, DEFAULT_MTLX_VERSION } from "./lib/mtlx-versions.mjs";
-import { extractNodedefs, summarizeVersion, encodeHistory, serializeHistory, decodeHistory } from "./lib/nodelib-history.mjs";
+import { summarizeFiles, gitBlobSha, codeHash, encodeHistory, serializeHistory, decodeHistory } from "./lib/nodelib-history.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_PATH = path.join(REPO_ROOT, "scripts", "data", "nodelib-history.json");
@@ -40,13 +40,15 @@ async function fetchText(url, attempts = 3) {
   throw last;
 }
 
-/** libraries/**.mtlx paths at `tag`, from the git tree API (one request per tag). */
+/** Every libraries/ blob at `tag` from the git tree API (one request per tag):
+ * { mtlx: sorted .mtlx paths, blobs: Map(path -> git blob id) }. */
 async function libraryFiles(tag) {
   const tree = JSON.parse(await fetchText(`https://api.github.com/repos/${REPO}/git/trees/${tag}?recursive=1`));
   if (tree.truncated) throw new Error(`git tree for ${tag} is truncated`);
-  const files = tree.tree.filter((e) => e.type === "blob" && /^libraries\/.+\.mtlx$/.test(e.path)).map((e) => e.path).sort();
-  if (!files.length) throw new Error(`no libraries/*.mtlx files at ${tag}`);
-  return files;
+  const blobs = new Map(tree.tree.filter((e) => e.type === "blob" && e.path.startsWith("libraries/")).map((e) => [e.path, e.sha]));
+  const mtlx = [...blobs.keys()].filter((p) => p.endsWith(".mtlx")).sort();
+  if (!mtlx.length) throw new Error(`no libraries/*.mtlx files at ${tag}`);
+  return { mtlx, blobs };
 }
 
 async function mapLimit(items, limit, fn) {
@@ -67,15 +69,20 @@ async function main() {
   for (const v of MTLX_VERSIONS) if (!HISTORY_TAGS.includes(v.tag)) throw new Error(`HISTORY_TAGS lacks shipped version ${v.tag}`);
 
   const versions = [];
+  const codeBySha = new Map();
   for (const tag of HISTORY_TAGS) {
-    const files = await libraryFiles(tag);
-    const texts = await mapLimit(files, 8, (f) => fetchText(`https://raw.githubusercontent.com/${REPO}/${tag}/${f}`));
-    const raw = [];
-    files.forEach((f, i) => extractNodedefs(texts[i], f).forEach((d) => raw.push(d)));
-    const defs = summarizeVersion(raw);
+    const { mtlx, blobs } = await libraryFiles(tag);
+    const texts = await mapLimit(mtlx, 8, (f) => fetchText(`https://raw.githubusercontent.com/${REPO}/${tag}/${f}`));
+    texts.forEach((t, i) => { if (gitBlobSha(t) !== blobs.get(mtlx[i])) throw new Error(`${tag}: ${mtlx[i]} does not match its tree blob id`); });
+    // Source files hash by content; a blob id seen at an earlier tag is not fetched again.
+    const others = [...blobs.keys()].filter((p) => !p.endsWith(".mtlx") && !codeBySha.has(blobs.get(p)));
+    const otherTexts = await mapLimit(others, 8, (f) => fetchText(`https://raw.githubusercontent.com/${REPO}/${tag}/${f}`));
+    others.forEach((f, i) => codeBySha.set(blobs.get(f), codeHash(otherTexts[i])));
+    const code = new Map([...blobs].filter(([p]) => !p.endsWith(".mtlx")).map(([p, sha]) => [p, codeBySha.get(sha)]));
+    const defs = summarizeFiles(mtlx.map((f, i) => ({ path: f, text: texts[i] })), code);
     const count = Object.keys(defs).length;
     if (count < 300) throw new Error(`${tag}: only ${count} nodedefs parsed, expected hundreds`);
-    console.log(`${tag}: ${files.length} files, ${count} nodedefs`);
+    console.log(`${tag}: ${mtlx.length} mtlx of ${blobs.size} files, ${count} nodedefs`);
     versions.push({ version: tag.slice(1), tag, defs });
   }
 

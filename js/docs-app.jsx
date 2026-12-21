@@ -1073,9 +1073,26 @@
             // whenever the node or the selected signature changes, so at
             // most one panel is ever open and it never shows a stale graph.
             const [implPanelOpen, setImplPanelOpen] = React.useState(false);
+            // History's View implementation: select that nodedef's signature, then open and show the panel.
+            const pendingImplOpenRef = React.useRef(false);
+            const scrollToImplRef = React.useRef(false);
             React.useEffect(() => {
-                setImplPanelOpen(false);
+                setImplPanelOpen(pendingImplOpenRef.current);
+                pendingImplOpenRef.current = false;
             }, [selKey(selectedNode), selectedGroup && selectedGroup.key]);
+            React.useEffect(() => {
+                if (!implPanelOpen || !scrollToImplRef.current) return;
+                scrollToImplRef.current = false;
+                requestAnimationFrame(() => {
+                    const el = document.querySelector('[data-docs-impl-anchor]');
+                    if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                });
+            }, [implPanelOpen]);
+            const viewImplementationOf = (canViewImpl || canViewSource || sigGroups.length > 1) ? (nd) => {
+                const gi = sigGroups.findIndex((g) => g.versions.some((v) => v.name === nd));
+                scrollToImplRef.current = true;
+                if (gi !== -1 && gi !== sig) { pendingImplOpenRef.current = true; setSigIndex(gi); } else setImplPanelOpen(true);
+            } : null;
             const toggleImplPanel = () => {
                 if (!canViewImpl && !canViewSource) return;
                 setImplPanelOpen((v) => !v);
@@ -1438,7 +1455,7 @@
                                         {/* Implementation source panel (js/docs/impl-source.jsx), toggled by
                                             the View implementation button at the end of the Implementations row. */}
                                         {canViewSource && implPanelOpen && (
-                                            <div className="-mt-3 mb-6">
+                                            <div className="-mt-3 mb-6" data-docs-impl-anchor="">
                                                 <DocsImplSourcePanel
                                                     lib={selectedNode.lib}
                                                     group={selectedNode.group}
@@ -1450,7 +1467,7 @@
                                             </div>
                                         )}
                                         {canViewImpl && implPanelOpen && (
-                                            <div className="-mt-3 mb-6">
+                                            <div className="-mt-3 mb-6" data-docs-impl-anchor="">
                                                 <DocsImplPreviewPanel
                                                     open={implPanelOpen}
                                                     lib={selectedNode.lib}
@@ -1540,7 +1557,8 @@
                                         {/* Definition changes per MaterialX version (js/docs/node-history.jsx). */}
                                         {window.DocsNodeHistory && changesData && (
                                             <DocsNodeHistory key={'h:' + selKey(selectedNode)} history={selectedHistory}
-                                                range={[changesData.versions[0], changesData.versions[changesData.versions.length - 1]]} />
+                                                range={[changesData.versions[0], changesData.versions[changesData.versions.length - 1]]}
+                                                versions={changesData.versions} onViewImplementation={viewImplementationOf} />
                                         )}
 
                                         {/* References: footnotes cited by this node */}

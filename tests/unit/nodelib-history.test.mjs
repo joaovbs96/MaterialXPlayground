@@ -8,6 +8,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import {
   extractNodedefs, summarizeVersion, encodeHistory, decodeHistory, serializeHistory, diffHistory, checkHistoryAgainstIndex,
+  summarizeFiles, codeHash, gitBlobSha,
 } from '../../scripts/lib/nodelib-history.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -187,6 +188,67 @@ test('a nodedef moving out of a group while a new one lands there is a signature
   assert.deepEqual(items.map((i) => i.k + ':' + (i.nd || '')).sort(), ['nd-added:ND_s_c', 'nodegroup:ND_s_a']);
   assert.ok(!items.some((i) => i.home));
   assert.deepEqual(d.nodes.s.homes, { 'stdlib/math': null, 'stdlib/texture2d': null });
+});
+
+// One release of a tiny library: a nodedef with a nodegraph, one with GLSL source in a file.
+const release = ({ uiname, folder, graphValue, nodeName, glsl, oslTarget }) => {
+  const defs = `<?xml version="1.0"?><materialx version="1.39">
+  <nodedef name="ND_g" node="g" nodegroup="pbr"><input name="w" type="float" value="1" uiname="${uiname}" uifolder="${folder}" uiadvanced="true" /><output name="out" type="float" /></nodedef>
+  <nodegraph name="NG_g" nodedef="ND_g">
+    <!-- a comment -->
+    <multiply name="${nodeName}" type="float"><input name="in1" type="float" interfacename="w" /><input name="in2" type="float" value="${graphValue}" /></multiply>
+    <output name="out" type="float" nodename="${nodeName}" />
+  </nodegraph>
+  <nodedef name="ND_s" node="s" nodegroup="math"><input name="in" type="float" /><output name="out" type="float" /></nodedef>
+</materialx>`;
+  const impl = `<?xml version="1.0"?><materialx version="1.39">
+  <implementation name="IM_s_genglsl" nodedef="ND_s" file="mx_s.glsl" function="mx_s" target="genglsl" />
+  <implementation name="IM_s_osl" nodedef="ND_s" sourcecode="{{in}} * 2.0" target="${oslTarget}" />
+</materialx>`;
+  return summarizeFiles([
+    { path: 'libraries/bxdf/g.mtlx', text: defs },
+    { path: 'libraries/stdlib/genglsl/stdlib_genglsl_impl.mtlx', text: impl },
+  ], new Map([['libraries/stdlib/genglsl/mx_s.glsl', codeHash(glsl)]]));
+};
+
+test('display names, folders, UI hints and implementation changes are items, with the defining file per row', () => {
+  const a = release({ uiname: 'Weight', folder: 'Base', graphValue: '2', nodeName: 'm1', glsl: '// v1\nvoid mx_s(float i, out float o) { o = i * 2.0; }', oslTarget: 'osl' });
+  assert.deepEqual(JSON.parse(JSON.stringify(a.ND_g.in[0])), { n: 'w', t: 'float', v: '1', adv: 'true', un: 'Weight', uf: 'Base' });
+  assert.equal(a.ND_g.f, 'bxdf/g.mtlx');
+  assert.deepEqual(Object.keys(a.ND_s.im), ['genglsl', 'genosl']);
+  assert.equal(a.ND_s.im.genglsl[1], 'stdlib/genglsl/mx_s.glsl');
+  // Renamed internal node, comment-only source edit, osl target renamed: no change.
+  const same = release({ uiname: 'Weight', folder: 'Base', graphValue: '2', nodeName: 'renamed', glsl: '/* header */ void mx_s(float i, out float o)\n{\n  o = i * 2.0;\n}', oslTarget: 'genosl' });
+  assert.deepEqual(same.ND_g.im, a.ND_g.im);
+  assert.deepEqual(same.ND_s.im, a.ND_s.im);
+  const b = release({ uiname: 'Base Weight', folder: 'Main', graphValue: '3', nodeName: 'm1', glsl: 'void mx_s(float i, out float o) { o = i * 3.0; }', oslTarget: 'genosl' });
+  const d = diffHistory([{ version: '1.39.5', tag: 'v1.39.5', defs: a }, { version: '1.39.6', tag: 'v1.39.6', defs: b }]);
+  const [[v, gItems, gFiles]] = d.nodes.g.changes;
+  assert.equal(v, '1.39.6');
+  assert.deepEqual(gFiles, ['bxdf/g.mtlx']);
+  assert.deepEqual(gItems.map((i) => i.k + ':' + (i.port || i.target)).sort(), ['impl:graph', 'uifolder:w', 'uiname:w']);
+  assert.ok(gItems.every((i) => i.f === undefined && i.fi === undefined && i.file === undefined));
+  const changes = { versions: d.versions, nodes: d.nodes };
+  const row = H.entryHistory(changes, 'bxdf', 'pbr', 'g', false).versions[0];
+  const lines = H.groupItems(row.items);
+  const text = (k) => JSON.parse(JSON.stringify(H.describe(lines.find((l) => l.item.k === k))));
+  assert.deepEqual(text('uiname'), ['Input ', { code: 'w' }, ' display name ', { arrow: ['"Weight"', '"Base Weight"'] }]);
+  assert.deepEqual(text('uifolder'), ['Input ', { code: 'w' }, ' folder ', { arrow: ['"Base"', '"Main"'] }]);
+  assert.deepEqual(text('impl'), ['Implementation graph changed']);
+  assert.deepEqual(JSON.parse(JSON.stringify(H.rowLinks(row))), [{ file: 'bxdf/g.mtlx', url: 'https://github.com/AcademySoftwareFoundation/MaterialX/blob/v1.39.6/libraries/bxdf/g.mtlx' }]);
+  const links = JSON.parse(JSON.stringify(H.implLinks(lines.find((l) => l.item.k === 'impl'), row, '1.39.5')));
+  assert.equal(links.compare.url, 'https://github.com/AcademySoftwareFoundation/MaterialX/compare/v1.39.5...v1.39.6');
+  assert.equal(links.before.url, 'https://github.com/AcademySoftwareFoundation/MaterialX/blob/v1.39.5/libraries/bxdf/g.mtlx');
+  const sRow = H.entryHistory(changes, 'stdlib', 'math', 's', false).versions[0];
+  assert.deepEqual(sRow.items.map((i) => [i.k, i.target, i.file]), [['impl', 'genglsl', 'stdlib/genglsl/mx_s.glsl']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(H.describe(H.groupItems(sRow.items)[0]))), ['GLSL implementation changed']);
+  assert.equal(H.implLinks(H.groupItems(sRow.items)[0], sRow, '1.39.5').compare.file, 'stdlib/genglsl/mx_s.glsl');
+  assert.equal(H.implLabel('genmdl:graph'), 'MDL implementation graph');
+});
+
+test('git blob ids match git for LF and CRLF text', () => {
+  assert.equal(gitBlobSha('hello\n'), 'ce013625030ba8dba906f756967f9e9ca394464a');
+  assert.equal(gitBlobSha(Buffer.from('hello\r\n')), 'ce013625030ba8dba906f756967f9e9ca394464a');
 });
 
 test('the committed history matches the committed node index', () => {

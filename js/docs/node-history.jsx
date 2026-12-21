@@ -26,8 +26,45 @@
             );
         });
 
-        // history: MtlxDocsHistory.entryHistory(...); range: [first, last] covered versions.
-        function DocsNodeHistory({ history, range }) {
+        const HISTORY_LINK = 'inline-flex items-center gap-0.5 text-[11px] text-accent-fg hover:text-accent-fg-strong';
+        const ExtLink = ({ href, title, children }) => (
+            <a href={href} target="_blank" rel="noopener noreferrer" title={title} className={HISTORY_LINK}>
+                {children}<MtlxIcon name="external-link" className="w-3 h-3" />
+            </a>
+        );
+
+        // Compare (same file in both releases, jumping to it in GitHub's compare view)
+        // or Before / After links, plus View implementation when the page can show it.
+        function ImplLineLinks({ line, row, prevVersion, onViewImplementation }) {
+            const H = window.MtlxDocsHistory;
+            const links = H.implLinks(line, row, prevVersion);
+            const [anchor, setAnchor] = React.useState('');
+            React.useEffect(() => {
+                let live = true;
+                if (links.compare) H.diffAnchor(links.compare.file).then((a) => { if (live) setAnchor(a); }, () => {});
+                return () => { live = false; };
+            }, [links.compare && links.compare.url, links.compare && links.compare.file]);
+            const base = (f) => f.split('/').pop();
+            return (
+                <span className="ml-2 inline-flex flex-wrap items-center gap-x-2 align-baseline">
+                    {onViewImplementation && line.item.k !== 'impl-removed' && (
+                        <button type="button" className={HISTORY_LINK} onClick={() => onViewImplementation(line.nds[0])}>View implementation</button>
+                    )}
+                    {links.compare ? (
+                        <ExtLink href={links.compare.url + anchor} title={'Compare ' + base(links.compare.file) + ' between v' + prevVersion + ' and v' + row.version + ' on GitHub'}>Compare</ExtLink>
+                    ) : (
+                        <React.Fragment>
+                            {links.before && <ExtLink href={links.before.url} title={links.before.file + ' at v' + prevVersion}>Before</ExtLink>}
+                            {links.after && <ExtLink href={links.after.url} title={links.after.file + ' at v' + row.version}>After</ExtLink>}
+                        </React.Fragment>
+                    )}
+                </span>
+            );
+        }
+
+        // history: MtlxDocsHistory.entryHistory(...); range: [first, last] covered versions;
+        // versions: every covered version (previous-release links); onViewImplementation(nd).
+        function DocsNodeHistory({ history, range, versions, onViewImplementation }) {
             const [showAll, setShowAll] = React.useState(false);
             const H = window.MtlxDocsHistory;
             if (!history || !H) return null;
@@ -46,9 +83,21 @@
                         <div className="text-sm text-fg-muted">No definition changes since {range[0]}.</div>
                     ) : (
                         <ul className="rounded-xl border border-line divide-y divide-line/50">
-                            {shown.map((row) => (
+                            {shown.map((row) => {
+                                const files = H.rowLinks(row);
+                                const vi = (versions || []).indexOf(row.version);
+                                const prevVersion = vi > 0 ? versions[vi - 1] : null;
+                                return (
                                 <li key={row.version} className="flex gap-4 px-4 py-2">
-                                    <span className="w-14 shrink-0 font-mono text-xs text-fg-soft pt-0.5">{row.version}</span>
+                                    <span className="w-16 shrink-0 pt-0.5">
+                                        {files.length ? (
+                                            <a href={files[0].url} target="_blank" rel="noopener noreferrer"
+                                                title={'Open ' + files.map((f) => f.file).join(', ') + ' at v' + row.version + ' on GitHub'}
+                                                className="inline-flex items-center gap-0.5 font-mono text-xs text-fg-soft hover:text-accent-fg-strong">
+                                                {row.version}<MtlxIcon name="external-link" className="w-3 h-3 text-fg-faint" />
+                                            </a>
+                                        ) : <span className="font-mono text-xs text-fg-soft">{row.version}</span>}
+                                    </span>
                                     <ul className="min-w-0 flex-1 space-y-1 text-sm text-fg-muted">
                                         {H.groupItems(row.items).map((line, i) => (
                                             <li key={i} className="break-words">
@@ -59,11 +108,20 @@
                                                 {line.nds.length === 1 && line.item.k !== 'node-added' && (
                                                     <span className="text-[11px] font-mono text-fg-faint"> {line.nds[0]}</span>
                                                 )}
+                                                {line.item.k.indexOf('impl') === 0 && (
+                                                    <ImplLineLinks line={line} row={row} prevVersion={prevVersion} onViewImplementation={onViewImplementation} />
+                                                )}
                                             </li>
                                         ))}
+                                        {files.length > 1 && (
+                                            <li className="flex flex-wrap gap-x-3 text-[11px] text-fg-subtle">
+                                                Defined in {files.map((f) => <ExtLink key={f.file} href={f.url} title={f.file + ' at v' + row.version}>{f.file.split('/').pop()}</ExtLink>)}
+                                            </li>
+                                        )}
                                     </ul>
                                 </li>
-                            ))}
+                                );
+                            })}
                         </ul>
                     )}
                     {rows.length > HISTORY_VISIBLE && (

@@ -20,7 +20,7 @@
             return mine(it);
         };
         const versions = (node.changes || [])
-            .map(([v, items]) => ({ version: v, items: items.filter(own) }))
+            .map(([v, items, files]) => ({ version: v, items: items.filter(own), files: files || [] }))
             .filter((x) => x.items.length);
         return { since, sig: node.sig || {}, versions };
     }
@@ -46,6 +46,49 @@
     }
 
     const show = (v) => (v == null || v === '' ? 'none' : v);
+    const quote = (v) => (v == null || v === '' ? 'none' : '"' + v + '"');
+
+    const TARGET_LABELS = { genglsl: 'GLSL', genessl: 'ESSL', genosl: 'OSL', genmdl: 'MDL', genmsl: 'MSL', genslang: 'Slang' };
+    // "graph" -> Implementation graph, "genglsl" -> GLSL implementation, "genglsl:graph" -> GLSL implementation graph.
+    function implLabel(target) {
+        const [t, g] = String(target || '').split(':');
+        if (t === 'graph') return 'Implementation graph';
+        const lang = TARGET_LABELS[t] || (t === 'any' || !t ? '' : t);
+        return (lang ? lang + ' implementation' : 'Implementation') + (g === 'graph' ? ' graph' : '');
+    }
+
+    const REPO_URL = 'https://github.com/AcademySoftwareFoundation/MaterialX';
+    const fileUrl = (version, file) => REPO_URL + '/blob/v' + version + '/libraries/' + file;
+
+    // Defining files of a row's (already filtered) items, with their GitHub URLs at that release.
+    function rowLinks(row) {
+        const used = new Set(row.items.map((it) => it.fi || 0));
+        return (row.files || []).filter((_, i) => used.has(i)).map((file) => ({ file, url: fileUrl(row.version, file) }));
+    }
+
+    // Links for an implementation line: { before, after, compare, samePath } between the
+    // previous release and this one. compare needs a file anchor (see diffAnchor).
+    function implLinks(line, row, prevVersion) {
+        const it = line.item;
+        const base = (row.files || [])[it.fi || 0];
+        const after = it.k !== 'impl-removed' ? (it.file || base) : null;
+        const before = it.k !== 'impl-added' ? (it.pfile || it.file || base) : null;
+        const out = {};
+        if (after) out.after = { file: after, url: fileUrl(row.version, after) };
+        if (before && prevVersion) out.before = { file: before, url: fileUrl(prevVersion, before) };
+        if (after && before && after === before && prevVersion) {
+            out.compare = { file: after, url: REPO_URL + '/compare/v' + prevVersion + '...v' + row.version };
+        }
+        return out;
+    }
+
+    // GitHub's per-file anchor in a compare view: "diff-" + sha256 of the repo path.
+    async function diffAnchor(file) {
+        const c = typeof crypto !== 'undefined' && crypto.subtle;
+        if (!c || typeof TextEncoder === 'undefined') return '';
+        const buf = await c.digest('SHA-256', new TextEncoder().encode('libraries/' + file));
+        return '#diff-' + Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
 
     // Identical changes across nodedefs (an input added to every type
     // variant) collapse into one line listing those nodedefs.
@@ -54,7 +97,7 @@
         const byKey = new Map();
         items.forEach((it) => {
             const single = it.k === 'nd-added' || it.k === 'nd-removed';
-            const key = single ? it.k + (it.ver ? ':ver' : '') : JSON.stringify([it.k, it.io, it.port, it.type, it.value, it.old, it.new]);
+            const key = single ? it.k + (it.ver ? ':ver' : '') : JSON.stringify([it.k, it.io, it.port, it.type, it.value, it.old, it.new, it.target, it.file, it.pfile, it.fi]);
             let line = byKey.get(key);
             if (!line) { line = { item: it, nds: [], types: [] }; byKey.set(key, line); lines.push(line); }
             if (it.nd) line.nds.push(it.nd);
@@ -88,6 +131,11 @@
             case 'nodegroup': return ['Nodegroup ', { arrow: [show(it.old), show(it.new)] }];
             case 'version': return ['Nodedef version ', { arrow: [show(it.old), show(it.new)] }];
             case 'deprecated': return ['Marked deprecated'];
+            case 'uiname': return ['Input ', port, ' display name ', { arrow: [quote(it.old), quote(it.new)] }];
+            case 'uifolder': return ['Input ', port, ' folder ', { arrow: [quote(it.old), quote(it.new)] }];
+            case 'impl': return [implLabel(it.target) + ' changed'];
+            case 'impl-added': return [implLabel(it.target) + ' added'];
+            case 'impl-removed': return [implLabel(it.target) + ' removed'];
             default: return [it.k];
         }
     }
@@ -118,5 +166,5 @@
         };
     }
 
-    root.MtlxDocsHistory = { entryHistory, changedVersions, signatureSince, groupItems, describe, buildFilterIndex, filterOptions };
+    root.MtlxDocsHistory = { entryHistory, changedVersions, signatureSince, groupItems, describe, buildFilterIndex, filterOptions, implLabel, rowLinks, implLinks, diffAnchor, fileUrl };
 })(typeof window !== 'undefined' ? window : globalThis);
