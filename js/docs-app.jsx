@@ -15,7 +15,6 @@
         // identity every render, defeating React.memo on consumers like
         // PortTable, kept module-level so identity never changes.
         const EMPTY_TABLES = [];
-        const EMPTY_COLUMNS = [];
 
         // MaterialX structural/graph-plumbing elements: never node
         // categories, so the file-filter tag scan below (and its unit
@@ -1120,20 +1119,13 @@
                 setTimeout(() => setXmlCopied(false), 1500);
             };
             // Library extras for this entry: libDoc (spec-less nodes only) and
-            // specFill (library ranges for empty spec accepted-values cells).
+            // specFill (library ranges for ports whose spec row has none).
             const libExtras = React.useMemo(() => {
                 const entry = genData && selectedNode ? genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name) : null;
                 const autoHasDescriptions = !!entry && (entry.autoTables || []).some((t) =>
                     Object.values(t.ports || {}).some((r) => r.description && r.description !== 'Output'));
                 return { libDoc: (entry && entry.libDoc) || null, specFill: (entry && entry.specFill) || null, autoHasDescriptions };
             }, [genData, selectedNode]);
-            // Column set for the displayed table(s).
-            const columns = React.useMemo(
-                () => displayTables.length > 0
-                    ? withoutEmptyColumns(unionColumns(displayTables), displayTables, isAutoTable ? null : libExtras.specFill)
-                    : EMPTY_COLUMNS,
-                [displayTables, isAutoTable, libExtras]
-            );
             // Footnote references: map key -> {n, url, text}, numbered by
             // order of first appearance (the parser preserves that order).
             const references = (selectedNode && selectedNode.info.references) || [];
@@ -1195,7 +1187,7 @@
                     <div className="space-y-6">
                         {isAutoTable && !isUndocumented(selectedNode.info) && <AutoDocNotice />}
                         {displayTables.map((table, i) => (
-                            <PortTable key={sigCount > 1 ? (sig + ':' + i) : i} table={table} columns={columns} refs={refs}
+                            <PortTable key={sigCount > 1 ? (sig + ':' + i) : i} table={table} refs={refs}
                                 defaultsOverride={defaultsOverride} typesOverride={typesOverride}
                                 libFill={isAutoTable ? null : libExtras.specFill} />
                         ))}

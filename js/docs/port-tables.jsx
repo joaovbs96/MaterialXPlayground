@@ -7,11 +7,6 @@
 // in its own function scope, so the public API is exported onto
 // window at the bottom.
 
-        // Turn a normalized header key back into a display label,
-        // e.g. "accepted_values" -> "Accepted values".
-        const headerLabel = (key) =>
-            (key.charAt(0).toUpperCase() + key.slice(1)).split('_').join(' ');
-
         // Normalize a node entry so the viewer supports both the new
         // schema ({ port_tables: [{headers, ports}, ...] }) and the old
         // one ({ ports: {...} }).
@@ -34,20 +29,12 @@
             return desc === '' || desc === 'No documentation available.';
         };
 
-        // Column order and widths (rem). The port column fits its longest name up to a
-        // cap; description takes all remaining space.
-        const CANONICAL_ORDER = ['port', 'description', 'type', 'default', 'accepted_values'];
-        const COL_REM = { type: 7, default: 6.5, accepted_values: 8.5 };
-        const portColRem = (names) => Math.min(12, Math.max(5, 1.75 + 0.53 * Math.max(0, ...names.map((n) => n.length))));
-        const DESCRIPTION_MIN_REM = 14;
-        const EXTRA_COL_REM = 8;
-        const CELL_STYLES = {
-            description: 'min-w-[12rem]',
-            port: 'font-medium text-fg font-mono',
-            type: 'font-mono text-xs text-fg-soft break-words',
-            default: 'font-mono text-xs text-fg-muted break-words',
-            accepted_values: 'font-mono text-xs text-fg-muted break-words',
-        };
+        // Column widths (rem). The default column fits its longest tuple on one line; the
+        // rest is shared by the port and valid values columns.
+        const PORT_MIN_REM = 9;
+        const VALUES_MIN_REM = 9;
+        const defaultColRem = (cells) => cells.reduce((w, c) => Math.max(w,
+            1.75 + (c.swatch === 'color4' ? 2.5 : c.swatch ? 1.65 : 0) + (c.value.kind === 'text' ? 0 : 0.45 * Math.max(...c.value.text.split('\n').map((l) => l.length)))), 7.5);
 
         // Long port names may wrap after an underscore.
         const PortName = ({ name }) => String(name).split(/(?<=_)/).map((part, i) => (
@@ -78,10 +65,7 @@
             ));
         };
 
-        // Default values: the numeric range chips' font and colour (no box).
-        const DEFAULT_VALUE_CLASS = 'text-[0.9em] text-code-inline-fg';
-        // Display-only: at most 3 decimals, the full value on hover (swatches and Copy XML keep it).
-        const shortNum = (text) => (window.MtlxDocsNumbers ? window.MtlxDocsNumbers.formatNumbersInText(text) : text);
+        // Set when a value is shown with fewer digits than the source.
         const fullNum = (text) => (window.MtlxDocsNumbers ? window.MtlxDocsNumbers.fullTitle(text) : undefined);
 
         // color3/color4 default swatch. Values are linear (lin_rec709 unless the
@@ -103,12 +87,26 @@
             backgroundImage: 'conic-gradient(rgb(var(--mtlx-line-strong)) 25%, rgb(var(--mtlx-surface-raised)) 0 50%, rgb(var(--mtlx-line-strong)) 0 75%, rgb(var(--mtlx-surface-raised)) 0)',
             backgroundSize: '6px 6px',
         };
-        const DefaultSwatch = ({ type, value }) => {
+        const DefaultSwatch = ({ type, value, large = false }) => {
             const c = parseColorDefault(type, value);
             if (!c) return null;
             const title = 'Default ' + value.trim() + ' (' + type + ', linear). Swatch shown in sRGB'
                 + (c.clamped ? ', display clamped to [0, 1].' : '.');
             const fill = 'rgba(' + c.rgb.join(', ') + ', ' + c.alpha + ')';
+            // Port table: a square, or for color4 the opaque colour beside the colour with its alpha.
+            if (large) {
+                return (
+                    <span title={title} aria-label={title} role="img"
+                        className="relative inline-block align-[-4px] -mt-1 mr-2 h-[18px] rounded border border-line-strong overflow-hidden"
+                        style={{ width: c.hasAlpha ? 32 : 18, background: 'rgb(' + c.rgb.join(', ') + ')' }}>
+                        {c.alpha < 1 && (
+                            <span className="absolute inset-y-0 right-0 w-1/2" style={{ backgroundColor: 'rgb(var(--mtlx-surface-raised))', ...SWATCH_CHECKER }}>
+                                <span className="block w-full h-full" style={{ background: fill }} />
+                            </span>
+                        )}
+                    </span>
+                );
+            }
             return (
                 <span title={title} aria-label={title} role="img"
                     className="inline-block align-[-1px] mr-1.5 border border-line-strong overflow-hidden"
@@ -116,26 +114,6 @@
                     <span className="block w-full h-full" style={{ background: fill }} />
                 </span>
             );
-        };
-
-        const unionColumns = (tables) => {
-            const seen = new Set();
-            tables.forEach(t => (t.headers || []).forEach(h => seen.add(h)));
-            tables.forEach(t => Object.values(t.ports || {}).forEach(row =>
-                Object.keys(row).forEach(k => seen.add(k))
-            ));
-            seen.add('port');
-            const ordered = CANONICAL_ORDER.filter(c => seen.has(c));
-            [...seen].sort().forEach(c => { if (!CANONICAL_ORDER.includes(c)) ordered.push(c); });
-            return ordered;
-        };
-
-        // Drops the Accepted values column when no row of any table (or its library fill) has one.
-        const withoutEmptyColumns = (columns, tables, libFill) => {
-            if (!columns.includes('accepted_values')) return columns;
-            const any = tables.some((t) => Object.entries(t.ports || {}).some(([name, row]) => (row.accepted_values || '').trim()
-                || (libFill && libFill[name] && (libFill[name].accepted_values || '').trim())));
-            return any ? columns : columns.filter((c) => c !== 'accepted_values');
         };
 
         // Signature labels: derive "inputs → output" type summaries
@@ -324,9 +302,10 @@
 
         // Library extras (scripts/lib/nodedef-extract.mjs): table.portMeta
         // gives uiname/uifolder/range per port, `libFill` fills empty spec cells.
-        const LIB_RANGE_NOTE = 'UI range [a, b] is the range an editor should allow (uimin/uimax); the shader does not clamp to it. soft [a, b] is only the suggested slider range (uisoftmin/uisoftmax).';
-        const LIB_FILL_TITLE = 'Not in the specification, read from the library nodedef. ' + LIB_RANGE_NOTE;
-        const LIB_RANGE_TITLE = 'Read from the library nodedef. ' + LIB_RANGE_NOTE;
+        const SPEC_RANGE_TITLE = 'From the specification.';
+        const LIB_RANGE_TITLE = 'From the library nodedef (uimin and uimax): the limits an editor should allow. The shader does not clamp to them.';
+        const SOFT_RANGE_TITLE = 'The range of the slider in an editor (uisoftmin and uisoftmax in the library nodedef). Values beyond it are allowed.';
+        const joinTitle = (...lines) => lines.filter(Boolean).join('\n') || undefined;
         // Group label rows from uifolder; unfoldered rows after a group get "Outputs" or "Other".
         const groupLabels = (table) => {
             const meta = table.portMeta || {};
@@ -341,113 +320,139 @@
             return labels;
         };
 
-        // `defaultsOverride`: optional {portName: value} map from the
-        // Version picker; overrides just the "default" cell with the
-        // selected version's live value, leaving spec prose untouched.
-        //
+        // One port as the table shows it. `defaultsOverride` / `typesOverride` ({portName: value})
+        // come from the signature and version pickers and win over the spec's own cells.
+        const portCells = (table, name, { defaultsOverride, typesOverride, libFill }) => {
+            const V = window.MtlxDocsPortValues;
+            const has = (map) => !!map && Object.prototype.hasOwnProperty.call(map, name);
+            const row = table.ports[name], meta = (table.portMeta || {})[name] || {};
+            const output = isOutputPort(table, name);
+            const type = has(typesOverride) ? typesOverride[name] : (row.type || '');
+            const resolved = has(typesOverride) ? type : resolveType(table.ports, name);
+            // Outputs have no meaningful default: the data only holds a placeholder.
+            const rawDefault = output ? '' : has(defaultsOverride) ? defaultsOverride[name] : (row.default || '');
+            const value = V.readDefault(rawDefault);
+            const filled = !row.accepted_values && has(libFill) ? libFill[name].accepted_values || '' : '';
+            const valid = row.accepted_values || filled;
+            return {
+                name, type, uiname: meta.uiname || '', description: row.description || (has(libFill) && libFill[name].description) || '',
+                rawDefault, value, swatch: value && parseColorDefault(resolved, rawDefault) ? resolved : '',
+                valid, validValues: V.readValidValues(valid, resolved), fromLibrary: !!filled || !!meta.range,
+            };
+        };
+
+        const VALUE_CLASS = 'font-mono text-xs text-fg-soft';
+        const DefaultCell = ({ cells, refs }) => {
+            const { value, swatch, rawDefault } = cells;
+            if (!value) return null;
+            const lines = value.rows || [value.text];
+            return (
+                <span title={value.title} className={VALUE_CLASS + (value.kind === 'text' ? ' break-words' : ' whitespace-nowrap')}>
+                    {swatch && <DefaultSwatch type={swatch} value={rawDefault} large />}
+                    {value.kind === 'text' ? <MathText text={value.text} refs={refs} />
+                        : lines.map((l, i) => <React.Fragment key={i}>{i > 0 && <br />}{l}</React.Fragment>)}
+                </span>
+            );
+        };
+
+        const ValidValuesCell = ({ cells, refs }) => {
+            const { validValues: v, valid, fromLibrary, rawDefault } = cells;
+            if (!v) return null;
+            const source = fromLibrary ? LIB_RANGE_TITLE : SPEC_RANGE_TITLE;
+            if (v.kind === 'text') return <span title={source} className="text-xs text-fg-soft break-words"><MathText text={v.text} refs={refs} /></span>;
+            if (v.kind === 'list') {
+                return (
+                    <span role="list" className="flex flex-wrap items-baseline gap-1">
+                        {v.items.map((item) => {
+                            const on = window.MtlxDocsPortValues.isDefaultItem(item, rawDefault);
+                            return (
+                                <span role="listitem" key={item} title={on ? 'Default' : undefined}
+                                    className={'inline-block font-mono text-xs leading-[18px] rounded border px-1.5 break-words min-w-0 '
+                                        + (on ? 'bg-accent-wash/15 border-accent-wash/60 text-accent-fg-strong' : 'border-line text-fg-soft')}>
+                                    {on && <MtlxIcon name="check" className="inline-block w-3 h-3 mr-1 align-[-2px]" />}
+                                    {item}{on && <span className="sr-only"> (default)</span>}
+                                </span>
+                            );
+                        })}
+                    </span>
+                );
+            }
+            // The source text joins the tooltip only where shortening dropped digits.
+            const full = fullNum(valid) ? valid : '';
+            return v.lines.map((l, i) => (
+                <div key={i}>
+                    {l.channel && <span className="font-mono text-xs text-fg-muted mr-1.5">{l.channel}</span>}
+                    {l.hard && <span className={VALUE_CLASS + ' whitespace-nowrap'} title={joinTitle(source, full)}>{l.hard}</span>}
+                    {l.hard && l.soft && ' '}
+                    {l.soft && <span className="text-xs text-fg-muted whitespace-nowrap" title={joinTitle(SOFT_RANGE_TITLE, full)}>soft limit {l.soft}</span>}
+                    {v.perChannel && <React.Fragment>{' '}<span className="text-xs text-fg-muted whitespace-nowrap">per channel</span></React.Fragment>}
+                </div>
+            ));
+        };
+
         // React.memo: js/docs-app.jsx stabilizes these props, so this
         // skips re-rendering (and re-running per-cell MathText) on
         // unrelated renders, e.g. sidebar-search keystrokes.
-        const PortTable = React.memo(function PortTable({ table, columns, refs, defaultsOverride, typesOverride, libFill }) {
-            // Fixed column widths plus a readable description minimum; the .port-table media
-            // rule uses the sum so small screens scroll instead of crushing columns.
-            const portRem = portColRem(Object.keys(table.ports));
-            const colRem = (c) => (c === 'port' ? portRem : (COL_REM[c] || EXTRA_COL_REM));
-            const minRem = columns.reduce((sum, c) => sum + (c === 'description' ? DESCRIPTION_MIN_REM : c === 'accepted_values' ? 0 : colRem(c)), 0);
-            // Below xl the accepted values move under the description.
-            const colClass = (c) => (c === 'accepted_values' && columns.includes('description') ? 'hidden xl:table-cell ' : '');
-            const meta = table.portMeta || {};
-            const labels = groupLabels(table);
+        const PortTable = React.memo(function PortTable({ table, refs, defaultsOverride, typesOverride, libFill }) {
+            const id = React.useId();
             const codeWords = React.useContext(DocsCodeWords);
+            const ports = React.useMemo(() => Object.keys(table.ports).map((name) => portCells(table, name, { defaultsOverride, typesOverride, libFill })),
+                [table, defaultsOverride, typesOverride, libFill]);
+            const labels = groupLabels(table);
             // Spec terms are marked once per table (glossaryCellOwners in rich-text.jsx).
-            const glossOwners = React.useMemo(() => {
-                const cells = [];
-                Object.entries(table.ports).forEach(([portName, portData]) => ['description', 'accepted_values'].forEach((col) => {
-                    const text = portData[col] || (libFill && libFill[portName] ? libFill[portName][col] : '');
-                    if (text) cells.push([portName + '|' + col, text]);
-                }));
-                return glossaryCellOwners(cells);
-            }, [table, libFill]);
-            const hasAccepted = (portName, portData) => !!(portData.accepted_values || (libFill && libFill[portName] && libFill[portName].accepted_values));
-            const renderCell = (portName, portData, col) => {
-                const overridden = col === 'default' && defaultsOverride
-                    && Object.prototype.hasOwnProperty.call(defaultsOverride, portName);
-                const typeOverridden = col === 'type' && typesOverride
-                    && Object.prototype.hasOwnProperty.call(typesOverride, portName);
-                // Outputs have no meaningful default, so that cell stays empty.
-                const outputDefault = col === 'default' && isOutputPort(table, portName);
-                const cellText = outputDefault ? ''
-                    : overridden ? defaultsOverride[portName]
-                    : typeOverridden ? typesOverride[portName]
-                    : (portData[col] || '');
-                const fillText = !cellText && !outputDefault && libFill && libFill[portName] ? (libFill[portName][col] || '') : '';
-                const uiname = col === 'port' && meta[portName] ? meta[portName].uiname : '';
-                const rangeTitle = col === 'accepted_values' && meta[portName] && meta[portName].range ? LIB_RANGE_TITLE : undefined;
-                // No swatch on outputs: their "default" is a placeholder, not a colour.
-                const swatchType = col === 'default' && cellText && !isOutputPort(table, portName)
-                    ? ((typesOverride && typesOverride[portName]) || resolveType(table.ports, portName)) : '';
-                return (
-                    <DocsGlossary.Provider value={glossOwners[portName + '|' + col] ? { only: glossOwners[portName + '|' + col] } : false}>
-                    <DocsCodeWords.Provider value={col === 'description' ? codeWords : null}>
-                    {col === 'default' && cellText
-                        ? <span className={DEFAULT_VALUE_CLASS} title={fullNum(cellText)}><DefaultSwatch type={swatchType} value={cellText} /><MathText text={shortNum(cellText)} refs={refs} /></span>
-                        : col === 'port'
-                        ? (uiname
-                            ? <React.Fragment><PortName name={portName} /><div className="font-sans font-normal text-xs text-fg-muted mt-0.5">{uiname}</div></React.Fragment>
-                            : <PortName name={portName} />)
-                        : col === 'type'
-                        ? <TypeCell text={cellText} />
-                        : fillText
-                        ? <span title={fullNum(fillText) ? fillText + '\n' + LIB_FILL_TITLE : LIB_FILL_TITLE}><MathText text={shortNum(fillText)} refs={refs} /><span className="ml-1.5 font-sans text-[10px] text-fg-subtle">library</span></span>
-                        : rangeTitle
-                        ? <span title={fullNum(cellText) ? cellText + '\n' + rangeTitle : rangeTitle}><MathText text={shortNum(cellText)} refs={refs} /></span>
-                        : col === 'accepted_values' && fullNum(cellText)
-                        ? <span title={cellText}><MathText text={shortNum(cellText)} refs={refs} /></span>
-                        : <MathText text={cellText} refs={refs} />}
-                    </DocsCodeWords.Provider>
-                    </DocsGlossary.Provider>
-                );
-            };
+            const glossOwners = React.useMemo(() => glossaryCellOwners(ports.filter((p) => p.description).map((p) => [p.name, p.description])), [ports]);
+            // A column no port of the table uses is left out.
+            const defaults = ports.filter((p) => p.value), hasValid = ports.some((p) => p.validValues);
+            const columns = 1 + (defaults.length ? 1 : 0) + (hasValid ? 1 : 0);
+            const defaultRem = defaults.length ? defaultColRem(defaults) : 0;
+            const minRem = PORT_MIN_REM + defaultRem + (hasValid ? VALUES_MIN_REM : 0);
+            const head = 'px-3 py-3 text-xs font-semibold text-fg';
             return (
                 <div className="overflow-x-auto rounded-xl border border-line">
-                    <table
-                        style={{ '--tbl-min': `${minRem}rem` }}
-                        className="port-table w-full table-auto text-sm text-left text-fg-secondary"
-                    >
+                    <table style={{ '--tbl-min': minRem + 'rem' }} className="port-table w-full table-fixed text-sm text-left text-fg-secondary">
                         <colgroup>
-                            {columns.map(col => (
-                                <col key={col} className={col === 'accepted_values' && columns.includes('description') ? 'hidden xl:table-column' : ''}
-                                    style={col === 'description' ? undefined : { width: colRem(col) + 'rem' }} />
-                            ))}
+                            <col />
+                            {defaults.length > 0 && <col style={{ width: defaultRem + 'rem' }} />}
+                            {hasValid && <col style={{ width: '35%' }} />}
                         </colgroup>
-                        <thead className="text-[11px] font-medium text-fg-subtle bg-surface-sunken border-b border-line">
+                        <thead>
                             <tr>
-                                {columns.map(col => (
-                                    <th key={col} scope="col" className={colClass(col) + 'px-3 py-3 border-r border-line/50 last:border-r-0'}>{headerLabel(col)}</th>
-                                ))}
+                                <th scope="col" className={head}>Port</th>
+                                {defaults.length > 0 && <th scope="col" className={head}>Default</th>}
+                                {hasValid && <th scope="col" className={head}>Valid values</th>}
                             </tr>
                         </thead>
                         <tbody>
-                            {Object.entries(table.ports).map(([portName, portData]) => (
-                                <React.Fragment key={portName}>
-                                {labels[portName] && (
-                                    <tr className="border-b border-line/50 bg-surface-sunken/60">
-                                        <td colSpan={columns.length} className="px-4 py-2 text-[11px] font-medium text-fg-subtle">{labels[portName]}</td>
+                            {ports.map((p) => (
+                                <React.Fragment key={p.name}>
+                                    {labels[p.name] && (
+                                        <tr className="border-t border-line">
+                                            <th scope="colgroup" colSpan={columns} className="px-3 pt-5 pb-2 text-sm font-semibold text-fg">{labels[p.name]}</th>
+                                        </tr>
+                                    )}
+                                    <tr className="border-t border-line">
+                                        <th scope="row" id={id + p.name} aria-describedby={p.description ? id + p.name + '-about' : undefined}
+                                            className="px-3 pt-3 pb-2.5 align-baseline font-normal">
+                                            <span className="font-mono text-[13px] font-medium text-fg break-words"><PortName name={p.name} /></span>
+                                            <span className="block mt-1 font-mono text-xs text-fg-muted break-words">
+                                                <TypeCell text={p.type} />
+                                                {p.uiname && <span className="font-sans ml-2">{p.uiname}</span>}
+                                            </span>
+                                        </th>
+                                        {defaults.length > 0 && <td className="px-3 pt-3 pb-2.5 align-baseline"><DefaultCell cells={p} refs={refs} /></td>}
+                                        {hasValid && <td className="px-3 pt-3 pb-2.5 align-baseline"><ValidValuesCell cells={p} refs={refs} /></td>}
                                     </tr>
-                                )}
-                                <tr className="border-b border-line/50 last:border-b-0 hover:bg-hover/60">
-                                    {columns.map(col => {
-                                        const content = renderCell(portName, portData, col);
-                                        const accepted = col === 'description' && columns.includes('accepted_values') && hasAccepted(portName, portData)
-                                            ? renderCell(portName, portData, 'accepted_values') : null;
-                                        return (
-                                            <td key={col} className={`${colClass(col)}px-3 py-3 align-top border-r border-line/50 last:border-r-0 ${CELL_STYLES[col] || ''}`}>
-                                                {content}
-                                                {accepted && <div className="xl:hidden mt-1.5 text-xs text-fg-muted">Accepted values: <span className="font-mono">{accepted}</span></div>}
+                                    {p.description && (
+                                        <tr>
+                                            <td colSpan={columns} headers={id + p.name} id={id + p.name + '-about'} className="px-3 py-2 bg-accent-wash/[0.06] text-fg-muted">
+                                                <DocsGlossary.Provider value={glossOwners[p.name] ? { only: glossOwners[p.name] } : false}>
+                                                <DocsCodeWords.Provider value={codeWords}>
+                                                    <MathText text={p.description} refs={refs} />
+                                                </DocsCodeWords.Provider>
+                                                </DocsGlossary.Provider>
                                             </td>
-                                        );
-                                    })}
-                                </tr>
+                                        </tr>
+                                    )}
                                 </React.Fragment>
                             ))}
                         </tbody>
@@ -480,36 +485,13 @@
                     </div>
                 );
             }
-            const hasEnums = rows.some((r) => r.enums);
+            // The same table as documented nodes, from the union of the nodedefs' ports.
+            const table = { ports: {}, outputs: rows.filter((r) => r.kind === 'output').map((r) => r.name) };
+            rows.forEach((r) => { table.ports[r.name] = { type: r.types.join(', '), default: r.value || '', accepted_values: r.enums || '' }; });
             return (
                 <div>
                     {showNotice && <AutoDocNotice />}
-                    <div className="overflow-x-auto bg-surface-sunken border border-line rounded-xl">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr className="text-[11px] font-medium text-fg-subtle bg-surface-sunken border-b border-line">
-                                    <th className="px-3 py-2 border-r border-line/50 last:border-r-0">Port</th>
-                                    <th className="px-3 py-2 border-r border-line/50 last:border-r-0">Kind</th>
-                                    <th className="px-3 py-2 border-r border-line/50 last:border-r-0">Type(s)</th>
-                                    <th className="px-3 py-2 border-r border-line/50 last:border-r-0">Default</th>
-                                    {hasEnums && <th className="px-3 py-2 border-r border-line/50 last:border-r-0">Accepted values</th>}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {rows.map((r) => (
-                                    <tr key={r.kind + ':' + r.name} className="border-b border-line/50 last:border-0 align-top">
-                                        <td className="px-3 py-2 font-mono text-fg border-r border-line/50 last:border-r-0">{r.name}</td>
-                                        <td className="px-3 py-2 text-fg-muted border-r border-line/50 last:border-r-0">{r.kind}</td>
-                                        <td className="px-3 py-2 font-mono text-xs border-r border-line/50 last:border-r-0"><TypeCell text={r.types.join(', ')} /></td>
-                                        <td className="px-3 py-2 font-mono text-xs text-fg-muted break-all border-r border-line/50 last:border-r-0">
-                                            {r.value && r.kind !== 'output' && <span className={DEFAULT_VALUE_CLASS} title={fullNum(r.value)}>{r.types.length === 1 && <DefaultSwatch type={r.types[0]} value={r.value} />}{shortNum(r.value)}</span>}
-                                        </td>
-                                        {hasEnums && <td className="px-3 py-2 font-mono text-fg-muted break-words border-r border-line/50 last:border-r-0" title={fullNum(r.enums)}>{shortNum(r.enums)}</td>}
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                    <PortTable table={table} />
                 </div>
             );
         };
@@ -519,7 +501,7 @@
         // internal-only helpers (signature/column-layout math) stay local.
         Object.assign(window, {
             getPortTables, isUndocumented, withOutputPorts, withSpecFolders,
-            unionColumns, withoutEmptyColumns, signaturePreviewType, pickTableForType,
+            signaturePreviewType, pickTableForType,
             pickTableForVersion, pickTableForInputs, PortTable,
             NodeDefPortsTable, AutoDocNotice, DocsDefaultSwatch: DefaultSwatch,
         });

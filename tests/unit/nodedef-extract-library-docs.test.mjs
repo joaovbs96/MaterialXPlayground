@@ -24,7 +24,8 @@ test("libraryRange formats hard, soft, one-sided and per-channel bounds", () => 
   assert.equal(libraryRange(el("a", "float", { uimin: "0.0", uisoftmin: "1.0", uisoftmax: "3.0" })), "UI min 0.0, soft [1.0, 3.0]");
   assert.equal(libraryRange(el("a", "float", { uimin: "0.0", uisoftmax: "100.0" })), "UI min 0.0, soft max 100.0");
   assert.equal(libraryRange(el("a", "float", { uimin: "0" })), "UI min 0");
-  assert.equal(libraryRange(el("a", "float", { uimin: "0", uimax: "1", uisoftmax: "0.5" })), "UI range [0, 1]");
+  assert.equal(libraryRange(el("a", "float", { uimin: "0", uimax: "1", uisoftmax: "0.5" })), "UI range [0, 1], soft max 0.5");
+  assert.equal(libraryRange(el("a", "float", { uimin: "0", uimax: "1.0", uisoftmin: "0.0", uisoftmax: "1" })), "UI range [0, 1.0]");
   assert.equal(libraryRange(el("c", "color3", { uimin: "0,0,0", uimax: "1, 1, 1" })), "UI range [0, 1] per channel");
   assert.equal(libraryRange(el("v", "vector2", { uimin: "0,1", uimax: "2,3" })), "UI range [(0, 1), (2, 3)]");
   assert.equal(libraryRange(el("a", "float")), "");

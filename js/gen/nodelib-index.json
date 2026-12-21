@@ -3715,7 +3715,7 @@
        "description": "Amount reflected by the surface in the normal direction. Also affects how the rays are bent by refraction.",
        "type": "float",
        "default": "0.04",
-       "accepted_values": "UI range [0.0, 1.0]"
+       "accepted_values": "UI range [0.0, 1.0], soft [0.0, 0.25]"
       },
       "roughness": {
        "description": "Micro-facet distribution roughness.",
