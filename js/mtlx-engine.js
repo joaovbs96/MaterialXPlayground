@@ -3294,8 +3294,8 @@ const evaluateDisplacement = async ({ renderer, displacement, geometry, worldMat
 // createTriangleBudget / prepareDisplacementBase / buildDisplacedGeometry /
 // createDisplacementRunner: displacement pipeline pieces shared out of the
 // preview's createMtlxRenderView (P4d stage 1). Stateless helpers first,
-// the stateful runner last; a future per-tile evaluate (UDIM, P4d stage 2)
-// and the Scene (P6) reuse these instead of their own copies.
+// the stateful runner last; a future per-tile evaluate (UDIM)
+// and the Scene reuse these instead of their own copies.
 // ------------------------------------------------------------------
 
 // Highest level <= requestedLevel keeping baseTriangles*4^level inside a
@@ -5347,7 +5347,7 @@ const createPreviewContent = ({
                 });
             } else if (what === 'exposure') {
                 // IBL-only multiplier; the key light is energy split out of the
-                // env map (D5), so its bound intensity tracks it too.
+                // env map, so its bound intensity tracks it too.
                 if (uniforms.u_envLightIntensity) uniforms.u_envLightIntensity.value = e.exposure;
                 updateKeyLightUniformEntry(uniforms, rigCount, e.keyLight, e.rotation, e.exposure);
                 if (sceneGroup) {

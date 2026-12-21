@@ -1,5 +1,5 @@
 // The Scene's stage environment bridge (dome, studio set, sky), split out of
-// render-environment.js in render parity P8 so the eager embed payload carries
+// render-environment.js so the eager embed payload carries
 // no Scene-only code. Exports MtlxRender.createStageEnvironment.
 (function () {
     'use strict';

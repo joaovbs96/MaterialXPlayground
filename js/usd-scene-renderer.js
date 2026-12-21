@@ -3,7 +3,7 @@
 // Renderer for the extracted USD scene snapshot. The USD parser/worker owns
 // composition and produces typed mesh data; this module owns one Three.js
 // renderer, per-object transforms, and MaterialX material instances.
-// One IIFE (P6): the body stays unindented so source-sliced unit tests keep
+// One IIFE: the body stays unindented so source-sliced unit tests keep
 // their anchors; only the window exports at the bottom leave it.
 (() => {
 
@@ -3480,7 +3480,7 @@ const scenePruneUnreachableNodes = (xml) => {
             return parts;
         };
 
-        // ---- Displacement (P9) ----
+        // ---- Displacement ----
         const materialIsDisplaced = (path) => {
             const info = byPath.get(String(path || ''));
             return !!(info && info.compiled && info.compiled.displacement);

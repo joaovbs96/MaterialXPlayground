@@ -708,8 +708,8 @@ const runPass=()=>{const passOffsets=new Float32Array(N*3);for(let c=0;c<3;c++){
 // createTriangleBudget / prepareDisplacementBase / buildDisplacedGeometry /
 // createDisplacementRunner: displacement pipeline pieces shared out of the
 // preview's createMtlxRenderView (P4d stage 1). Stateless helpers first,
-// the stateful runner last; a future per-tile evaluate (UDIM, P4d stage 2)
-// and the Scene (P6) reuse these instead of their own copies.
+// the stateful runner last; a future per-tile evaluate (UDIM)
+// and the Scene reuse these instead of their own copies.
 // ------------------------------------------------------------------
 // Highest level <= requestedLevel keeping baseTriangles*4^level inside a
 // per-mesh cap AND a running whole-scene total (mirrors the Scene's
@@ -1160,7 +1160,7 @@ casters:()=>{const list=[];if(mesh)list.push(mesh);if(sceneGroup){sceneGroup.tra
 // and the neutral glTF parts read from them, in place.
 envChanged:(what,env)=>{const e=host.env();if(what==='rotation'){if(uniforms.u_envMatrix){uniforms.u_envMatrix.value=new THREE.Matrix4().makeRotationY(Math.PI/2+e.rotation);}// The extracted key light tracks the (clamped) sun; rig lights don't.
 updateKeyLightUniformEntry(uniforms,rigCount,e.keyLight,e.rotation,e.exposure);sceneOwnedMaterials.forEach(m=>{const u=m.userData.envRotationUniform;if(u)u.value=envRotationMatrix3(e.rotation);});}else if(what==='exposure'){// IBL-only multiplier; the key light is energy split out of the
-// env map (D5), so its bound intensity tracks it too.
+// env map, so its bound intensity tracks it too.
 if(uniforms.u_envLightIntensity)uniforms.u_envLightIntensity.value=e.exposure;updateKeyLightUniformEntry(uniforms,rigCount,e.keyLight,e.rotation,e.exposure);if(sceneGroup){sceneGroup.traverse(obj=>{if(obj.isMesh&&obj!==mesh&&obj.material&&'envMapIntensity'in obj.material){obj.material.envMapIntensity=e.exposure;}});}}else if(what==='environment'){// Same shader source createMtlxSceneUniforms parsed at bind time.
 const declared=material?parseUniforms(material.fragmentShader).concat(parseUniforms(material.vertexShader)):[];bindEnvironmentSamplers(uniforms,declared,env);if(uniforms.u_envRadianceMips)uniforms.u_envRadianceMips.value=env.mips;updateKeyLightUniformEntry(uniforms,rigCount,e.keyLight,e.rotation,e.exposure);}},// Camera exposure and the transform id are uniforms: one write each.
 displayChanged:({scale,id})=>{const push=u=>{if(!u)return;if(u.u_displayExposure)u.u_displayExposure.value=scale;if(u.u_displayTransform)u.u_displayTransform.value=id;};push(uniforms);sceneOwnedMaterials.forEach(m=>push(m.uniforms));},// Re-derives blend/depth flags in place; returns the peel verdict.

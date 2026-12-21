@@ -124,7 +124,7 @@ function checkManifestShape() {
     for (const profile of Object.keys(row.profiles || {})) {
       const P = row.profiles[profile];
       if (!P.levels) { problems.push(`row "${row.key}" profile "${profile}" has no levels`); continue; }
-      // Governed preview rows resolve per surface (P8); a shared stored key would leak a level across surfaces.
+      // Governed preview rows resolve per surface; a shared stored key would leak a level across surfaces.
       const levelValues = new Set(LEVELS.map((l) => JSON.stringify(P.levels[l] !== undefined ? P.levels[l] : P.levels.default)));
       if (profile === "preview" && levelValues.size > 1 && P.storage) {
         problems.push(`row "${row.key}" preview profile differs per level but declares storage "${P.storage}"`);
@@ -138,7 +138,7 @@ function checkManifestShape() {
     }
   }
 
-  // Every dropKey names an entry of the engine's SAMPLER_BUDGET_DROP_ORDER (P8), which lives in the shared generation core.
+  // Every dropKey names an entry of the engine's SAMPLER_BUDGET_DROP_ORDER, which lives in the shared generation core.
   const engineText = readFileSync(path.join(REPO_ROOT, "js", "mtlx-engine.js"), "utf8")
     + readFileSync(path.join(REPO_ROOT, "js", "shared", "mtlx-gen-core.js"), "utf8");
   const dropBlock = (engineText.match(/const SAMPLER_BUDGET_DROP_ORDER = \[([\s\S]*?)\n\];/) || [])[1] || "";
@@ -703,8 +703,8 @@ function checkResolverDuplicationLedger() {
 }
 
 // ---------------------------------------------------------------------
-// (j) IIFE guard (plan guard (d), P6 S2): js/shared/render-*.js, js/shared/fx-*.js
-// (P7) and js/usd-scene-*.js run as one IIFE, so no top-level name can collide with
+// (j) IIFE guard: js/shared/render-*.js, js/shared/fx-*.js
+// and js/usd-scene-*.js run as one IIFE, so no top-level name can collide with
 // the engine's unwrapped globals. First statement `(`, last `})(...);`.
 // ---------------------------------------------------------------------
 function checkIifeGuard() {

@@ -1,4 +1,4 @@
-// tests/embed/render-baseline.spec.mjs: @smoke render-parity baseline (P0).
+// tests/embed/render-baseline.spec.mjs: @smoke render-parity baseline.
 // Boots the embed engine ONCE, loads the first tracked material via `src`,
 // then the other two through the live load(xml, opts) protocol
 // (embed/mtlx-viewer.js, posts into the running iframe, no WASM reboot -
