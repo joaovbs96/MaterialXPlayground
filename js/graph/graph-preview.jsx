@@ -17,6 +17,9 @@
 // too if it uses `preview`. This file never touches js/mtlx-engine.js or
 // three.js directly, so a host page that never enables `preview` never pays
 // for the 3D engine.
+//
+// The optional `thumbnails` prop draws the Graph Editor's node thumbnails through
+// its own MtlxThumbClient (js/graph/thumb-client.js, VIEW_DEPS 'graphThumbs', loaded on demand).
 
         const RF = window.ReactFlow;
         const ReactFlowComp = RF.ReactFlow || RF.default;
@@ -377,6 +380,9 @@
                 previewMinWidth = 220,
                 previewSplitStorageKey,
                 onPreviewSplitChange,
+                // Opt-in node thumbnails: the editor's eligibility and default size,
+                // independent of its stored toggles. Needs a live document (src or xml).
+                thumbnails = false,
                 label,
                 onReady,
                 onError,
@@ -412,6 +418,51 @@
             const focusRafRef = React.useRef(null); // pending retry frame for the auto-focus effect below
             const fitResizeRafRef = React.useRef(null); // pending retry frame for the box-resize refit effect below
             const lastFitSizeRef = React.useRef(null); // last graphBox size the refit effect actually saw
+
+            // ---- Node thumbnails: one client per preview, created once the scripts are in.
+            const thumbsWanted = !!thumbnails && !graph;
+            const [thumbsReady, setThumbsReady] = React.useState(() => !thumbsWanted || !!(window.MtlxThumbClient && window.MtlxThumbScheduler));
+            const thumbClientRef = React.useRef(null);
+            const thumbStoreRef = React.useRef(null);
+            const thumbCardsRef = React.useRef([]);
+            const docTextRef = React.useRef(null);
+            React.useEffect(() => {
+                if (!thumbsWanted || thumbsReady) return undefined;
+                let cancelled = false;
+                const done = () => { if (!cancelled) setThumbsReady(true); };
+                Promise.resolve(window.mtlxLoadViewDeps ? window.mtlxLoadViewDeps('graphThumbs') : null).then(done, (e) => {
+                    console.warn('[mtlx] MtlxGraphPreview: node thumbnails unavailable: ' + ((e && e.message) || e));
+                    done();
+                });
+                return () => { cancelled = true; };
+            }, [thumbsWanted, thumbsReady]);
+            const getThumbs = () => {
+                if (!thumbsWanted || !thumbsReady) return null;
+                if (!thumbClientRef.current && window.MtlxThumbClient && window.MtlxThumbScheduler) {
+                    // Paused while the preview is not rendered (hidden view or tab).
+                    const c = window.MtlxThumbClient.create({
+                        storage: false,
+                        isViewActive: () => !!(graphBoxRef.current && graphBoxRef.current.getClientRects().length),
+                    });
+                    thumbClientRef.current = c;
+                    thumbStoreRef.current = { subscribe: (key, fn) => c.subscribe(key, fn), get: (key) => c.get(key) };
+                    if (docTextRef.current) c.noteXml(docTextRef.current);
+                }
+                return thumbClientRef.current;
+            };
+            React.useEffect(() => () => {
+                if (thumbClientRef.current) { thumbClientRef.current.dispose(); thumbClientRef.current = null; }
+            }, []);
+            const updateThumbVisible = () => {
+                const c = thumbClientRef.current;
+                const inst = rfInstRef.current;
+                const box = graphBoxRef.current;
+                if (!c || !inst || !box || typeof inst.getViewport !== 'function') return;
+                c.setVisible(window.MtlxThumbClient.visibleIds(inst.getNodes(), inst.getViewport(), box.clientWidth, box.clientHeight,
+                    (n) => ({ w: NODE_W, h: nodeHeight(n.data) })));
+            };
+            const thumbActivity = () => { if (thumbClientRef.current) thumbClientRef.current.noteActivity(); };
+            const thumbIdle = () => { if (thumbClientRef.current) thumbClientRef.current.noteCanvasIdle(); updateThumbVisible(); };
 
             const [shouldLoad, setShouldLoad] = React.useState(!lazy);
             const [status, setStatus] = React.useState('idle');
@@ -586,6 +637,8 @@
                             if (cancelled) return;
                             parsedRef.current = parsed;
                             graphDataRef.current = null;
+                            docTextRef.current = text;
+                            if (thumbClientRef.current) { thumbClientRef.current.resetSession(); thumbClientRef.current.noteXml(text); }
                         }
                         if (cancelled) return;
                         setScopeStack([initialScope]); // reset any drilled-in stack from a prior document
@@ -607,7 +660,7 @@
             // Rebuilds the flow whenever the active scope changes, including
             // the first time right after load, from the retained handle only.
             React.useEffect(() => {
-                if (status !== 'ready') return;
+                if (status !== 'ready' || !thumbsReady) return;
                 const currentScope = scopeStack[scopeStack.length - 1];
                 let descs, edges, backdrops = [];
                 try {
@@ -625,7 +678,32 @@
                 }
                 const opts = { portMode, backdrops, viewOnly: true };
                 if (drill) opts.onOpenScope = openScope;
+                const tc = parsedRef.current ? getThumbs() : null;
+                if (tc) {
+                    // Same cards, kinds and enable rules as the editor's thumbCardOf and thumbFor.
+                    opts.thumbPrep = (ds) => {
+                        thumbCardsRef.current = ds.map((d) => ({
+                            id: d.id, eligible: thumbEligible(d), kind: thumbKind(d) || 'pattern', x: 0, y: 0,
+                            target: { id: d.id, scope: currentScope, originId: null, originScope: null },
+                        }));
+                        tc.setScope(currentScope, thumbCardsRef.current, { entered: true });
+                    };
+                    opts.thumbFor = (d) => {
+                        const kind = thumbKind(d);
+                        return {
+                            on: tc.isEnabled(currentScope, d.id, !!kind, kind || 'pattern'), eligible: !!kind, kind,
+                            size: tc.sizeOf(currentScope, d.id), key: tc.keyOf(currentScope, d.id), store: thumbStoreRef.current,
+                        };
+                    };
+                }
                 const built = toFlow(descs, edges, opts);
+                if (tc) {
+                    const byId = new Map(built.nodes.map((n) => [n.id, n]));
+                    for (const card of thumbCardsRef.current) {
+                        const n = byId.get(card.id);
+                        if (n && n.position) { card.x = n.position.x; card.y = n.position.y; }
+                    }
+                }
                 const edgesFixed = built.edges.map((e) => ({ ...e, ariaLabel: null }));
                 setBdNodes(built.backdrops);
                 setFlow({ nodes: built.nodes, edges: edgesFixed });
@@ -644,7 +722,7 @@
                     graphAspectRef.current = boundsAspect(gb);
                     graphAspectSetRef.current = true;
                 }
-            }, [status, scopeStack, drill, portMode]);
+            }, [status, scopeStack, drill, portMode, thumbsReady]);
 
             // Selection-only changes from React Flow, applied back into `flow`
             // so click-to-select/deselect works; every other change type (drag,
@@ -699,6 +777,7 @@
                     if (focusMinZoom !== undefined) fitOpts.minZoom = focusMinZoom;
                     inst.fitView(fitOpts);
                 }
+                updateThumbVisible();
             }, [focusMode, focusZoom, focusMinZoom, focusNode]);
 
             // Keyed on graphVersion (bumped only by a real rebuild above), not
@@ -875,6 +954,9 @@
                             onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
                             onNodeClick={onNodeClick}
                             onInit={(inst) => { rfInstRef.current = inst; }}
+                            onMoveStart={thumbsWanted ? thumbActivity : undefined}
+                            onMove={thumbsWanted ? thumbActivity : undefined}
+                            onMoveEnd={thumbsWanted ? thumbIdle : undefined}
 
                             /* wheel: plain wheel scrolls the host page, Ctrl and pinch zoom the canvas */
                             preventScrolling={effWheelZoom}

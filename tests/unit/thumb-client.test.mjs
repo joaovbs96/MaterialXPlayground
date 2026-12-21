@@ -516,6 +516,43 @@ async function bootShader(env, client, cards, caps = { parallelCompile: true }) 
 }
 const sigFor = (k) => 'S:' + k.slice(1);
 
+test('storage: false keeps the editor defaults and never reads or writes the stored toggles', async () => {
+  const env = makeEnv({ stored: 'false', shader: 'true' });
+  env.store.set('mtlxGraphThumbnailSize', 'large');
+  const before = JSON.stringify(Array.from(env.store));
+  const client = env.Client.create({ storage: false });
+  assert.equal(client.menuState('').checked, true);
+  assert.equal(client.sizeMenuState().checked, false);
+  assert.equal(client.sizeOf('', 'n:a'), 'small');
+  assert.equal(client.isEnabled('', 's:m', true, 'shader'), false);
+  const w = await boot(env, client, [card('n:a'), shaderCard('s:m')]);
+  const m = answerSigs(w, sigFor);
+  deepEq(m.keys.map((k) => k.key), [keyOf('n:a')]);
+  client.toggleMenuSize();
+  client.toggleShaderMenu();
+  client.toggleMenu('');
+  assert.equal(JSON.stringify(Array.from(env.store)), before);
+  client.dispose();
+});
+
+test('visibleIds keeps the nodes that intersect the viewport, measured or not', () => {
+  const env = makeEnv();
+  const size = () => ({ w: 100, h: 50 });
+  const nodes = [
+    { id: 'a', position: { x: 0, y: 0 }, width: 240, height: 80 },
+    { id: 'b', position: { x: 500, y: 0 } },
+    { id: 'c', position: { x: -150, y: 10 } },
+    { id: 'd', position: { x: 10, y: 10 }, hidden: true },
+    { id: 'e' },
+  ];
+  // Box 400 x 300 at zoom 1, panned so the flow origin sits at the box's top left.
+  deepEq(env.Client.visibleIds(nodes, { x: 0, y: 0, zoom: 1 }, 400, 300, size), ['a']);
+  // Zoomed out to 0.5: the box covers flow x 0..800, so b comes in.
+  deepEq(env.Client.visibleIds(nodes, { x: 0, y: 0, zoom: 0.5 }, 400, 300, size), ['a', 'b']);
+  // Panned right by 100 px: flow x -100..300, so c's right edge (-50) is in.
+  deepEq(env.Client.visibleIds(nodes, { x: 100, y: 0, zoom: 1 }, 400, 300, size), ['a', 'c']);
+});
+
 test('shader thumbnails off: no scene message, no GLB or environment fetch, no shader job', async () => {
   const env = makeEnv();
   const client = env.Client.create({});

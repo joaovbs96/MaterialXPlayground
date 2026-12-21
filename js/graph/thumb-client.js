@@ -15,7 +15,8 @@
 // Store: subscribe(key, fn) -> unsubscribe, get(key) -> { state, size?, bitmap?, title? } with key =
 // scope + '\u0000' + id (see keyOf). state is off | pending | ready | error | approx. Shader entries
 // also carry kind: 'shader' and, while pending, phase: queued | generate | compile | render.
-// Progress: onProgress({ done, total } | null). Also: dispose().
+// Progress: onProgress({ done, total } | null). Also: dispose(). Static: visibleIds(nodes, viewport, w, h, sizeOf).
+// Options: getPreviewBusy, getCameraActive, isViewActive, getVersion, onProgress, storage (false: ignore stored toggles).
 //
 // Protocol (v: 1). To the worker: init, setDocument, requestSignatures, render, setHost, setDisplay,
 // setScene, prepare, cancel, trim, releaseScene. From the worker: ready, signatures, result, error, stale,
@@ -65,24 +66,30 @@
     const sched = G.MtlxThumbScheduler.createScheduler();
     const now = () => (G.performance && G.performance.now ? G.performance.now() : Date.now());
 
-    // Global preference. Default ON.
-    try {
-      if (G.localStorage.getItem(THUMBS_STORAGE_KEY) === 'false') sched.setGlobal(false);
-    } catch (e) { /* private mode / storage disabled */ }
-    try {
-      const sz = G.localStorage.getItem(THUMB_SIZE_STORAGE_KEY);
-      if (sz === 'small' || sz === 'large') sched.setGlobalSize(sz);
-    } catch (e) { /* private mode / storage disabled */ }
-    try {
-      if (G.localStorage.getItem(SHADER_THUMBS_STORAGE_KEY) === 'true') sched.setShaderGlobal(true);
-    } catch (e) { /* private mode / storage disabled */ }
+    // Global preference. Default ON. storage: false keeps the defaults and never reads or writes the stored ones.
+    const useStorage = opts.storage !== false;
+    if (useStorage) {
+      try {
+        if (G.localStorage.getItem(THUMBS_STORAGE_KEY) === 'false') sched.setGlobal(false);
+      } catch (e) { /* private mode / storage disabled */ }
+      try {
+        const sz = G.localStorage.getItem(THUMB_SIZE_STORAGE_KEY);
+        if (sz === 'small' || sz === 'large') sched.setGlobalSize(sz);
+      } catch (e) { /* private mode / storage disabled */ }
+      try {
+        if (G.localStorage.getItem(SHADER_THUMBS_STORAGE_KEY) === 'true') sched.setShaderGlobal(true);
+      } catch (e) { /* private mode / storage disabled */ }
+    }
     const persistShader = () => {
+      if (!useStorage) return;
       try { G.localStorage.setItem(SHADER_THUMBS_STORAGE_KEY, String(sched.getShaderGlobal())); } catch (e) { /* private mode */ }
     };
     const persistGlobalSize = () => {
+      if (!useStorage) return;
       try { G.localStorage.setItem(THUMB_SIZE_STORAGE_KEY, sched.getGlobalSize()); } catch (e) { /* private mode */ }
     };
     const persistGlobal = () => {
+      if (!useStorage) return;
       try { G.localStorage.setItem(THUMBS_STORAGE_KEY, String(sched.getGlobal())); } catch (e) { /* private mode */ }
     };
 
@@ -1124,7 +1131,19 @@
     };
   }
 
-  const api = { create, THUMBS_STORAGE_KEY, THUMB_SIZE_STORAGE_KEY, SHADER_THUMBS_STORAGE_KEY };
+  // Ids of the flow nodes intersecting a React Flow viewport ({ x, y, zoom }) on a width x height box.
+  // sizeOf(node) -> { w, h } covers nodes React Flow has not measured yet.
+  const visibleIds = (nodes, vp, width, height, sizeOf) => {
+    const x0 = -vp.x / vp.zoom, y0 = -vp.y / vp.zoom;
+    const x1 = x0 + width / vp.zoom, y1 = y0 + height / vp.zoom;
+    return (nodes || []).filter((n) => {
+      if (!n.position || n.hidden) return false;
+      const s = (n.width && n.height) ? { w: n.width, h: n.height } : sizeOf(n);
+      return n.position.x + s.w > x0 && n.position.x < x1 && n.position.y + s.h > y0 && n.position.y < y1;
+    }).map((n) => n.id);
+  };
+
+  const api = { create, visibleIds, THUMBS_STORAGE_KEY, THUMB_SIZE_STORAGE_KEY, SHADER_THUMBS_STORAGE_KEY };
   G.MtlxThumbClient = api;
   if (typeof module === 'object' && module && module.exports) module.exports = api;
 })();

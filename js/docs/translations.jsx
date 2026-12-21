@@ -47,6 +47,9 @@
         // Graph excerpt of one output: a copy of the library nodegraph holding the output, what
         // feeds it and the interface inputs those nodes read (nodedef defaults). Cached per output.
         const excerptCache = new Map();
+        // Named after the node, not the library graph: a same-named graph resolves to the library one
+        // in thumbnail generation, whose interface inputs carry no values.
+        const excerptScope = (t) => t.node;
         const buildExcerpt = async (t, output) => {
             const { mx, stdlib } = await getMxEnv();
             return window.mxExclusive(() => {
@@ -56,7 +59,7 @@
                 const doc = mx.createDocument();
                 let created = null;
                 try {
-                    created = doc.addNodeGraph(t.graph);
+                    created = doc.addNodeGraph(excerptScope(t));
                     created.copyContentFrom(src);
                     // Without this the writer emits an xi:include back to the library file.
                     created.setSourceUri('');
@@ -175,7 +178,7 @@
                         )}
                         {state.status === 'ready' && depsReady && (
                             <PreviewErrorBoundary>
-                                <window.MtlxGraphPreview xml={state.xml} scope={t.graph} chrome="card" flush controls={['zoom']}
+                                <window.MtlxGraphPreview xml={state.xml} scope={excerptScope(t)} chrome="card" flush controls={['zoom']} thumbnails
                                     autoFocus="fit" focusZoom={big ? 0.75 : 1} focusNode={big ? 'o:' + output : undefined}
                                     height={isFullscreen ? '100%' : height} />
                             </PreviewErrorBoundary>

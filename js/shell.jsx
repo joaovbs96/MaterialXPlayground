@@ -337,6 +337,13 @@ const VIEW_DEPS = {
             'js/graph/graph-preview.jsx',
         ],
     },
+    // Dependency-only bundle: node thumbnails for a MtlxGraphPreview with the
+    // `thumbnails` prop, loaded by that preview only (the worker starts on demand).
+    graphThumbs: {
+        css: [],
+        scripts: ['js/graph/thumb-scheduler.js', 'js/graph/thumb-client.js'],
+        babelScripts: [],
+    },
     // Dependency-only bundle: highlight.js and its XML pack, for read-only
     // .mtlx source panes loaded on demand (the About page's Look inside).
     xmlHighlight: {
