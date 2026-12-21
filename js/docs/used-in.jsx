@@ -1,8 +1,8 @@
-// used-in.jsx: the node page's "Used in examples" list, read off the
+// used-in.jsx: the node page's example materials gallery, read off the
 // build-time reverse index js/gen/nodelib-examples.json (scripts/lib/
 // example-usage.mjs). Loaded as text/babel; exports onto window below.
 
-        const USED_IN_VISIBLE = 8;
+        const USED_IN_VISIBLE = 6;
         const USED_IN_CHIP = 'inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[11px] font-medium transition-colors border-line-strong/50 bg-chrome/70 text-fg-muted hover:bg-hover hover:border-line-strong hover:text-fg disabled:opacity-40 disabled:pointer-events-none';
 
         // Examples using this sidebar entry. A name filed under several
@@ -47,14 +47,38 @@
             else window.openInGraphEditor({ xml, name, files, select: ex.first || null });
         };
 
+        // Gallery thumbnail per example, keyed by path or src: "StandardSurface/x.mtlx" matches the
+        // manifest's docPath "resources/Materials/Examples/StandardSurface/x.mtlx", a site src matches
+        // exactly. {} without gallery data.
+        const exampleKey = (ex) => ex.path || ex.src;
+        const exampleThumbs = (manifest, examples) => {
+            const out = {};
+            if (!manifest) return out;
+            examples.forEach((ex) => {
+                const p = exampleKey(ex);
+                const m = p && manifest.materials.find((g) => g.thumb && g.docPath && (g.docPath === p || (ex.path && g.docPath.endsWith('/' + p))));
+                if (m) out[p] = m.thumb;
+            });
+            return out;
+        };
+
         // canOpen: false under VS Code, whose docs panel has no Viewer or
-        // Graph Editor to hand a document to; the list still shows.
+        // Graph Editor to hand a document to; the gallery still shows.
         function DocsUsedInExamples({ examples, canOpen }) {
             const [showAll, setShowAll] = React.useState(false);
             const [busy, setBusy] = React.useState(null);
             const [error, setError] = React.useState(null);
+            const [manifest, setManifest] = React.useState(null);
+            React.useEffect(() => {
+                let live = true;
+                window.mtlxGalleryManifest().then((m) => { if (live) setManifest(m); });
+                return () => { live = false; };
+            }, []);
+            const thumbs = React.useMemo(() => exampleThumbs(manifest, examples || []), [manifest, examples]);
             if (!examples || !examples.length) return null;
-            const shown = showAll ? examples : examples.slice(0, USED_IN_VISIBLE);
+            // Examples with a thumbnail first (stable), so the first six are the most visual.
+            const ordered = examples.filter((ex) => thumbs[exampleKey(ex)]).concat(examples.filter((ex) => !thumbs[exampleKey(ex)]));
+            const shown = showAll ? ordered : ordered.slice(0, USED_IN_VISIBLE);
             const open = async (ex, target) => {
                 if (busy) return;
                 setBusy(ex.label + '|' + target);
@@ -71,30 +95,27 @@
             return (
                 <div className="mt-8 pt-6 border-t border-line">
                     <h4 className="text-[11px] font-medium text-fg-subtle mb-3">
-                        Used in examples <span className="tabular-nums text-fg-faint">{examples.length}</span>
+                        Used in example materials <span className="tabular-nums text-fg-faint">{examples.length}</span>
                     </h4>
-                    <ul className="rounded-xl border border-line divide-y divide-line/50">
-                        {shown.map((ex) => (
-                            <li key={ex.path || ex.src} className="flex items-center gap-3 px-4 py-2 flex-wrap">
-                                <div className="min-w-0 flex-1">
-                                    <div className="text-sm text-fg-soft">{ex.label}</div>
-                                    <div className="text-[11px] font-mono text-fg-subtle break-all">{ex.path || ex.src}</div>
-                                </div>
-                                {canOpen && (
-                                    <div className="flex items-center gap-1.5 shrink-0">
-                                        {[['viewer', 'Viewer', 'Open this example in the Material Viewer'], ['graph', 'Graph Editor', 'Open this example in the Graph Editor']].map(([t, label, title]) => (
-                                            <button key={t} type="button" onClick={() => open(ex, t)} disabled={!!busy} title={title} className={USED_IN_CHIP}>
+                    <ul className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+                        {shown.map((ex) => {
+                            const where = exampleKey(ex);
+                            return (
+                                <li key={where} className="flex min-w-0">
+                                    <MtlxMaterialCard name={ex.label} thumb={thumbs[where] || null}
+                                        subtitle={where.split('/').pop()} subtitleTitle={where} frame="border-line"
+                                        actions={canOpen ? [['viewer', 'Viewer', 'Open this example in the Material Viewer'], ['graph', 'Graph Editor', 'Open this example in the Graph Editor']].map(([t, label, title]) => (
+                                            <button key={t} type="button" onClick={() => open(ex, t)} disabled={!!busy} title={title} aria-label={title + ': ' + ex.label} className={USED_IN_CHIP}>
                                                 <MtlxIcon name={t === 'viewer' ? 'cube' : 'transfer'} className="w-3.5 h-3.5" />
                                                 {busy === ex.label + '|' + t ? 'Opening…' : label}
                                             </button>
-                                        ))}
-                                    </div>
-                                )}
-                            </li>
-                        ))}
+                                        )) : null} />
+                                </li>
+                            );
+                        })}
                     </ul>
                     {examples.length > USED_IN_VISIBLE && (
-                        <button type="button" onClick={() => setShowAll((v) => !v)} className="mt-2 text-xs text-accent-fg hover:text-accent-fg-strong">
+                        <button type="button" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll} className="mt-2 text-xs text-accent-fg hover:text-accent-fg-strong">
                             {showAll ? 'Show fewer' : 'Show all ' + examples.length}
                         </button>
                     )}

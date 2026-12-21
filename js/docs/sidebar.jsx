@@ -518,7 +518,7 @@
                                             <React.Fragment key={r.node}>{i ? ', ' : ''}<code className="font-mono text-fg-soft">{r.node}</code> (last in {r.last})</React.Fragment>
                                         ))}.</li>
                                     )}
-                                    <li><span className="text-fg">Used in examples</span> lists the example materials that use the node, with buttons to open each one in the Viewer or the Graph Editor (not in VS Code).</li>
+                                    <li><span className="text-fg">Used in example materials</span> shows up to six of the example materials that use the node as cards with their gallery thumbnails (Show all lists the rest), with buttons to open each one in the Viewer or the Graph Editor (not in VS Code).</li>
                                 </ul>
                             </div>
                             <div>

@@ -157,6 +157,7 @@ const VIEW_DEPS = {
             'js/shared/code-block.jsx',
             'js/docs/impl-source.jsx',
             'js/docs/sidebar.jsx',
+            'js/shared/material-card.jsx',
             'js/docs/used-in.jsx',
             'js/docs/node-history.jsx',
             'js/docs/related.jsx',
@@ -394,7 +395,7 @@ const VIEW_DEPS = {
     start: {
         css: [],
         scripts: [],
-        babelScripts: [],
+        babelScripts: ['js/shared/material-card.jsx'],
         app: 'js/desktop/start-app.jsx',
         globalName: 'DesktopStartApp',
     },
