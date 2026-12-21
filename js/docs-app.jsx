@@ -489,14 +489,14 @@
                     });
             }, []);
 
-            // "Used in examples" reverse index (js/gen/nodelib-examples.json);
-            // optional, a failed load only hides that section.
-            const [examplesData, setExamplesData] = React.useState(null);
+            // "Uses node" index (js/gen/nodelib-gallery-uses.json, js/shared/node-uses.js);
+            // optional, a failed load only hides the example materials section.
+            const [usesData, setUsesData] = React.useState(null);
             React.useEffect(() => {
-                fetch('js/gen/nodelib-examples.json')
-                    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-                    .then(setExamplesData)
-                    .catch((err) => console.warn('Example usage index load failed', err));
+                if (!window.MtlxNodeUses) return;
+                window.MtlxNodeUses.loadNodeUses().then((d) => {
+                    if (d) setUsesData(d); else console.warn('Node uses index load failed');
+                });
             }, []);
             // Version history diff (js/gen/nodelib-changes.json, js/docs/history.js);
             // optional like the examples index, a failed load hides History and its filters.
@@ -546,8 +546,8 @@
                 return window.MtlxDocsHistory.entryHistory(changesData, selectedNode.lib, selectedNode.group, selectedNode.name, !!(top && top.homes));
             }, [selectedNode, changesData, genData]);
             const usedIn = React.useMemo(() => (selectedNode && window.usedInExamples
-                ? window.usedInExamples(examplesData, genData, selectedNode.lib, selectedNode.group, selectedNode.name) : []),
-            [examplesData, genData, selectedNode]);
+                ? window.usedInExamples(usesData, genData, selectedNode.lib, selectedNode.group, selectedNode.name) : { items: [], href: null }),
+            [usesData, genData, selectedNode]);
             // "On this page" index (js/docs/page-contents.jsx) over the sections tagged data-docs-toc.
             const docsPageRef = React.useRef(null);
             const pageContents = window.useDocsPageSections(docsPageRef, selectedNode ? selKey(selectedNode) : '', !inline);
@@ -1566,7 +1566,7 @@
 
                                         {/* Example materials using this node (js/docs/used-in.jsx). */}
                                         <div data-docs-toc="Example materials" className={DOCS_TOC_SECTION}>
-                                        <DocsUsedInExamples key={selKey(selectedNode)} examples={usedIn} canOpen={!IN_VSCODE && !chromeless} />
+                                        <DocsUsedInExamples key={selKey(selectedNode)} examples={usedIn.items} galleryHref={IN_VSCODE || chromeless ? null : usedIn.href} canOpen={!IN_VSCODE && !chromeless} />
                                         </div>
 
                                         {/* Definition changes per MaterialX version (js/docs/node-history.jsx). */}

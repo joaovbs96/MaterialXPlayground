@@ -19,7 +19,9 @@
 
         // thumb: manifest-relative ("thumbs/x.jpg") or null; href makes the whole card a link,
         // actions (buttons) sit under the text instead; frame: border and fill classes.
-        function MtlxMaterialCard({ name, thumb, subtitle, subtitleTitle, href, actions, frame = 'border-line-subtle bg-surface-raised' }) {
+        // wrapText: name and subtitle wrap instead of truncating, actions stay on one row.
+        function MtlxMaterialCard({ name, thumb, subtitle, subtitleTitle, href, actions, frame = 'border-line-subtle bg-surface-raised', wrapText = false }) {
+            const fit = wrapText ? 'break-words [overflow-wrap:anywhere]' : 'truncate';
             const [imgFailed, setImgFailed] = React.useState(false);
             React.useEffect(() => { setImgFailed(false); }, [thumb]);
             const body = (
@@ -29,15 +31,15 @@
                             ? <img src={'gallery/' + thumb} alt="" loading="lazy" className="w-full h-full object-cover" onError={() => setImgFailed(true)} />
                             : <MtlxIcon name="sphere" className="w-8 h-8" />}
                     </span>
-                    <span className="text-[13px] font-medium text-fg truncate" title={name}>{name}</span>
-                    {subtitle && <span className="font-mono text-[11px] text-fg-subtle truncate" title={subtitleTitle || subtitle}>{subtitle}</span>}
+                    <span className={'text-[13px] font-medium text-fg ' + fit} title={name}>{name}</span>
+                    {subtitle && <span className={(wrapText ? 'text-[11px] text-fg-subtle ' : 'font-mono text-[11px] text-fg-subtle ') + fit} title={subtitleTitle || subtitle}>{subtitle}</span>}
                 </React.Fragment>
             );
             if (href) return <a href={href} className={MATERIAL_CARD_CLASS + ' ' + frame + ' hover:border-line-strong'}>{body}</a>;
             return (
                 <div className={MATERIAL_CARD_CLASS + ' ' + frame}>
                     {body}
-                    {actions && <div className="mt-auto flex flex-wrap items-center gap-1.5">{actions}</div>}
+                    {actions && <div className={'mt-auto flex items-center ' + (wrapText ? 'gap-1' : 'flex-wrap gap-1.5')}>{actions}</div>}
                 </div>
             );
         }

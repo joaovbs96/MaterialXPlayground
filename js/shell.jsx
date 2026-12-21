@@ -145,6 +145,7 @@ const VIEW_DEPS = {
             'js/docs/history.js',
             'js/docs/number-format.js',
             'js/docs/translation-eval.js',
+            'js/shared/node-uses.js',
         ],
         babelScripts: [
             'js/shared/mtlx-ui.jsx',
@@ -290,7 +291,7 @@ const VIEW_DEPS = {
     // 'galleryDetail' below, loaded only once a card is opened.
     gallery: {
         css: [],
-        scripts: [],
+        scripts: ['js/shared/node-uses.js'],
         babelScripts: [
             'js/shared/mtlx-ui.jsx',
             'js/shared/hero-grid.jsx',
