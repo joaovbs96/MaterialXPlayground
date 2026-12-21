@@ -128,6 +128,36 @@
         return lines;
     }
 
+    // Short language names of a line's targets: "genglsl:graph" -> GLSL graph, "graph" -> graph.
+    function implLangs(line) {
+        const out = [];
+        (line.items || [line.item]).forEach((it) => {
+            const [t, g] = String(it.target || '').split(':');
+            const name = (t === 'graph' ? 'graph' : langOf(t)) + (g === 'graph' ? ' graph' : '');
+            if (name.trim() && out.indexOf(name) === -1) out.push(name);
+        });
+        return out;
+    }
+
+    const isImplKind = (k) => k === 'impl' || k === 'impl-added' || k === 'impl-removed' || k.indexOf('lgraph') === 0;
+
+    // A version row's lines split into definition changes and implementation-only
+    // changes; one implementation line per change and language, across nodedefs.
+    function splitRow(items) {
+        const defs = groupItems(items.filter((it) => !isImplKind(it.k)));
+        const impl = [];
+        const byKey = new Map();
+        items.filter((it) => isImplKind(it.k) && it.k.indexOf('lgraph') !== 0).forEach((it) => {
+            const key = it.k + '|' + (it.target || '');
+            let line = byKey.get(key);
+            if (!line) { line = { item: it, items: [], nds: [], types: [] }; byKey.set(key, line); impl.push(line); }
+            line.items.push(it);
+            if (it.nd && line.nds.indexOf(it.nd) === -1) line.nds.push(it.nd);
+        });
+        groupItems(items.filter((it) => it.k.indexOf('lgraph') === 0)).forEach((l) => impl.push(l));
+        return { defs, impl };
+    }
+
     // One line's text as parts: strings, {code} for port names, {arrow: [a, b]}.
     function describe(line) {
         const it = line.item;
@@ -197,5 +227,5 @@
         };
     }
 
-    root.MtlxDocsHistory = { entryHistory, changedVersions, signatureSince, groupItems, describe, buildFilterIndex, filterOptions, implLabel, langOf, rowLinks, implLinks, commitLinks, diffAnchor, fileUrl };
+    root.MtlxDocsHistory = { entryHistory, changedVersions, signatureSince, groupItems, splitRow, implLangs, describe, buildFilterIndex, filterOptions, implLabel, langOf, rowLinks, implLinks, commitLinks, diffAnchor, fileUrl };
 })(typeof window !== 'undefined' ? window : globalThis);

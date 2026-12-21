@@ -41,10 +41,13 @@
         function ImplLineLinks({ line, row, prevVersion, onViewImplementation, lang }) {
             const H = window.MtlxDocsHistory;
             const links = H.implLinks(line, row, prevVersion);
+            // A line covering several source files opens the whole compare view, not one file.
+            const files = new Set((line.items || [line.item]).map((it) => it.file || it.pfile || it.fi));
+            const single = files.size < 2;
             const [anchor, setAnchor] = React.useState('');
             React.useEffect(() => {
                 let live = true;
-                if (links.compare) H.diffAnchor(links.compare.file).then((a) => { if (live) setAnchor(a); }, () => {});
+                if (links.compare && single) H.diffAnchor(links.compare.file).then((a) => { if (live) setAnchor(a); }, () => {});
                 return () => { live = false; };
             }, [links.compare && links.compare.url, links.compare && links.compare.file]);
             const base = (f) => f.split('/').pop();
@@ -55,7 +58,7 @@
                         <button type="button" className={HISTORY_LINK} onClick={() => onViewImplementation(line.nds[0])}>View implementation</button>
                     )}
                     {links.compare ? (
-                        <ExtLink href={links.compare.url + anchor} title={'Compare ' + base(links.compare.file) + ' between v' + prevVersion + ' and v' + row.version + ' on GitHub'}>Compare</ExtLink>
+                        <ExtLink href={links.compare.url + (single ? anchor : '')} title={'Compare ' + (single ? base(links.compare.file) + ' between ' : '') + 'v' + prevVersion + ' and v' + row.version + ' on GitHub'}>Compare</ExtLink>
                     ) : (
                         <React.Fragment>
                             {links.before && <ExtLink href={links.before.url} title={links.before.file + ' at v' + prevVersion}>Before</ExtLink>}
@@ -83,6 +86,50 @@
         const splitCommits = (line) => line.item.k.indexOf('lgraph') === 0 && line.items.length > 1
             && new Set(line.items.map((it) => (it.c || []).join(','))).size > 1;
 
+        // One change line: text, nodedef note, implementation and upstream links.
+        function HistoryLine({ line, row, prevVersion, commits, onViewImplementation }) {
+            const H = window.MtlxDocsHistory;
+            const multi = line.nds.length > 1 && line.item.k !== 'nd-added' && line.item.k !== 'nd-removed';
+            return (
+                <li className="break-words">
+                    <HistoryParts parts={H.describe(line)} />
+                    {multi && <span className="text-xs text-fg-subtle" title={line.nds.join('\n')}> on {line.nds.length} nodedefs</span>}
+                    {line.nds.length === 1 && line.item.k !== 'node-added' && (
+                        <span className="text-xs font-mono text-fg-faint"> {line.nds[0]}</span>
+                    )}
+                    {line.item.k.indexOf('impl') === 0 && (
+                        <ImplLineLinks line={line} row={row} prevVersion={prevVersion} onViewImplementation={onViewImplementation} />
+                    )}
+                    {!splitCommits(line) && <CommitLinks line={line} commits={commits} />}
+                    {line.item.k.indexOf('lgraph') === 0 && line.items.map((it) => (
+                        <React.Fragment key={it.target + it.nd}>
+                            <ImplLineLinks line={{ item: it, nds: [it.nd] }} row={row} prevVersion={prevVersion}
+                                lang={H.langOf(it.target) + (line.nds.length > 1 ? ' ' + it.nd : '')} />
+                            {splitCommits(line) && <CommitLinks line={{ item: it }} commits={commits} />}
+                        </React.Fragment>
+                    ))}
+                </li>
+            );
+        }
+
+        // Implementation-only changes of a version, collapsed behind a disclosure.
+        function ImplChanges({ lines, children }) {
+            const [open, setOpen] = React.useState(false);
+            const langs = [];
+            lines.forEach((l) => window.MtlxDocsHistory.implLangs(l).forEach((x) => { if (langs.indexOf(x) === -1) langs.push(x); }));
+            return (
+                <li>
+                    <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
+                        className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg">
+                        <MtlxIcon name={open ? 'chevron-down' : 'chevron-right'} className="w-3.5 h-3.5 text-fg-subtle" />
+                        Implementation changes
+                        {langs.length > 0 && <span className="text-xs text-fg-subtle">({langs.join(', ')})</span>}
+                    </button>
+                    {open && <ul className="mt-1 ml-[1.125rem] space-y-1">{children}</ul>}
+                </li>
+            );
+        }
+
         // history: MtlxDocsHistory.entryHistory(...); range: [first, last] covered versions;
         // versions: every covered version (previous-release links); onViewImplementation(nd).
         function DocsNodeHistory({ history, range, versions, onViewImplementation }) {
@@ -92,13 +139,11 @@
             const rows = history.versions;
             const shown = showAll ? rows : rows.slice(0, HISTORY_VISIBLE);
             return (
-                <div className="mt-8 pt-6 border-t border-line">
-                    <h4 className="text-[11px] font-medium text-fg-subtle mb-1">
-                        History <span className="tabular-nums text-fg-faint">{rows.length}</span>
-                    </h4>
-                    <p className="text-[11px] text-fg-subtle mb-3">
-                        Compares the node definitions in the MaterialX {range[0]} to {range[1]} libraries, not the specification text: wording changes in the spec do not appear.
-                        {history.since ? ' First appears in ' + history.since + '.' : ' Present since ' + range[0] + ' or earlier.'}
+                <div>
+                    <DocsSectionHeading count={rows.length || null}>History</DocsSectionHeading>
+                    <p className="text-sm text-fg-subtle mb-4">
+                        Library definition changes from {range[0]} to {range[1]}; spec wording edits are not listed.
+                        {history.since ? ' New in ' + history.since + '.' : ''}
                     </p>
                     {rows.length === 0 ? (
                         <div className="text-sm text-fg-muted">No definition changes since {range[0]}.</div>
@@ -108,9 +153,11 @@
                                 const files = H.rowLinks(row);
                                 const vi = (versions || []).indexOf(row.version);
                                 const prevVersion = vi > 0 ? versions[vi - 1] : null;
+                                const { defs, impl } = H.splitRow(row.items);
+                                const lineProps = { row, prevVersion, commits: history.commits, onViewImplementation };
                                 return (
-                                <li key={row.version} className="flex gap-4 px-4 py-2">
-                                    <span className="w-16 shrink-0 pt-0.5">
+                                <li key={row.version} className="flex items-baseline gap-4 px-4 py-3">
+                                    <span className="w-16 shrink-0">
                                         {files.length ? (
                                             <a href={files[0].url} target="_blank" rel="noopener noreferrer"
                                                 title={'Open ' + files.map((f) => f.file).join(', ') + ' at v' + row.version + ' on GitHub'}
@@ -119,31 +166,15 @@
                                             </a>
                                         ) : <span className="font-mono text-xs text-fg-soft">{row.version}</span>}
                                     </span>
-                                    <ul className="min-w-0 flex-1 space-y-1 text-sm text-fg-muted">
-                                        {H.groupItems(row.items).map((line, i) => (
-                                            <li key={i} className="break-words">
-                                                <HistoryParts parts={H.describe(line)} />
-                                                {line.nds.length > 1 && line.item.k !== 'nd-added' && line.item.k !== 'nd-removed' && (
-                                                    <span className="text-[11px] text-fg-subtle" title={line.nds.join('\n')}> on {line.nds.length} nodedefs</span>
-                                                )}
-                                                {line.nds.length === 1 && line.item.k !== 'node-added' && (
-                                                    <span className="text-[11px] font-mono text-fg-faint"> {line.nds[0]}</span>
-                                                )}
-                                                {line.item.k.indexOf('impl') === 0 && (
-                                                    <ImplLineLinks line={line} row={row} prevVersion={prevVersion} onViewImplementation={onViewImplementation} />
-                                                )}
-                                                {!splitCommits(line) && <CommitLinks line={line} commits={history.commits} />}
-                                                {line.item.k.indexOf('lgraph') === 0 && line.items.map((it) => (
-                                                    <React.Fragment key={it.target + it.nd}>
-                                                        <ImplLineLinks line={{ item: it, nds: [it.nd] }} row={row} prevVersion={prevVersion}
-                                                            lang={H.langOf(it.target) + (line.nds.length > 1 ? ' ' + it.nd : '')} />
-                                                        {splitCommits(line) && <CommitLinks line={{ item: it }} commits={history.commits} />}
-                                                    </React.Fragment>
-                                                ))}
-                                            </li>
-                                        ))}
+                                    <ul className="min-w-0 flex-1 space-y-1.5 text-sm text-fg-muted">
+                                        {defs.map((line, i) => <HistoryLine key={'d' + i} line={line} {...lineProps} />)}
+                                        {impl.length > 0 && (
+                                            <ImplChanges lines={impl}>
+                                                {impl.map((line, i) => <HistoryLine key={'i' + i} line={line} {...lineProps} />)}
+                                            </ImplChanges>
+                                        )}
                                         {files.length > 1 && (
-                                            <li className="flex flex-wrap gap-x-3 text-[11px] text-fg-subtle">
+                                            <li className="flex flex-wrap gap-x-3 text-xs text-fg-subtle">
                                                 Defined in {files.map((f) => <ExtLink key={f.file} href={f.url} title={f.file + ' at v' + row.version}>{f.file.split('/').pop()}</ExtLink>)}
                                             </li>
                                         )}
@@ -154,8 +185,8 @@
                         </ul>
                     )}
                     {rows.length > HISTORY_VISIBLE && (
-                        <button type="button" onClick={() => setShowAll((v) => !v)} className="mt-2 text-xs text-accent-fg hover:text-accent-fg-strong">
-                            {showAll ? 'Show fewer' : 'Show all ' + rows.length + ' versions'}
+                        <button type="button" onClick={() => setShowAll((v) => !v)} className="mt-2 text-sm text-accent-fg hover:text-accent-fg-strong">
+                            {showAll ? 'Show fewer versions' : 'Show all ' + rows.length + ' versions'}
                         </button>
                     )}
                 </div>

@@ -318,3 +318,17 @@ test('the committed history matches the committed node index', () => {
   assert.deepEqual(checkHistoryAgainstIndex(hist, index, index.meta.version), []);
   assert.ok(hist[0].version === '1.38.0' && hist.length >= 18);
 });
+
+test('splitRow: one implementation line per change and language across nodedefs, definition changes apart', () => {
+  const items = [
+    { k: 'impl', target: 'genosl', nd: 'ND_i_float', file: 'stdlib/genosl/mx_i_float.osl', c: ['a'] },
+    { k: 'impl', target: 'genosl', nd: 'ND_i_color3', file: 'stdlib/genosl/mx_i_color3.osl', c: ['b'] },
+    { k: 'impl', target: 'genglsl', nd: 'ND_i_float', file: 'stdlib/genglsl/mx_i.glsl' },
+    { k: 'input-added', io: 'input', port: 'x', type: 'float', nd: 'ND_i_float' },
+  ];
+  const { defs, impl } = JSON.parse(JSON.stringify(H.splitRow(items)));
+  assert.deepEqual(defs.map((l) => l.item.k), ['input-added']);
+  assert.deepEqual(impl.map((l) => [l.item.target, l.nds.length]), [['genosl', 2], ['genglsl', 1]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(H.describe(impl[0]))), ['OSL implementation changed']);
+  assert.deepEqual(JSON.parse(JSON.stringify(H.commitLinks(impl[0], {}).map((l) => l.sha))), ['a', 'b']);
+});
