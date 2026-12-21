@@ -455,8 +455,8 @@
         const PORT_CELL = 'px-3 pt-3 pb-2.5 align-baseline';
         const ALL_TAB = '(all)';
 
-        // Ports with library folders get one tab per folder, long tables without them a short list
-        // with "See all" (js/docs/port-groups.js). `folderOf` defaults to the table's own folders;
+        // Ports with library folders get one tab per folder, or headings in a short table; long
+        // tables without folders get "See all" (js/docs/port-groups.js). `folderOf` defaults to the table's own folders;
         // `focusPort` ({name}) opens the group holding that port.
         // React.memo: js/docs-app.jsx stabilizes these props, so this
         // skips re-rendering (and re-running per-cell MathText) on
@@ -471,6 +471,7 @@
                 return window.MtlxDocsPortGroups.portView(Object.keys(table.ports), folders, (n) => isOutputPort(table, n));
             }, [table, folderOf]);
             const names = [...ports.keys()], list = [...ports.values()];
+            const grouped = view.mode === 'tabs' || view.mode === 'headings';
             const tabs = React.useMemo(() => (view.mode === 'tabs' ? [...view.groups, { key: ALL_TAB, label: 'All', names }] : null), [view]);
             // The open group is kept by name, so it survives a signature change that still has it.
             const [picked, setPicked] = React.useState(null);
@@ -505,7 +506,7 @@
             const head = 'px-3 py-3 text-xs font-semibold text-fg';
             // The bare "Output" note says nothing under an Outputs heading or tab.
             const outputsOnly = names.every((n) => isOutputPort(table, n));
-            const aboutOf = (p) => (p.description === 'Output' && (tabs || outputsOnly) ? '' : p.description);
+            const aboutOf = (p) => (p.description === 'Output' && (grouped || outputsOnly) ? '' : p.description);
             const rowsOf = (p, first) => (
                 <React.Fragment key={p.name}>
                     <tr className={first ? '' : 'border-t border-line'}>
@@ -535,10 +536,10 @@
             // One table per group, with the same columns; only the first open one shows its header.
             const firstOpen = view.groups.findIndex(isOpen);
             const groupTable = (g, i) => {
-                const labelled = active === ALL_TAB;
+                const labelled = active === ALL_TAB || view.mode === 'headings';
                 return (
                     <PortPanel key={g.key} hidden={!isOpen(g)} onReveal={() => open(g)}>
-                        <table style={{ '--tbl-min': minRem + 'rem' }} aria-label={tabs ? g.label : label}
+                        <table style={{ '--tbl-min': minRem + 'rem' }} aria-label={grouped ? g.label : label}
                             className={'port-table w-full table-fixed text-sm text-left text-fg-secondary' + (isOpen(g) && i !== firstOpen ? ' border-t border-line' : '')}>
                             <colgroup>
                                 <col />

@@ -17,13 +17,20 @@ const brief = (groups) => Array.from(groups, (g) => g.label + ': ' + g.names.joi
 const names = (n) => Array.from({ length: n }, (_, i) => 'p' + i);
 
 test('grouped ports: one group per folder in library order, then outputs', () => {
-  const v = G.portView(['a', 'c', 'b', 'out'], { a: 'Base', b: 'Base', c: 'Coat' }, isOut);
-  assert.equal(v.mode, 'tabs');
-  assert.deepEqual(brief(v.groups), ['Base: a b', 'Coat: c', 'Outputs: out']);
+  const groups = G.groupPorts(['a', 'c', 'b', 'out'], { a: 'Base', b: 'Base', c: 'Coat' }, isOut);
+  assert.deepEqual(brief(groups), ['Base: a b', 'Coat: c', 'Outputs: out']);
 });
 
 test('ports without a folder are kept: "General" when they lead, "Other" after a group', () => {
-  assert.deepEqual(brief(G.portView(['a', 'b', 'c', 'out'], { b: 'Base' }, isOut).groups), ['General: a', 'Base: b', 'Other: c', 'Outputs: out']);
+  assert.deepEqual(brief(G.groupPorts(['a', 'b', 'c', 'out'], { b: 'Base' }, isOut)), ['General: a', 'Base: b', 'Other: c', 'Outputs: out']);
+});
+
+test('grouped: 8 ports show at once under headings, 9 get tabs', () => {
+  const folders = { p0: 'Base', p1: 'Coat' };
+  const small = G.portView(names(8), folders, isOut);
+  assert.equal(small.mode, 'headings');
+  assert.deepEqual(Array.from(small.groups, (g) => g.label), ['Base', 'Coat', 'Other']);
+  assert.equal(G.portView(names(9), folders, isOut).mode, 'tabs');
 });
 
 test('ungrouped: 8 ports show at once, 9 show the first 6', () => {
@@ -61,7 +68,7 @@ test('a translation port its model does not have goes to "Other"', () => {
   const models = G.translationModels('a_to_b', fake);
   assert.deepEqual({ ...models }, { source: 'a', target: 'b' });
   const [inputs, outputs] = G.translationTables(table, models, fake, (n) => /_out$/.test(n));
-  const groups = (s) => brief(G.portView(Object.keys(s.table.ports), s.folderOf, (n) => s.table.outputs.includes(n)).groups);
+  const groups = (s) => brief(G.groupPorts(Object.keys(s.table.ports), s.folderOf, (n) => s.table.outputs.includes(n)));
   assert.deepEqual(groups(inputs), ['Base: x', 'Other: extra']);
   assert.deepEqual(groups(outputs), ['Coat: y_out', 'Other: odd_out']);
   assert.equal(G.translationModels('a_to_c', fake), null);

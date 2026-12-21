@@ -1,5 +1,5 @@
-// How a port table is split on node pages: one tab per library UI folder, a short list
-// with "See all", or everything at once. Pure data, no DOM.
+// How a port table is split on node pages. Up to LIST_LIMIT ports show at once, under
+// a heading per library UI folder; longer tables get a tab per folder, or "See all". Pure data, no DOM.
 (function (root) {
     const LIST_LIMIT = 8, LIST_SHOWN = 6;
 
@@ -35,14 +35,12 @@
         return groups;
     }
 
-    // {mode: 'tabs', groups}, {mode: 'list', groups: [shown, hidden]} or {mode: 'plain', groups: [all]}.
+    // {mode: 'tabs' | 'headings', groups}, {mode: 'list', groups: [shown, hidden]} or {mode: 'plain', groups: [all]}.
     function portView(names, folderOf, isOutput) {
         const groups = groupPorts(names, folderOf || {}, isOutput);
-        if (groups) return { mode: 'tabs', groups };
-        if (names.length > LIST_LIMIT) {
-            return { mode: 'list', groups: [{ key: 'shown', names: names.slice(0, LIST_SHOWN) }, { key: 'hidden', names: names.slice(LIST_SHOWN) }] };
-        }
-        return { mode: 'plain', groups: [{ key: 'all', names }] };
+        if (groups) return { mode: names.length > LIST_LIMIT ? 'tabs' : 'headings', groups };
+        if (names.length <= LIST_LIMIT) return { mode: 'plain', groups: [{ key: 'all', names }] };
+        return { mode: 'list', groups: [{ key: 'shown', names: names.slice(0, LIST_SHOWN) }, { key: 'hidden', names: names.slice(LIST_SHOWN) }] };
     }
 
     // "<source>_to_<target>" where both are nodes of their own: {source, target}, else null.
