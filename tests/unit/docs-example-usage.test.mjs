@@ -46,5 +46,20 @@ test('buildExampleUsage follows relative includes and indexes each example once'
     known: new Set(['image']),
     read: async (kind, rel) => files[rel],
   });
-  assert.deepEqual(r, { examples: [{ label: 'Look', path: 'A/look.mtlx' }], uses: { image: [[0, ['color3'], { color3: 'i1' }]] } });
+  assert.deepEqual(r, { examples: [{ label: 'Look', path: 'A/look.mtlx' }], uses: { image: [[0, ['color3'], { color3: 'i1' }]] }, links: {} });
+});
+
+test('scanDocument records connections, through nodegraph outputs and per graph scope', () => {
+  const xml = `<materialx>
+    <nodegraph name="NG"><image name="tex" type="color3" /><multiply name="m" type="color3"><input name="in1" type="color3" nodename="tex" /></multiply>
+      <output name="out" type="color3" nodename="m" /></nodegraph>
+    <image name="m" type="float" />
+    <standard_surface name="ss" type="surfaceshader"><input name="base_color" type="color3" nodegraph="NG" output="out" /><input name="base" type="float" nodename="m" /></standard_surface>
+    <surfacematerial name="mat" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
+  </materialx>`;
+  const { links } = scanDocument(xml, new Set(['image', 'multiply', 'standard_surface', 'surfacematerial']));
+  assert.deepEqual([...links].sort(), [
+    'image:color3>multiply:color3', 'image:float>standard_surface:surfaceshader',
+    'multiply:color3>standard_surface:surfaceshader', 'standard_surface:surfaceshader>surfacematerial:material',
+  ]);
 });

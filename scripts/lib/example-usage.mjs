@@ -33,23 +33,46 @@ export function parsePresetCatalog(source) {
 
 /** Node uses in one document: Map category -> { types:Set, first: {type: path} },
  * path being the first instance's name, "graph/name" inside a nodegraph (the Graph
- * Editor's select hint). `known` limits it to library categories; comments are skipped. */
+ * Editor's select hint). `known` limits it to library categories; comments are skipped.
+ * links: Set of "fromCategory:type>toCategory:type", one per library-node connection. */
 export function scanDocument(text, known) {
   const uses = new Map();
   const src = String(text).replace(/<!--[\s\S]*?-->/g, "");
   const tagRe = /<\s*(\/?)\s*([A-Za-z_][\w]*)\b([^>]*)>/g;
   const graphs = [];
+  // Connections: node names resolve inside their nodegraph scope (or the document).
+  const scopes = [new Map()];
+  const pending = [];
+  // Nodegraph outputs ("graph/output" -> [scope, node name]) for inputs that connect to a graph.
+  const graphOuts = new Map();
+  let current = null;
   let m;
   while ((m = tagRe.exec(src))) {
     const [, closing, tag, attrs] = m;
     const name = (/\bname\s*=\s*"([^"]*)"/.exec(attrs) || [])[1] || "";
     if (tag === "nodegraph") {
-      if (closing) graphs.pop();
-      else if (!/\/\s*$/.test(attrs)) graphs.push(name);
+      if (closing) { graphs.pop(); scopes.pop(); }
+      else if (!/\/\s*$/.test(attrs)) { graphs.push(name); scopes.push(new Map()); }
       continue;
     }
+    if (tag === "input" && current && !closing) {
+      const from = (/\bnodename\s*=\s*"([^"]*)"/.exec(attrs) || [])[1];
+      const ng = (/\bnodegraph\s*=\s*"([^"]*)"/.exec(attrs) || [])[1];
+      if (from) pending.push([scopes[scopes.length - 1], from, current]);
+      else if (ng) pending.push([null, ng + "/" + ((/\boutput\s*=\s*"([^"]*)"/.exec(attrs) || [])[1] || "out"), current]);
+      continue;
+    }
+    if (tag === "output" && !closing && graphs.length) {
+      const from = (/\bnodename\s*=\s*"([^"]*)"/.exec(attrs) || [])[1];
+      if (from) graphOuts.set(graphs[graphs.length - 1] + "/" + name, [scopes[scopes.length - 1], from]);
+      continue;
+    }
+    if (closing && current && tag === current.cat) { current = null; continue; }
     if (closing || STRUCTURAL.has(tag.toLowerCase()) || !known.has(tag)) continue;
     const type = (/\btype\s*=\s*"([^"]*)"/.exec(attrs) || [])[1] || "";
+    const node = { cat: tag, type };
+    if (name) scopes[scopes.length - 1].set(name, node);
+    current = /\/\s*$/.test(attrs) ? null : node;
     if (!uses.has(tag)) uses.set(tag, { types: new Set(), first: {} });
     const u = uses.get(tag);
     if (type) u.types.add(type);
@@ -58,25 +81,35 @@ export function scanDocument(text, known) {
   const includes = [];
   const incRe = /<xi:include\s+href\s*=\s*"([^"]+)"/g;
   while ((m = incRe.exec(src))) includes.push(m[1]);
-  return { uses, includes };
+  const links = new Set();
+  pending.forEach(([scope, from, to]) => {
+    if (!scope) [scope, from] = graphOuts.get(from) || [new Map(), ""];
+    const f = scope.get(from);
+    if (f) links.add(f.cat + ":" + f.type + ">" + to.cat + ":" + to.type);
+  });
+  return { uses, includes, links };
 }
 
 /** catalog: [{label, path} (upstream Examples-relative) | {label, src} (site)].
  * read(kind, relPath) -> text ('upstream' | 'site'). Returns the committed
- * nodelib-examples.json payload. */
+ * nodelib-examples.json payload plus links: { "a:t>b:t": [example indices] }
+ * (build-time only, for the Related strip's "Often connected"). */
 export async function buildExampleUsage({ catalog, known, read }) {
   const examples = [];
   const uses = {};
+  const links = {};
   for (const entry of catalog) {
     const kind = entry.path ? "upstream" : "site";
     const rel = entry.path || entry.src;
     const merged = new Map();
+    const docLinks = new Set();
     const seen = new Set();
     const visit = async (docRel) => {
       if (seen.has(docRel)) return;
       seen.add(docRel);
       const text = (await read(kind, docRel)).replace(/\r\n/g, "\n");
-      const { uses: docUses, includes } = scanDocument(text, known);
+      const { uses: docUses, includes, links: found } = scanDocument(text, known);
+      found.forEach((l) => docLinks.add(l));
       docUses.forEach((u, cat) => {
         if (!merged.has(cat)) merged.set(cat, { types: new Set(), first: {} });
         const into = merged.get(cat);
@@ -91,6 +124,7 @@ export async function buildExampleUsage({ catalog, known, read }) {
     };
     await visit(rel);
     const idx = examples.length;
+    [...docLinks].sort().forEach((l) => (links[l] = links[l] || []).push(idx));
     examples.push(entry.path ? { label: entry.label, path: entry.path } : { label: entry.label, src: entry.src });
     [...merged.keys()].sort().forEach((cat) => {
       const u = merged.get(cat);
@@ -101,7 +135,7 @@ export async function buildExampleUsage({ catalog, known, read }) {
   }
   const sortedUses = {};
   Object.keys(uses).sort().forEach((k) => { sortedUses[k] = uses[k]; });
-  return { examples, uses: sortedUses };
+  return { examples, uses: sortedUses, links };
 }
 
 /** Reader for buildExampleUsage: site files from the repo, upstream files

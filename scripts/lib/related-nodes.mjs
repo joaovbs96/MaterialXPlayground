@@ -1,8 +1,12 @@
 // scripts/lib/related-nodes.mjs: the node page's Related strip (js/gen/
-// nodelib-related.json). Curated families with hand-written one-liners, each
-// checked against the target's spec text, plus automatic type variants and stems.
+// nodelib-related.json). Groups, in order: 2D/3D variants, the same family (curated
+// families, else the spec section, else the nodegroup), nodes often connected in the
+// example materials, and the models a shading model translates to or from.
 
-const MAX_RELATED = 5;
+// Per-group caps; a node listed by an earlier group is not repeated.
+const CAPS = { variant: 2, family: 4, often: 3, translates: 3 };
+// A connection counts as "often" when at least this many different examples make it.
+const MIN_EXAMPLES = 2;
 
 // members: "name" or "group/name" (for names filed in several groups).
 // lines: target -> difference line, worded from that node's spec description.
@@ -145,24 +149,18 @@ export function firstSentence(md) {
 
 const dimStem = (n) => { const m = /^(.*?)(2d|3d)$/i.exec(n); return m ? { stem: m[1].toLowerCase(), dim: m[2].toLowerCase() } : null; };
 const shapeStem = (n) => n.toLowerCase().replace(/^(hex)?tiled/, "").replace(/s$/, "");
-const commonPrefix = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
-// Name-prefix neighbours that share letters but not meaning.
-const NOT_RELATED = new Set(["normalize|normalmap", "invert|invertmatrix"]);
-const notRelated = (a, b) => NOT_RELATED.has(a < b ? a + "|" + b : b + "|" + a);
-const underscoreSuffix = (a, b) => {
-  let i = 0;
-  while (i < a.length && i < b.length && a[a.length - 1 - i] === b[b.length - 1 - i]) i++;
-  const suf = a.slice(a.length - i);
-  const cut = suf.indexOf("_");
-  return cut === -1 ? 0 : suf.length - cut;
-};
 
-/** entries: [{ lib, group, name, desc }] (desc: spec markdown or the nodedef
- * doc string). Returns { "lib/group/name": [{ lib, group, name, line, kind }] }. */
-export function buildRelated(entries) {
+/** entries: [{ lib, group, name, desc, section }] in spec order (desc: spec markdown or the
+ * nodedef doc string; section: the spec section, "" for spec-less nodes). links: { "a:t>b:t":
+ * [example indices] }; homeOf(name, type) -> "lib/group/name" key or null; translations:
+ * nodelib-translations.json. Returns { "lib/group/name": [{ lib, group, name, kind, line?, curated?, n? }] },
+ * kind: variant | family | often | translates. */
+export function buildRelated(entries, { links = {}, homeOf = () => null, translations = null } = {}) {
   const key = (e) => e.lib + "/" + e.group + "/" + e.name;
+  const byKey = new Map(entries.map((e, i) => [key(e), { ...e, order: i }]));
+  const all = [...byKey.values()];
   const byName = new Map();
-  entries.forEach((e) => { if (!byName.has(e.name)) byName.set(e.name, []); byName.get(e.name).push(e); });
+  all.forEach((e) => { if (!byName.has(e.name)) byName.set(e.name, []); byName.get(e.name).push(e); });
   const resolve = (member) => {
     const slash = member.indexOf("/");
     const name = slash === -1 ? member : member.slice(slash + 1);
@@ -181,46 +179,84 @@ export function buildRelated(entries) {
     if (!f.members.includes(m)) throw new Error(`related family ${f.id}: line for non-member ${m}`);
   }));
   const lineFor = (e) => curated.get(key(e)) || firstSentence(e.desc);
+  const groupOf = (e) => (e.section ? "s:" + e.section : "g:" + e.lib + "/" + e.group);
+  const peers = new Map();
+  all.forEach((e) => { const g = groupOf(e); if (!peers.has(g)) peers.set(g, []); peers.get(g).push(e); });
+
+  // Connections made in at least MIN_EXAMPLES examples, per node key: [[other key, examples]].
+  const often = new Map();
+  Object.keys(links).forEach((l) => {
+    const n = new Set(links[l]).size;
+    if (n < MIN_EXAMPLES) return;
+    const [a, b] = l.split(">").map((x) => { const i = x.lastIndexOf(":"); return homeOf(x.slice(0, i), x.slice(i + 1)); });
+    if (!a || !b || a === b || !byKey.has(a) || !byKey.has(b)) return;
+    [[a, b], [b, a]].forEach(([x, y]) => {
+      if (!often.has(x)) often.set(x, new Map());
+      const m = often.get(x);
+      m.set(y, Math.max(m.get(y) || 0, n));
+    });
+  });
 
   const out = {};
-  entries.forEach((e) => {
-    const cands = new Map();
-    const add = (t, score, kind) => {
-      if (!t || key(t) === key(e)) return;
-      const cur = cands.get(key(t));
-      if (!cur || cur.score < score) cands.set(key(t), { t, score, kind });
-    };
-    const ed = dimStem(e.name);
-    const fam = familyOf.get(key(e));
-    if (fam) {
-      fam.members.forEach((m, i) => {
-        const t = resolve(m);
-        const td = dimStem(t.name);
-        const twin = ed && td && ed.stem === td.stem;
-        const sameDim = !ed || !td || ed.dim === td.dim;
-        add(t, (twin ? 300 : sameDim ? 200 : 100) - i, twin ? "variant" : "family");
-      });
-    }
-    entries.forEach((t) => {
-      if (key(t) === key(e)) return;
-      const td = dimStem(t.name);
-      if (ed && td && ed.stem === td.stem) add(t, 290, "variant");
-      else if (t.group === e.group && shapeStem(t.name) === shapeStem(e.name)) add(t, 250, "variant");
-      else if (t.group === e.group && t.lib === e.lib && !notRelated(e.name, t.name) && (commonPrefix(e.name, t.name) >= 6 || underscoreSuffix(e.name, t.name) >= 8)) {
-        add(t, 50 - Math.min(40, Math.abs(e.name.length - t.name.length)), "group");
+  all.forEach((e) => {
+    const k = key(e);
+    const picked = new Set([k]);
+    const list = [];
+    const take = (kind, cands) => {
+      let n = 0;
+      for (const c of cands) {
+        if (n >= CAPS[kind]) break;
+        const t = c.t || c;
+        if (!t || picked.has(key(t))) continue;
+        picked.add(key(t));
+        list.push(c.n ? { t, kind, n: c.n } : { t, kind });
+        n++;
       }
-    });
-    const list = [...cands.values()]
-      .sort((a, b) => b.score - a.score || a.t.name.localeCompare(b.t.name))
-      .slice(0, MAX_RELATED)
-      .map(({ t, kind }) => {
+    };
+    // 2D/3D twins.
+    const ed = dimStem(e.name);
+    take("variant", ed ? all.filter((t) => { const td = dimStem(t.name); return td && td.stem === ed.stem && td.dim !== ed.dim; }) : []);
+    // Translations claim their models before the family does (shown last).
+    const tr = [];
+    if (translations) {
+      ((translations.models || {})[e.name] || []).forEach((x) => tr.push(...(byName.get(x.other) || [])));
+      const own = (translations.translations || {})[e.name];
+      if (own) tr.push(...(byName.get(own.source) || []), ...(byName.get(own.target) || []));
+    }
+    take("translates", tr);
+    // Family: curated members first (same dimension first), then tiled shape variants, then the
+    // closest spec neighbours in the same section (nodegroup for spec-less nodes).
+    const fam = familyOf.get(k);
+    const famCands = [];
+    if (fam) {
+      const ms = fam.members.map(resolve);
+      const sameDim = (t) => { const td = dimStem(t.name); return !ed || !td || td.dim === ed.dim; };
+      famCands.push(...ms.filter(sameDim), ...ms.filter((t) => !sameDim(t)));
+    }
+    famCands.push(...all.filter((t) => t.group === e.group && t !== e && shapeStem(t.name) === shapeStem(e.name)));
+    if (!fam) {
+      const near = (peers.get(groupOf(e)) || []).filter((t) => t !== e)
+        .sort((a, b) => Math.abs(a.order - e.order) - Math.abs(b.order - e.order) || b.order - a.order);
+      famCands.push(...near);
+    }
+    take("family", famCands);
+    // Often connected in the example materials.
+    const conn = [...(often.get(k) || new Map()).entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([o, n]) => ({ t: byKey.get(o), n }));
+    take("often", conn);
+    if (list.length) {
+      const ORDER = ["variant", "family", "often", "translates"];
+      list.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+      out[k] = list.map(({ t, kind, n }) => {
         const r = { lib: t.lib, group: t.group, name: t.name, kind };
         const line = lineFor(t);
         if (line) r.line = line;
         if (curated.has(key(t))) r.curated = 1;
+        if (n) r.n = n;
         return r;
       });
-    if (list.length) out[key(e)] = list;
+    }
   });
   return out;
 }

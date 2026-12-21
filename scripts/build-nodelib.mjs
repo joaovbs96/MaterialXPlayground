@@ -321,8 +321,8 @@ async function buildExamples(index, meta) {
   const local = existsSync(path.join(REPO_ROOT, "vendor", "materialx", "manifest.json"));
   log(`examples: ${catalog.length} documents, upstream ones from ${local ? "local vendor/materialx" : `GitHub @ ${meta.tag}`}`);
   const known = new Set(Object.keys(index.nodes));
-  const usage = await buildExampleUsage({ catalog, known, read: makeExampleReader({ repoRoot: REPO_ROOT, tag: meta.tag, local }) });
-  return { meta: { tag: meta.tag }, ...usage };
+  const { links, ...usage } = await buildExampleUsage({ catalog, known, read: makeExampleReader({ repoRoot: REPO_ROOT, tag: meta.tag, local }) });
+  return { data: { meta: { tag: meta.tag }, ...usage }, links };
 }
 
 /** The newest history version must summarise exactly like the committed
@@ -379,8 +379,9 @@ async function buildChanges() {
 }
 
 /** Related strip per sidebar entry (scripts/lib/related-nodes.mjs), described
- * by spec text or, for spec-less nodes, the nodedef doc string. */
-function buildRelatedData(db, index) {
+ * by spec text or, for spec-less nodes, the nodedef doc string; example connections
+ * resolve to the sidebar entry whose signatures output that type. */
+function buildRelatedData(db, index, links, translations) {
   const entries = [];
   for (const lib of Object.keys(db)) {
     for (const group of Object.keys(db[lib])) {
@@ -389,11 +390,21 @@ function buildRelatedData(db, index) {
         const home = (top && top.homes && top.homes[lib] && top.homes[lib][group]) || top;
         const info = db[lib][group][name];
         const desc = info.description && info.description !== "No documentation available." ? info.description : (home && home.libDoc && home.libDoc.text) || "";
-        entries.push({ lib, group, name, desc });
+        entries.push({ lib, group, name, desc, section: info.section || "" });
       }
     }
   }
-  return buildRelated(entries);
+  const homeOf = (name, type) => {
+    const homes = entries.filter((e) => e.name === name);
+    if (homes.length < 2) return homes.length ? homes[0].lib + "/" + homes[0].group + "/" + name : null;
+    const top = index.nodes[name];
+    const hit = homes.find((e) => {
+      const h = top && top.homes && top.homes[e.lib] && top.homes[e.lib][e.group];
+      return h && (h.sigGroups || []).some((sg) => sg.type === type || (sg.versions || []).some((v) => Object.values(v.outputTypes || {}).includes(type)));
+    });
+    return hit ? hit.lib + "/" + hit.group + "/" + name : null;
+  };
+  return buildRelated(entries, { links, homeOf, translations });
 }
 
 /** Input names of a shading model's default nodedef version, in nodedef order. */
@@ -631,13 +642,14 @@ async function main() {
     lamaNodes: await countMtlxFiles(LAMA_DIR),
     translationGraphs: await countMtlxFiles(TRANSLATION_DIR),
     translationExample: await pickExampleStem(TRANSLATION_DIR, "standard_surface_to_gltf_pbr"),
-    examples: await buildExamples(index, meta),
   };
+  const examples = await buildExamples(index, meta);
+  extra.examples = examples.data;
   const hist = await buildChanges();
   extra.historyVersions = hist.versions;
   extra.changes = hist.changes;
-  extra.related = buildRelatedData(db, index);
   extra.translations = await buildTranslations(db, index);
+  extra.related = buildRelatedData(db, index, examples.links, extra.translations);
 
   const problems = runSanityChecks(db, index, extra);
   if (problems.length > 0) {

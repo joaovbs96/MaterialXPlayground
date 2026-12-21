@@ -1408,12 +1408,6 @@
 
                                         {!inline && <DocsPageContentsTop key={selKey(selectedNode)} {...pageContents} />}
 
-                                        {/* Related nodes: same family, type variants, close neighbours. */}
-                                        <div data-docs-toc="Related" className="outline-none">
-                                        {window.DocsRelatedStrip && relatedData && (
-                                            <DocsRelatedStrip items={relatedData[selKey(selectedNode)]} jsonData={jsonData} onOpen={openRelated} />
-                                        )}
-                                        </div>
 
                                         {/* Wrapped in PreviewErrorBoundary since previews touch
                                             wasm/GL and a render throw here would otherwise blank
@@ -1604,6 +1598,13 @@
                                                 </ol>
                                             </div>
                                         )}
+
+                                        {/* Related nodes, last: variants, family, often connected, translations (js/docs/related.jsx). */}
+                                        <div data-docs-toc="Related" className="outline-none">
+                                        {window.DocsRelatedStrip && relatedData && (
+                                            <DocsRelatedStrip items={relatedData[selKey(selectedNode)]} jsonData={jsonData} onOpen={openRelated} />
+                                        )}
+                                        </div>
                                     </div>
                                     {!inline && <DocsPageContentsSide {...pageContents} />}
                                     </div>

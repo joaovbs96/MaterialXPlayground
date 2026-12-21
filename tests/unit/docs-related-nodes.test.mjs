@@ -35,25 +35,39 @@ test('firstSentence strips links and footnotes and stops at the first sentence',
   assert.equal(firstSentence('Uses `in1` e.g. here. Then.'), 'Uses `in1` e.g. here.');
 });
 
-test('families come first, type variants rank highest, the cap is five', () => {
+test('2D/3D twins first, then the family; per-group caps', () => {
   const r = buildRelated(syntheticEntries());
-  const noise2d = r['lib/g_noise/noise2d'].map((x) => x.name);
-  assert.equal(noise2d[0], 'noise3d');
-  assert.deepEqual(noise2d.slice(1), ['fractal2d', 'cellnoise2d', 'worleynoise2d', 'unifiednoise2d']);
-  assert.equal(r['lib/g_noise/noise2d'][0].kind, 'variant');
-  assert.ok(Object.values(r).every((list) => list.length <= 5));
+  const noise2d = r['lib/g_noise/noise2d'];
+  assert.deepEqual(noise2d.map((x) => [x.name, x.kind]), [['noise3d', 'variant'], ['fractal2d', 'family'], ['cellnoise2d', 'family'], ['worleynoise2d', 'family'], ['unifiednoise2d', 'family']]);
+  assert.ok(Object.values(r).every((list) => list.filter((x) => x.kind === 'family').length <= 4));
   const img = r['lib/g_image/image'];
   assert.equal(img.find((x) => x.name === 'tiledimage').line, 'Adds tiling and offsetting of the image across UV space.');
   assert.equal(img.find((x) => x.name === 'tiledimage').curated, 1);
 });
 
-test('uncurated targets show their own first sentence; neighbours need a strong name match in the same group', () => {
-  const r = buildRelated(syntheticEntries());
-  const circle = r['lib/shapes/circle'];
-  assert.deepEqual(circle.map((x) => [x.name, x.kind]), [['tiledcircles', 'variant']]);
+test('without a curated family: tiled variants, then the closest spec neighbours (nodegroup when spec-less)', () => {
+  const entries = syntheticEntries();
+  entries.push(...['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7'].map((name) => ({ lib: 'lib', group: 'big', name, desc: '', section: 'Big Nodes' })));
+  const r = buildRelated(entries);
+  assert.deepEqual(r['lib/shapes/circle'].map((x) => [x.name, x.kind]), [['tiledcircles', 'family']]);
   assert.equal(r['lib/shapes/tiledcircles'][0].line, 'A disk pattern.');
+  assert.deepEqual(r['lib/big/a4'].map((x) => x.name), ['a5', 'a3', 'a6', 'a2']);
   assert.deepEqual(r['lib/xf/transformpoint'].map((x) => x.name), ['transformvector']);
-  assert.equal(r['lib/xf/transformpoint'][0].kind, 'group');
+  assert.ok(!r['lib/xf/transformpoint'].some((x) => x.name === 'transformnormal'));
+});
+
+test('often connected needs two examples; translations list the partner models', () => {
+  const entries = syntheticEntries();
+  const homeOf = (name) => { const e = entries.find((x) => x.name === name); return e ? e.lib + '/' + e.group + '/' + e.name : null; };
+  const links = { 'image:color3>standard_surface:surfaceshader': [0, 3], 'noise2d:float>standard_surface:surfaceshader': [1, 1] };
+  const translations = { models: { standard_surface: [{ id: 'standard_surface_to_gltf_pbr', dir: 'to', other: 'gltf_pbr' }] }, translations: {} };
+  const r = buildRelated(entries, { links, homeOf, translations });
+  const ss = r['lib/g_shading-models/standard_surface'];
+  assert.deepEqual(ss.filter((x) => x.kind === 'often').map((x) => [x.name, x.n]), [['image', 2]]);
+  assert.deepEqual(ss.filter((x) => x.kind === 'translates').map((x) => x.name), ['gltf_pbr']);
+  assert.ok(!ss.some((x) => x.kind === 'family' && x.name === 'gltf_pbr'));
+  assert.equal(ss[ss.length - 1].kind, 'translates');
+  assert.ok(r['lib/g_image/image'].some((x) => x.kind === 'often' && x.name === 'standard_surface'));
 });
 
 test('names filed in several groups resolve per group', () => {
@@ -71,4 +85,7 @@ test('the committed Related data covers the common families', () => {
   assert.ok(!(rel['stdlib/math/normalize'] || []).some((x) => x.name === 'normalmap'));
   assert.ok(!rel['stdlib/math/invertmatrix'].some((x) => x.name === 'invert'));
   assert.ok(rel['stdlib/math/transformpoint'].some((x) => x.name === 'transformvector'));
+  assert.ok(rel['bxdf/pbr/standard_surface'].some((x) => x.kind === 'translates' && x.name === 'gltf_pbr'));
+  assert.ok(rel['bxdf/pbr/standard_surface'].some((x) => x.kind === 'often' && x.name === 'surfacematerial'));
+  assert.ok(Object.keys(rel).length >= 220);
 });
