@@ -14,10 +14,13 @@ const N = window.MtlxDocsNumbers;
 test('single values: round to 3 decimals, then trim trailing zeros', () => {
   const cases = {
     '0.2722287': '0.272', '0.5': '0.5', '0.25': '0.25', '0.125': '0.125', '0.1250001': '0.125',
-    '-0.2722287': '-0.272', '-0.0001': '-1e-4', '-0.00001': '-1e-5', '0.0004999': '4.999e-4', '0.9999': '1',
-    '1': '1', '100': '100', '-3': '-3', '1.0': '1.0', '0.0': '0.0', '0.0000': '0', '-0.0000': '0', '2.50000': '2.5',
-    '1e-05': '1e-05', '1.5e3': '1.5e3', '1.234567e-05': '1.235e-5', '-2.7182818e+02': '-271.828', '1.23456e10': '1.235e10',
-    '0.00001234': '1.234e-5', 'abc': 'abc', '': '',
+    '-0.2722287': '-0.272', '1': '1', '100': '100', '-3': '-3', '1.0': '1.0', '0.0': '0.0', '0.0000': '0', '-0.0000': '0', '2.50000': '2.5',
+    // Below 0.01: three significant digits.
+    '0.00328': '0.00328', '0.003281': '0.00328', '-0.0004999': '-0.0005', '0.00001234': '0.0000123', '-0.00001': '-0.00001',
+    // A non-integer never reads as an integer.
+    '0.9995': '0.9995', '2.9999': '2.9999', '0.99999999': '0.99999999', '100.00001': '100.00001', '1.0004': '1.0004', '1.2504': '1.25',
+    '1e-05': '1e-05', '1.5e3': '1.5e3', '1.234567e-05': '0.0000123', '-2.7182818e+02': '-271.828', '1.23456e10': '1.235e10',
+    'abc': 'abc', '': '',
   };
   for (const [input, want] of Object.entries(cases)) assert.equal(N.formatNumber(input), want, input);
 });
@@ -30,6 +33,14 @@ test('values inside text: vectors, colours, matrices and ranges; versions and id
   assert.equal(N.formatNumbersInText('Nodedef version 1.1.1'), 'Nodedef version 1.1.1');
   assert.equal(N.formatNumbersInText('in1.12345 x2.12345 ND_a_1.5000'), 'in1.12345 x2.12345 ND_a_1.5000');
   assert.equal(N.formatNumbersInText(undefined), undefined);
+  // Distinct values stay distinct, so a range never collapses.
+  assert.equal(N.formatNumbersInText('[0.99951, 1]'), '[0.9995, 1]');
+  assert.equal(N.formatNumbersInText('[0.12341, 0.12349]'), '[0.1234, 0.1235]');
+  assert.equal(N.formatNumbersInText('0.5000001, 0.5'), '0.5000001, 0.5');
+  // URLs and DOIs pass through untouched.
+  const refs = 'See https://doi.org/10.1145/1234.56789, doi:10.1016/0.12345 and 10.1145/3386569.3392481; www.ex.org/v1.23456';
+  assert.equal(N.formatNumbersInText(refs), refs);
+  assert.equal(N.formatNumbersInText('0.123456 https://x.org/0.123456'), '0.123 https://x.org/0.123456');
 });
 
 test('the full value is the tooltip only when something was shortened', () => {

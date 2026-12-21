@@ -37,7 +37,7 @@ test('direct, computed and constant rows, unmapped targets and unused sources', 
   assert.deepEqual([row('r').how, row('r').sources, row('r').via], ['computed', ['x', 'y'], ['ifgreater', 'multiply']]);
   assert.deepEqual([row('s').how, row('s').sources, row('s').via, row('s').value], ['constant', [], ['constant'], '0.5']);
   assert.equal(row('t').how, 'computed');
-  assert.deepEqual(t.unmappedTargets, ['s', 'u']);
+  assert.deepEqual(t.unmappedTargets, ['u']);
   assert.deepEqual(t.unusedSources, ['z', 'w']);
   assert.deepEqual([t.nodedef, t.node, t.graph], ['ND_a_to_b', 'a_to_b', 'NG_a_to_b']);
 });

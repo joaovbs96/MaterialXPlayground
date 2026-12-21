@@ -182,7 +182,8 @@ export function extractTranslation(xmlText, { sourcePorts, targetPorts, nodeDefa
   });
   const order = (list, ref) => list.slice().sort((a, b) => ref.indexOf(a) - ref.indexOf(b));
   rows.forEach((r) => { r.sources = order(r.sources, ndInputs); });
-  const produced = new Set(rows.filter((r) => r.how !== "constant").map((r) => r.target));
+  // Constant outputs are set (listed under Fixed values), so they are not "unmapped".
+  const produced = new Set(rows.map((r) => r.target));
   const used = new Set();
   rows.forEach((r) => r.sources.forEach((s) => used.add(s)));
   return {

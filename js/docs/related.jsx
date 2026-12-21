@@ -13,6 +13,7 @@
         const RELATED_GROUPS = [
             ['variant', '2D/3D variant'],
             ['family', 'Same family'],
+            ['nearby', 'Nearby in the specification'],
             ['often', 'Often connected'],
             ['translates', 'Translates to/from'],
         ];

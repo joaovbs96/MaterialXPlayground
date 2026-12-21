@@ -414,9 +414,6 @@ function modelInputs(index, model) {
   return v ? Object.keys(v.inputTypes || {}) : [];
 }
 
-/** Translation tables from the committed libraries/bxdf/translation graphs
- * (scripts/lib/translation-tables.mjs), keyed by translation node name, plus
- * per shading model the translations to and from it. */
 /** Defaults of the nodedef a graph node resolves to (category, output type, given input
  * types): { input: { t, v } or { t, geom } }, for inputs the graph leaves unconnected. */
 function nodeDefaults(index, category, type, types) {
@@ -437,6 +434,9 @@ function nodeDefaults(index, category, type, types) {
   return {};
 }
 
+/** Translation tables from the committed libraries/bxdf/translation graphs
+ * (scripts/lib/translation-tables.mjs), keyed by translation node name, plus
+ * per shading model the translations to and from it. */
 async function buildTranslations(db, index) {
   const files = (await readdir(TRANSLATION_DIR)).filter((f) => f.toLowerCase().endsWith(".mtlx")).sort();
   const translations = {};

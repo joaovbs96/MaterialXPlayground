@@ -17,8 +17,10 @@ function syntheticEntries() {
     const slash = m.indexOf('/');
     const group = slash === -1 ? 'g_' + f.id : m.slice(0, slash);
     const name = slash === -1 ? m : m.slice(slash + 1);
-    if (seen.has(group + '/' + name)) return;
-    seen.add(group + '/' + name);
+    // A name in several families gets one entry, in its first family's group.
+    const id = slash === -1 ? name : group + '/' + name;
+    if (seen.has(id)) return;
+    seen.add(id);
     entries.push({ lib: 'lib', group, name, desc: 'The ' + name + ' node. More text.' });
   }));
   entries.push({ lib: 'lib', group: 'shapes', name: 'circle', desc: 'A [disk](https://x) pattern[^1]. Second.' });
@@ -45,25 +47,31 @@ test('2D/3D twins first, then the family; per-group caps', () => {
   assert.equal(img.find((x) => x.name === 'tiledimage').curated, 1);
 });
 
-test('without a curated family: tiled variants, then the closest spec neighbours (nodegroup when spec-less)', () => {
+test('without a curated family: tiled variants, two spec neighbours in small sections only, nodegroup when spec-less', () => {
   const entries = syntheticEntries();
-  entries.push(...['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7'].map((name) => ({ lib: 'lib', group: 'big', name, desc: '', section: 'Big Nodes' })));
+  entries.push(...['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7'].map((name) => ({ lib: 'lib', group: 'small', name, desc: '', section: 'Small Nodes' })));
+  entries.push(...['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9'].map((name) => ({ lib: 'lib', group: 'big', name, desc: '', section: 'Big Nodes' })));
   const r = buildRelated(entries);
   assert.deepEqual(r['lib/shapes/circle'].map((x) => [x.name, x.kind]), [['tiledcircles', 'family']]);
   assert.equal(r['lib/shapes/tiledcircles'][0].line, 'A disk pattern.');
-  assert.deepEqual(r['lib/big/a4'].map((x) => x.name), ['a5', 'a3', 'a6', 'a2']);
+  assert.deepEqual(r['lib/small/a4'].map((x) => [x.name, x.kind]), [['a5', 'nearby'], ['a3', 'nearby']]);
+  assert.equal(r['lib/big/b5'], undefined);
   assert.deepEqual(r['lib/xf/transformpoint'].map((x) => x.name), ['transformvector']);
   assert.ok(!r['lib/xf/transformpoint'].some((x) => x.name === 'transformnormal'));
 });
 
-test('often connected needs two examples; translations list the partner models', () => {
+test('often connected needs three examples and skips hubs; translations list the partner models', () => {
   const entries = syntheticEntries();
-  const homeOf = (name) => { const e = entries.find((x) => x.name === name); return e ? e.lib + '/' + e.group + '/' + e.name : null; };
-  const links = { 'image:color3>standard_surface:surfaceshader': [0, 3], 'noise2d:float>standard_surface:surfaceshader': [1, 1] };
+  const homeOf = (name) => { const [g, n] = name.includes('/') ? name.split('/') : [null, name]; const e = entries.find((x) => x.name === n && (!g || x.group === g)); return e ? e.lib + '/' + e.group + '/' + e.name : null; };
+  const links = {
+    'image:color3>standard_surface:surfaceshader': [0, 3], 'image:float>standard_surface:surfaceshader': [3, 5],
+    'noise2d:float>standard_surface:surfaceshader': [1, 1, 2], 'math/multiply:float>standard_surface:surfaceshader': [1, 2, 3, 4],
+  };
   const translations = { models: { standard_surface: [{ id: 'standard_surface_to_gltf_pbr', dir: 'to', other: 'gltf_pbr' }] }, translations: {} };
   const r = buildRelated(entries, { links, homeOf, translations });
   const ss = r['lib/g_shading-models/standard_surface'];
-  assert.deepEqual(ss.filter((x) => x.kind === 'often').map((x) => [x.name, x.n]), [['image', 2]]);
+  // Union over type pairs: image reaches 3 examples, noise2d only 2; multiply is a hub.
+  assert.deepEqual(ss.filter((x) => x.kind === 'often').map((x) => [x.name, x.n]), [['image', 3]]);
   assert.deepEqual(ss.filter((x) => x.kind === 'translates').map((x) => x.name), ['gltf_pbr']);
   assert.ok(!ss.some((x) => x.kind === 'family' && x.name === 'gltf_pbr'));
   assert.equal(ss[ss.length - 1].kind, 'translates');
@@ -84,8 +92,10 @@ test('the committed Related data covers the common families', () => {
   assert.ok(rel['pbrlib/pbr/mix'].some((x) => x.name === 'layer'));
   assert.ok(!(rel['stdlib/math/normalize'] || []).some((x) => x.name === 'normalmap'));
   assert.ok(!rel['stdlib/math/invertmatrix'].some((x) => x.name === 'invert'));
-  assert.ok(rel['stdlib/math/transformpoint'].some((x) => x.name === 'transformvector'));
+  assert.ok(rel['stdlib/math/sqrt'].some((x) => x.name === 'power'));
+  assert.ok(rel['bxdf/texture2d/UsdUVTexture'].some((x) => x.name === 'image'));
+  assert.ok(!(rel['stdlib/math/multiply'] || []).some((x) => x.kind === 'often'));
   assert.ok(rel['bxdf/pbr/standard_surface'].some((x) => x.kind === 'translates' && x.name === 'gltf_pbr'));
   assert.ok(rel['bxdf/pbr/standard_surface'].some((x) => x.kind === 'often' && x.name === 'surfacematerial'));
-  assert.ok(Object.keys(rel).length >= 220);
+  assert.ok(Object.keys(rel).length >= 150);
 });

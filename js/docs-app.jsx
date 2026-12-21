@@ -107,6 +107,8 @@
         // Identity of a sidebar entry, for "is this the same selection"
         // checks: the name alone can't tell pbrlib's `mix` from stdlib's.
         const selKey = (sel) => sel ? sel.lib + '/' + sel.group + '/' + sel.name : null;
+        // Sections the contents index jumps to: a visible ring when focused from the keyboard.
+        const DOCS_TOC_SECTION = 'rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-fill/60 focus-visible:ring-offset-4 focus-visible:ring-offset-surface-raised';
         // Whether a pending `?sig=`/`?ver=` hint ({keys, ...}) targets `sel`.
         const pendingTargets = (pending, sel) => !!(pending && sel && pending.keys.includes(selKey(sel)));
 
@@ -548,7 +550,7 @@
             [examplesData, genData, selectedNode]);
             // "On this page" index (js/docs/page-contents.jsx) over the sections tagged data-docs-toc.
             const docsPageRef = React.useRef(null);
-            const pageContents = window.useDocsPageSections(docsPageRef, selectedNode ? selKey(selectedNode) : '');
+            const pageContents = window.useDocsPageSections(docsPageRef, selectedNode ? selKey(selectedNode) : '', !inline);
 
             // Auto-generated port tables (nodes with no spec docs): read
             // straight off genData, the pregenerated Layer-2 index, no
@@ -1087,7 +1089,7 @@
                 if (!implPanelOpen || !scrollToImplRef.current) return;
                 scrollToImplRef.current = false;
                 requestAnimationFrame(() => {
-                    const el = document.querySelector('[data-docs-impl-anchor]');
+                    const el = docsPageRef.current && docsPageRef.current.querySelector('[data-docs-impl-anchor]');
                     if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
                 });
             }, [implPanelOpen]);
@@ -1486,7 +1488,7 @@
 
                                         {/* Description: paragraphs before the first table, or a
                                             styled placeholder when the spec has no entry at all. */}
-                                        <div data-docs-toc="Description" className="outline-none">
+                                        <div data-docs-toc="Description" className={DOCS_TOC_SECTION}>
                                         {isUndocumented(selectedNode.info) ? (
                                             <div className="flex items-start gap-3 mt-4 mb-4">
                                                 <div className="w-9 h-9 rounded-[9px] bg-accent-wash/10 border border-accent-wash/25 flex items-center justify-center text-accent-fg shrink-0">
@@ -1525,7 +1527,7 @@
                                         {/* Port tables: from the spec, or, for undocumented
                                             nodes, synthesized from the MaterialX nodedef with
                                             a disclaimer (suppressed above when already shown). */}
-                                        <div data-docs-toc="Inputs and outputs" className="outline-none">
+                                        <div data-docs-toc="Inputs and outputs" className={DOCS_TOC_SECTION}>
                                         {effectiveTables.length > 0 ? (
                                             <div className="space-y-6">
                                                 {isAutoTable && !isUndocumented(selectedNode.info) && <AutoDocNotice />}
@@ -1545,7 +1547,7 @@
 
                                         {/* Notes: prose after/between tables (sub-headings, equations, ...) */}
                                         {selectedNode.info.notes && (
-                                            <div data-docs-toc="Notes" className="outline-none">
+                                            <div data-docs-toc="Notes" className={DOCS_TOC_SECTION}>
                                                 <RichBlocks
                                                     text={selectedNode.info.notes}
                                                     refs={refs}
@@ -1555,7 +1557,7 @@
                                         )}
 
                                         {/* Shading models: translation tables to and from the others (js/docs/translations.jsx). */}
-                                        <div data-docs-toc="Translations" className="outline-none">
+                                        <div data-docs-toc="Translations" className={DOCS_TOC_SECTION}>
                                         {window.DocsTranslations && translationsData && (
                                             <DocsTranslations data={translationsData} model={selectedNode.name} jsonData={jsonData} onOpenNode={openRelated}
                                                 inVSCode={IN_VSCODE} returnHash={inline ? '' : window.location.hash} />
@@ -1563,12 +1565,12 @@
                                         </div>
 
                                         {/* Example materials using this node (js/docs/used-in.jsx). */}
-                                        <div data-docs-toc="Example materials" className="outline-none">
+                                        <div data-docs-toc="Example materials" className={DOCS_TOC_SECTION}>
                                         <DocsUsedInExamples key={selKey(selectedNode)} examples={usedIn} canOpen={!IN_VSCODE && !chromeless} />
                                         </div>
 
                                         {/* Definition changes per MaterialX version (js/docs/node-history.jsx). */}
-                                        <div data-docs-toc="History" className="outline-none">
+                                        <div data-docs-toc="History" className={DOCS_TOC_SECTION}>
                                         {window.DocsNodeHistory && changesData && (
                                             <DocsNodeHistory key={'h:' + selKey(selectedNode)} history={selectedHistory}
                                                 range={[changesData.versions[0], changesData.versions[changesData.versions.length - 1]]}
@@ -1578,7 +1580,7 @@
 
                                         {/* References: footnotes cited by this node */}
                                         {references.length > 0 && (
-                                            <div className="mt-8 pt-6 border-t border-line outline-none" data-docs-toc="References">
+                                            <div className={'mt-8 pt-6 border-t border-line ' + DOCS_TOC_SECTION} data-docs-toc="References">
                                                 <h4 className="text-[11px] font-medium text-fg-subtle mb-3">References</h4>
                                                 <ol className="space-y-2 text-sm text-fg-muted">
                                                     {references.map((r, i) => (
@@ -1600,7 +1602,7 @@
                                         )}
 
                                         {/* Related nodes, last: variants, family, often connected, translations (js/docs/related.jsx). */}
-                                        <div data-docs-toc="Related" className="outline-none">
+                                        <div data-docs-toc="Related" className={DOCS_TOC_SECTION}>
                                         {window.DocsRelatedStrip && relatedData && (
                                             <DocsRelatedStrip items={relatedData[selKey(selectedNode)]} jsonData={jsonData} onOpen={openRelated} />
                                         )}

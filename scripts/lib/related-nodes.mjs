@@ -1,12 +1,15 @@
-// scripts/lib/related-nodes.mjs: the node page's Related strip (js/gen/
-// nodelib-related.json). Groups, in order: 2D/3D variants, the same family (curated
-// families, else the spec section, else the nodegroup), nodes often connected in the
-// example materials, and the models a shading model translates to or from.
+// scripts/lib/related-nodes.mjs: the node page's Related strip (js/gen/nodelib-related.json).
+// Groups: 2D/3D variants, the same (curated) family, spec neighbours in small sections,
+// nodes often connected in the example materials, and shading-model translations.
 
 // Per-group caps; a node listed by an earlier group is not repeated.
-const CAPS = { variant: 2, family: 4, often: 3, translates: 3 };
+const CAPS = { variant: 2, family: 4, nearby: 2, often: 3, translates: 3 };
 // A connection counts as "often" when at least this many different examples make it.
-const MIN_EXAMPLES = 2;
+const MIN_EXAMPLES = 3;
+// Spec sections (or spec-less nodegroups) up to this size give neighbour suggestions.
+const SMALL_GROUP = 8;
+// Utility nodes wired everywhere: "often connected" says nothing about them.
+const HUBS = new Set(["add", "subtract", "multiply", "divide", "mix", "dot", "constant", "convert", "clamp", "extract", "combine2", "combine3", "combine4", "separate2", "separate3", "separate4"]);
 
 // members: "name" or "group/name" (for names filed in several groups).
 // lines: target -> difference line, worded from that node's spec description.
@@ -129,6 +132,16 @@ export const FAMILIES = [
   { id: "logic", members: ["and", "or", "xor", "not"], lines: {} },
   { id: "matrix", members: ["transpose", "determinant", "invertmatrix", "creatematrix", "transformmatrix"], lines: {} },
   { id: "lights", members: ["point_light", "directional_light", "spot_light"], lines: {} },
+  { id: "vector-math", members: ["dotproduct", "crossproduct", "normalize", "magnitude", "distance"], lines: {} },
+  { id: "exponent", members: ["power", "safepower", "sqrt", "exp", "ln"], lines: {} },
+  { id: "gltf-images", members: ["gltf_image", "gltf_colorimage", "gltf_normalmap", "gltf_anisotropy_image", "gltf_iridescence_thickness"], lines: {} },
+  // Pairs: a node and its closest counterpart elsewhere in the library.
+  { id: "npr-view", members: ["viewdirection", "facingratio"], lines: {} },
+  { id: "usd-primvar", members: ["UsdPrimvarReader", "geompropvalue"], lines: {} },
+  { id: "usd-transform", members: ["UsdTransform2d", "place2d"], lines: {} },
+  { id: "usd-texture", members: ["UsdUVTexture", "image"], lines: {} },
+  { id: "surface-unlit", members: ["surface_unlit", "pbr/surface"], lines: {} },
+  { id: "displacement", members: ["displacement", "surfacematerial"], lines: {} },
   { id: "translation", members: ["standard_surface_to_open_pbr_surface", "open_pbr_surface_to_standard_surface", "standard_surface_to_gltf_pbr", "standard_surface_to_UsdPreviewSurface"], lines: {} },
 ];
 
@@ -150,11 +163,9 @@ export function firstSentence(md) {
 const dimStem = (n) => { const m = /^(.*?)(2d|3d)$/i.exec(n); return m ? { stem: m[1].toLowerCase(), dim: m[2].toLowerCase() } : null; };
 const shapeStem = (n) => n.toLowerCase().replace(/^(hex)?tiled/, "").replace(/s$/, "");
 
-/** entries: [{ lib, group, name, desc, section }] in spec order (desc: spec markdown or the
- * nodedef doc string; section: the spec section, "" for spec-less nodes). links: { "a:t>b:t":
- * [example indices] }; homeOf(name, type) -> "lib/group/name" key or null; translations:
- * nodelib-translations.json. Returns { "lib/group/name": [{ lib, group, name, kind, line?, curated?, n? }] },
- * kind: variant | family | often | translates. */
+/** entries: [{ lib, group, name, desc, section }] in spec order; links: { "a:t>b:t": [examples] };
+ * homeOf(name, type) -> entry key or null; translations: nodelib-translations.json. Returns
+ * { key: [{ lib, group, name, kind, line?, curated?, n? }] }, kind: variant|family|nearby|often|translates. */
 export function buildRelated(entries, { links = {}, homeOf = () => null, translations = null } = {}) {
   const key = (e) => e.lib + "/" + e.group + "/" + e.name;
   const byKey = new Map(entries.map((e, i) => [key(e), { ...e, order: i }]));
@@ -172,8 +183,9 @@ export function buildRelated(entries, { links = {}, homeOf = () => null, transla
   FAMILIES.forEach((f) => f.members.forEach((m) => {
     const e = resolve(m);
     if (!e) throw new Error(`related family ${f.id}: member ${m} does not resolve to exactly one node`);
-    familyOf.set(key(e), f);
-    if (f.lines[m]) curated.set(key(e), f.lines[m]);
+    if (!familyOf.has(key(e))) familyOf.set(key(e), []);
+    familyOf.get(key(e)).push(f);
+    if (f.lines[m] && !curated.has(key(e))) curated.set(key(e), f.lines[m]);
   }));
   FAMILIES.forEach((f) => Object.keys(f.lines).forEach((m) => {
     if (!f.members.includes(m)) throw new Error(`related family ${f.id}: line for non-member ${m}`);
@@ -183,19 +195,25 @@ export function buildRelated(entries, { links = {}, homeOf = () => null, transla
   const peers = new Map();
   all.forEach((e) => { const g = groupOf(e); if (!peers.has(g)) peers.set(g, []); peers.get(g).push(e); });
 
-  // Connections made in at least MIN_EXAMPLES examples, per node key: [[other key, examples]].
-  const often = new Map();
+  // Distinct examples connecting two entries (union over their type pairs), hubs left out.
+  const pairs = new Map();
   Object.keys(links).forEach((l) => {
-    const n = new Set(links[l]).size;
-    if (n < MIN_EXAMPLES) return;
     const [a, b] = l.split(">").map((x) => { const i = x.lastIndexOf(":"); return homeOf(x.slice(0, i), x.slice(i + 1)); });
     if (!a || !b || a === b || !byKey.has(a) || !byKey.has(b)) return;
+    if (HUBS.has(byKey.get(a).name) || HUBS.has(byKey.get(b).name)) return;
     [[a, b], [b, a]].forEach(([x, y]) => {
-      if (!often.has(x)) often.set(x, new Map());
-      const m = often.get(x);
-      m.set(y, Math.max(m.get(y) || 0, n));
+      if (!pairs.has(x)) pairs.set(x, new Map());
+      const m = pairs.get(x);
+      if (!m.has(y)) m.set(y, new Set());
+      links[l].forEach((i) => m.get(y).add(i));
     });
   });
+  const often = new Map();
+  pairs.forEach((m, x) => m.forEach((ex, y) => {
+    if (ex.size < MIN_EXAMPLES) return;
+    if (!often.has(x)) often.set(x, new Map());
+    often.get(x).set(y, ex.size);
+  }));
 
   const out = {};
   all.forEach((e) => {
@@ -224,29 +242,26 @@ export function buildRelated(entries, { links = {}, homeOf = () => null, transla
       if (own) tr.push(...(byName.get(own.source) || []), ...(byName.get(own.target) || []));
     }
     take("translates", tr);
-    // Family: curated members first (same dimension first), then tiled shape variants, then the
-    // closest spec neighbours in the same section (nodegroup for spec-less nodes).
-    const fam = familyOf.get(k);
+    // Family: curated members (same dimension first), tiled shape variants, and for a spec-less
+    // node without a curated family its small nodegroup. Spec neighbours only in small sections.
+    const fams = familyOf.get(k) || [];
     const famCands = [];
-    if (fam) {
-      const ms = fam.members.map(resolve);
-      const sameDim = (t) => { const td = dimStem(t.name); return !ed || !td || td.dim === ed.dim; };
-      famCands.push(...ms.filter(sameDim), ...ms.filter((t) => !sameDim(t)));
-    }
+    const sameDim = (t) => { const td = dimStem(t.name); return !ed || !td || td.dim === ed.dim; };
+    fams.forEach((f) => { const ms = f.members.map(resolve); famCands.push(...ms.filter(sameDim), ...ms.filter((t) => !sameDim(t))); });
     famCands.push(...all.filter((t) => t.group === e.group && t !== e && shapeStem(t.name) === shapeStem(e.name)));
-    if (!fam) {
-      const near = (peers.get(groupOf(e)) || []).filter((t) => t !== e)
-        .sort((a, b) => Math.abs(a.order - e.order) - Math.abs(b.order - e.order) || b.order - a.order);
-      famCands.push(...near);
-    }
+    const small = (peers.get(groupOf(e)) || []).length <= SMALL_GROUP;
+    const near = small && !fams.length ? (peers.get(groupOf(e)) || []).filter((t) => t !== e)
+      .sort((a, b) => Math.abs(a.order - e.order) - Math.abs(b.order - e.order) || b.order - a.order) : [];
+    if (!e.section) famCands.push(...near);
     take("family", famCands);
+    if (e.section) take("nearby", near);
     // Often connected in the example materials.
     const conn = [...(often.get(k) || new Map()).entries()]
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .map(([o, n]) => ({ t: byKey.get(o), n }));
     take("often", conn);
     if (list.length) {
-      const ORDER = ["variant", "family", "often", "translates"];
+      const ORDER = ["variant", "family", "nearby", "often", "translates"];
       list.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
       out[k] = list.map(({ t, kind, n }) => {
         const r = { lib: t.lib, group: t.group, name: t.name, kind };

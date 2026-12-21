@@ -14,7 +14,8 @@
 
         // Sections present under rootRef (non-empty [data-docs-toc] wrappers), the one being read
         // (topmost section crossing the top third of the scroller), and goTo(index).
-        function useDocsPageSections(rootRef, pageKey) {
+        // enabled: false where the index is not rendered (inline instances); no observers run then.
+        function useDocsPageSections(rootRef, pageKey, enabled = true) {
             const [found, setFound] = React.useState({ labels: [], els: [] });
             const [active, setActive] = React.useState(0);
             const elsRef = React.useRef([]);
@@ -23,7 +24,7 @@
             const holdUntil = React.useRef(0);
             React.useEffect(() => {
                 const root = rootRef.current;
-                if (!root || typeof MutationObserver === 'undefined') return undefined;
+                if (!enabled || !root || typeof MutationObserver === 'undefined') { setFound((p) => (p.els.length ? { labels: [], els: [] } : p)); return undefined; }
                 let frame = 0;
                 const scan = () => {
                     frame = 0;
@@ -37,7 +38,7 @@
                 const mo = new MutationObserver(() => { if (!frame) frame = requestAnimationFrame(scan); });
                 mo.observe(root, { childList: true, subtree: true });
                 return () => { mo.disconnect(); if (frame) cancelAnimationFrame(frame); };
-            }, [rootRef, pageKey]);
+            }, [rootRef, pageKey, enabled]);
             React.useEffect(() => { setActive(0); }, [pageKey]);
             React.useEffect(() => {
                 const els = found.els;

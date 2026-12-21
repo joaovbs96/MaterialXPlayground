@@ -1410,7 +1410,6 @@
     "coat_rotation",
     "coat_normal",
     "coat_affect_color",
-    "coat_affect_roughness",
     "normal",
     "tangent"
    ],
