@@ -14,14 +14,17 @@
             );
         }
 
+        // Values show at most 3 decimals; the full value is the tooltip.
+        const short = (t) => (window.MtlxDocsNumbers && typeof t === 'string' ? window.MtlxDocsNumbers.formatNumbersInText(t) : t);
+        const full = (t) => (window.MtlxDocsNumbers ? window.MtlxDocsNumbers.fullTitle(t) : undefined);
         const HistoryParts = ({ parts }) => parts.map((p, i) => {
             if (typeof p === 'string') return <React.Fragment key={i}>{p}</React.Fragment>;
-            if (p.code != null) return <code key={i} className="font-mono text-fg-soft">{p.code}</code>;
+            if (p.code != null) return <code key={i} className="font-mono text-fg-soft" title={full(p.code)}>{short(p.code)}</code>;
             return (
                 <React.Fragment key={i}>
-                    <code className="font-mono text-fg-muted">{p.arrow[0]}</code>
+                    <code className="font-mono text-fg-muted" title={full(p.arrow[0])}>{short(p.arrow[0])}</code>
                     <span className="text-fg-faint" aria-label="to"> → </span>
-                    <code className="font-mono text-fg-soft">{p.arrow[1]}</code>
+                    <code className="font-mono text-fg-soft" title={full(p.arrow[1])}>{short(p.arrow[1])}</code>
                 </React.Fragment>
             );
         });

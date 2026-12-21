@@ -84,6 +84,9 @@
 
         // Default values: the numeric range chips' font and colour (no box).
         const DEFAULT_VALUE_CLASS = 'text-[0.9em] text-code-inline-fg';
+        // Display-only: at most 3 decimals, the full value on hover (swatches and Copy XML keep it).
+        const shortNum = (text) => (window.MtlxDocsNumbers ? window.MtlxDocsNumbers.formatNumbersInText(text) : text);
+        const fullNum = (text) => (window.MtlxDocsNumbers ? window.MtlxDocsNumbers.fullTitle(text) : undefined);
 
         // color3/color4 default swatch. Values are linear (lin_rec709 unless the
         // document says otherwise), shown through the sRGB transfer, clamped.
@@ -407,7 +410,7 @@
                                                 <DocsGlossary.Provider value={glossOwners[portName + '|' + col] ? { only: glossOwners[portName + '|' + col] } : false}>
                                                 <DocsCodeWords.Provider value={col === 'description' ? codeWords : null}>
                                                 {col === 'default' && cellText
-                                                    ? <span className={DEFAULT_VALUE_CLASS}><DefaultSwatch type={swatchType} value={cellText} /><MathText text={cellText} refs={refs} /></span>
+                                                    ? <span className={DEFAULT_VALUE_CLASS} title={fullNum(cellText)}><DefaultSwatch type={swatchType} value={cellText} /><MathText text={shortNum(cellText)} refs={refs} /></span>
                                                     : col === 'port'
                                                     ? (uiname
                                                         ? <React.Fragment>{portName}<div className="font-sans font-normal text-xs text-fg-muted mt-0.5">{uiname}</div></React.Fragment>
@@ -415,9 +418,11 @@
                                                     : col === 'type'
                                                     ? <TypeCell text={cellText} />
                                                     : fillText
-                                                    ? <span title={LIB_FILL_TITLE}><MathText text={fillText} refs={refs} /><span className="ml-1.5 font-sans text-[10px] text-fg-subtle">library</span></span>
+                                                    ? <span title={fullNum(fillText) ? fillText + '\n' + LIB_FILL_TITLE : LIB_FILL_TITLE}><MathText text={shortNum(fillText)} refs={refs} /><span className="ml-1.5 font-sans text-[10px] text-fg-subtle">library</span></span>
                                                     : rangeTitle
-                                                    ? <span title={rangeTitle}><MathText text={cellText} refs={refs} /></span>
+                                                    ? <span title={fullNum(cellText) ? cellText + '\n' + rangeTitle : rangeTitle}><MathText text={shortNum(cellText)} refs={refs} /></span>
+                                                    : col === 'accepted_values' && fullNum(cellText)
+                                                    ? <span title={cellText}><MathText text={shortNum(cellText)} refs={refs} /></span>
                                                     : <MathText text={cellText} refs={refs} />}
                                                 </DocsCodeWords.Provider>
                                                 </DocsGlossary.Provider>
@@ -478,9 +483,9 @@
                                         <td className="px-3 py-2 text-fg-muted border-r border-line/50 last:border-r-0">{r.kind}</td>
                                         <td className="px-3 py-2 font-mono text-xs border-r border-line/50 last:border-r-0"><TypeCell text={r.types.join(', ')} /></td>
                                         <td className="px-3 py-2 font-mono text-xs text-fg-muted break-all border-r border-line/50 last:border-r-0">
-                                            {r.value && <span className={DEFAULT_VALUE_CLASS}>{r.kind !== 'output' && r.types.length === 1 && <DefaultSwatch type={r.types[0]} value={r.value} />}{r.value}</span>}
+                                            {r.value && <span className={DEFAULT_VALUE_CLASS} title={fullNum(r.value)}>{r.kind !== 'output' && r.types.length === 1 && <DefaultSwatch type={r.types[0]} value={r.value} />}{shortNum(r.value)}</span>}
                                         </td>
-                                        <td className="px-3 py-2 font-mono text-fg-muted break-words border-r border-line/50 last:border-r-0">{r.enums}</td>
+                                        <td className="px-3 py-2 font-mono text-fg-muted break-words border-r border-line/50 last:border-r-0" title={fullNum(r.enums)}>{shortNum(r.enums)}</td>
                                     </tr>
                                 ))}
                             </tbody>

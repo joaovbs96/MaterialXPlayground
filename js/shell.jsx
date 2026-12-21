@@ -143,6 +143,7 @@ const VIEW_DEPS = {
             'js/docs/xml-snippet.js',
             'js/docs/glossary.js',
             'js/docs/history.js',
+            'js/docs/number-format.js',
         ],
         babelScripts: [
             'js/shared/mtlx-ui.jsx',

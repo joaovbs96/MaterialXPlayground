@@ -79,7 +79,7 @@
                                                 <td className="px-4 py-1.5"><code className="font-mono text-fg-soft">{r.target}</code></td>
                                                 <td className="px-4 py-1.5 text-fg-muted whitespace-nowrap">
                                                     {r.how === 'computed' ? 'computed (' + r.note + ')' : r.how === 'constant'
-                                                        ? (r.value != null ? <>constant <code className="font-mono text-fg-soft">{r.value}</code></> : 'constant') : 'direct'}
+                                                        ? (r.value != null ? <>constant <code className="font-mono text-fg-soft" title={window.MtlxDocsNumbers && window.MtlxDocsNumbers.fullTitle(r.value)}>{window.MtlxDocsNumbers ? window.MtlxDocsNumbers.formatNumbersInText(r.value) : r.value}</code></> : 'constant') : 'direct'}
                                                 </td>
                                             </tr>
                                         ))}
