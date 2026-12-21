@@ -3,6 +3,8 @@
 // to the Material Gallery filtered to this node. Loaded as text/babel; exports onto window.
 
         const USED_IN_VISIBLE = 5;
+        // At most five per row, fewer when a card would drop under 8.5rem.
+        const USED_IN_GRID = { gridTemplateColumns: 'repeat(auto-fill, minmax(max(8.5rem, calc((100% - 3.01rem) / 5)), 1fr))' };
         const USED_IN_CHIP = 'inline-flex items-center justify-center gap-1 h-6 px-1.5 rounded-md border text-[11px] font-medium whitespace-nowrap transition-colors border-line-strong/50 bg-chrome/70 text-fg-muted hover:bg-hover hover:border-line-strong hover:text-fg disabled:opacity-40 disabled:pointer-events-none';
         const USED_IN_EXAMPLES_PREFIX = 'resources/Materials/Examples/';
 
@@ -93,15 +95,14 @@
             return (
                 <div>
                     <DocsSectionHeading count={examples.length}>Example materials</DocsSectionHeading>
-                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(184px,1fr))] gap-3" data-docs-used-in>
+                    <ul className="grid gap-3" style={USED_IN_GRID} data-docs-used-in>
                         {shown.map((ex) => (
                             <li key={ex.docPath} className="flex min-w-0">
                                 <MtlxMaterialCard name={ex.label} thumb={thumbs[ex.docPath] || null} wrapText
                                     subtitle={ex.familyLabel} subtitleTitle={ex.docPath} frame="border-line"
                                     actions={canOpen ? [['viewer', 'Viewer', 'Open this example in the Material Viewer'], ['graph', 'Graph Editor', 'Open this example in the Graph Editor']].map(([t, label, title]) => (
                                         <button key={t} type="button" onClick={() => open(ex, t)} disabled={!!busy} title={title} aria-label={title + ': ' + ex.label} className={USED_IN_CHIP + ' flex-1'}>
-                                            <MtlxIcon name={t === 'viewer' ? 'cube' : 'transfer'} className="w-3.5 h-3.5 shrink-0" />
-                                            {busy === ex.docPath + '|' + t ? 'Opening…' : label}
+                                            <MtlxIcon name={busy === ex.docPath + '|' + t ? 'refresh' : t === 'viewer' ? 'cube' : 'transfer'} className="w-3.5 h-3.5 shrink-0" />
                                         </button>
                                     )) : null} />
                             </li>
