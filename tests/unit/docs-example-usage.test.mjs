@@ -1,5 +1,5 @@
-// scripts/lib/example-usage.mjs: the "Used in examples" catalog parse and
-// document scan behind js/gen/nodelib-examples.json.
+// scripts/lib/example-usage.mjs: the Presets catalog parse and document
+// scan behind the Related strip's example connections.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

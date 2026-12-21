@@ -1,5 +1,5 @@
-// scripts/lib/example-usage.mjs: the node docs' "Used in examples" reverse
-// index. Catalog = the Presets list in js/shared/mtlx-ui.jsx (MTLX_PRESETS)
+// scripts/lib/example-usage.mjs: example node connections for the Related strip.
+// Catalog = the Presets list in js/shared/mtlx-ui.jsx (MTLX_PRESETS)
 // plus the gallery's committed showcase materials (scripts/build-gallery.mjs).
 
 import { readFile } from "node:fs/promises";
@@ -91,9 +91,8 @@ export function scanDocument(text, known) {
 }
 
 /** catalog: [{label, path} (upstream Examples-relative) | {label, src} (site)].
- * read(kind, relPath) -> text ('upstream' | 'site'). Returns the committed
- * nodelib-examples.json payload plus links: { "a:t>b:t": [example indices] }
- * (build-time only, for the Related strip's "Often connected"). */
+ * read(kind, relPath) -> text ('upstream' | 'site'). Returns { examples, uses }
+ * plus links: { "a:t>b:t": [example indices] } (the Related strip's "Often connected"). */
 export async function buildExampleUsage({ catalog, known, read }) {
   const examples = [];
   const uses = {};

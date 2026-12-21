@@ -4,7 +4,7 @@
 // Pre-generates the Node Library docs (nodelib.json = spec-derived node
 // database, nodelib-index.json = version groups, auto port tables, and
 // impl-target matrix) instead of parsing live in-browser via WASM, plus the
-// examples index, the version history diff (nodelib-changes.json) and the
+// gallery "Uses node" index, the version history diff (nodelib-changes.json) and the
 // Related strip (nodelib-related.json) and translation tables. All
 // are committed; --check verifies without writing, so CI catches drift.
 // Needs network unless vendor/materialx/ is populated.
@@ -32,7 +32,8 @@ import {
   buildImplRows,
 } from "./lib/nodedef-extract.mjs";
 import { parsePresetCatalog, buildExampleUsage, makeExampleReader } from "./lib/example-usage.mjs";
-import { PLAYGROUND_ENTRIES } from "./build-gallery.mjs";
+import { PLAYGROUND_ENTRIES, FAMILY_PREFIXES, FAMILY_LABELS, titleCase } from "./build-gallery.mjs";
+import { EXAMPLES_PREFIX, parseAllowlistExamples, galleryCatalog, authoredNodes, buildNodeUses } from "./lib/node-uses.mjs";
 import { decodeHistory, encodeHistory, serializeHistory, diffHistory, checkHistoryAgainstIndex, summarizeFiles, codeHash, changeKey } from "./lib/nodelib-history.mjs";
 import { buildRelated } from "./lib/related-nodes.mjs";
 import { extractTranslation, splitTranslationName } from "./lib/translation-tables.mjs";
@@ -44,7 +45,7 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 const NODELIB_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib.json");
 const NODELIB_INDEX_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-index.json");
 const NODELIB_STATS_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-stats.json");
-const NODELIB_EXAMPLES_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-examples.json");
+const NODELIB_USES_PATH = path.join(REPO_ROOT, "js", "gen", "nodelib-gallery-uses.json");
 // Committed INPUT (scripts/build-nodelib-history.mjs, network, run per release);
 // this build only reads it, checks it and diffs it into nodelib-changes.json.
 const NODELIB_HISTORY_PATH = path.join(REPO_ROOT, "scripts", "data", "nodelib-history.json");
@@ -57,7 +58,7 @@ const RELATIVE_NODELIB_TRANSLATIONS_PATH = path.relative(REPO_ROOT, NODELIB_TRAN
 const RELATIVE_NODELIB_PATH = path.relative(REPO_ROOT, NODELIB_PATH);
 const RELATIVE_NODELIB_INDEX_PATH = path.relative(REPO_ROOT, NODELIB_INDEX_PATH);
 const RELATIVE_NODELIB_STATS_PATH = path.relative(REPO_ROOT, NODELIB_STATS_PATH);
-const RELATIVE_NODELIB_EXAMPLES_PATH = path.relative(REPO_ROOT, NODELIB_EXAMPLES_PATH);
+const RELATIVE_NODELIB_USES_PATH = path.relative(REPO_ROOT, NODELIB_USES_PATH);
 
 // Curated shading models for js/what-is-materialx.jsx's "By the numbers"
 // caption: real surfaceshader-output nodes, minus plumbing (convert, dot,
@@ -97,6 +98,13 @@ function fail(message) {
  * on Windows since writeFile never translates newlines. */
 function serialize(x) {
   return JSON.stringify(x, null, 1) + "\n";
+}
+
+/** The gallery uses index, one line per material and per node category. */
+function serializeUses(x) {
+  const block = (o) => Object.keys(o).map((k) => JSON.stringify(k) + ":" + JSON.stringify(o[k])).join(",\n");
+  return "{\n\"meta\":" + JSON.stringify(x.meta) + ",\n\"materials\":[\n" + x.materials.map((m) => JSON.stringify(m)).join(",\n")
+    + "\n],\n\"uses\":{\n" + block(x.uses) + "\n}\n}\n";
 }
 
 /** Instantiates the vendored WASM build (mirrors version.mjs's
@@ -253,7 +261,7 @@ async function build() {
     nodes,
   };
 
-  return { db, index, meta };
+  return { db, index, meta, mx, stdlib };
 }
 
 /** Count of lib/group rows in db, NOT unique category names (a few, like
@@ -310,8 +318,8 @@ async function pickExampleStem(dir, preferred) {
   return stems.includes(preferred) ? preferred : (stems[0] || "");
 }
 
-/** "Used in examples" reverse index (scripts/lib/example-usage.mjs): the
- * Presets catalog in js/shared/mtlx-ui.jsx, then the gallery's committed
+/** Example connections for the Related strip (scripts/lib/example-usage.mjs):
+ * the Presets catalog in js/shared/mtlx-ui.jsx, then the gallery's committed
  * showcase materials not already in it. Upstream files read like the spec. */
 async function buildExamples(index, meta) {
   const ui = await readFile(path.join(REPO_ROOT, "js", "shared", "mtlx-ui.jsx"), "utf8");
@@ -321,8 +329,36 @@ async function buildExamples(index, meta) {
   const local = existsSync(path.join(REPO_ROOT, "vendor", "materialx", "manifest.json"));
   log(`examples: ${catalog.length} documents, upstream ones from ${local ? "local vendor/materialx" : `GitHub @ ${meta.tag}`}`);
   const known = new Set(Object.keys(index.nodes));
-  const { links, ...usage } = await buildExampleUsage({ catalog, known, read: makeExampleReader({ repoRoot: REPO_ROOT, tag: meta.tag, local }) });
-  return { data: { meta: { tag: meta.tag }, ...usage }, links };
+  const { links } = await buildExampleUsage({ catalog, known, read: makeExampleReader({ repoRoot: REPO_ROOT, tag: meta.tag, local }) });
+  return links;
+}
+
+/** Gallery "Uses node" index (scripts/lib/node-uses.mjs) over every gallery
+ * material, each authored node resolved to its nodedef by MaterialX. The
+ * upstream list is .vscodeignore's allowlist, so CI needs no directory listing. */
+async function buildGalleryUses(index, meta, mx, stdlib) {
+  const upstream = parseAllowlistExamples(await readFile(path.join(REPO_ROOT, ".vscodeignore"), "utf8"));
+  const local = existsSync(path.join(REPO_ROOT, "vendor", "materialx", "manifest.json"));
+  if (local) {
+    const dir = path.join(REPO_ROOT, "vendor", "materialx", ...EXAMPLES_PREFIX.split("/").filter(Boolean));
+    const onDisk = [];
+    for (const fam of (await readdir(dir, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name).sort()) {
+      (await readdir(path.join(dir, fam))).filter((f) => f.endsWith(".mtlx")).sort().forEach((f) => onDisk.push(fam + "/" + f));
+    }
+    const listed = upstream.map((e) => e.family + "/" + e.fileName);
+    if (onDisk.join("\n") !== listed.join("\n")) fail("gallery uses: .vscodeignore's example allowlist differs from vendor/materialx; update .vscodeignore (scripts/check-vsix-files.mjs)");
+  }
+  const materials = galleryCatalog(upstream, PLAYGROUND_ENTRIES, { familyPrefixes: FAMILY_PREFIXES, familyLabels: FAMILY_LABELS, titleCase });
+  const reader = makeExampleReader({ repoRoot: REPO_ROOT, tag: meta.tag, local });
+  const read = (docPath) => (docPath.startsWith(EXAMPLES_PREFIX) ? reader("upstream", docPath.slice(EXAMPLES_PREFIX.length)) : reader("site", docPath));
+  const libraryNodeDefs = new Set();
+  Object.values(index.nodes).forEach((top) => {
+    const homes = top.homes ? Object.values(top.homes).flatMap((g) => Object.values(g)) : [top];
+    homes.forEach((h) => (h.sigGroups || []).forEach((sg) => (sg.versions || []).forEach((v) => libraryNodeDefs.add(v.name))));
+  });
+  log(`gallery uses: ${materials.length} materials, ${libraryNodeDefs.size} library nodedefs`);
+  const data = await buildNodeUses({ materials, read, nodesOf: (text) => authoredNodes(mx, stdlib, text), libraryNodeDefs });
+  return { meta: { tag: meta.tag }, ...data };
 }
 
 /** The newest history version must summarise exactly like the committed
@@ -607,12 +643,15 @@ function runSanityChecks(db, index, extra) {
   }
   check((extra.translations.models.standard_surface || []).length >= 4, "nodelib-translations: standard_surface has fewer than 4 translations");
 
-  // "Used in examples": the catalog parsed and the common shaders found.
-  const ex = extra.examples;
-  check(ex.examples.length >= 15, `nodelib-examples has ${ex.examples.length} examples, expected >= 15`);
+  // Gallery "Uses node": the full catalog, common nodes found, library internals excluded.
+  const gu = extra.galleryUses;
+  check(gu.materials.length >= 50, `nodelib-gallery-uses has ${gu.materials.length} materials, expected >= 50`);
   for (const name of ["standard_surface", "open_pbr_surface", "image", "fractal3d"]) {
-    check(!!ex.uses[name], `nodelib-examples has no example using '${name}'`);
+    check(!!gu.uses[name], `nodelib-gallery-uses has no material using '${name}'`);
   }
+  const jade = gu.materials.findIndex((m) => m.id === "standard_surface_jade");
+  const jadeUses = Object.keys(gu.uses).filter((c) => Object.values(gu.uses[c]).some((l) => l.some(([i]) => i === jade)));
+  check(jadeUses.join() === "standard_surface,surfacematerial", `nodelib-gallery-uses: jade uses ${jadeUses.join()}, expected only its own nodes`);
 
   return problems;
 }
@@ -635,7 +674,7 @@ function buildStats(db, index, meta, extra) {
 }
 
 async function main() {
-  const { db, index, meta } = await build();
+  const { db, index, meta, mx, stdlib } = await build();
 
   const extra = {
     convertNodedefs: countCategoryNodedefs(index, "convert"),
@@ -643,13 +682,13 @@ async function main() {
     translationGraphs: await countMtlxFiles(TRANSLATION_DIR),
     translationExample: await pickExampleStem(TRANSLATION_DIR, "standard_surface_to_gltf_pbr"),
   };
-  const examples = await buildExamples(index, meta);
-  extra.examples = examples.data;
+  const exampleLinks = await buildExamples(index, meta);
+  extra.galleryUses = await buildGalleryUses(index, meta, mx, stdlib);
   const hist = await buildChanges();
   extra.historyVersions = hist.versions;
   extra.changes = hist.changes;
   extra.translations = await buildTranslations(db, index);
-  extra.related = buildRelatedData(db, index, examples.links, extra.translations);
+  extra.related = buildRelatedData(db, index, exampleLinks, extra.translations);
 
   const problems = runSanityChecks(db, index, extra);
   if (problems.length > 0) {
@@ -661,7 +700,7 @@ async function main() {
   const dbSerialized = serialize(db);
   const indexSerialized = serialize(index);
   const statsSerialized = serialize(buildStats(db, index, meta, extra));
-  const examplesSerialized = serialize(extra.examples);
+  const usesSerialized = serializeUses(extra.galleryUses);
   const changesSerialized = serializeChanges(extra.changes);
   const translationsSerialized = serialize(extra.translations);
   const relatedSerialized = "{\n" + Object.keys(extra.related).map((k) => JSON.stringify(k) + ":" + JSON.stringify(extra.related[k])).join(",\n") + "\n}\n";
@@ -673,7 +712,7 @@ async function main() {
       [RELATIVE_NODELIB_PATH, NODELIB_PATH, dbSerialized],
       [RELATIVE_NODELIB_INDEX_PATH, NODELIB_INDEX_PATH, indexSerialized],
       [RELATIVE_NODELIB_STATS_PATH, NODELIB_STATS_PATH, statsSerialized],
-      [RELATIVE_NODELIB_EXAMPLES_PATH, NODELIB_EXAMPLES_PATH, examplesSerialized],
+      [RELATIVE_NODELIB_USES_PATH, NODELIB_USES_PATH, usesSerialized],
       [RELATIVE_NODELIB_CHANGES_PATH, NODELIB_CHANGES_PATH, changesSerialized],
       [RELATIVE_NODELIB_RELATED_PATH, NODELIB_RELATED_PATH, relatedSerialized],
       [RELATIVE_NODELIB_TRANSLATIONS_PATH, NODELIB_TRANSLATIONS_PATH, translationsSerialized],
@@ -691,7 +730,7 @@ async function main() {
     }
 
     if (stale) process.exit(1);
-    log(`OK: ${RELATIVE_NODELIB_PATH}, ${RELATIVE_NODELIB_INDEX_PATH}, ${RELATIVE_NODELIB_STATS_PATH}, ${RELATIVE_NODELIB_EXAMPLES_PATH}, ${RELATIVE_NODELIB_CHANGES_PATH}, ${RELATIVE_NODELIB_RELATED_PATH} and ${RELATIVE_NODELIB_TRANSLATIONS_PATH} match a fresh build.`);
+    log(`OK: ${RELATIVE_NODELIB_PATH}, ${RELATIVE_NODELIB_INDEX_PATH}, ${RELATIVE_NODELIB_STATS_PATH}, ${RELATIVE_NODELIB_USES_PATH}, ${RELATIVE_NODELIB_CHANGES_PATH}, ${RELATIVE_NODELIB_RELATED_PATH} and ${RELATIVE_NODELIB_TRANSLATIONS_PATH} match a fresh build.`);
     return;
   }
 
@@ -699,14 +738,14 @@ async function main() {
   await writeFile(NODELIB_PATH, dbSerialized);
   await writeFile(NODELIB_INDEX_PATH, indexSerialized);
   await writeFile(NODELIB_STATS_PATH, statsSerialized);
-  await writeFile(NODELIB_EXAMPLES_PATH, examplesSerialized);
+  await writeFile(NODELIB_USES_PATH, usesSerialized);
   await writeFile(NODELIB_CHANGES_PATH, changesSerialized);
   await writeFile(NODELIB_RELATED_PATH, relatedSerialized);
   await writeFile(NODELIB_TRANSLATIONS_PATH, translationsSerialized);
   log(`wrote ${RELATIVE_NODELIB_PATH}: ${Buffer.byteLength(dbSerialized)} bytes`);
   log(`wrote ${RELATIVE_NODELIB_INDEX_PATH}: ${Buffer.byteLength(indexSerialized)} bytes`);
   log(`wrote ${RELATIVE_NODELIB_STATS_PATH}: ${Buffer.byteLength(statsSerialized)} bytes`);
-  log(`wrote ${RELATIVE_NODELIB_EXAMPLES_PATH}: ${Buffer.byteLength(examplesSerialized)} bytes`);
+  log(`wrote ${RELATIVE_NODELIB_USES_PATH}: ${Buffer.byteLength(usesSerialized)} bytes`);
   log(`wrote ${RELATIVE_NODELIB_CHANGES_PATH}: ${Buffer.byteLength(changesSerialized)} bytes`);
   log(`wrote ${RELATIVE_NODELIB_RELATED_PATH}: ${Buffer.byteLength(relatedSerialized)} bytes`);
   log(`wrote ${RELATIVE_NODELIB_TRANSLATIONS_PATH}: ${Buffer.byteLength(translationsSerialized)} bytes`);

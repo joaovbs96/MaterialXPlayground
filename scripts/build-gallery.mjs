@@ -24,7 +24,7 @@ const MATERIALX_ROOT = path.join(REPO_ROOT, "vendor", "materialx");
 const MATERIALX_MANIFEST_PATH = path.join(MATERIALX_ROOT, "manifest.json");
 const EXAMPLES_ROOT = path.join(MATERIALX_ROOT, "resources", "Materials", "Examples");
 
-const FAMILY_LABELS = {
+export const FAMILY_LABELS = {
   StandardSurface: "Standard Surface",
   OpenPbr: "OpenPBR",
   GltfPbr: "glTF PBR",
@@ -33,7 +33,7 @@ const FAMILY_LABELS = {
   SimpleHair: "Simple Hair",
 };
 
-const FAMILY_PREFIXES = {
+export const FAMILY_PREFIXES = {
   StandardSurface: "standard_surface_",
   OpenPbr: "open_pbr_",
   GltfPbr: "gltf_pbr_",
@@ -120,7 +120,7 @@ export function normalizeEol(text) {
   return text.replace(/\r\n/g, "\n");
 }
 
-function titleCase(snakeCase) {
+export function titleCase(snakeCase) {
   return snakeCase
     .split("_")
     .filter(Boolean)
