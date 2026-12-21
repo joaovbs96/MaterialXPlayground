@@ -1183,6 +1183,7 @@
             // Port tables: from the spec, or, for undocumented nodes, synthesized from the
             // nodedef with a disclaimer (suppressed when the description already shows it).
             const portsSection = selectedNode && (
+                <React.Fragment>
                 <div data-docs-toc="Inputs and outputs" className={DOCS_TOC_SECTION}>
                 <DocsSectionHeading>Inputs and outputs</DocsSectionHeading>
                 {effectiveTables.length > 0 ? (
@@ -1206,6 +1207,13 @@
                     />
                 )}
                 </div>
+                {/* Translation nodes: what each target input is worked out from (js/docs/translations.jsx). */}
+                <div data-docs-toc="Translation" className={DOCS_TOC_SECTION}>
+                {translation && window.DocsTranslationTable && translationsData && (
+                    <DocsTranslationTable data={translationsData} node={selectedNode.name} inVSCode={IN_VSCODE} returnHash={inline ? '' : window.location.hash} />
+                )}
+                </div>
+                </React.Fragment>
             );
             return (
                 // The grid needs a `relative` host whose first child it can be,
@@ -1575,14 +1583,6 @@
                                         </section>
                                         )}
 
-                                        {/* Shading models: translation tables to and from the others (js/docs/translations.jsx). */}
-                                        <div data-docs-toc="Translations" className={DOCS_TOC_SECTION}>
-                                        {window.DocsTranslations && translationsData && (
-                                            <DocsTranslations data={translationsData} model={selectedNode.name} jsonData={jsonData} onOpenNode={openRelated}
-                                                inVSCode={IN_VSCODE} returnHash={inline ? '' : window.location.hash} />
-                                        )}
-                                        </div>
-
                                         {/* Example materials using this node (js/docs/used-in.jsx). */}
                                         <div data-docs-toc="Example materials" className={DOCS_TOC_SECTION}>
                                         <DocsUsedInExamples key={selKey(selectedNode)} examples={usedIn.items} galleryHref={IN_VSCODE || chromeless ? null : usedIn.href} canOpen={!IN_VSCODE && !chromeless} />
@@ -1619,6 +1619,13 @@
                                                 </ol>
                                             </div>
                                         )}
+
+                                        {/* Shading models: links to the translation nodes (js/docs/translations.jsx). */}
+                                        <div data-docs-toc="Translations" className={DOCS_TOC_SECTION}>
+                                        {window.DocsTranslationLinks && translationsData && (
+                                            <DocsTranslationLinks data={translationsData} model={selectedNode.name} jsonData={jsonData} onOpenNode={openRelated} />
+                                        )}
+                                        </div>
 
                                         {/* Related nodes, last: variants, family, often connected, translations (js/docs/related.jsx). */}
                                         <div data-docs-toc="Related nodes" className={DOCS_TOC_SECTION}>

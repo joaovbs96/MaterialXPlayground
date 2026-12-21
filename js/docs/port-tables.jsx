@@ -640,4 +640,5 @@
             signaturePreviewType, pickTableForType,
             pickTableForVersion, pickTableForInputs, PortTable,
             TranslationPortTables, NodeDefPortsTable, AutoDocNotice, DocsDefaultSwatch: DefaultSwatch,
+            DocsTypeCell: TypeCell, DocsPortName: PortName, DocsModelLabels: MODEL_LABELS,
         });

@@ -261,6 +261,7 @@
       "multiply",
       "subtract"
      ],
+     "steps": 19,
      "expr": {
       "op": "multiply",
       "t": "color3",
@@ -654,6 +655,7 @@
      "via": [
       "mix"
      ],
+     "steps": 1,
      "expr": {
       "op": "mix",
       "t": "float",
@@ -798,6 +800,7 @@
       "multiply",
       "subtract"
      ],
+     "steps": 19,
      "expr": {
       "op": "multiply",
       "t": "color3",
@@ -1200,6 +1203,7 @@
      "via": [
       "power"
      ],
+     "steps": 1,
      "expr": {
       "op": "power",
       "t": "float",
@@ -1306,6 +1310,7 @@
       "ifgreater",
       "multiply"
      ],
+     "steps": 2,
      "expr": {
       "op": "ifgreater",
       "t": "float",
@@ -1381,6 +1386,7 @@
      "via": [
       "convert"
      ],
+     "steps": 1,
      "expr": {
       "op": "convert",
       "t": "color3",
@@ -1618,6 +1624,7 @@
       "mix",
       "multiply"
      ],
+     "steps": 9,
      "expr": {
       "op": "mix",
       "t": "color3",
@@ -1768,6 +1775,7 @@
       "separate2",
       "sqrt"
      ],
+     "steps": 3,
      "expr": {
       "op": "sqrt",
       "t": "float",
@@ -1844,6 +1852,7 @@
       "sqrt",
       "subtract"
      ],
+     "steps": 7,
      "expr": {
       "op": "ifgreatereq",
       "t": "float",
@@ -1984,6 +1993,7 @@
       "constant",
       "multiply"
      ],
+     "steps": 2,
      "expr": {
       "op": "multiply",
       "t": "float",
@@ -2027,6 +2037,7 @@
       "convert",
       "subtract"
      ],
+     "steps": 2,
      "expr": {
       "op": "subtract",
       "t": "float",
@@ -2060,6 +2071,7 @@
      "via": [
       "ifgreater"
      ],
+     "steps": 2,
      "expr": {
       "op": "ifgreater",
       "t": "color3",
@@ -2128,6 +2140,7 @@
      "via": [
       "multiply"
      ],
+     "steps": 1,
      "expr": {
       "op": "multiply",
       "t": "color3",
@@ -2154,6 +2167,7 @@
       "ifgreater",
       "sqrt"
      ],
+     "steps": 2,
      "expr": {
       "op": "sqrt",
       "t": "float",
@@ -2197,6 +2211,7 @@
       "ifequal",
       "multiply"
      ],
+     "steps": 8,
      "expr": {
       "op": "ifequal",
       "t": "float",
@@ -2299,6 +2314,7 @@
      "via": [
       "ifgreater"
      ],
+     "steps": 1,
      "expr": {
       "op": "ifgreater",
       "t": "float",
@@ -2333,6 +2349,7 @@
      "via": [
       "ifgreater"
      ],
+     "steps": 1,
      "expr": {
       "op": "ifgreater",
       "t": "float",
@@ -2377,6 +2394,7 @@
       "divide",
       "ifequal"
      ],
+     "steps": 2,
      "expr": {
       "op": "ifequal",
       "t": "float",
@@ -2464,6 +2482,7 @@
       "extract",
       "luminance"
      ],
+     "steps": 2,
      "expr": {
       "op": "extract",
       "t": "float",
@@ -2505,6 +2524,7 @@
       "ifequal",
       "luminance"
      ],
+     "steps": 3,
      "expr": {
       "op": "ifequal",
       "t": "integer",
@@ -2827,6 +2847,7 @@
       "mix",
       "multiply"
      ],
+     "steps": 2,
      "expr": {
       "op": "multiply",
       "t": "color3",
@@ -2891,6 +2912,7 @@
      "via": [
       "ifgreater"
      ],
+     "steps": 1,
      "expr": {
       "op": "ifgreater",
       "t": "float",
@@ -2928,6 +2950,7 @@
       "dotproduct",
       "ifequal"
      ],
+     "steps": 3,
      "expr": {
       "op": "ifequal",
       "t": "color3",
@@ -3162,6 +3185,7 @@
      "via": [
       "power"
      ],
+     "steps": 1,
      "expr": {
       "op": "power",
       "t": "float",
@@ -3192,6 +3216,7 @@
       "ifgreater",
       "multiply"
      ],
+     "steps": 2,
      "expr": {
       "op": "ifgreater",
       "t": "float",
@@ -3292,6 +3317,7 @@
       "ifgreater",
       "multiply"
      ],
+     "steps": 2,
      "expr": {
       "op": "ifgreater",
       "t": "float",
@@ -3335,6 +3361,7 @@
      "via": [
       "multiply"
      ],
+     "steps": 2,
      "expr": {
       "op": "multiply",
       "t": "float",
@@ -3393,6 +3420,7 @@
      "via": [
       "extract"
      ],
+     "steps": 1,
      "expr": {
       "op": "extract",
       "t": "float",
@@ -3574,6 +3602,7 @@
       "mix",
       "multiply"
      ],
+     "steps": 4,
      "expr": {
       "op": "multiply",
       "t": "color3",
@@ -3639,6 +3668,7 @@
       "mix",
       "multiply"
      ],
+     "steps": 3,
      "expr": {
       "op": "multiply",
       "t": "color3",
@@ -3715,6 +3745,7 @@
       "dotproduct",
       "multiply"
      ],
+     "steps": 5,
      "expr": {
       "op": "dotproduct",
       "t": "float",
@@ -3784,6 +3815,7 @@
       "divide",
       "dotproduct"
      ],
+     "steps": 4,
      "expr": {
       "op": "dotproduct",
       "t": "float",
@@ -3843,6 +3875,7 @@
       "multiply",
       "subtract"
      ],
+     "steps": 2,
      "expr": {
       "op": "multiply",
       "t": "vector3",

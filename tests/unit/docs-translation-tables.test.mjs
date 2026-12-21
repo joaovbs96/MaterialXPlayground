@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { extractTranslation, splitTranslationName } from '../../scripts/lib/translation-tables.mjs';
+import { extractTranslation, formatExpr, splitTranslationName } from '../../scripts/lib/translation-tables.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -64,4 +64,25 @@ test('the real standard_surface_to_open_pbr graph: base and metalness are direct
   assert.ok(row('coat_weight').sources.includes('coat'));
   assert.ok(row('coat_weight').via.includes('ifgreater'));
   assert.ok(t.rows.every((r) => !r.unknownTarget));
+});
+
+test('formulas and upstream comments', () => {
+  const v = (x) => ({ v: x, t: 'float' });
+  const mul = { op: 'multiply', t: 'float', a: { in1: { op: 'add', t: 'float', a: { in1: { i: 'a' }, in2: v(1) } }, in2: { i: 'b' } } };
+  assert.equal(formatExpr(mul).text, '(a + 1.0) * b');
+  assert.equal(formatExpr({ op: 'mix', t: 'float', a: { bg: { i: 'a' }, fg: { i: 'b' }, mix: { i: 't' } } }).text, 'mix(a, b, t)');
+  assert.equal(formatExpr({ op: 'ifgreater', t: 'float', a: { value1: { i: 'w' }, value2: v(0), in1: { i: 'x' }, in2: v(0) } }).text, 'w > 0.0 ? x : 0.0');
+  assert.equal(formatExpr({ op: 'convert', t: 'color3', a: { in: { i: 'o' } } }).text, 'color3(o)');
+  const xml = `<?xml version="1.0"?><materialx version="1.39">
+    <nodedef name="ND_a_to_b" node="a_to_b"><input name="x" type="float" value="0.5" /><output name="p_out" type="float" /></nodedef>
+    <nodegraph name="NG_a_to_b" nodedef="ND_a_to_b">
+      <!-- Coat -->
+      <!-- Squares the input, approximated by eye. -->
+      <multiply name="m" type="float"><input name="in1" type="float" interfacename="x" /><input name="in2" type="float" interfacename="x" /></multiply>
+      <output name="p_out" type="float" nodename="m" />
+    </nodegraph></materialx>`;
+  const t = extractTranslation(xml, { sourcePorts: ['x'], targetPorts: ['p'] });
+  assert.equal(t.rows[0].formula, 'x * x');
+  assert.deepEqual(t.rows[0].notes, ['Squares the input, approximated by eye.']);
+  assert.deepEqual(t.inputs, [{ n: 'x', t: 'float', v: 0.5 }]);
 });

@@ -348,6 +348,9 @@
                 // today's behavior: only the ReactFlow instance's minZoom=0.1
                 // below applies), so a caller can keep a large graph legible.
                 focusMinZoom,
+                // Opt-in node id to start at instead of the fit: that node at focusZoom (default 1), its
+                // right edge near the right side, centred vertically. Default undefined changes nothing.
+                focusNode,
                 wheel = 'scroll',
                 pan = true,
                 interactive = true,
@@ -681,7 +684,12 @@
                     if (triesLeft > 0) requestAnimationFrame(() => runAutoFocus(triesLeft - 1));
                     return;
                 }
-                if (focusMode === 'reading') {
+                const anchor = focusNode ? nodes.find((n) => n.id === focusNode) : null;
+                if (anchor) {
+                    const zoom = focusZoom === undefined ? 1 : focusZoom;
+                    const pos = anchor.positionAbsolute || anchor.position;
+                    inst.setViewport({ x: rect.width - 40 - (pos.x + anchor.width) * zoom, y: rect.height / 2 - (pos.y + anchor.height / 2) * zoom, zoom });
+                } else if (focusMode === 'reading') {
                     const zoom = focusZoom === undefined ? 1 : focusZoom;
                     const bounds = getNodesBounds(nodes.filter((n) => !n.hidden && (n.type !== 'backdrop' || n.data.minimized)));
                     inst.setCenter(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, { zoom });
@@ -691,7 +699,7 @@
                     if (focusMinZoom !== undefined) fitOpts.minZoom = focusMinZoom;
                     inst.fitView(fitOpts);
                 }
-            }, [focusMode, focusZoom, focusMinZoom]);
+            }, [focusMode, focusZoom, focusMinZoom, focusNode]);
 
             // Keyed on graphVersion (bumped only by a real rebuild above), not
             // `flow`, so a selection-only flow update from onNodesChange never

@@ -68,7 +68,7 @@ export function formatExpr(e) {
 }
 
 /** One translation document -> { nodedef, node, graph, inputs, rows, notes, unmappedTargets,
- * unusedSources, extraSources }. rows: [{ target, type, sources, how, expr, formula?, notes?, ... }];
+ * unusedSources, extraSources }. rows: [{ target, type, sources, how, expr, formula?, steps?, notes?, ... }];
  * how: "direct" (dots from one input), "computed" or "constant"; expr: expression tree. */
 export function extractTranslation(xmlText, { sourcePorts, targetPorts, nodeDefaults = () => ({}) }) {
   const doc = parseXml(xmlText, { comments: true });
@@ -148,7 +148,7 @@ export function extractTranslation(xmlText, { sourcePorts, targetPorts, nodeDefa
     };
     walk(ref);
     const direct = onlyDots && sources.size === 1 && !values.length ? [...sources][0] : null;
-    return { direct, sources: [...sources], via: [...via].sort(), values };
+    return { direct, sources: [...sources], via: [...via].sort(), values, steps: seen.size };
   };
 
   const rows = outputs.map((o) => {
@@ -159,6 +159,8 @@ export function extractTranslation(xmlText, { sourcePorts, targetPorts, nodeDefa
     else if (!t.sources.length) { row.how = "constant"; if (t.values.length === 1) row.value = t.values[0]; }
     else row.how = "computed";
     if (row.how !== "direct" && t.via.length) row.via = t.via;
+    // Nodes upstream of the output, dots included: what its graph excerpt shows.
+    if (row.how === "computed") row.steps = t.steps;
     if (!targetPorts.includes(target)) row.unknownTarget = 1;
     const used = new Set();
     row.expr = exprOf(o, row.type, new Set(), used);
