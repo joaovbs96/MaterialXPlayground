@@ -4,7 +4,7 @@
 
         const TRANSLATION_CHIP = 'inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[11px] font-medium transition-colors border-line-strong/50 bg-chrome/70 text-fg-muted hover:bg-hover hover:border-line-strong hover:text-fg';
         const TRANSLATION_CHIP_ON = 'inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[11px] font-medium transition-colors bg-accent-fill-pressed/30 border-accent-fill/60 text-accent-fg-strong';
-        const TRANSLATION_HEAD = 'text-[11px] font-medium text-fg-subtle mb-1.5';
+        const TRANSLATION_HEAD = 'text-sm font-medium text-fg-muted mb-2';
         const TRANSLATION_LINK = 'text-[11px] text-accent-fg hover:text-accent-fg-strong';
         const TRANSLATION_FIELD = 'w-16 h-6 px-1.5 rounded border border-line-strong/60 bg-surface-base font-mono text-[11px] text-fg tabular-nums focus:outline-none focus:border-accent-fill';
 
@@ -38,7 +38,7 @@
             };
             return (
                 <label className="flex items-center gap-2 min-w-0 text-[11px]">
-                    <code className="font-mono text-fg-soft truncate w-40 shrink-0" title={input.n + ' (' + input.t + ')'}>{input.n}</code>
+                    <code className="font-mono text-fg-soft break-words w-40 shrink-0" title={input.n + ' (' + input.t + ')'}>{input.n}</code>
                     {input.t === 'boolean' ? (
                         <input type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked)} />
                     ) : (
@@ -89,14 +89,10 @@
             const tryInputs = env ? t.inputs.filter((i) => tryNames.has(i.n) && i.n in env) : [];
             const nodeInfo = t.lib && jsonData && jsonData[t.lib] && jsonData[t.lib][t.group] && jsonData[t.lib][t.group][t.node];
             return (
-                <div className="mt-8 pt-6 border-t border-line">
-                    <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
-                        className="flex items-center gap-1 text-[11px] font-medium text-fg-subtle hover:text-fg-soft">
-                        <MtlxIcon name={open ? 'chevron-down' : 'chevron-right'} className="w-3.5 h-3.5" />
-                        Translating to/from other models <span className="tabular-nums text-fg-faint">{list.length}</span>
-                    </button>
+                <div>
+                    <DocsSectionHeading count={list.length} open={open} onToggle={() => setOpen((v) => !v)}>Translations</DocsSectionHeading>
                     {open && (
-                        <div className="mt-3 space-y-4">
+                        <div className="space-y-4">
                             <div className="flex items-center gap-2 flex-wrap">
                                 <span className="text-sm font-medium text-fg-soft">
                                     Translating {cur.dir === 'to' ? 'to' : 'from'} <span className="font-mono">{cur.other}</span>

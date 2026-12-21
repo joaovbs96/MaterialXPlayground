@@ -13,10 +13,10 @@
             return (stripped || target || '').toUpperCase();
         };
 
-        // props: { nodeName, signature, implRows, allTargets, action }. implRows:
-        // pregenerated per-signature array (scripts/build-nodelib.mjs); `signature`
-        // picks one row, else all (collapsed if identical); action: right-aligned control.
-        function ImplTargetMatrix({ nodeName, signature, implRows, allTargets, action }) {
+        // props: { nodeName, signature, implRows, allTargets, action, bare }. implRows:
+        // pregenerated per-signature array (scripts/build-nodelib.mjs); `signature` picks one
+        // row, else all (collapsed if identical); action: right-aligned control; bare: no label.
+        function ImplTargetMatrix({ nodeName, signature, implRows, allTargets, action, bare }) {
             if (!nodeName || implRows == null || !implRows.length) return null;
 
             const bySig = {};
@@ -24,7 +24,7 @@
 
             // Deliberately ignores files/graphFile: two rows with the
             // same target sets but different source files still collapse
-            // to one row: only the ✓/✓*/– pattern needs to match.
+            // to one row: only the explicit/inherited/missing pattern needs to match.
             const sameImpl = (a, b) => a.graph === b.graph
                 && a.targets.length === b.targets.length
                 && a.targets.every((t) => b.targets.indexOf(t) !== -1)
@@ -43,13 +43,16 @@
 
             const targets = allTargets || [];
             const badgeBase = 'px-2 py-0.5 rounded-md border font-mono text-[11px]';
+            const anyInherited = !rows.some((r) => r.graph) && rows.some((r) => targets.some((t) => r.targets.indexOf(t) === -1 && r.inherited.indexOf(t) !== -1));
 
             return (
-                <div className="mt-3 mb-6 text-xs">
+                <div className={bare ? 'text-xs' : 'mt-3 mb-6 text-xs'}>
                     <div className="flex items-start gap-2 flex-wrap">
-                        <span className="text-[11px] font-medium text-fg-subtle pt-0.5">
-                            <GlossaryTerm term="implementation">Implementations</GlossaryTerm>:
-                        </span>
+                        {!bare && (
+                            <span className="text-[11px] font-medium text-fg-subtle pt-0.5">
+                                <GlossaryTerm term="implementation">Implementations</GlossaryTerm>:
+                            </span>
+                        )}
                         <div className="flex flex-col gap-1.5">
                             {rows.map((row, i) => (
                                 <div key={row.key || i} className="flex items-center gap-1.5 flex-wrap">
@@ -90,7 +93,7 @@
                                                         : ' border-line bg-surface-sunken text-fg-disabled'
                                             );
                                             const badgeChildren = (
-                                                <React.Fragment>{explicit ? '✓' : inherited ? '✓*' : '–'} {friendlyTargetLabel(t)}</React.Fragment>
+                                                <React.Fragment>{explicit || inherited ? '✓' : '–'} {friendlyTargetLabel(t)}</React.Fragment>
                                             );
                                             if (href) {
                                                 const title = inherited
@@ -132,6 +135,9 @@
                         </div>
                         {action && <div className="ml-auto shrink-0">{action}</div>}
                     </div>
+                    {anyInherited && (
+                        <p className="mt-2 text-xs text-fg-subtle">Dashed: no implementation of its own; MaterialX uses the GLSL one.</p>
+                    )}
                 </div>
             );
         }

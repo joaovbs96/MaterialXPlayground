@@ -91,10 +91,8 @@
                 }
             };
             return (
-                <div className="mt-8 pt-6 border-t border-line">
-                    <h4 className="text-[11px] font-medium text-fg-subtle mb-3">
-                        Used in example materials <span className="tabular-nums text-fg-faint">{examples.length}</span>
-                    </h4>
+                <div>
+                    <DocsSectionHeading count={examples.length}>Example materials</DocsSectionHeading>
                     <ul className="grid grid-cols-[repeat(auto-fill,minmax(184px,1fr))] gap-3" data-docs-used-in>
                         {shown.map((ex) => (
                             <li key={ex.docPath} className="flex min-w-0">
