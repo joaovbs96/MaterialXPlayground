@@ -1,6 +1,5 @@
 // Unit tests for vscode_extension/src/formatter.js: the xml-formatter
-// re-indent pass validated by scratchpad/fmt-spike (see
-// gate-results.md there for the full corpus check this mirrors).
+// re-indent pass, checked against a corpus of MaterialX documents.
 //
 // Also covers the DocumentFormattingEditProvider /
 // DocumentRangeFormattingEditProvider wiring, tested against a

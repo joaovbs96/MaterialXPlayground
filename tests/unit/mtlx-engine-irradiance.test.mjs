@@ -1,12 +1,9 @@
 // Verifies the GPU cosine-convolved diffuse irradiance map (js/mtlx-engine.js
 // DIFFUSE_ENV_METHOD='convolve') against a CPU reference of the SAME
 // hemispherical integral, and locks in the SH l<=2 truncation error it
-// fixes (see scratchpad/displacement-verified/color-parity/direct-scale/
-// direct-scale.md: SH loses about 9% of a small bright studio softbox's
-// energy at the chart normal). Extends the uniform-dome-only coverage of
-// scratchpad/displacement-verified/color-parity/lighting-cause/
-// sh-uniform-verification-script.mjs with a non-uniform environment that a
-// truncated 9-coefficient basis cannot represent.
+// fixes (SH loses about 9% of a small bright studio softbox's energy at
+// the chart normal), using a non-uniform environment that a truncated
+// 9-coefficient basis cannot represent.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

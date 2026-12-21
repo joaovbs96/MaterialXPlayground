@@ -96,8 +96,7 @@ test('the variance formula: normal-slope and roughness-input variance from dFdx/
   assert.ok(out.includes('float normalVariance = dot(dNx, dNx) + dot(dNy, dNy);'));
   assert.ok(out.includes('float roughnessVariance = dRx * dRx + dRy * dRy;'));
   // Calibrated scale-down and a hard threshold, both far below the Filament
-  // textbook defaults (0.15/0.18): measured on the real engine
-  // (implementation.md), the textbook scale (and an intermediate 0.01/0.15/
+  // textbook defaults (0.15/0.18): measured on the real engine, the textbook scale (and an intermediate 0.01/0.15/
   // 0.06 attempt) both made the speckle metric WORSE end to end, because
   // this material's roughness noise and analytic-displacement normal are
   // fine-grained across nearly the whole surface, not just at outliers.

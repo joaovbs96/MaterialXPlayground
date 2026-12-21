@@ -1,9 +1,6 @@
 // tests/embed/usd-scene-bounce.spec.mjs: "no effect outside the Scene" for
 // the diffuse bounce v3 term (js/mtlx-engine.js's mx_diffuse_bounce_add,
-// injected by patchDiffuseBounceAdd; see
-// scratchpad/displacement-verified/color-parity/bounce/v3-design.md and
-// bounce/implementation.md for the v2 predecessor this replaces). Two
-// independent checks:
+// injected by patchDiffuseBounceAdd). Two independent checks:
 //   1. a plain (non-Scene) #!viewer compile DOES get the
 //      mx_diffuse_bounce_add() call textually (needsLighting:true gives it
 //      the same positionWorld/normalWorld varyings the existing

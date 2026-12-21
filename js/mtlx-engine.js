@@ -531,8 +531,7 @@ const getSpecularEnvMethod = () => SPECULAR_ENV_METHOD;
 // Diffuse environment irradiance method. 'convolve' cosine-convolves the
 // radiance map directly on the GPU into a lat-long irradiance map, accurate
 // under small bright lights where the SH l<=2 reconstruction below loses
-// about 9% of a studio softbox's energy (see
-// scratchpad/displacement-verified/color-parity/direct-scale/direct-scale.md).
+// about 9% of a studio softbox's energy.
 // 'sh' is the original 9-coefficient spherical-harmonic path, kept as the
 // safe-fail target and the one embeds stay pinned to until verified there.
 let DIFFUSE_ENV_METHOD = (() => {

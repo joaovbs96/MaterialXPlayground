@@ -3,8 +3,7 @@
 // xml-formatter package (re-indent only).
 //
 // Attribute order/values, comments, CDATA, processing instructions and
-// self-closing style all pass through unchanged (see the corpus check
-// in scratchpad/fmt-spike/gate-results.md).
+// self-closing style all pass through unchanged.
 //
 // Pure Node core (formatMtlx + helpers): no require('vscode').
 // register() takes vscode as a parameter instead, so the whole file
