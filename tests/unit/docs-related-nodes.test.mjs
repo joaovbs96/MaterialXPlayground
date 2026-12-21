@@ -52,7 +52,9 @@ test('without a curated family: tiled variants, two spec neighbours in sections 
   const entries = syntheticEntries();
   entries.push(...['a1', 'a2', 'a3', 'a4'].map((name) => ({ lib: 'lib', group: 'small', name, desc: '', section: 'Small Nodes' })));
   entries.push(...['b1', 'b2', 'b3', 'b4', 'b5'].map((name) => ({ lib: 'lib', group: 'big', name, desc: '', section: 'Big Nodes' })));
+  entries.push(...['c1', 'c2'].map((name) => ({ lib: 'lib', group: 'conv', name, desc: '', section: 'Convolution Nodes' })));
   const r = buildRelated(entries);
+  assert.equal(r['lib/conv/c1'], undefined);
   assert.deepEqual(r['lib/shapes/circle'].map((x) => [x.name, x.kind]), [['tiledcircles', 'family']]);
   assert.equal(r['lib/shapes/tiledcircles'][0].line, 'A disk pattern.');
   assert.deepEqual(r['lib/small/a2'].map((x) => [x.name, x.kind]), [['a3', 'nearby'], ['a1', 'nearby']]);

@@ -8,6 +8,8 @@ const CAPS = { variant: 2, family: 4, nearby: 2, often: 3, usedwith: 2, translat
 const MIN_EXAMPLES = 3;
 // Spec sections up to this size give neighbour suggestions.
 const SMALL_GROUP = 4;
+// Small sections whose members are not alternatives to each other: no neighbour suggestions.
+const NO_NEARBY = new Set(["PBR Shader Nodes", "Convolution Nodes"]);
 // Utility nodes wired everywhere: "often connected" says nothing about them.
 const HUBS = new Set(["add", "subtract", "multiply", "divide", "mix", "dot", "constant", "convert", "clamp", "extract", "combine2", "combine3", "combine4", "separate2", "separate3", "separate4"]);
 
@@ -279,14 +281,14 @@ export function buildRelated(entries, { links = {}, homeOf = () => null, transla
     const sameDim = (t) => { const td = dimStem(t.name); return !ed || !td || td.dim === ed.dim; };
     const perFam = fams.map((f) => {
       const near = (f.sets || []).filter((x) => x.some((m) => resolve(m) === e)).flat();
-      const ms = [...new Set([...near, ...f.members])].map(resolve);
+      const ms = [...new Set([...near, ...f.members])].map(resolve).filter((t) => t !== e);
       return [...ms.filter(sameDim), ...ms.filter((t) => !sameDim(t))];
     });
     const famCands = [];
     for (let i = 0; perFam.some((l) => i < l.length); i++) perFam.forEach((l) => { if (i < l.length) famCands.push(l[i]); });
     famCands.push(...all.filter((t) => t.group === e.group && t !== e && shapeStem(t.name) === shapeStem(e.name)));
     take("family", famCands);
-    const small = e.section && (peers.get(groupOf(e)) || []).length <= SMALL_GROUP;
+    const small = e.section && !NO_NEARBY.has(e.section) && (peers.get(groupOf(e)) || []).length <= SMALL_GROUP;
     if (small && !fams.length) {
       take("nearby", (peers.get(groupOf(e)) || []).filter((t) => t !== e)
         .sort((a, b) => Math.abs(a.order - e.order) - Math.abs(b.order - e.order) || b.order - a.order));
