@@ -43,7 +43,7 @@ function loadVendoredXmlFormatter(xmlFormatterPath, xmlParserXoPath) {
 
 // Resolves the xml-formatter CJS entry point: tries the committed vendor
 // files (through the contained loader above), then an env-var override
-// (test-only, points at the spike's scratch install). Returns null, never
+// (test-only, points at a separate install). Returns null, never
 // throws (caller decides).
 function resolveXmlFormatter() {
     const vendorDir = path.join(__dirname, '..', '..', 'vendor');
@@ -69,7 +69,7 @@ function getXmlFormatter() {
     return xmlFormatterCache;
 }
 
-// Majority-vote EOL detection, same approach as the spike: counts CRLF
+// Majority-vote EOL detection: counts CRLF
 // vs. lone-LF line endings and picks whichever is more common.
 function detectEol(text) {
     const crlf = (text.match(/\r\n/g) || []).length;
@@ -78,7 +78,7 @@ function detectEol(text) {
 }
 
 // True if self-closing tags use `<x />` (space before the slash), not
-// `<x/>`. Every file checked in the spike uses the spaced form, but
+// `<x/>`. The MaterialX library files use the spaced form, but
 // this stays source-driven rather than assumed.
 function detectSelfClosingSpace(text) {
     const withSpace = (text.match(/[^\s]\s\/>/g) || []).length;
@@ -92,8 +92,8 @@ function indentationFor(options) {
     return insertSpaces ? ' '.repeat(tabSize) : '\t';
 }
 
-// Runs xml-formatter with the re-indent-only options the spike
-// validated. `contextText` supplies EOL/self-closing detection (for a
+// Runs xml-formatter with the re-indent-only options checked
+// against a corpus of MaterialX documents. `contextText` supplies EOL/self-closing detection (for a
 // fragment this is the whole document, matching its surroundings).
 function runXmlFormatter(text, contextText, options) {
     const xmlFormatter = getXmlFormatter();
@@ -205,7 +205,7 @@ function formatXmlPreservingBlankLines(text, contextText, options) {
 //
 // xml-formatter trims the document and drops a trailing newline
 // unconditionally: re-added here when the source had one (the one
-// gap the spike found outside checks a-e).
+// gap the corpus check found).
 function formatMtlx(text, options) {
     options = options || {};
     const eol = options.eol || detectEol(text);
