@@ -293,26 +293,72 @@
             return out;
         };
 
+        // Long code blocks (shading-model definitions) show their first lines with a Show all toggle.
+        const CODE_BLOCK_VISIBLE_LINES = 20;
+        function DocsCodeBlock({ code }) {
+            const [open, setOpen] = React.useState(false);
+            const lines = code.split('\n');
+            const long = lines.length > CODE_BLOCK_VISIBLE_LINES + 4;
+            const shown = long && !open ? lines.slice(0, CODE_BLOCK_VISIBLE_LINES).join('\n') : code;
+            return (
+                <div className="mb-4">
+                    <pre className={CODE_BLOCK_CLASS + ' whitespace-pre-wrap break-normal [overflow-wrap:anywhere]'
+                        + (long && !open ? ' rounded-b-none border-b-0 [mask-image:linear-gradient(to_bottom,black_70%,transparent)]' : '')}>{shown}</pre>
+                    {long && (
+                        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
+                            className={'flex items-center gap-1 w-full px-3.5 py-1.5 border border-line bg-surface-sunken/60 text-xs font-medium text-accent-fg hover:text-accent-fg-strong hover:bg-hover '
+                                + (open ? 'mt-1 rounded-[10px]' : 'rounded-b-[10px]')}>
+                            <MtlxIcon name={open ? 'chevron-up' : 'chevron-down'} className="w-3.5 h-3.5" />
+                            {open ? 'Show fewer lines' : 'Show all ' + lines.length + ' lines'}
+                        </button>
+                    )}
+                </div>
+            );
+        }
+
+        // Node page section heading; count is an optional muted number, action a right-aligned control.
+        // open/onToggle turn the heading into a disclosure button.
+        function DocsSectionHeading({ children, count, action, open, onToggle }) {
+            const label = (
+                <React.Fragment>
+                    {onToggle && <MtlxIcon name={open ? 'chevron-down' : 'chevron-right'} className="w-4 h-4 self-center text-fg-subtle" />}
+                    <span>{children}</span>
+                    {count != null && <span className="text-sm font-normal tabular-nums text-fg-subtle">{count}</span>}
+                </React.Fragment>
+            );
+            return (
+                <div className={'flex items-center flex-wrap gap-x-3 gap-y-2 pb-2 border-b border-line-subtle ' + (onToggle && !open ? 'mb-0' : 'mb-5')}>
+                    <h3 className="text-lg font-semibold leading-7 text-fg tracking-[-0.01em]">
+                        {onToggle ? (
+                            <button type="button" onClick={onToggle} aria-expanded={!!open}
+                                className="flex items-baseline gap-2 text-left hover:text-accent-fg-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-fill/60 rounded">
+                                {label}
+                            </button>
+                        ) : <span className="flex items-baseline gap-2">{label}</span>}
+                    </h3>
+                    {action && <div className="ml-auto">{action}</div>}
+                </div>
+            );
+        }
+
         const RichBlocks = React.memo(function RichBlocks({ text, refs, className }) {
             if (!text) return null;
             return (
                 <div className={className}>
                     {splitRichBlocks(text).map((block, i) => {
                         if (typeof block !== 'string') {
-                            return (
-                                <pre key={i} className={CODE_BLOCK_CLASS + ' mb-3 whitespace-pre-wrap break-normal [overflow-wrap:anywhere]'}>{block.code}</pre>
-                            );
+                            return <DocsCodeBlock key={i} code={block.code} />;
                         }
                         const h = block.match(SUBHEADING_RE);
                         if (h) {
                             return (
-                                <h4 key={i} className="text-xs font-medium text-fg mt-5 mb-2">
+                                <h4 key={i} className="text-base font-semibold text-fg mt-6 mb-2 first:mt-0">
                                     {h[1]}
                                 </h4>
                             );
                         }
                         return (
-                            <p key={i} className="text-sm leading-6 text-fg-muted mb-3">
+                            <p key={i} className="max-w-[56rem] text-sm leading-6 text-fg-muted mb-3">
                                 <DocsGlossary.Provider value={true}><MathText text={block} refs={refs} /></DocsGlossary.Provider>
                             </p>
                         );
@@ -349,5 +395,5 @@
         // outside this file (repo-wide grep checked) — used internally
         // only, so they're omitted from the export below.
         Object.assign(window, {
-            MathText, RichBlocks, DocsCodeWords, codeWordsRegExp, DocsGlossary, GlossaryTerm, glossaryCellOwners,
+            MathText, RichBlocks, DocsCodeBlock, DocsSectionHeading, DocsCodeWords, codeWordsRegExp, DocsGlossary, GlossaryTerm, glossaryCellOwners,
         });
