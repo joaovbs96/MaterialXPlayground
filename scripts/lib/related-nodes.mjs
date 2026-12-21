@@ -135,6 +135,19 @@ export const FAMILIES = [
   { id: "vector-math", members: ["dotproduct", "crossproduct", "normalize", "magnitude", "distance"], lines: {} },
   { id: "exponent", members: ["power", "safepower", "sqrt", "exp", "ln"], lines: {} },
   { id: "gltf-images", members: ["gltf_image", "gltf_colorimage", "gltf_normalmap", "gltf_anisotropy_image", "gltf_iridescence_thickness"], lines: {} },
+  { id: "lama-closures", members: ["LamaDiffuse", "LamaConductor", "LamaDielectric", "LamaGeneralizedSchlick", "LamaSheen", "LamaSSS", "LamaTranslucent", "LamaIridescence", "LamaEmission"], lines: {} },
+  { id: "lama-combine", members: ["LamaLayer", "LamaMix", "LamaAdd", "LamaSurface"], lines: {} },
+  // sets: members of the same colour space are listed first.
+  {
+    id: "colour-transforms", lines: {},
+    members: ["g18_rec709_to_lin_rec709", "g22_rec709_to_lin_rec709", "rec709_display_to_lin_rec709", "srgb_texture_to_lin_rec709",
+      "acescg_to_lin_rec709", "g22_ap1_to_lin_rec709", "srgb_ap1_scene_to_lin_rec709", "lin_ap0_scene_to_lin_rec709",
+      "adobergb_to_lin_rec709", "lin_adobergb_to_lin_rec709", "srgb_displayp3_to_lin_rec709", "lin_displayp3_to_lin_rec709",
+      "lin_rec2020_scene_to_lin_rec709", "lin_ciexyzd65_scene_to_lin_rec709"],
+    sets: [["g18_rec709_to_lin_rec709", "g22_rec709_to_lin_rec709", "rec709_display_to_lin_rec709", "srgb_texture_to_lin_rec709"],
+      ["acescg_to_lin_rec709", "g22_ap1_to_lin_rec709", "srgb_ap1_scene_to_lin_rec709", "lin_ap0_scene_to_lin_rec709"],
+      ["adobergb_to_lin_rec709", "lin_adobergb_to_lin_rec709"], ["srgb_displayp3_to_lin_rec709", "lin_displayp3_to_lin_rec709"]],
+  },
   // Pairs: a node and its closest counterpart elsewhere in the library.
   { id: "npr-view", members: ["viewdirection", "facingratio"], lines: {} },
   { id: "usd-primvar", members: ["UsdPrimvarReader", "geompropvalue"], lines: {} },
@@ -247,7 +260,11 @@ export function buildRelated(entries, { links = {}, homeOf = () => null, transla
     const fams = familyOf.get(k) || [];
     const famCands = [];
     const sameDim = (t) => { const td = dimStem(t.name); return !ed || !td || td.dim === ed.dim; };
-    fams.forEach((f) => { const ms = f.members.map(resolve); famCands.push(...ms.filter(sameDim), ...ms.filter((t) => !sameDim(t))); });
+    fams.forEach((f) => {
+      const set = (f.sets || []).find((x) => x.some((m) => resolve(m) === e)) || [];
+      const ms = [...set, ...f.members.filter((m) => !set.includes(m))].map(resolve);
+      famCands.push(...ms.filter(sameDim), ...ms.filter((t) => !sameDim(t)));
+    });
     famCands.push(...all.filter((t) => t.group === e.group && t !== e && shapeStem(t.name) === shapeStem(e.name)));
     const small = (peers.get(groupOf(e)) || []).length <= SMALL_GROUP;
     const near = small && !fams.length ? (peers.get(groupOf(e)) || []).filter((t) => t !== e)

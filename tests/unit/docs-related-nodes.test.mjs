@@ -97,5 +97,8 @@ test('the committed Related data covers the common families', () => {
   assert.ok(!(rel['stdlib/math/multiply'] || []).some((x) => x.kind === 'often'));
   assert.ok(rel['bxdf/pbr/standard_surface'].some((x) => x.kind === 'translates' && x.name === 'gltf_pbr'));
   assert.ok(rel['bxdf/pbr/standard_surface'].some((x) => x.kind === 'often' && x.name === 'surfacematerial'));
-  assert.ok(Object.keys(rel).length >= 150);
+  assert.ok(Object.keys(rel).length >= 180);
+  assert.ok(rel['bxdf/lama/pbr/LamaLayer'].some((x) => x.name === 'LamaMix'));
+  // Same colour space first.
+  assert.deepEqual(rel['cmlib/colortransform/lin_displayp3_to_lin_rec709'][0].name, 'srgb_displayp3_to_lin_rec709');
 });
