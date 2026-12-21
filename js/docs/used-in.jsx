@@ -1,5 +1,5 @@
 // used-in.jsx: the node page's example materials gallery: a random pick, one per
-// family, from the build-time "Uses node" index (js/shared/node-uses.js), plus a link
+// family first, from the build-time "Uses node" index (js/shared/node-uses.js), plus a link
 // to the Material Gallery filtered to this node. Loaded as text/babel; exports onto window.
 
         const USED_IN_VISIBLE = 5;
@@ -72,7 +72,7 @@
                 return () => { live = false; };
             }, []);
             const thumbs = React.useMemo(() => exampleThumbs(manifest), [manifest]);
-            // A fresh random pick per mount (the page keys this per node), one per family.
+            // A fresh random pick per mount (the page keys this per node), one per family first.
             const shown = React.useMemo(() => (window.MtlxNodeUses && examples
                 ? window.MtlxNodeUses.pickPerFamily(examples, USED_IN_VISIBLE, usedInRng(), (ex) => ex.family || null)
                 : []), [examples]);

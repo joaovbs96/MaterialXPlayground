@@ -81,19 +81,28 @@ test('the hash filter parses node and nd, drops malformed values and round-trips
   assert.deepEqual(JSON.parse(JSON.stringify(U.parseUsesFilter(hash))), { node: 'mix', nds: ['ND_mix_color3', 'ND_mix_float'] });
 });
 
-test('the seeded per-family pick is deterministic and takes at most one per family', () => {
+test('the seeded pick takes one per family first, then tops up without repeats', () => {
   const items = ['A', 'A', 'A', 'B', 'B', 'C', 'D', 'E', 'F', 'F'].map((family, i) => ({ id: i, family }));
-  const pick = (seed) => U.pickPerFamily(items, 5, U.seededRandom(seed), (it) => it.family).map((it) => it.id);
-  assert.deepEqual(pick(7), pick(7));
+  const pick = (list, seed) => U.pickPerFamily(list, 5, U.seededRandom(seed), (it) => it.family);
+  assert.deepEqual(pick(items, 7).map((it) => it.id), pick(items, 7).map((it) => it.id));
   for (const seed of [1, 2, 3, 42]) {
-    const got = U.pickPerFamily(items, 5, U.seededRandom(seed), (it) => it.family);
+    const got = pick(items, seed);
     assert.equal(got.length, 5);
-    assert.equal(new Set(got.map((it) => it.family)).size, 5);
+    assert.equal(new Set(got.map((it) => it.family)).size, 5, 'six families: five distinct');
   }
   const seen = new Set();
-  for (let seed = 1; seed < 40; seed++) seen.add(pick(seed).join());
+  for (let seed = 1; seed < 40; seed++) seen.add(pick(items, seed).map((it) => it.id).join());
   assert.ok(seen.size > 5, 'different seeds give different picks');
-  assert.equal(U.pickPerFamily(items.slice(0, 3), 5, U.seededRandom(1), (it) => it.family).length, 1);
+  // Two families, seven items: both families lead, then three top-ups, no repeats.
+  const two = ['A', 'A', 'A', 'A', 'A', 'B', 'B'].map((family, i) => ({ id: i, family }));
+  for (const seed of [1, 5, 9]) {
+    const got = pick(two, seed);
+    assert.equal(got.length, 5);
+    assert.equal(new Set(got.map((it) => it.id)).size, 5);
+    assert.equal(got.slice(0, 2).map((it) => it.family).sort().join(), 'A,B');
+  }
+  // Fewer than five in total: all of them.
+  assert.equal(pick(items.slice(0, 3), 1).length, 3);
   const plain = U.pickPerFamily(items, 4, U.seededRandom(3), () => null);
   assert.equal(plain.length, 4);
   assert.equal(new Set(plain.map((it) => it.id)).size, 4);

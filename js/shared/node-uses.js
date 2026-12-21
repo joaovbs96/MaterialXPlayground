@@ -71,8 +71,8 @@
         };
     }
 
-    // Up to `count` items at random, at most one per family (familyOf(item));
-    // when familyOf returns null for every item, a plain random pick.
+    // Up to `count` items at random: one per family first (familyOf(item), families
+    // in random order), then a top-up from the rest; never repeats an item.
     function pickPerFamily(items, count, rng, familyOf) {
         const random = rng || Math.random;
         const shuffle = (arr) => {
@@ -93,7 +93,10 @@
             groups.get(key).push(it);
         });
         if (!grouped) return shuffle(items || []).slice(0, count);
-        return shuffle(Array.from(groups.values())).slice(0, count).map((g) => g[Math.floor(random() * g.length)]);
+        const firsts = shuffle(Array.from(groups.values())).map((g) => g[Math.floor(random() * g.length)]);
+        const picked = firsts.slice(0, count);
+        const rest = shuffle((items || []).filter((it) => picked.indexOf(it) === -1));
+        return picked.concat(rest.slice(0, Math.max(0, count - picked.length)));
     }
 
     window.MtlxNodeUses = { loadNodeUses, materialsUsing, usedNodeDefs, parseUsesFilter, usesFilterHash, seededRandom, pickPerFamily };
