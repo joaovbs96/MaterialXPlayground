@@ -1172,6 +1172,34 @@ const ballBoundingSphere = (sceneGroup, mesh, withFramingGeometry) => {
     return box.getBoundingSphere(new THREE.Sphere());
 };
 
+// Half extents of a node on the camera's tangent plane, from its vertices: a
+// bounding box or sphere would frame the ball noticeably too small.
+const subjectTanExtents = (camera, node) => {
+    node.updateWorldMatrix(true, true);
+    camera.updateMatrixWorld();
+    const toView = camera.matrixWorld.clone().invert();
+    const v = new THREE.Vector3();
+    let x = 0, y = 0;
+    node.traverse((obj) => {
+        const pos = obj.isMesh && obj.geometry && obj.geometry.getAttribute('position');
+        if (!pos) return;
+        const m = new THREE.Matrix4().multiplyMatrices(toView, obj.matrixWorld);
+        for (let i = 0; i < pos.count; i++) {
+            v.fromBufferAttribute(pos, i).applyMatrix4(m);
+            if (v.z >= 0) continue;
+            x = Math.max(x, Math.abs(v.x / v.z));
+            y = Math.max(y, Math.abs(v.y / v.z));
+        }
+    });
+    return { x, y };
+};
+
+// Vertical fov (degrees) that shows those extents whole at any aspect: the
+// limiting dimension of the frame is filled to 88%, leaving a 6% margin.
+const SUBJECT_FILL = 0.88;
+const subjectFitFov = ({ x, y }, aspect) =>
+    2 * Math.atan(Math.max(y, x / aspect) / SUBJECT_FILL) * 180 / Math.PI;
+
 // Pure form of the view's recomputeCameraFov. getSphere is lazy (only called
 // while fullscreenFit is on) so the caller's sphere cache keeps its timing.
 const fullSceneFov = ({
@@ -1457,6 +1485,8 @@ globalThis.MtlxSceneAssembly = {
     adoptSceneCamera,
     ballBoundingSphere,
     fullSceneFov,
+    subjectTanExtents,
+    subjectFitFov,
     configureSceneOrbit,
     applyRendererDisplay,
     createShaderPrewarmer,

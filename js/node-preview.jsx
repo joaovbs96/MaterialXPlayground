@@ -1245,6 +1245,7 @@
                             // (no orbit/zoom), matching the graph
                             // editor's preview. Ignored for other geoms.
                             sceneOrbit: false,
+                            fitSubject: true,
                             autoRotate: rotating,
                             backdrop,
                             isMounted: () => mounted,
@@ -1348,6 +1349,7 @@
                                         needsLighting,
                                         geomName: geom,
                                         sceneOrbit: false,
+                                        fitSubject: true,
                                         autoRotate: rotating,
                                         backdrop,
                                         isMounted: () => mounted,

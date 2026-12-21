@@ -105,7 +105,7 @@ const {
     makePrefilteredTexture, IRRADIANCE_CONV_W, IRRADIANCE_CONV_H, IRRADIANCE_OUT_W, IRRADIANCE_OUT_H,
     IRRADIANCE_GLSL, ensureConvolvedIrradiance, makeConvolvedIrradianceTexture, resolveShadingEnv,
     buildEnvFromParsedTexture, envWithKeyLight, applyThreeToneMappingChunk, applyPeelMaterialMode, effectiveFullSceneVFov,
-    envRotationMatrix3, instantiateShaderballGltf, adoptSceneCamera, fullSceneFov, configureSceneOrbit,
+    envRotationMatrix3, instantiateShaderballGltf, adoptSceneCamera, fullSceneFov, subjectTanExtents, subjectFitFov, configureSceneOrbit,
     createShaderPrewarmer,
 } = MtlxSceneAssembly;
 // Evaluated once at load, as before; the provider returns the cached value.
@@ -4672,6 +4672,9 @@ const createPreviewContent = ({
     // editor); true (docs/viewer) = OrbitControls with pivot/zoom/polar
     // clamp and Box3 containment. Ignored outside full-scene mode.
     sceneOrbit = false,
+    // true keeps the whole subject in frame at every aspect (the docs
+    // previews); false keeps each mode's authored framing.
+    fitSubject = false,
     // Names the <material> element whose displacementshader input to
     // follow (see resolveDisplacementSource); null scans the document.
     materialName = null,
@@ -4731,6 +4734,8 @@ const createPreviewContent = ({
     let fullSceneAuthoredFov = null, fullSceneAuthoredAspect = null, sceneAuthoredPose = null;
     let fullscreenFit = false, ballBoundingSphere = null, sceneOrbitClampBox = null;
     let sceneOrbitFitDist = null, sceneOrbitFitRadius = null;
+    // fitSubject: extents at the default pose, so an orbit or zoom is kept.
+    let subjectExtents = null;
     const rigCount = (lightData && lightData.length) || 0;
     const handleRef = () => (host ? host.handle() : null);
     // Finds (and caches) the ball assembly's world bounding
@@ -4755,6 +4760,10 @@ const createPreviewContent = ({
     // never disagree: starts from effectiveFullSceneVFov, then
     // widens further only while fullscreenFit is on.
     const recomputeCameraFov = () => {
+        if (subjectExtents) {
+            camera.fov = subjectFitFov(subjectExtents, camera.aspect);
+            return;
+        }
         if (fullSceneAuthoredFov == null) return; // non-fullScene modes keep their fixed fov untouched
         camera.fov = fullSceneFov({
             authoredFov: fullSceneAuthoredFov, authoredAspect: fullSceneAuthoredAspect,
@@ -5259,6 +5268,18 @@ const createPreviewContent = ({
                 sceneAuthoredPose = adopted.authoredPose;
                 fullSceneAuthoredFov = adopted.authoredFov;
                 fullSceneAuthoredAspect = adopted.authoredAspect;
+            }
+            if (fitSubject && !flat2d) {
+                if (fullScene && sceneInst.glbCamera) {
+                    subjectExtents = subjectTanExtents(camera, sceneGroup.getObjectByName('shader_ball') || sceneInst.surfaceMesh.parent);
+                } else {
+                    // The orbit geometries fit a unit sphere at the origin; its
+                    // silhouette is the same from every angle.
+                    const tan = Math.tan(Math.asin(1 / camera.position.length()));
+                    subjectExtents = { x: tan, y: tan };
+                }
+                recomputeCameraFov();
+                camera.updateProjectionMatrix();
             }
         },
         // flat2d refits the quad (fitQuadToAspect owns its projection);
