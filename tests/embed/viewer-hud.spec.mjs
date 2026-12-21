@@ -75,7 +75,7 @@ test('Diagnostics button lists material notices and the preset label is gone', a
   await expect(page.getByTestId('viewer-diagnostics-count')).toHaveText(/^[1-9]/, { timeout: WAIT_TIMEOUT });
   await btn.click();
   await expect(page.getByTestId('viewer-diagnostics-popover')).toContainText('Displacement');
-  await page.screenshot({ path: 'C:/Users/joaov/AppData/Local/Temp/mxpt-renders/release-batch/ui-polish/round3-viewer-diagnostics.png' });
+  await page.screenshot({ path: test.info().outputPath('viewer-diagnostics.png') });
   expect(errors).toEqual([]);
 });
 
@@ -88,7 +88,7 @@ test('Compare Statistics tabs show per-document values above the Difference Metr
   await expect(page.getByText('Or pick a preset')).toHaveCount(0);
   await expect(page.getByTestId('compare-metrics')).toContainText('Difference Metrics');
   await page.getByRole('button', { name: 'Load an example pair' }).click();
-  const out = 'C:/Users/joaov/AppData/Local/Temp/mxpt-renders/release-batch/ui-polish/round3-compare-';
+  const out = test.info().outputPath('compare-');
   await expect(page.getByTestId('compare-stat-ssim')).toHaveText(/^\d/, { timeout: WAIT_TIMEOUT });
   const h = async () => (await page.getByTestId('compare-statistics').boundingBox()).height;
   const h0 = await h();

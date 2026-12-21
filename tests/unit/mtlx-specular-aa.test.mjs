@@ -1,10 +1,7 @@
 // Unit coverage for geometric specular anti-aliasing (js/mtlx-engine.js's
-// patchSpecularAA). See
-// scratchpad/displacement-verified/brushed-steel/report.md and
-// scratchpad/displacement-verified/brushed-steel/specular-aa/implementation.md:
-// egg_brushed_steel's specular_roughness is a fine procedural noise field
+// patchSpecularAA). egg_brushed_steel's specular_roughness is a fine procedural noise field
 // under an anisotropic GGX lobe, which sparkles under a single-sample
-// rasterizer the way a multi-sample path tracer (Karma) would not.
+// rasterizer and averages out with many samples per pixel.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

@@ -1184,8 +1184,7 @@ const patchAreaLightSourceCosine = (fs) => {
 // specular_roughness at high object-space frequency, as in
 // egg_brushed_steel), it can vary faster than the pixel footprint, and a
 // single-sample rasterizer turns that into isolated bright specular
-// fireflies a multi-sample path tracer (Karma at 32 spp) integrates away.
-// See scratchpad/displacement-verified/brushed-steel/report.md section 3-4.
+// fireflies that many samples per pixel would integrate away.
 //
 // Widens the alpha pair by the screen-space variance of the shading
 // normal AND of the roughness input that feeds mx_roughness_anisotropy,
