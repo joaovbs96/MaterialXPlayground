@@ -441,14 +441,31 @@ const {
             if (map.size) walk(doc);
             return map;
         };
+        const undoUnshadow = (undo) => {
+            for (let i = undo.length - 1; i >= 0; i--) {
+                const r = undo[i];
+                if (r.attr) mxSetAttr(r.el, r.attr, r.prev);
+                else mxSafe(() => { r.el.setName(r.prev); return true; }, false);
+            }
+            undo.length = 0;
+        };
 
         // Resolves WHAT the preview renders, building transient '__pv_*'
         // wrapper nodes as needed — callers MUST call cleanup() when done.
         // Returns { renderable, label, cleanup, notice }.
+        // A throw after unshadowGraphs still hands the live document its own names back.
         const buildPreviewRenderable = (parsed, target, opts) => {
-            const doc = parsed.doc;
             const renames = []; // { el, attr?, prev }: unshadowGraphs edits, undone last by cleanup
-            const unshadowed = unshadowGraphs(doc, parsed.functionalGraphs, renames);
+            const unshadowed = unshadowGraphs(parsed.doc, parsed.functionalGraphs, renames);
+            try {
+                return buildPreviewRenderableWith(parsed, target, opts, renames, unshadowed);
+            } catch (e) {
+                undoUnshadow(renames);
+                throw e;
+            }
+        };
+        const buildPreviewRenderableWith = (parsed, target, opts, renames, unshadowed) => {
+            const doc = parsed.doc;
             const scopeOf = (s) => (s && unshadowed.get(s)) || s || '';
             // A library implementation scope opened from a node instance
             // (target.originId/originScope, set by graph-app.jsx's
@@ -510,12 +527,7 @@ const {
                     mxSafe(() => { temps[i].container.removeChild(temps[i].name); return true; }, false);
                 }
                 temps.length = 0;
-                for (let i = renames.length - 1; i >= 0; i--) {
-                    const r = renames[i];
-                    if (r.attr) mxSetAttr(r.el, r.attr, r.prev);
-                    else mxSafe(() => { r.el.setName(r.prev); return true; }, false);
-                }
-                renames.length = 0;
+                undoUnshadow(renames);
             };
             const addTempNode = (category, base, type) => {
                 const nm = typeof doc.createValidChildName === 'function'

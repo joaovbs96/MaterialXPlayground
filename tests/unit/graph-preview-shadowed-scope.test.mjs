@@ -79,3 +79,12 @@ for (const ng of ['my_graph', LIBRARY_GRAPH]) {
     assert.equal(await mixBackground(ng, { id: 'n:root1' }), '0.3, 0.3, 0.3');
   });
 }
+
+test('a build that throws after the rename restores graph names and links', async () => {
+  const parsed = await parseMtlxDocumentWith(mx, stdlib, docXml(LIBRARY_GRAPH));
+  const target = { id: 'n:mix1', scope: LIBRARY_GRAPH, get originId() { throw new Error('bad target'); } };
+  assert.throws(() => buildPreviewRenderable(parsed, target, {}), /bad target/);
+  const graphs = vecToArray(parsed.doc.getChildren()).filter((el) => el.getCategory() === 'nodegraph').map((el) => el.getName());
+  assert.deepEqual(graphs, [LIBRARY_GRAPH]);
+  assert.equal(parsed.doc.getNode('root1').getInput('in1').getAttribute('nodegraph'), LIBRARY_GRAPH);
+});
