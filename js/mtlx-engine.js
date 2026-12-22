@@ -764,9 +764,11 @@ const readDroppedItems = async (dataTransfer) => {
     return map;
 };
 
-// Expand any .zip files in the map into their contents (in place).
-const expandZips = async (map) => {
+// Expand any .zip files in the map into their contents (in place). Throws past
+// the limits in js/shared/zip-limits.js; callers then drop the whole map.
+const expandZips = async (map, limits) => {
     let skipped = 0;
+    let reader = null;
     for (const key of Object.keys(map)) {
         if (!/\.zip$/i.test(key)) continue;
         const file = map[key];
@@ -774,14 +776,13 @@ const expandZips = async (map) => {
         if (!window.JSZip) {
             throw new Error('The JSZip library is not loaded: .zip files can\'t be expanded. Reload the page and try again.');
         }
-        const zip = await JSZip.loadAsync(file);
-        const names = Object.keys(zip.files);
-        for (const name of names) {
-            const entry = zip.files[name];
-            if (entry.dir) continue;
-            if (isHiddenSideFile(name)) { skipped++; continue; }
-            map[name] = await entry.async('blob');
-        }
+        reader = reader || window.MtlxZip.createReader(limits || window.MtlxZip.LIMITS.material);
+        const files = await reader.readZip(key, file, (data) => JSZip.loadAsync(data), (name) => {
+            if (!isHiddenSideFile(name)) return true;
+            skipped++;
+            return false;
+        });
+        for (const f of files) map[f.name] = f.data;
     }
     if (skipped) console.info('expandZips: skipped ' + skipped + ' side file(s)');
     return map;
