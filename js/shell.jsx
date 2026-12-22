@@ -1131,7 +1131,7 @@ const DESKTOP_ADVANCED_TAB = builtinDesktopTab('advanced', 'Advanced', ['debugSh
         </React.Fragment>
     ));
 
-// Extra tabs for other builds (a private Path tracer tab): (window.MtlxDesktopSettingsTabs ||= []).push({ id, label, load?,
+// Extra tabs registered by other scripts: (window.MtlxDesktopSettingsTabs ||= []).push({ id, label, load?,
 // defaults, apply, render }). load/defaults return the values; render({ values, set, defaults, ui }) stages with set(patch);
 // apply(values, previous) runs on Apply/OK when changed, may resolve { relaunch: true }; a failure stays inside its tab.
 window.MtlxDesktopSettingsTabs = window.MtlxDesktopSettingsTabs || [];
