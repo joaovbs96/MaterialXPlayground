@@ -159,9 +159,27 @@ test('gunzip: same bytes as pako.ungzip up to the limit, which covers the whole 
   assert.throws(() => MtlxZip.createGunzip({ bytes: KB * KB })(pako, new Uint8Array(50), 'a.ply.gz'), /unknown compression method/);
 });
 
+test('gunzip: a cut-off file is refused, several members and trailing padding are read', () => {
+  const gunzip = (data) => MtlxZip.createGunzip({ bytes: KB * KB })(pako, new Uint8Array(data), 'm/a.ply.gz');
+  const raw = Buffer.from(Array.from({ length: 20000 }, (_, i) => i + ' ' + Math.sin(i)).join('\n'));
+  const gz = zlib.gzipSync(raw);
+  for (const length of [5, 12, gz.length >> 1, gz.length - 8, gz.length - 1]) {
+    assert.throws(() => gunzip(gz.subarray(0, length)), { message: 'Could not read a.ply.gz: the file is incomplete.' }, String(length));
+  }
+  assert.ok(Buffer.from(gunzip(Buffer.concat([gz, Buffer.alloc(100)]))).equals(raw));
+  const members = [raw.subarray(0, 70000), raw.subarray(70000, 70000), raw.subarray(70000)].map((part) => zlib.gzipSync(part));
+  assert.ok(Buffer.from(gunzip(Buffer.concat(members))).equals(raw));
+  assert.throws(() => gunzip(Buffer.concat(members).subarray(0, -1)), /the file is incomplete/);
+  assert.equal(gunzip(zlib.gzipSync('')).length, 0);
+  assert.equal(gunzip(zlib.gzipSync(Buffer.alloc(32 * KB))).length, 32 * KB);
+  // The limit counts all members together.
+  const small = zlib.gzipSync(Buffer.alloc(60 * KB));
+  assert.throws(() => MtlxZip.createGunzip({ bytes: 100 * KB })(pako, new Uint8Array(Buffer.concat([small, small])), 'a.ply.gz'), { name: 'ZipLimitError' });
+});
+
 test('a pbrt scene stops at an oversized .ply.gz instead of loading without it', async () => {
   const files = [
-    { path: 's.pbrt', data: new TextEncoder().encode('Camera "perspective"\nWorldBegin\nShape "plymesh" "string filename" "a.ply.gz"') },
+    { path: 's.pbrt', data: new TextEncoder().encode('Camera "perspective"\nWorldBegin\nShape "plymesh" "string filename" "a.ply.gz"\nShape "trianglemesh" "point3 P" [0 0 0 1 0 0 0 1 0] "integer indices" [0 1 2]') },
     { path: 'a.ply.gz', data: new Uint8Array(zlib.gzipSync(Buffer.alloc(100 * KB))) },
   ];
   const load = (bytes) => {
@@ -170,8 +188,12 @@ test('a pbrt scene stops at an oversized .ply.gz instead of loading without it',
     const triangle = { positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), normals: null, uvs: null, indices: new Uint32Array([0, 1, 2]) };
     return loadPbrtStage({ files, rootPath: 's.pbrt', decodePly: () => triangle }).finally(() => { delete globalThis.pako; globalThis.MtlxZip = MtlxZip; });
   };
-  assert.equal((await load(100 * KB)).meshes.length, 1);
+  assert.equal((await load(100 * KB)).meshes.length, 2);
   await assert.rejects(load(50 * KB), /Could not read a\.ply\.gz: it unpacks to more than/);
+  files[1].data = files[1].data.subarray(0, 60);
+  const cut = await load(100 * KB);
+  assert.equal(cut.meshes.length, 1);
+  assert.ok(cut.warnings.includes('Shape skipped: Could not read a.ply.gz: the file is incomplete.'), cut.warnings.join('|'));
 });
 
 test('the file count matches the desktop app', () => {

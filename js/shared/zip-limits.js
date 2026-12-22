@@ -21,8 +21,9 @@
     const formatBytes = (n) => (n >= GIB ? +(n / GIB).toFixed(1) + ' GiB' : +(n / MIB).toFixed(1) + ' MiB');
     const formatCount = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
 
+    const readError = (name, reason) => new Error('Could not read ' + String(name).replace(/\\/g, '/').split('/').pop() + ': ' + reason + '.');
     const limitError = (name, reason) => {
-        const err = new Error('Could not read ' + String(name).replace(/\\/g, '/').split('/').pop() + ': ' + reason + '.');
+        const err = readError(name, reason);
         err.name = 'ZipLimitError';
         return err;
     };
@@ -150,25 +151,38 @@
         return { readZip };
     };
 
-    // pako.ungzip with the byte limit, summed over all calls of one load. pako
+    // Gunzip with the byte limit, summed over all calls of one load. Unlike
+    // pako.ungzip it refuses a cut-off file and reads every gzip member. pako
     // calls onData synchronously, so throwing there stops it.
     const createGunzip = (limits) => {
         let bytesLeft = limits.bytes;
         let calls = 0;
         return (pako, bytes, path) => {
             const together = calls++ ? ' together with the other .gz files' : '';
-            const inflator = new pako.Inflate();
-            const collect = inflator.onData;
+            const members = [];
             let size = 0;
-            inflator.onData = function (chunk) {
-                size += chunk.length;
-                if (size > bytesLeft) throw limitError(path, 'it unpacks to more than ' + formatBytes(limits.bytes) + together);
-                collect.call(this, chunk);
-            };
-            inflator.push(bytes, true);
-            if (inflator.err) throw new Error(inflator.msg || 'buffer error');
+            let rest = bytes;
+            do {
+                const inflator = new pako.Inflate();
+                const collect = inflator.onData;
+                inflator.onData = function (chunk) {
+                    size += chunk.length;
+                    if (size > bytesLeft) throw limitError(path, 'it unpacks to more than ' + formatBytes(limits.bytes) + together);
+                    collect.call(this, chunk);
+                };
+                // Pushed as not final: pako then ends only at a real stream end.
+                inflator.push(rest, false);
+                if (inflator.err) throw new Error(inflator.msg || 'buffer error');
+                if (!inflator.ended) throw readError(path, 'the file is incomplete');
+                members.push(inflator.result);
+                rest = rest.subarray(rest.length - inflator.strm.avail_in);
+            } while (rest[0] === 0x1f && rest[1] === 0x8b);
             bytesLeft -= size;
-            return inflator.result;
+            if (members.length === 1) return members[0];
+            const out = new Uint8Array(size);
+            let at = 0;
+            for (const part of members) { out.set(part, at); at += part.length; }
+            return out;
         };
     };
 
