@@ -417,17 +417,45 @@ const {
         const nodeAndUpstreamAllBuffer2d = (nodeEl, scope, doc) =>
             closureAllBuffer2d(doc, [{ node: nodeEl, scope }]);
 
+        // Doc nodegraphs shadowed by a same-named library graph get a unique transient name, with
+        // every nodegraph= link retargeted; undo entries go to `undo`. Returns old name -> new name.
+        const unshadowGraphs = (doc, functionalGraphs, undo) => {
+            const map = new Map();
+            for (const g of docChildren(doc)) {
+                const n = mxElName(g);
+                if (mxElCat(g) !== 'nodegraph' || (functionalGraphs || []).indexOf(n) !== -1) continue;
+                const hit = mxSafe(() => doc.getNodeGraph(n), null);
+                if (!hit || isDocLocal(hit)) continue;
+                const nm = mxSafe(() => doc.createValidChildName('__pv_' + n), null);
+                if (!nm || !mxSafe(() => { g.setName(nm); return true; }, false)) continue;
+                undo.push({ el: g, prev: n });
+                map.set(n, nm);
+            }
+            const walk = (el) => {
+                for (const c of vecToArray(mxSafe(() => el.getChildren(), []))) {
+                    const ng = mxElAttr(c, 'nodegraph');
+                    if (ng && map.has(ng) && mxSetAttr(c, 'nodegraph', map.get(ng))) undo.push({ el: c, attr: 'nodegraph', prev: ng });
+                    walk(c);
+                }
+            };
+            if (map.size) walk(doc);
+            return map;
+        };
+
         // Resolves WHAT the preview renders, building transient '__pv_*'
         // wrapper nodes as needed — callers MUST call cleanup() when done.
         // Returns { renderable, label, cleanup, notice }.
         const buildPreviewRenderable = (parsed, target, opts) => {
             const doc = parsed.doc;
+            const renames = []; // { el, attr?, prev }: unshadowGraphs edits, undone last by cleanup
+            const unshadowed = unshadowGraphs(doc, parsed.functionalGraphs, renames);
+            const scopeOf = (s) => (s && unshadowed.get(s)) || s || '';
             // A library implementation scope opened from a node instance
             // (target.originId/originScope, set by graph-app.jsx's
             // openImplGraph) carries that instance's own document element,
             // so previews inside the scope can use its authored inputs
             // instead of the nodedef defaults.
-            const originScope = target ? (target.originScope || '') : '';
+            const originScope = scopeOf(target ? target.originScope : '');
             const originEl = (target && target.originId && target.originId.indexOf('n:') === 0)
                 ? mxSafe(() => {
                     const c = originScope ? (docChild(doc, originScope) || doc.getNodeGraph(originScope)) : doc;
@@ -482,6 +510,12 @@ const {
                     mxSafe(() => { temps[i].container.removeChild(temps[i].name); return true; }, false);
                 }
                 temps.length = 0;
+                for (let i = renames.length - 1; i >= 0; i--) {
+                    const r = renames[i];
+                    if (r.attr) mxSetAttr(r.el, r.attr, r.prev);
+                    else mxSafe(() => { r.el.setName(r.prev); return true; }, false);
+                }
+                renames.length = 0;
             };
             const addTempNode = (category, base, type) => {
                 const nm = typeof doc.createValidChildName === 'function'
@@ -778,11 +812,12 @@ const {
             // Preview a (collapsed) nodegraph via its first viewable output.
             const previewNodegraph = (g) => {
                 const gName = mxElName(g);
+                const shown = [...unshadowed].reduce((s, [k, v]) => (v === gName ? k : s), gName);
                 const outs = vecToArray(mxSafe(() => g.getOutputs(), []))
                     .filter((o) => !/^__pv_/.test(mxElName(o)));
-                if (!outs.length) return fail('Nodegraph "' + gName + '" has no outputs to preview.');
+                if (!outs.length) return fail('Nodegraph "' + shown + '" has no outputs to preview.');
                 const pick = outs.find((o) => COLOR_VIEWABLE.indexOf(mxElType(o)) !== -1) || outs[0];
-                return wrapAsSurface({ nodegraph: gName, output: mxElName(pick) }, mxElType(pick), gName);
+                return wrapAsSurface({ nodegraph: gName, output: mxElName(pick) }, mxElType(pick), shown);
             };
 
             // What a connectable element (<output> or pass-through <input>)
@@ -1085,7 +1120,7 @@ const {
             const withGeom = (r, g) => { r.defaultGeom = g; return r; };
 
             if (target && target.id) {
-                const tScope = target.scope || '';
+                const tScope = scopeOf(target.scope);
                 const name = target.id.slice(2);
                 const tScopeFunctional = !!(tScope && parsed.functionalGraphs && parsed.functionalGraphs.indexOf(tScope) !== -1);
                 // A root-scope network can reference a node type shadowed
@@ -1097,7 +1132,7 @@ const {
                         const entry = definitionForGraph(name);
                         if (entry) return previewDefinition(entry, null, name);
                     } else {
-                        const g = docChild(doc, name) || mxSafe(() => doc.getNodeGraph(name), null);
+                        const g = docChild(doc, scopeOf(name)) || mxSafe(() => doc.getNodeGraph(name), null);
                         if (g) return withGeom(previewNodegraph(g), 'shaderball-scene');
                     }
                 } else if (target.id.indexOf('d:') === 0) {

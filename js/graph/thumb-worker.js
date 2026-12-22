@@ -151,7 +151,7 @@ const outputTypeOf = (target) => {
     }
     const def = (parsed.definitions || []).find((d) => d.id === id);
     if (def) return def.outType || null;
-    const g = id[0] === 'g' ? mxSafe(() => doc.getNodeGraph(name), null) : null;
+    const g = id[0] === 'g' ? (docChild(doc, name) || mxSafe(() => doc.getNodeGraph(name), null)) : null;
     if (g) {
         const outs = vecToArray(mxSafe(() => g.getOutputs(), []));
         return outs.length ? mxElType(pickPreviewOutput(outs)) : null;
