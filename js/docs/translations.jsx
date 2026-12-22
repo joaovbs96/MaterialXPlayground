@@ -116,7 +116,7 @@
         );
 
         // The opened row: caption bar, the excerpt graph and, with several notes, those notes.
-        function TranslationGraphPanel({ t, row, big, inVSCode, returnHash }) {
+        function TranslationGraphPanel({ t, row, big, inVSCode, returnHash, thumbs }) {
             const [depsReady, setDepsReady] = React.useState(!!window.MtlxGraphPreview);
             const [state, setState] = React.useState({ status: 'loading', xml: null });
             const panelRef = React.useRef(null);
@@ -178,7 +178,7 @@
                         )}
                         {state.status === 'ready' && depsReady && (
                             <PreviewErrorBoundary>
-                                <window.MtlxGraphPreview xml={state.xml} scope={excerptScope(t)} chrome="card" flush controls={['zoom']} thumbnails
+                                <window.MtlxGraphPreview xml={state.xml} scope={excerptScope(t)} chrome="card" flush controls={['zoom']} thumbnails={thumbs}
                                     autoFocus="fit" focusZoom={big ? 0.75 : 1} focusNode={big ? 'o:' + output : undefined}
                                     height={isFullscreen ? '100%' : height} />
                             </PreviewErrorBoundary>
@@ -190,12 +190,18 @@
         }
 
         // Translation node pages: one row per target input that is not copied straight across.
-        function DocsTranslationTable({ data, node, inVSCode, returnHash }) {
+        function DocsTranslationTable({ data, node, inVSCode, returnHash, active = true }) {
             const t = data && data.translations && data.translations[node];
             const id = React.useId();
             const [open, setOpen] = React.useState(() => new Set());
             const [allOpen, setAllOpen] = React.useState(false);
             React.useEffect(() => { setOpen(new Set()); setAllOpen(false); }, [node]);
+            // One thumbnail client per page for every excerpt graph, stopped while the view is hidden.
+            const thumbs = React.useMemo(() => ({ hub: null }), [node]);
+            React.useEffect(() => () => { if (thumbs.hub) thumbs.hub.dispose(); }, [thumbs]);
+            React.useEffect(() => {
+                if (thumbs.hub) { if (active) thumbs.hub.resume(); else thumbs.hub.release(); }
+            }, [thumbs, active]);
             // Collapsing keeps the button where the reader clicked it.
             const moreRef = React.useRef(null);
             const moreTop = React.useRef(null);
@@ -279,7 +285,7 @@
                                                 <tr>
                                                     <td colSpan={3} id={panelId} className="p-0 border-t border-line">
                                                         <TranslationGraphPanel t={t} row={r} big={(r.steps || 0) > window.MtlxDocsTranslationGraph.SMALL_GRAPH}
-                                                            inVSCode={inVSCode} returnHash={returnHash} />
+                                                            inVSCode={inVSCode} returnHash={returnHash} thumbs={thumbs} />
                                                     </td>
                                                 </tr>
                                             )}

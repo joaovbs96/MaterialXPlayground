@@ -1210,7 +1210,7 @@
                 {/* Translation nodes: what each target input is worked out from (js/docs/translations.jsx). */}
                 <div data-docs-toc="Translation" className={DOCS_TOC_SECTION}>
                 {translation && window.DocsTranslationTable && translationsData && (
-                    <DocsTranslationTable data={translationsData} node={selectedNode.name} inVSCode={IN_VSCODE} returnHash={inline ? '' : window.location.hash} />
+                    <DocsTranslationTable data={translationsData} node={selectedNode.name} inVSCode={IN_VSCODE} returnHash={inline ? '' : window.location.hash} active={active} />
                 )}
                 </div>
                 </React.Fragment>

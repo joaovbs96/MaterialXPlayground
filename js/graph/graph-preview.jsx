@@ -20,6 +20,8 @@
 //
 // The optional `thumbnails` prop draws the Graph Editor's node thumbnails through
 // its own MtlxThumbClient (js/graph/thumb-client.js, VIEW_DEPS 'graphThumbs', loaded on demand).
+// A `{ hub }` slot object instead shares one MtlxThumbClient.createShared() between every preview
+// given that slot; the first one fills `hub`, the slot's owner releases and disposes it.
 
         const RF = window.ReactFlow;
         const ReactFlowComp = RF.ReactFlow || RF.default;
@@ -440,10 +442,12 @@
                 if (!thumbsWanted || !thumbsReady) return null;
                 if (!thumbClientRef.current && window.MtlxThumbClient && window.MtlxThumbScheduler) {
                     // Paused while the preview is not rendered (hidden view or tab).
-                    const c = window.MtlxThumbClient.create({
-                        storage: false,
-                        isViewActive: () => !!(graphBoxRef.current && graphBoxRef.current.getClientRects().length),
-                    });
+                    const isViewActive = () => !!(graphBoxRef.current && graphBoxRef.current.getClientRects().length);
+                    let c;
+                    if (typeof thumbnails === 'object') {
+                        if (!thumbnails.hub) thumbnails.hub = window.MtlxThumbClient.createShared();
+                        c = thumbnails.hub.attach({ isViewActive });
+                    } else c = window.MtlxThumbClient.create({ storage: false, isViewActive });
                     thumbClientRef.current = c;
                     thumbStoreRef.current = { subscribe: (key, fn) => c.subscribe(key, fn), get: (key) => c.get(key) };
                     if (docTextRef.current) c.noteXml(docTextRef.current);

@@ -15,7 +15,8 @@
 // Store: subscribe(key, fn) -> unsubscribe, get(key) -> { state, size?, bitmap?, title? } with key =
 // scope + '\u0000' + id (see keyOf). state is off | pending | ready | error | approx. Shader entries
 // also carry kind: 'shader' and, while pending, phase: queued | generate | compile | render.
-// Progress: onProgress({ done, total } | null). Also: dispose(). Static: visibleIds(nodes, viewport, w, h, sizeOf).
+// Progress: onProgress({ done, total } | null). Also: suspend() (stops the worker until the next setScope), dispose().
+// Static: visibleIds(nodes, viewport, w, h, sizeOf); createShared(options), see there.
 // Options: getPreviewBusy, getCameraActive, isViewActive, getVersion, onProgress, storage (false: ignore stored toggles).
 //
 // Protocol (v: 1). To the worker: init, setDocument, requestSignatures, render, setHost, setDisplay,
@@ -1112,6 +1113,8 @@
     };
     const get = (key) => entries.get(key) || OFF;
 
+    const suspend = () => { stopRunning(); };
+
     const dispose = () => {
       if (disposed) return;
       disposed = true;
@@ -1127,8 +1130,110 @@
       noteXml, noteEdit, noteFiles, noteActivity, noteCanvasIdle: noteActivity,
       setScope, setVisible,
       menuState, toggleMenu, shaderMenuState, toggleShaderMenu, sizeMenuState, toggleMenuSize, sizeOf, setSizeOverride, setSizeOverrides, isEnabled, setOverride, setOverrides, remapNode, remapScope, resetSession,
-      subscribe, get, keyOf, dispose,
+      subscribe, get, keyOf, suspend, dispose,
     };
+  }
+
+  // One client shared by several read-only previews of different documents: attach() gives each a
+  // lease with the client calls the preview makes. Leases take turns, the first one with pending
+  // thumbnails holds the client; the others keep their images. release() stops it, resume() goes on.
+  function createShared(options) {
+    const leases = [];
+    let active = null;
+    let released = false;
+    let disposed = false;
+    let leaseSeq = 0;
+    let watch = [];
+    let queued = false;
+    const client = create(Object.assign({}, options, {
+      storage: false,
+      isViewActive: () => !released && !!active && active.isViewActive(),
+    }));
+    const unwatch = () => { for (const u of watch) u(); watch = []; };
+    const enabledOf = (l) => l.cards.filter((c) => c.eligible && client.isEnabled(l.ns, c.id, true, c.kind === 'shader' ? 'shader' : 'pattern'));
+    const done = (l) => enabledOf(l).every((c) => client.get(keyOf(l.ns, c.id)).state !== 'pending');
+    const activate = (l) => {
+      unwatch();
+      active = l;
+      client.noteXml(l.xml);
+      client.setScope(l.ns, l.cards, { entered: true });
+      client.setVisible(l.visible);
+      watch = enabledOf(l).map((c) => client.subscribe(keyOf(l.ns, c.id), schedule));
+      schedule();
+    };
+    function pump() {
+      queued = false;
+      if (disposed || released) return;
+      if (active && active.pending && !done(active)) return;
+      if (active) active.pending = false;
+      const next = leases.find((l) => l.pending);
+      if (next) activate(next);
+    }
+    // Deferred: store notifications arrive in the middle of the client's own updates.
+    function schedule() {
+      if (queued) return;
+      queued = true;
+      Promise.resolve().then(pump);
+    }
+
+    const attach = (o) => {
+      const id = ++leaseSeq;
+      let docN = 0;
+      const l = { xml: null, scope: '', ns: '', cards: [], visible: [], pending: false, isViewActive: (o && o.isViewActive) || (() => true) };
+      const nsOf = (scope) => '#' + id + '.' + docN + ':' + scope;
+      const live = () => !disposed && leases.indexOf(l) >= 0;
+      leases.push(l);
+      return {
+        // A new document gets new keys, so its first turn never shows the last one's images.
+        noteXml: (xml) => {
+          if (!live() || xml === l.xml) return;
+          l.xml = xml;
+          docN++;
+        },
+        resetSession: () => {},
+        setScope: (scope, cards) => {
+          if (!live()) return;
+          l.scope = scope;
+          l.ns = nsOf(scope);
+          l.cards = cards || [];
+          l.pending = l.xml != null;
+          if (active === l && !released && l.pending) activate(l); else schedule();
+        },
+        setVisible: (ids) => { l.visible = ids || []; if (active === l && live()) client.setVisible(l.visible); },
+        noteActivity: () => { if (active === l && live()) client.noteActivity(); },
+        noteCanvasIdle: () => { if (active === l && live()) client.noteCanvasIdle(); },
+        isEnabled: (scope, nodeId, eligible, kind) => live() && client.isEnabled(nsOf(scope), nodeId, eligible, kind),
+        sizeOf: (scope, nodeId) => client.sizeOf(nsOf(scope), nodeId),
+        keyOf: (scope, nodeId) => keyOf(nsOf(scope), nodeId),
+        subscribe: (key, fn) => client.subscribe(key, fn),
+        get: (key) => (disposed ? OFF : client.get(key)),
+        dispose: () => {
+          const i = leases.indexOf(l);
+          if (i < 0) return;
+          leases.splice(i, 1);
+          if (active === l) { unwatch(); active = null; schedule(); }
+        },
+      };
+    };
+    const release = () => {
+      if (disposed || released) return;
+      released = true;
+      client.suspend();
+    };
+    const resume = () => {
+      if (disposed || !released) return;
+      released = false;
+      if (active && active.pending) activate(active); else schedule();
+    };
+    const dispose = () => {
+      if (disposed) return;
+      disposed = true;
+      unwatch();
+      leases.length = 0;
+      active = null;
+      client.dispose();
+    };
+    return { attach, release, resume, dispose };
   }
 
   // Ids of the flow nodes intersecting a React Flow viewport ({ x, y, zoom }) on a width x height box.
@@ -1143,7 +1248,7 @@
     }).map((n) => n.id);
   };
 
-  const api = { create, visibleIds, THUMBS_STORAGE_KEY, THUMB_SIZE_STORAGE_KEY, SHADER_THUMBS_STORAGE_KEY };
+  const api = { create, createShared, visibleIds, THUMBS_STORAGE_KEY, THUMB_SIZE_STORAGE_KEY, SHADER_THUMBS_STORAGE_KEY };
   G.MtlxThumbClient = api;
   if (typeof module === 'object' && module && module.exports) module.exports = api;
 })();

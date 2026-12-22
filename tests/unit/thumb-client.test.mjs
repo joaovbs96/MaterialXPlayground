@@ -1179,3 +1179,87 @@ test('a worker bitmap is copied into a page-owned canvas and closed, so killing 
   assert.equal(renders(w1).length, 0);
   client.dispose();
 });
+
+test('a shared client serves several previews in turn with one worker', async () => {
+  const env = makeEnv();
+  const hub = env.Client.createShared();
+  const a = hub.attach({});
+  const b = hub.attach({});
+  a.noteXml('<materialx a/>');
+  a.setScope('g', [card('n:x', { target: { id: 'n:x', scope: 'g' } })], { entered: true });
+  b.noteXml('<materialx b/>');
+  b.setScope('g', [card('n:x', { target: { id: 'n:x', scope: 'g' } })], { entered: true });
+  const A = a.keyOf('g', 'n:x');
+  const B = b.keyOf('g', 'n:x');
+  assert.notEqual(A, B, 'same scope and node in two previews are two keys');
+  await env.advance(0);
+  assert.equal(env.workers.length, 1);
+  const w = env.workers[0];
+  w.emit({ type: 'ready', capabilities: {} });
+  await env.advance(500);
+  const docA = answerSigs(w, () => 'SA');
+  assert.equal(docA.xml, '<materialx a/>');
+  deepEq(docA.keys.map((k) => [k.key, k.target.scope]), [[A, 'g']]);
+  await env.advance(0);
+  assert.equal(b.get(B).state, 'off', 'the second preview waits its turn');
+
+  const job = renders(w)[0];
+  w.emit({ type: 'result', jobId: job.jobId, key: A, sig: 'SA', bitmap: bitmap(), notices: [], approx: false });
+  await env.settle(); // the hand-over runs in a microtask
+  await env.advance(500);
+  const docB = w.posted.filter((p) => p.type === 'setDocument').pop();
+  assert.equal(docB.xml, '<materialx b/>');
+  answerSigs(w, () => 'SB');
+  await env.advance(0);
+  assert.equal(a.get(A).state, 'ready', 'the first preview keeps its image');
+  assert.equal(b.get(B).state, 'pending');
+  assert.equal(env.workers.length, 1);
+
+  // Leaving the view stops the worker; coming back finishes the pending turn.
+  hub.release();
+  assert.equal(w.terminated, true);
+  await env.advance(5000);
+  assert.equal(env.workers.length, 1);
+  hub.resume();
+  await env.advance(0);
+  assert.equal(env.workers.length, 2);
+  const w2 = env.workers[1];
+  w2.emit({ type: 'ready', capabilities: {} });
+  await env.settle();
+  await env.advance(500);
+  assert.equal(answerSigs(w2, () => 'SB').xml, '<materialx b/>');
+  await env.advance(0);
+  const job2 = renders(w2)[0];
+  w2.emit({ type: 'result', jobId: job2.jobId, key: B, sig: 'SB', bitmap: bitmap(), notices: [], approx: false });
+  await env.settle();
+  assert.equal(b.get(B).state, 'ready');
+
+  a.dispose();
+  b.dispose();
+  hub.dispose();
+  assert.equal(w2.terminated, true);
+  assert.equal(a.get(A).state, 'off');
+});
+
+test('a shared client hands over when the active preview goes away', async () => {
+  const env = makeEnv();
+  const hub = env.Client.createShared();
+  const a = hub.attach({});
+  const b = hub.attach({});
+  a.noteXml('<materialx a/>');
+  a.setScope('', [card('n:x')], { entered: true });
+  b.noteXml('<materialx b/>');
+  b.setScope('', [card('n:y')], { entered: true });
+  await env.advance(0);
+  const w = env.workers[0];
+  w.emit({ type: 'ready', capabilities: {} });
+  await env.advance(500);
+  answerSigs(w, () => 'SA');
+  a.dispose();
+  await env.settle();
+  await env.advance(500);
+  const docB = w.posted.filter((p) => p.type === 'setDocument').pop();
+  assert.equal(docB.xml, '<materialx b/>');
+  deepEq(docB.keys.map((k) => k.key), [b.keyOf('', 'n:y')]);
+  hub.dispose();
+});
