@@ -21,6 +21,8 @@
                 const own = new Set();
                 (home.sigGroups || []).forEach((sg) => (sg.versions || []).forEach((v) => own.add(v.name)));
                 nds = U.usedNodeDefs(usesData, name).map((u) => u.nd).filter((nd) => own.has(nd));
+                // No used signature of this entry: an empty list would mean "all" below.
+                if (!nds.length) return { items: [], href: null };
             }
             const items = U.materialsUsing(usesData, name, nds).map(({ material, first }) => ({
                 label: material.name,
