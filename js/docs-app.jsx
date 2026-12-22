@@ -201,6 +201,18 @@
             return `No preview for "${selectedNode.name}": it outputs ${out}, which isn't a viewable color surface. Try it in the node graph editor.`;
         };
 
+        // Optional build-time JSON, fetched once per page session and shared by every docs
+        // mount (the inline dialog remounts); a failed load is dropped so the next mount retries.
+        const docsJsonCache = new Map();
+        const loadDocsJson = (url) => {
+            if (!docsJsonCache.has(url)) {
+                docsJsonCache.set(url, fetch(url)
+                    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                    .catch((err) => { docsJsonCache.delete(url); throw err; }));
+            }
+            return docsJsonCache.get(url);
+        };
+
         function App({ active = true, inline = false, initialHash } = {}) {
             // Embed mode: focused single-node view, iframed by the graph
             // editor (index.html?embed=1#/<lib>/<group>/<name>), flag is
@@ -501,8 +513,7 @@
             // optional like the examples index, a failed load hides History and its filters.
             const [changesData, setChangesData] = React.useState(null);
             React.useEffect(() => {
-                fetch('js/gen/nodelib-changes.json')
-                    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                loadDocsJson('js/gen/nodelib-changes.json')
                     .then(setChangesData)
                     .catch((err) => console.warn('Node history load failed', err));
             }, []);
@@ -521,16 +532,14 @@
             // Related strip (js/gen/nodelib-related.json, js/docs/related.jsx); optional.
             const [relatedData, setRelatedData] = React.useState(null);
             React.useEffect(() => {
-                fetch('js/gen/nodelib-related.json')
-                    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                loadDocsJson('js/gen/nodelib-related.json')
                     .then(setRelatedData)
                     .catch((err) => console.warn('Related nodes load failed', err));
             }, []);
             // Shading-model translation tables (js/gen/nodelib-translations.json); optional.
             const [translationsData, setTranslationsData] = React.useState(null);
             React.useEffect(() => {
-                fetch('js/gen/nodelib-translations.json')
-                    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                loadDocsJson('js/gen/nodelib-translations.json')
                     .then(setTranslationsData)
                     .catch((err) => console.warn('Translation tables load failed', err));
             }, []);
