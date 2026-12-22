@@ -51,3 +51,11 @@ test('the full value is the tooltip only when something was shortened', () => {
   assert.equal(N.fullTitle('0.5, 1'), undefined);
   assert.equal(N.fullTitle(undefined), undefined);
 });
+
+test('numbers are found without lookbehind, as the lookbehind pattern found them', () => {
+  const OLD = /(?<![\w.-])-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?(?![\w.])/g;
+  const reference = (text) => text.replace(OLD, (m) => N.formatNumber(m, N.MAX_DECIMALS));
+  const texts = ['0.2722287', '-0.2722287 at the start', 'a-0.2722287', 'x0.2722287', 'v1.0.2722287', '.2722287, -.2722287',
+    '0.2722287,0.3333333;-0.4444444', '(0.2722287) [-0.1111111]', 'mx_0.2722287', '1e-5 2.5E+3 0.2722287e2', '-.5-0.2722287', ''];
+  for (const t of texts) assert.equal(N.formatNumbersInText(t), reference(t), t);
+});

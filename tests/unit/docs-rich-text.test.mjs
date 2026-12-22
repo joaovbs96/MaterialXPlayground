@@ -72,3 +72,13 @@ test('port-name words are styled only when the context provides them', () => {
     W.DocsCodeWords.value = prev;
   }
 });
+
+test('port-name words match as the lookbehind pattern matched them', () => {
+  const names = ['base_color', 'base', 'in1', 'color'];
+  const esc = names.slice().sort((a, b) => b.length - a.length);
+  const OLD = new RegExp('(?<![A-Za-z0-9_])(' + esc.join('|') + ')(?![A-Za-z0-9_])');
+  const words = W.codeWordsRegExp(names);
+  const texts = ['base_color', 'base_color and in1.', 'my_base_color, base_colors, 2in1, in10, xin1', 'base base_color color',
+    '(in1)[base]-color', 'in1in1 in1', ''];
+  for (const t of texts) assert.deepEqual([...W.splitCodeWords(t, words)], t.split(OLD), t);
+});

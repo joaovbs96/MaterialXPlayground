@@ -37,7 +37,7 @@
             1.75 + (c.swatch === 'color4' ? 2.5 : c.swatch ? 1.65 : 0) + (c.value.kind === 'text' ? 0 : 0.45 * Math.max(...c.value.text.split('\n').map((l) => l.length)))), 7.5);
 
         // Long port names may wrap after an underscore.
-        const PortName = ({ name }) => String(name).split(/(?<=_)/).map((part, i) => (
+        const PortName = ({ name }) => (String(name).match(/[^_]*_|[^_]+/g) || ['']).map((part, i) => (
             <React.Fragment key={i}>{i > 0 && <wbr />}{part}</React.Fragment>
         ));
 

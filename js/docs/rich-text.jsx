@@ -18,11 +18,26 @@
         // of the numeric range chips, without the chip box.
         const IDENT = 'font-mono text-[0.9em] text-code-inline-fg';
         // Port names of the open node to style as code in its prose: null, or
-        // a RegExp with ONE capture group (see codeWordsRegExp below).
+        // a RegExp from codeWordsRegExp below, applied with splitCodeWords.
         const DocsCodeWords = React.createContext(null);
         const codeWordsRegExp = (names) => {
             const esc = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length);
-            return esc.length ? new RegExp('(?<![A-Za-z0-9_])(' + esc.join('|') + ')(?![A-Za-z0-9_])') : null;
+            return esc.length ? new RegExp('(' + esc.join('|') + ')(?![A-Za-z0-9_])', 'g') : null;
+        };
+        // text.split(words), skipping matches right after a word character (no lookbehind:
+        // a syntax error before Safari 16.4). Odd indices are the matched names.
+        const splitCodeWords = (text, words) => {
+            const out = [];
+            let last = 0;
+            let m;
+            words.lastIndex = 0;
+            while ((m = words.exec(text))) {
+                if (m.index > 0 && /[A-Za-z0-9_]/.test(text[m.index - 1])) { words.lastIndex = m.index + 1; continue; }
+                out.push(text.slice(last, m.index), m[1]);
+                last = words.lastIndex;
+            }
+            out.push(text.slice(last));
+            return out;
         };
         // Spec terms (js/docs/glossary.js): true where prose gets the dotted
         // underline + tooltip, or {only: Set(ids)} to mark just those. `gloss`
@@ -86,7 +101,7 @@
         };
         const styleCodeWords = (text, kp, words, gloss) => {
             if (!words) return [<React.Fragment key={kp}>{glossarize(text, kp, gloss)}</React.Fragment>];
-            return text.split(words).map((part, i) => (i % 2
+            return splitCodeWords(text, words).map((part, i) => (i % 2
                 ? <code key={kp + 'w' + i} className={IDENT}>{part}</code>
                 : (part ? <React.Fragment key={kp + 'x' + i}>{glossarize(part, kp + 'x' + i + '-', gloss)}</React.Fragment> : null)));
         };
@@ -395,5 +410,5 @@
         // outside this file (repo-wide grep checked) — used internally
         // only, so they're omitted from the export below.
         Object.assign(window, {
-            MathText, RichBlocks, DocsCodeBlock, DocsSectionHeading, DocsCodeWords, codeWordsRegExp, DocsGlossary, GlossaryTerm, glossaryCellOwners,
+            MathText, RichBlocks, DocsCodeBlock, DocsSectionHeading, DocsCodeWords, codeWordsRegExp, splitCodeWords, DocsGlossary, GlossaryTerm, glossaryCellOwners,
         });

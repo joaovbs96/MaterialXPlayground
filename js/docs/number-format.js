@@ -28,20 +28,21 @@
     }
 
     // Every standalone number inside a value or range text ("0.2722287, 1", "[0.12345, 1]").
-    // Version strings, identifiers, URLs and DOIs are left alone.
-    const NUMBER_RE = /(?<![\w.-])-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?(?![\w.])/g;
+    // Version strings, identifiers, URLs and DOIs are left alone. Group 1 is the character
+    // before the number (no lookbehind: a syntax error before Safari 16.4).
+    const NUMBER_RE = /(^|[^\w.-])(-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)(?![\w.])/g;
     const LINK_RE = /(https?:\/\/\S+|www\.\S+|doi:\s*\S+|\b10\.\d{4,9}\/\S+)/i;
     function formatPlain(text) {
         // More places until distinct values stay distinct ([0.9995, 1] never reads [1, 1]).
         for (let d = MAX_DECIMALS; ; d++) {
             const seen = new Map();
             let clash = false;
-            const out = text.replace(NUMBER_RE, (m) => {
+            const out = text.replace(NUMBER_RE, (all, pre, m) => {
                 const f = formatNumber(m, d);
                 const v = Number(f);
                 if (seen.has(v) && seen.get(v) !== Number(m)) clash = true;
                 seen.set(v, Number(m));
-                return f;
+                return pre + f;
             });
             if (!clash || d >= 15) return out;
         }
