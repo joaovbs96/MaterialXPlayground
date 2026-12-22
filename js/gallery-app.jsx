@@ -685,12 +685,13 @@ function MtlxGalleryApp({ active } = {}) {
 
     // Clamps a deep-linked page number once the manifest loads and the
     // real page count is known, so an out-of-range request just lands on
-    // the last page instead of showing an empty grid forever.
+    // the last page instead of showing an empty grid forever. Waits for the
+    // "Uses node" index too: the list is empty while it loads.
     React.useEffect(() => {
-        if (!materials) return;
+        if (!materials || usesLoading) return;
         setPage((p) => Math.min(Math.max(p, 1), pageCount));
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [materials]);
+    }, [materials, usesLoading]);
 
     const changeFamily = (id) => { setFamily(id); setPage(1); };
     const changeQuery = (v) => { setQuery(v); setPage(1); };
