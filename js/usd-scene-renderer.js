@@ -2572,7 +2572,7 @@ const scenePruneUnreachableNodes = (xml) => {
         try {
             await window.mxExclusive(async () => {
                 doc = mxEnv.mx.createDocument();
-                await mxEnv.mx.readFromXmlString(doc, resolved);
+                await window.readMtlxXml(mxEnv.mx, doc, resolved);
                 if (doc.setDataLibrary) doc.setDataLibrary(mxEnv.stdlib);
                 else if (doc.importLibrary) doc.importLibrary(mxEnv.stdlib);
                 fixShaderNodeTypes(doc, label);
