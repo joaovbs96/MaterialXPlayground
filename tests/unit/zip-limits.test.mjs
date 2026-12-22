@@ -6,13 +6,16 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 import '../../js/shared/zip-limits.js';
+import { loadPbrtStage } from '../../js/usd/pbrt-stage-loader.js';
 import { expandSceneZips } from '../../js/usd/scene-import-common.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const JSZip = createRequire(import.meta.url)(path.join(ROOT, 'vendor', 'jszip', 'jszip.min.js'));
+const pako = createRequire(import.meta.url)(path.join(ROOT, 'vendor', 'pako', 'pako_inflate.min.js'));
 const { MtlxZip } = globalThis;
 const KB = 1024;
 
@@ -144,6 +147,31 @@ test('too many entries or repeated long names are refused before JSZip parses th
     assert.equal(Object.keys((await JSZip.loadAsync(zip)).files)[0].length, 60000);
     await assert.rejects(MtlxZip.createReader(MtlxZip.LIMITS.scene).readZip('n.zip', zip, never, () => true), /n\.zip: its file names take more than 16 MiB\./);
   }
+});
+
+test('gunzip: same bytes as pako.ungzip up to the limit, which covers the whole load', () => {
+  const raw = Buffer.from('ply '.repeat(25 * KB)); // 100 KB
+  const gz = new Uint8Array(zlib.gzipSync(raw));
+  const gunzip = MtlxZip.createGunzip({ bytes: 100 * KB });
+  assert.deepEqual(gunzip(pako, gz, 'a.ply.gz'), pako.ungzip(gz));
+  assert.throws(() => gunzip(pako, gz, 'm/b.ply.gz'), /b\.ply\.gz: it unpacks to more than 0\.1 MiB together with the other \.gz files\./);
+  assert.throws(() => MtlxZip.createGunzip({ bytes: 100 * KB - 1 })(pako, gz, 'a.ply.gz'), { name: 'ZipLimitError' });
+  assert.throws(() => MtlxZip.createGunzip({ bytes: KB * KB })(pako, new Uint8Array(50), 'a.ply.gz'), /unknown compression method/);
+});
+
+test('a pbrt scene stops at an oversized .ply.gz instead of loading without it', async () => {
+  const files = [
+    { path: 's.pbrt', data: new TextEncoder().encode('Camera "perspective"\nWorldBegin\nShape "plymesh" "string filename" "a.ply.gz"') },
+    { path: 'a.ply.gz', data: new Uint8Array(zlib.gzipSync(Buffer.alloc(100 * KB))) },
+  ];
+  const load = (bytes) => {
+    globalThis.pako = pako;
+    globalThis.MtlxZip = { ...MtlxZip, LIMITS: { scene: { files: 9, bytes } } };
+    const triangle = { positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), normals: null, uvs: null, indices: new Uint32Array([0, 1, 2]) };
+    return loadPbrtStage({ files, rootPath: 's.pbrt', decodePly: () => triangle }).finally(() => { delete globalThis.pako; globalThis.MtlxZip = MtlxZip; });
+  };
+  assert.equal((await load(100 * KB)).meshes.length, 1);
+  await assert.rejects(load(50 * KB), /Could not read a\.ply\.gz: it unpacks to more than/);
 });
 
 test('the file count matches the desktop app', () => {

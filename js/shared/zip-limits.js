@@ -150,5 +150,27 @@
         return { readZip };
     };
 
-    globalThis.MtlxZip = { LIMITS, createReader };
+    // pako.ungzip with the byte limit, summed over all calls of one load. pako
+    // calls onData synchronously, so throwing there stops it.
+    const createGunzip = (limits) => {
+        let bytesLeft = limits.bytes;
+        let calls = 0;
+        return (pako, bytes, path) => {
+            const together = calls++ ? ' together with the other .gz files' : '';
+            const inflator = new pako.Inflate();
+            const collect = inflator.onData;
+            let size = 0;
+            inflator.onData = function (chunk) {
+                size += chunk.length;
+                if (size > bytesLeft) throw limitError(path, 'it unpacks to more than ' + formatBytes(limits.bytes) + together);
+                collect.call(this, chunk);
+            };
+            inflator.push(bytes, true);
+            if (inflator.err) throw new Error(inflator.msg || 'buffer error');
+            bytesLeft -= size;
+            return inflator.result;
+        };
+    };
+
+    globalThis.MtlxZip = { LIMITS, createReader, createGunzip };
 })();
