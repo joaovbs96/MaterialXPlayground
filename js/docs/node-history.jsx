@@ -122,10 +122,9 @@
             return (
                 <li>
                     <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
-                        className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg">
-                        <MtlxIcon name={open ? 'chevron-down' : 'chevron-right'} className="w-3.5 h-3.5 text-fg-subtle" />
-                        Implementation changes
-                        {langs.length > 0 && <span className="text-xs text-fg-subtle">({langs.join(', ')})</span>}
+                        className="inline-flex items-center gap-1 text-sm text-left text-fg-muted hover:text-fg">
+                        <MtlxIcon name={open ? 'chevron-down' : 'chevron-right'} className="w-3.5 h-3.5 shrink-0 text-fg-subtle" />
+                        <span>Implementation changes{langs.length > 0 && <span className="ml-1 text-xs text-fg-subtle">({langs.join(', ')})</span>}</span>
                     </button>
                     {open && <ul className="mt-1 ml-[1.125rem] space-y-1">{children}</ul>}
                 </li>

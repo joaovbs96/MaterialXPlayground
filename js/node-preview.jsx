@@ -2020,7 +2020,7 @@
             const renderParamsHeader = (extraButtons) => (
                 <div className="flex items-center flex-wrap justify-between gap-x-3 gap-y-1.5 px-3 py-2 border-b border-line flex-none">
                     <span className="text-sm font-semibold text-fg">Parameters</span>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                         <button
                             onClick={onExportMtlx}
                             disabled={loading}

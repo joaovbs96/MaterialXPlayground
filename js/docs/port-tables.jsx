@@ -523,11 +523,13 @@
                     {aboutOf(p) && (
                         <tr>
                             <td colSpan={columns} headers={id + p.name} id={id + p.name + '-about'} className="px-3 py-2 bg-accent-wash/[0.06] text-fg-muted">
+                                <div className="port-about">
                                 <DocsGlossary.Provider value={glossOwners[p.name] ? { only: glossOwners[p.name] } : false}>
                                 <DocsCodeWords.Provider value={codeWords}>
                                     <MathText text={p.description} refs={refs} />
                                 </DocsCodeWords.Provider>
                                 </DocsGlossary.Provider>
+                                </div>
                             </td>
                         </tr>
                     )}
@@ -565,7 +567,8 @@
                     </PortPanel>
                 );
             };
-            const scroller = <div className="overflow-x-auto">{view.groups.map(groupTable)}</div>;
+            // relative: clips the absolutely positioned screen-reader text inside the cells too.
+            const scroller = <div className="port-scroller relative overflow-x-auto">{view.groups.map(groupTable)}</div>;
             return (
                 <div className="rounded-xl border border-line overflow-hidden">
                     {tabs ? (
