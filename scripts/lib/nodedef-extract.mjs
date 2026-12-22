@@ -156,23 +156,104 @@ export const dedupeDefsBySignature = (defs) => {
     return order.map((item) => (typeof item === 'string' ? chosen.get(item) : item));
 };
 
-// Ported from js/docs/port-tables.jsx's buildAutoTablesFromDefs: builds
-// port tables (viewer's shape) from a node's nodedefs when there's no spec
-// documentation. One table per SIGNATURE; callers pre-dedupe versions.
+// An attribute's trimmed string value, '' when absent or unreadable.
+const attrOf = (el, name) => {
+    try { return String((el.getAttribute && el.getAttribute(name)) || '').trim(); } catch (e) { return ''; }
+};
+// Doc strings with their whitespace runs collapsed (some span lines).
+const docOf = (el) => attrOf(el, 'doc').replace(/\s+/g, ' ');
+
+// Range from the library's UI hints: uimin/uimax are UI limits (labelled
+// "UI", not enforced by the shader), uisoftmin/uisoftmax slider hints
+// ("soft"). E.g. "UI range [0, 1]", "UI min 0.0, soft [1.0, 3.0]", "soft [0, 1]".
+export const libraryRange = (el) => {
+    const b = { min: attrOf(el, 'uimin'), max: attrOf(el, 'uimax'),
+        smin: attrOf(el, 'uisoftmin'), smax: attrOf(el, 'uisoftmax') };
+    const used = Object.values(b).filter(Boolean);
+    if (!used.length) return '';
+    const comps = (v) => v.split(',').map((c) => c.trim());
+    const perChannel = used.every((v) => comps(v).length > 1 && comps(v).every((c) => c === comps(v)[0]));
+    const fmt = (v) => (perChannel ? comps(v)[0] : (comps(v).length > 1 ? '(' + comps(v).join(', ') + ')' : v));
+    const parts = [];
+    if (b.min && b.max) parts.push('UI range [' + fmt(b.min) + ', ' + fmt(b.max) + ']');
+    else if (b.min) parts.push('UI min ' + fmt(b.min));
+    else if (b.max) parts.push('UI max ' + fmt(b.max));
+    // Soft hints equal to the hard limits say nothing new.
+    const same = (x, y) => comps(x).map(Number).join() === comps(y).map(Number).join();
+    if (b.smin && b.smax) {
+        if (!same(b.smin, b.min) || !same(b.smax, b.max)) parts.push('soft [' + fmt(b.smin) + ', ' + fmt(b.smax) + ']');
+    } else {
+        if (b.smin && !same(b.smin, b.min)) parts.push('soft min ' + fmt(b.smin));
+        if (b.smax && !same(b.smax, b.max)) parts.push('soft max ' + fmt(b.smax));
+    }
+    if (!parts.length) return '';
+    return parts.join(', ') + (perChannel ? ' per channel' : '');
+};
+
+// True when a description lists its allowed values: "one of" (or "one of:") then
+// two or more numbers or quoted words, each optionally labelled "(Name)",
+// e.g. "One of 0 (Perlin), 1 (Cell), or 3 (Fractal)". No range then.
+const ENUM_VALUE = String.raw`(?:-?\d+(?:\.\d+)?|"[^"]*"|'[^']*')(?:\s*\([^)]*\))?`;
+const ENUMERATES_RE = new RegExp(String.raw`\bone of:?\s+` + ENUM_VALUE + String.raw`(?:\s*,\s*(?:or\s+)?|\s+or\s+)` + ENUM_VALUE, 'i');
+export const enumeratesValues = (desc) => ENUMERATES_RE.test(String(desc || ''));
+
+// Inputs grouped by uifolder, groups in first-appearance order and nodedef
+// order inside each, so a folder heading shows once (LamaSSS repeated them).
+export const groupInputsByFolder = (inputs) => {
+    const rank = new Map();
+    const keyed = inputs.map((inp, i) => {
+        const folder = attrOf(inp, 'uifolder');
+        if (!rank.has(folder)) rank.set(folder, rank.size);
+        return { inp, i, r: rank.get(folder) };
+    });
+    return keyed.sort((a, b) => a.r - b.r || a.i - b.i).map((k) => k.inp);
+};
+
+// Output port names the nodedefs declare (an <output>, or the implicit
+// "out" of a def without any), sorted. Port tables use it to tell outputs
+// from inputs instead of guessing from the description text.
+export const nodedefOutputNames = (defs) => {
+    const names = new Set();
+    for (const def of defs) {
+        const outs = defOutputs(def);
+        if (!outs.length) names.add('out');
+        for (const out of outs) { const nm = safe(() => out.getName(), ''); if (nm) names.add(nm); }
+    }
+    return [...names].sort();
+};
+
+// Port tables for spec-less nodes, one per SIGNATURE (callers pre-dedupe):
+// doc strings fill descriptions, UI bounds the accepted values, and
+// uiname/uifolder go to table.portMeta.
 export const buildAutoTablesFromDefs = (defs) => {
     const tables = [];
     for (const def of defs) {
         const ports = {};
-        let anyEnum = false;
-        const inputs = defInputs(def);
+        const portMeta = {};
+        let anyAccepted = false;
+        const inputs = groupInputsByFolder(defInputs(def));
         for (const inp of inputs) {
-            let dv = '', enumv = '';
+            let dv = '';
             try { dv = (inp.getValueString && inp.getValueString()) || ''; } catch (e) { /* none */ }
-            try { enumv = (inp.getAttribute && inp.getAttribute('enum')) || ''; } catch (e) { /* none */ }
-            const row = { description: '', type: inp.getType(), default: dv };
-            if (enumv) { row.accepted_values = enumv; anyEnum = true; }
+            const enumv = attrOf(inp, 'enum');
+            const row = { description: docOf(inp), type: inp.getType(), default: dv };
+            const range = enumeratesValues(row.description) ? '' : libraryRange(inp);
+            const accepted = [enumv, range].filter(Boolean).join('; ');
+            if (accepted) { row.accepted_values = accepted; anyAccepted = true; }
             ports[inp.getName()] = row;
+            const meta = {};
+            if (range) meta.range = true;
+            const uiname = attrOf(inp, 'uiname');
+            const folder = attrOf(inp, 'uifolder');
+            // Skipped when it only re-spaces or re-cases the port name.
+            const squash = (x) => x.replace(/[\s_]/g, '').toLowerCase();
+            if (uiname && squash(uiname) !== squash(inp.getName())) meta.uiname = uiname;
+            if (folder) meta.folder = folder;
+            if (Object.keys(meta).length) portMeta[inp.getName()] = meta;
         }
+        // "Output" prefix matches the spec tables' wording; table.outputs is
+        // what marks the outputs.
+        const outDesc = (el) => (docOf(el) ? 'Output: ' + docOf(el) : 'Output');
         const outs = defOutputs(def);
         if (outs.length === 0) {
             let t = 'output';
@@ -180,17 +261,86 @@ export const buildAutoTablesFromDefs = (defs) => {
             ports['out'] = { description: 'Output', type: t, default: '' };
         } else {
             for (const out of outs) {
-                ports[out.getName()] = { description: 'Output', type: out.getType(), default: '' };
+                ports[out.getName()] = { description: outDesc(out), type: out.getType(), default: '' };
             }
         }
         if (Object.keys(ports).length) {
-            const headers = anyEnum
+            const headers = anyAccepted
                 ? ['port', 'description', 'type', 'default', 'accepted_values']
                 : ['port', 'description', 'type', 'default'];
-            tables.push({ headers, ports });
+            const table = { headers, ports, outputs: nodedefOutputNames([def]) };
+            if (Object.keys(portMeta).length) table.portMeta = portMeta;
+            tables.push(table);
         }
     }
     return tables;
+};
+
+// Node description from the nodedefs' doc strings, for spec-less nodes:
+// the most common text, ties going to the first nodedef that has one.
+export const libraryNodeDoc = (defs) => {
+    const counts = new Map();
+    const firstDef = new Map();
+    for (const def of defs) {
+        const doc = docOf(def);
+        if (!doc) continue;
+        counts.set(doc, (counts.get(doc) || 0) + 1);
+        if (!firstDef.has(doc)) firstDef.set(doc, safe(() => def.getName(), ''));
+    }
+    if (!counts.size) return null;
+    let best = null;
+    for (const [doc, n] of counts) if (best === null || n > counts.get(best)) best = doc;
+    const out = { text: best, nodedef: firstDef.get(best), defsWithText: counts.get(best), defs: defs.length };
+    if (counts.size > 1) out.variants = counts.size;
+    return out;
+};
+
+// Library ranges for spec-documented nodes, only where a spec table has
+// an empty accepted-values cell; skipped when the nodedefs disagree.
+// Returns { port: { accepted_values } } or null.
+export const buildSpecRangeFill = (defs, portTables) => {
+    const byPort = new Map();
+    for (const def of defs) {
+        for (const inp of defInputs(def)) {
+            const nm = safe(() => inp.getName(), '');
+            if (!nm) continue;
+            const r = libraryRange(inp);
+            if (!byPort.has(nm)) byPort.set(nm, new Set());
+            byPort.get(nm).add(r);
+        }
+    }
+    const fill = {};
+    for (const table of portTables || []) {
+        if (!(table.headers || []).includes('accepted_values')) continue;
+        for (const [port, row] of Object.entries(table.ports || {})) {
+            const ranges = byPort.get(port);
+            if (!ranges || ranges.size !== 1 || (row.accepted_values || '').trim()) continue;
+            if (enumeratesValues(row.description)) continue;
+            const r = [...ranges][0];
+            if (r) fill[port] = { accepted_values: r };
+        }
+    }
+    return Object.keys(fill).length ? fill : null;
+};
+
+// Library uifolder per input for spec-documented nodes, so spec tables get the
+// auto tables' group dividers. Ports whose nodedefs disagree are left out.
+// Returns { port: folder } or null.
+export const buildSpecFolders = (defs) => {
+    const byPort = new Map();
+    for (const def of defs) {
+        for (const inp of defInputs(def)) {
+            const nm = safe(() => inp.getName(), '');
+            if (!nm) continue;
+            if (!byPort.has(nm)) byPort.set(nm, new Set());
+            byPort.get(nm).add(attrOf(inp, 'uifolder'));
+        }
+    }
+    const out = {};
+    for (const [nm, folders] of byPort) {
+        if (folders.size === 1 && [...folders][0]) out[nm] = [...folders][0];
+    }
+    return Object.keys(out).length ? out : null;
 };
 
 // Ported from js/docs/port-tables.jsx's NodeDefPortsTable union walk; takes

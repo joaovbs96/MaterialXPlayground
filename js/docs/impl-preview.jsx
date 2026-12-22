@@ -55,6 +55,21 @@
             });
         };
 
+        // Opens one `nodeName` instance in the Graph Editor, drilled into its implementation.
+        const docsOpenImplInEditor = ({ nodeName, ndName, outType, returnHash }) => {
+            if (fullscreenElement()) toggleFullscreen();
+            const xml = '<?xml version="1.0"?>\n<materialx version="1.39">\n'
+                + '  <' + nodeName + ' name="' + nodeName + '1" type="' + outType + '" nodedef="' + ndName + '" />\n'
+                + '</materialx>';
+            const payload = {
+                xml, name: nodeName, files: null, select: nodeName + '1',
+                implOf: ndName, returnHash: returnHash || null,
+            };
+            window.__mtlxPendingImport = payload;
+            window.dispatchEvent(new CustomEvent('mtlx-load-document', { detail: payload }));
+            window.location.hash = '#!graph';
+        };
+
         // `nodeCategory`/`ndName`/`outType` mirror docs-app.jsx's own
         // viewImplementation() handoff payload — the panel builds the same
         // one-node XML for its "View in Graph Editor" button. `open` gates
@@ -116,19 +131,7 @@
             // js/graph-app.jsx's handleImport/pendingImplRef read it to send
             // Backspace/breadcrumb-up back to this Node Specs page instead
             // of the document root (js/graph-app.jsx goUpScope).
-            const openInEditor = () => {
-                if (fullscreenElement()) toggleFullscreen();
-                const xml = '<?xml version="1.0"?>\n<materialx version="1.39">\n'
-                    + '  <' + nodeName + ' name="' + nodeName + '1" type="' + outType + '" nodedef="' + ndName + '" />\n'
-                    + '</materialx>';
-                const payload = {
-                    xml, name: nodeName, files: null, select: nodeName + '1',
-                    implOf: ndName, returnHash: returnHash || null,
-                };
-                window.__mtlxPendingImport = payload;
-                window.dispatchEvent(new CustomEvent('mtlx-load-document', { detail: payload }));
-                window.location.hash = '#!graph';
-            };
+            const openInEditor = () => docsOpenImplInEditor({ nodeName, ndName, outType, returnHash });
 
             return (
                 <div
@@ -204,4 +207,4 @@
             );
         }
 
-        Object.assign(window, { DocsImplPreviewPanel });
+        Object.assign(window, { DocsImplPreviewPanel, docsOpenImplInEditor });

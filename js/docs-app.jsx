@@ -15,7 +15,6 @@
         // identity every render, defeating React.memo on consumers like
         // PortTable, kept module-level so identity never changes.
         const EMPTY_TABLES = [];
-        const EMPTY_COLUMNS = [];
 
         // MaterialX structural/graph-plumbing elements: never node
         // categories, so the file-filter tag scan below (and its unit
@@ -107,6 +106,8 @@
         // Identity of a sidebar entry, for "is this the same selection"
         // checks: the name alone can't tell pbrlib's `mix` from stdlib's.
         const selKey = (sel) => sel ? sel.lib + '/' + sel.group + '/' + sel.name : null;
+        // Sections the contents index jumps to: a visible ring when focused from the keyboard.
+        const DOCS_TOC_SECTION = 'empty:hidden scroll-mt-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-fill/60 focus-visible:ring-offset-4 focus-visible:ring-offset-surface-raised';
         // Whether a pending `?sig=`/`?ver=` hint ({keys, ...}) targets `sel`.
         const pendingTargets = (pending, sel) => !!(pending && sel && pending.keys.includes(selKey(sel)));
 
@@ -172,7 +173,7 @@
         // and passes it to Node3DPreview (which must not re-derive it from
         // nodedefs). Returns a notice string when unpreviewable, else null.
         const resolvePreviewDisabled = (selectedGroup, selectedVersion, selectedNode) => {
-            if (!selectedGroup || !selectedVersion) return null; // groups not loaded — previewer decides
+            if (!selectedGroup || !selectedVersion) return null; // groups not loaded: previewer decides
             const CLOSURE = ['BSDF', 'EDF', 'VDF'];
             const VIEWABLE = ['color3', 'color4', 'float', 'vector2', 'vector3', 'vector4'];
             const out = selectedGroup.type;
@@ -186,7 +187,7 @@
             // the VIEWABLE-ish gate below but renders as a meaningless black
             // ball, catch it before the generic previewable check.
             if (out === 'surfaceshader' && hasClosureInput) {
-                return `No preview for "${selectedNode.name}" — its closure inputs (BSDF/EDF) are unbound in an isolated preview; open it in the node graph editor and wire it up to see a result.`;
+                return `No preview for "${selectedNode.name}": its closure inputs (BSDF/EDF) are unbound in an isolated preview; open it in the node graph editor and wire it up to see a result.`;
             }
             const previewable = VIEWABLE.indexOf(out) !== -1
                 || out === 'surfaceshader'
@@ -195,9 +196,21 @@
                 || (out === 'EDF' && !hasClosureInput);
             if (previewable) return null;
             if (CLOSURE.indexOf(out) !== -1 && hasClosureInput) {
-                return `No preview for "${selectedNode.name}" — closure operators (BSDF/EDF/VDF in and out) aren't previewed in isolation. Open it in the node graph editor to see it in context.`;
+                return `No preview for "${selectedNode.name}": closure operators (BSDF/EDF/VDF in and out) aren't previewed in isolation. Open it in the node graph editor to see it in context.`;
             }
-            return `No preview for "${selectedNode.name}" — it outputs ${out}, which isn't a viewable color surface. Try it in the node graph editor.`;
+            return `No preview for "${selectedNode.name}": it outputs ${out}, which isn't a viewable color surface. Try it in the node graph editor.`;
+        };
+
+        // Optional build-time JSON, fetched once per page session and shared by every docs
+        // mount (the inline dialog remounts); a failed load is dropped so the next mount retries.
+        const docsJsonCache = new Map();
+        const loadDocsJson = (url) => {
+            if (!docsJsonCache.has(url)) {
+                docsJsonCache.set(url, fetch(url)
+                    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                    .catch((err) => { docsJsonCache.delete(url); throw err; }));
+            }
+            return docsJsonCache.get(url);
         };
 
         function App({ active = true, inline = false, initialHash } = {}) {
@@ -280,6 +293,7 @@
                 }
             }, [selectedNode]);
             const [copied, setCopied] = React.useState(false);
+            const [xmlCopied, setXmlCopied] = React.useState(false);
             // Resolves doc links pointing at a spec #node-... anchor to a
             // loaded node (separators stripped from both sides so
             // hyphenated/squashed spellings match); unknown → official page.
@@ -486,6 +500,72 @@
                     });
             }, []);
 
+            // "Uses node" index (js/gen/nodelib-gallery-uses.json, js/shared/node-uses.js);
+            // optional, a failed load only hides the example materials section.
+            const [usesData, setUsesData] = React.useState(null);
+            React.useEffect(() => {
+                if (!window.MtlxNodeUses) return;
+                window.MtlxNodeUses.loadNodeUses().then((d) => {
+                    if (d) setUsesData(d); else console.warn('Node uses index load failed');
+                });
+            }, []);
+            // Version history diff (js/gen/nodelib-changes.json, js/docs/history.js);
+            // optional like the examples index, a failed load hides History and its filters.
+            const [changesData, setChangesData] = React.useState(null);
+            React.useEffect(() => {
+                loadDocsJson('js/gen/nodelib-changes.json')
+                    .then(setChangesData)
+                    .catch((err) => console.warn('Node history load failed', err));
+            }, []);
+            const historyFilterIndex = React.useMemo(() => (window.MtlxDocsHistory && changesData && jsonData
+                ? window.MtlxDocsHistory.buildFilterIndex(changesData, jsonData, genData) : null), [changesData, jsonData, genData]);
+            const historyOptions = React.useMemo(() => (historyFilterIndex
+                ? window.MtlxDocsHistory.filterOptions(changesData, historyFilterIndex) : { newIn: [], changedIn: [] }), [historyFilterIndex, changesData]);
+            const [newInFilter, setNewInFilter] = React.useState('');
+            const [changedInFilter, setChangedInFilter] = React.useState('');
+            const historyMatches = React.useCallback((lib, group, name) => {
+                if (!newInFilter && !changedInFilter) return true;
+                const h = historyFilterIndex && historyFilterIndex.get(lib + '/' + group + '/' + name);
+                if (!h) return false;
+                return (!newInFilter || h.since === newInFilter) && (!changedInFilter || h.changed.has(changedInFilter));
+            }, [historyFilterIndex, newInFilter, changedInFilter]);
+            // Related strip (js/gen/nodelib-related.json, js/docs/related.jsx); optional.
+            const [relatedData, setRelatedData] = React.useState(null);
+            React.useEffect(() => {
+                loadDocsJson('js/gen/nodelib-related.json')
+                    .then(setRelatedData)
+                    .catch((err) => console.warn('Related nodes load failed', err));
+            }, []);
+            // Shading-model translation tables (js/gen/nodelib-translations.json); optional.
+            const [translationsData, setTranslationsData] = React.useState(null);
+            React.useEffect(() => {
+                loadDocsJson('js/gen/nodelib-translations.json')
+                    .then(setTranslationsData)
+                    .catch((err) => console.warn('Translation tables load failed', err));
+            }, []);
+            const openRelated = React.useCallback((sel) => {
+                setExpandedLibs((p) => Object.assign({}, p, { [sel.lib]: true }));
+                setExpandedGroups((p) => Object.assign({}, p, { [`${sel.lib}-${sel.group}`]: true }));
+                setSelectedNode(sel);
+            }, []);
+            const selectedHistory = React.useMemo(() => {
+                if (!selectedNode || !changesData || !window.MtlxDocsHistory) return null;
+                const top = genData && genData.nodes[selectedNode.name];
+                return window.MtlxDocsHistory.entryHistory(changesData, selectedNode.lib, selectedNode.group, selectedNode.name, !!(top && top.homes));
+            }, [selectedNode, changesData, genData]);
+            const usedIn = React.useMemo(() => (selectedNode && window.usedInExamples
+                ? window.usedInExamples(usesData, genData, selectedNode.lib, selectedNode.group, selectedNode.name) : { items: [], href: null }),
+            [usesData, genData, selectedNode]);
+            // "On this page" index (js/docs/page-contents.jsx) over the sections tagged data-docs-toc.
+            const docsPageRef = React.useRef(null);
+            // The page card keeps its scroll across nodes, so start each node at its top.
+            React.useEffect(() => {
+                const card = !inline && docsPageRef.current && docsPageRef.current.parentElement;
+                if (card) card.scrollTop = 0;
+            }, [selectedNode ? selKey(selectedNode) : '']);
+            const [contentsColumnRef, contentsColumn] = window.useDocsContentsColumn();
+            const pageContents = window.useDocsPageSections(docsPageRef, selectedNode ? selKey(selectedNode) : '', !inline);
+
             // Auto-generated port tables (nodes with no spec docs): read
             // straight off genData, the pregenerated Layer-2 index, no
             // live WASM read.
@@ -512,7 +592,7 @@
             React.useEffect(() => {
                 const pending = pendingSigRef.current;
                 if (!pendingTargets(pending, selectedNode)) return;
-                if (!nodeVersionGroups) return; // groups not loaded yet — wait for the next run
+                if (!nodeVersionGroups) return; // groups not loaded yet: wait for the next run
                 const idx = matchSigHintToGroups(nodeVersionGroups, pending.hint);
                 // A name-only link (VS Code hover: `#/mix?sig=BSDF(...)`)
                 // resolves to the stdlib entry first; when the hinted
@@ -643,7 +723,8 @@
                 let outType = null, inType = null;
                 const nameParts = [];
                 String(searchQuery || '').split(/\s+/).forEach((tok) => {
-                    if (!tok) return;
+                    // A bare "in:" or "out:" (type not typed yet) is not a text word.
+                    if (!tok || /^(out|in):$/i.test(tok)) return;
                     const m = /^(out|in):(.+)$/i.exec(tok);
                     if (!m) { nameParts.push(tok); return; }
                     if (/^out$/i.test(m[1])) outType = m[2]; else inType = m[2];
@@ -768,7 +849,8 @@
                 if (!jsonData) return jsonData;
                 const { name: query, outType, inType } = searchTokens;
                 const fileCats = fileFilter && fileFilter.categories ? new Set(fileFilter.categories) : null;
-                if (docFilter === 'all' && !query && !outType && !inType && !fileCats) return jsonData;
+                const histOn = !!(newInFilter || changedInFilter);
+                if (docFilter === 'all' && !query && !outType && !inType && !fileCats && !histOn) return jsonData;
                 const filtered = {};
                 Object.entries(jsonData).forEach(([lib, groups]) => {
                     Object.entries(groups).forEach(([group, nodes]) => {
@@ -779,6 +861,7 @@
                             if (query && !name.toLowerCase().includes(query)) return;
                             if ((outType || inType) && !categoryMatchesTypeFilters(lib, group, name)) return;
                             if (fileCats && !fileCats.has(name)) return;
+                            if (histOn && !historyMatches(lib, group, name)) return;
                             kept[name] = info;
                         });
                         if (Object.keys(kept).length > 0) {
@@ -788,18 +871,40 @@
                     });
                 });
                 return filtered;
-            }, [jsonData, docFilter, searchTokens, categoryMatchesTypeFilters, fileFilter]);
+            }, [jsonData, docFilter, searchTokens, categoryMatchesTypeFilters, fileFilter, newInFilter, changedInFilter, historyMatches]);
+
+            // Full-text index (js/docs/search-index.js) over names, ports and
+            // descriptions, built once from the data already loaded.
+            const searchIndex = React.useMemo(() => (jsonData && genData && window.MtlxDocsSearch
+                ? window.MtlxDocsSearch.buildIndex(jsonData, genData) : null), [jsonData, genData]);
+            // Ranked flat results while a text query is present (null otherwise);
+            // the doc, type and file filters still apply, AND'd as in treeData.
+            const searchResults = React.useMemo(() => {
+                const { name: query, outType, inType } = searchTokens;
+                if (!query || !searchIndex) return null;
+                const fileCats = fileFilter && fileFilter.categories ? new Set(fileFilter.categories) : null;
+                return window.MtlxDocsSearch.search(searchIndex, query, (e) => {
+                    const info = jsonData[e.lib][e.group][e.name];
+                    if (docFilter === 'undocumented' && !isUndocumented(info)) return false;
+                    if (docFilter === 'documented' && isUndocumented(info)) return false;
+                    if ((outType || inType) && !categoryMatchesTypeFilters(e.lib, e.group, e.name)) return false;
+                    if (!historyMatches(e.lib, e.group, e.name)) return false;
+                    return !fileCats || fileCats.has(e.name);
+                });
+            }, [searchIndex, searchTokens, jsonData, docFilter, categoryMatchesTypeFilters, fileFilter, historyMatches]);
 
             // While searching, show all matches regardless of stored
             // expansion state; clearing the query restores the prior state.
-            const forceOpen = searchQuery.trim() !== '';
+            // The history filters are usually narrow, so they open every group too.
+            const forceOpen = searchQuery.trim() !== '' || !!newInFilter || !!changedInFilter;
             const matchCount = React.useMemo(() => {
+                if (searchResults) return searchResults.length;
                 if (!treeData || !forceOpen) return null;
                 let n = 0;
                 Object.values(treeData).forEach(gs =>
                     Object.values(gs).forEach(ns => { n += Object.keys(ns).length; }));
                 return n;
-            }, [treeData, forceOpen]);
+            }, [treeData, forceOpen, searchResults]);
 
             // VS Code test seam (mirrors graph-app.jsx's
             // __mtlxGraphSelectionState): the file-filter chip state plus
@@ -863,19 +968,28 @@
             // Chevron icons for the tree view now live in js/docs/sidebar.jsx
             // (moved with DocsSidebar, their only consumer).
 
-            // Memoized so portTables/columns/typesOverride/refs keep a
-            // stable identity for React.memo'd PortTable/MathText/RichBlocks
-            //, an inline recompute would defeat the memo on unrelated re-renders.
-            const portTables = React.useMemo(
-                () => selectedNode ? getPortTables(selectedNode.info) : EMPTY_TABLES,
-                [selectedNode]
-            );
+            // Memoized (stable identity for the React.memo'd PortTable and
+            // MathText); spec tables learn their output ports and uifolder groups from the nodedefs.
+            const portTables = React.useMemo(() => {
+                if (!selectedNode) return EMPTY_TABLES;
+                const entry = genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name);
+                return withSpecFolders(withOutputPorts(getPortTables(selectedNode.info), entry && entry.outputPorts), entry && entry.specFolders);
+            }, [selectedNode, genData]);
             // For undocumented nodes, fall back to the nodedef-generated tables.
             const autoReady = autoDoc && selectedNode && autoDoc.key === selKey(selectedNode)
                 && autoDoc.status === 'ready';
             const isAutoTable = portTables.length === 0 && autoReady && autoDoc.tables.length > 0;
             const effectiveTables = portTables.length > 0 ? portTables
                 : (isAutoTable ? autoDoc.tables : EMPTY_TABLES);
+            // Port names styled as code in this node's prose: only names that
+            // cannot be plain English (camelCase, snake_case, or with a digit).
+            const codeWords = React.useMemo(() => {
+                const names = new Set();
+                effectiveTables.forEach((t) => Object.keys(t.ports || {}).forEach((n) => {
+                    if (/[a-z][A-Z]|_|\d/.test(n)) names.add(n);
+                }));
+                return codeWordsRegExp([...names]);
+            }, [effectiveTables]);
             // Signature selection is driven by live nodedef VERSION GROUPS,
             // not by counting markdown tables, fractal3d has ELEVEN
             // nodedefs collapsed into ONE table, invisible to effectiveTables.length.
@@ -927,6 +1041,9 @@
             // reads directly off the selected group instead of re-matching
             // by output type.
             const showVersionPicker = !!selectedGroup && selectedGroup.versions.length > 1;
+            // "New in" for the selected signature when it is younger than the node.
+            const sigNewIn = selectedGroup && selectedHistory && window.MtlxDocsHistory && window.DocsNewInBadge
+                ? window.MtlxDocsHistory.signatureSince(selectedHistory, selectedGroup.versions.map((v) => v.name)) : null;
             // Index of the nodedef's own default version, for the version
             // picker's automatic 'default' badge (MtlxSelect's defValue).
             const defaultVersionIdx = selectedGroup ? selectedGroup.versions.findIndex((v) => v.isDefaultVersion) : -1;
@@ -955,6 +1072,8 @@
             // which works fine in the docs-only vscode webview too; only
             // the panel's own "View in Graph Editor" button (a real handoff)
             // stays IN_VSCODE-gated, like the other editor handoffs above.
+            const implRows = genData && selectedNode
+                ? ((genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name) || {}).impl || []) : null;
             const implRowForSig = React.useMemo(() => {
                 if (!genData || !selectedNode || !selectedGroup) return null;
                 const entry = genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name);
@@ -963,22 +1082,61 @@
             }, [genData, selectedNode, selectedGroup]);
             const canViewImpl = !!implRowForSig && !!implRowForSig.graph
                 && !!selectedVersion && !!selectedNode;
+            // Code-implemented signatures open the source panel instead
+            // (js/docs/impl-source.jsx), reading the libraries/ mirror.
+            const canViewSource = !canViewImpl && !!implRowForSig && !!implRowForSig.files
+                && Object.keys(implRowForSig.files).length > 0 && !!selectedVersion && !!window.DocsImplSourcePanel;
+            // Nodedef names for the source panel, the selected version first.
+            const implNdNames = React.useMemo(() => (selectedGroup && selectedVersion
+                ? [selectedVersion.name].concat(selectedGroup.versions.map((v) => v.name).filter((n) => n !== selectedVersion.name)) : []),
+            [selectedGroup, selectedVersion]);
             // Inline implementation-preview panel open state. Reset (closed)
             // whenever the node or the selected signature changes, so at
             // most one panel is ever open and it never shows a stale graph.
             const [implPanelOpen, setImplPanelOpen] = React.useState(false);
+            // History's View implementation: select that nodedef's signature, then open and show the panel.
+            const pendingImplOpenRef = React.useRef(false);
+            const scrollToImplRef = React.useRef(false);
             React.useEffect(() => {
-                setImplPanelOpen(false);
+                setImplPanelOpen(pendingImplOpenRef.current);
+                pendingImplOpenRef.current = false;
             }, [selKey(selectedNode), selectedGroup && selectedGroup.key]);
+            React.useEffect(() => {
+                if (!implPanelOpen || !scrollToImplRef.current) return;
+                scrollToImplRef.current = false;
+                requestAnimationFrame(() => {
+                    const el = docsPageRef.current && docsPageRef.current.querySelector('[data-docs-impl-anchor]');
+                    if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                });
+            }, [implPanelOpen]);
+            const viewImplementationOf = (canViewImpl || canViewSource || sigGroups.length > 1) ? (nd) => {
+                const gi = sigGroups.findIndex((g) => g.versions.some((v) => v.name === nd));
+                scrollToImplRef.current = true;
+                if (gi !== -1 && gi !== sig) { pendingImplOpenRef.current = true; setSigIndex(gi); } else setImplPanelOpen(true);
+            } : null;
             const toggleImplPanel = () => {
-                if (!canViewImpl) return;
+                if (!canViewImpl && !canViewSource) return;
                 setImplPanelOpen((v) => !v);
             };
-            // Column set for the displayed table(s).
-            const columns = React.useMemo(
-                () => displayTables.length > 0 ? unionColumns(displayTables) : EMPTY_COLUMNS,
-                [displayTables]
-            );
+            // "Copy XML": a node instance for the selected signature and version
+            // (js/docs/xml-snippet.js), every input at its default.
+            const copyNodeXml = async () => {
+                if (!selectedGroup || !selectedVersion || !window.MtlxDocsXmlSnippet) return;
+                const xml = window.MtlxDocsXmlSnippet.buildNodeXml(selectedNode.name, selectedGroup, selectedVersion);
+                if (!(await copyTextToClipboard(xml))) return;
+                setXmlCopied(true);
+                setTimeout(() => setXmlCopied(false), 1500);
+            };
+            // Library extras for this entry: libDoc (spec-less nodes only) and
+            // specFill (library ranges for ports whose spec row has none).
+            const libExtras = React.useMemo(() => {
+                const entry = genData && selectedNode ? genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name) : null;
+                const autoHasDescriptions = !!entry && (entry.autoTables || []).some((t) =>
+                    Object.values(t.ports || {}).some((r) => r.description && r.description !== 'Output'));
+                return { libDoc: (entry && entry.libDoc) || null, specFill: (entry && entry.specFill) || null, autoHasDescriptions };
+            }, [genData, selectedNode]);
+            const translation = React.useMemo(() => (genData && selectedNode ? window.MtlxDocsPortGroups.translationModels(selectedNode.name, genData.nodes) : null),
+                [genData, selectedNode]);
             // Footnote references: map key -> {n, url, text}, numbered by
             // order of first appearance (the parser preserves that order).
             const references = (selectedNode && selectedNode.info.references) || [];
@@ -992,10 +1150,85 @@
                 return map;
             }, [selectedNode]);
 
+            // Description: paragraphs before the first table, or a placeholder
+            // when the spec has no entry at all.
+            const descriptionLead = selectedNode && (
+                <div data-docs-toc="Description" className={DOCS_TOC_SECTION}>
+                {isUndocumented(selectedNode.info) ? (
+                    <div className="flex items-start gap-3">
+                        <div className="w-9 h-9 rounded-[9px] bg-accent-wash/10 border border-accent-wash/25 flex items-center justify-center text-accent-fg shrink-0">
+                            <MtlxIcon name="info-circle" className="w-[18px] h-[18px]" />
+                        </div>
+                        <div className="min-w-0 text-sm leading-5 text-fg-muted pt-0.5">
+                            <div className="text-fg-soft font-medium">No specification entry for this node.</div>
+                            <div className="mt-0.5">{(libExtras.libDoc ? 'The description, ports, types' : 'Ports, types')
+                                + (libExtras.autoHasDescriptions ? ', defaults and port descriptions below are read from its MaterialX ' : ' and defaults below are read from its MaterialX ')}
+                                <GlossaryTerm term="nodedef">nodedef</GlossaryTerm>
+                                {libExtras.autoHasDescriptions ? '.' : '; ' + (libExtras.libDoc ? 'port ' : '') + 'descriptions are unavailable.'}</div>
+                        </div>
+                    </div>
+                ) : (
+                    <RichBlocks
+                        text={selectedNode.info.description}
+                        refs={refs}
+                        className="[&>*:last-child]:mb-0"
+                    />
+                )}
+
+                {/* Library doc string standing in for a missing spec description. */}
+                {isUndocumented(selectedNode.info) && libExtras.libDoc && (
+                    <div className="mt-4">
+                        <p className="text-sm leading-6 text-fg-muted mb-1"><DocsGlossary.Provider value={true}><MathText text={libExtras.libDoc.text} /></DocsGlossary.Provider></p>
+                        <div className="text-[11px] text-fg-subtle">
+                            From the doc string of <span className="font-mono">{libExtras.libDoc.nodedef}</span>
+                            {libExtras.libDoc.defs > 1 && (' (' + libExtras.libDoc.defsWithText + ' of ' + libExtras.libDoc.defs + ' nodedefs'
+                                + (libExtras.libDoc.variants ? ', most common of ' + libExtras.libDoc.variants + ' differing texts' : '') + ')')}
+                        </div>
+                    </div>
+                )}
+
+                </div>
+            );
+            // Port tables: from the spec, or, for undocumented nodes, synthesized from the
+            // nodedef with a disclaimer (suppressed when the description already shows it).
+            const portsSection = selectedNode && (
+                <React.Fragment>
+                <div data-docs-toc="Inputs and outputs" className={DOCS_TOC_SECTION}>
+                <DocsSectionHeading>Inputs and outputs</DocsSectionHeading>
+                {effectiveTables.length > 0 ? (
+                    <div className="space-y-6">
+                        {isAutoTable && !isUndocumented(selectedNode.info) && <AutoDocNotice />}
+                        {/* Keyed by node, not signature: the open port group survives a signature change. */}
+                        {displayTables.map((table, i) => {
+                            const Table = translation ? TranslationPortTables : PortTable;
+                            return (
+                                <Table key={selKey(selectedNode) + ':' + i} table={table} refs={refs}
+                                    defaultsOverride={defaultsOverride} typesOverride={typesOverride}
+                                    libFill={isAutoTable ? null : libExtras.specFill} focusPort={selectedNode.port || null}
+                                    {...(translation ? { models: translation, nodes: genData.nodes } : null)} />
+                            );
+                        })}
+                    </div>
+                ) : (
+                    <NodeDefPortsTable
+                        rows={(genData && selectedNode && (genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name) || {}).defPorts) || []}
+                        showNotice={!isUndocumented(selectedNode.info)}
+                    />
+                )}
+                </div>
+                {/* Translation nodes: what each target input is worked out from (js/docs/translations.jsx). */}
+                <div data-docs-toc="Translation" className={DOCS_TOC_SECTION}>
+                {translation && window.DocsTranslationTable && translationsData && (
+                    <DocsTranslationTable data={translationsData} node={selectedNode.name} inVSCode={IN_VSCODE} returnHash={inline ? '' : window.location.hash} active={active} />
+                )}
+                </div>
+                </React.Fragment>
+            );
             return (
                 // The grid needs a `relative` host whose first child it can be,
                 // but the content column carries space-y-*, which would push
                 // that column's own first child down. Hence the extra shell.
+                <DocsCodeWords.Provider value={codeWords}>
                 <div ref={docsRootRef} className="relative md:h-full md:flex md:flex-col md:min-h-0">
                     {/* Page decoration only. Inside the graph editor's docs
                         dialog (inline) and in embed mode there is no page to
@@ -1022,10 +1255,10 @@
                         </div>
                     )}
 
-                    {/* Help popup — js/docs/sidebar.jsx's DocsHelpDialog. App
+                    {/* Help popup: js/docs/sidebar.jsx's DocsHelpDialog. App
                         keeps the showHelp state and useEscapeToClose above;
-                        DocsHelpDialog just gets open/onClose. */}
-                    {!chromeless && <DocsHelpDialog open={showHelp} onClose={() => setShowHelp(false)} />}
+                        DocsHelpDialog gets open/onClose and the removed-node list. */}
+                    {!chromeless && <DocsHelpDialog open={showHelp} onClose={() => setShowHelp(false)} removedNodes={changesData && changesData.removed} />}
 
                     {jsonData && (
                         /* md+: the grid absorbs all height between the page
@@ -1068,6 +1301,8 @@
                             {!chromeless && (
                                 <DocsSidebar
                                     treeData={treeData}
+                                    searchResults={searchResults}
+                                    jsonData={jsonData}
                                     docFilter={docFilter}
                                     forceOpen={forceOpen}
                                     searchQuery={searchQuery}
@@ -1098,12 +1333,19 @@
                                     onPickFiles={pickFileFilter}
                                     onClearFileFilter={clearFileFilter}
                                     showFilePicker={!IN_VSCODE}
+                                    historyOptions={historyOptions}
+                                    newInFilter={newInFilter}
+                                    setNewInFilter={setNewInFilter}
+                                    changedInFilter={changedInFilter}
+                                    setChangedInFilter={setChangedInFilter}
                                 />
                             )}
 
-                            {/* Right Content Area: Node Details */}
-                            <div className={(chromeless || sidebarCollapsed ? '' : 'md:col-span-3 ')
-                                + 'bg-surface-raised p-4 sm:p-6'
+                            {/* Right Content Area: Node Details, with the contents index as its own
+                                column outside the card where both fit. */}
+                            <div ref={contentsColumnRef} className={(chromeless || sidebarCollapsed ? '' : 'md:col-span-3 ')
+                                + (inline ? '' : 'min-w-0 md:flex md:min-h-0 ' + (sidebarCollapsed && !chromeless ? '' : contentsColumn ? 'gap-4 xl:gap-6' : ''))}>
+                            <div className={'min-w-0 md:flex-1 bg-surface-raised p-4 sm:p-6'
                                 /* Inline (the graph editor's docs dialog): the DialogFrame
                                    panel is the edge and its scroller already reserves a
                                    gutter, so card chrome would box a box and a second
@@ -1116,8 +1358,8 @@
                                        against the now-flush (md:-m-6) shell background. */
                                     + (!chromeless && sidebarCollapsed ? ' md:rounded-none md:border-0' : ''))}>
                                 {selectedNode ? (
-                                    <div>
-                                        <div className="mb-4">
+                                    <div ref={docsPageRef} className="min-w-0 flex flex-col gap-12">
+                                        <div>
                                             <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-fg-secondary mb-1">
                                                 {selectedNode.lib}<span className="text-fg-faint">/</span><span className="text-fg-muted">{selectedNode.group}</span>
                                             </div>
@@ -1138,6 +1380,9 @@
                                                     <span className="inline-flex items-center h-6 px-2 rounded-md border border-line bg-surface-raised/60 text-[11px] font-medium text-fg-muted">
                                                         spec: {selectedNode.info.section}
                                                     </span>
+                                                )}
+                                                {selectedHistory && selectedHistory.since && window.DocsNewInBadge && (
+                                                    <DocsNewInBadge version={selectedHistory.since} />
                                                 )}
                                                 {isUndocumented(selectedNode.info) ? (
                                                     // No spec entry exists, so a link would
@@ -1185,38 +1430,29 @@
                                                     )}
                                                 </button>
                                                 )}
-                                                {canViewImpl && (
+                                                {selectedGroup && selectedVersion && window.MtlxDocsXmlSnippet && (
                                                 <button
-                                                    onClick={toggleImplPanel}
-                                                    title="Show this node's library implementation graph inline"
-                                                    aria-pressed={implPanelOpen}
+                                                    onClick={copyNodeXml}
+                                                    title="Copy a MaterialX node element for this signature, with every input set to its default value"
                                                     className={'inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[11px] font-medium transition-colors ' + (
-                                                        implPanelOpen
-                                                            ? 'bg-accent-fill-pressed/30 border-accent-fill/60 text-accent-fg-strong'
+                                                        xmlCopied
+                                                            ? 'bg-success-bg/30 border-success-border/60 text-success-text'
                                                             : 'border-line-strong/50 bg-chrome/70 text-fg-muted hover:bg-hover hover:border-line-strong hover:text-fg'
                                                     )}
                                                 >
-                                                    <MtlxIcon name="transfer" className="w-3.5 h-3.5" />
-                                                    View implementation
+                                                    <MtlxIcon name={xmlCopied ? 'copy-check' : 'file-code'} className="w-3.5 h-3.5" />
+                                                    {xmlCopied ? 'Copied' : 'Copy XML'}
                                                 </button>
                                                 )}
-                                                {/* Signature + Version pickers live up here in
-                                                    the badge row — they drive the preview AND
-                                                    the port table below, so they shouldn't be
-                                                    buried next to the tables. Right-aligned via
-                                                    ml-auto; the sub-container is itself a
-                                                    wrappable flex row, so on narrow widths it
-                                                    drops to its own line(s) instead of
-                                                    squeezing the badges. Gated on sigCount
-                                                    alone (not the tables): multi-signature
-                                                    nodes deserve the picker even when only the
-                                                    auto-generated ports table renders. */}
+                                                {/* Signature + Version pickers sit in the badge row (they drive the preview and the port table),
+                                                    right-aligned and wrapping to their own line when narrow; shown for multi-signature nodes. */}
                                                 {(sigCount > 1 || showVersionPicker) && (
                                                     <div className="ml-auto flex items-center gap-2 flex-wrap justify-end">
                                                         {sigCount > 1 && (
                                                             <React.Fragment>
+                                                                {sigNewIn && <DocsNewInBadge version={sigNewIn} what="signature" />}
                                                                 <label className="text-[11px] font-medium text-fg-subtle">
-                                                                    Signature
+                                                                    <GlossaryTerm term="signature">Signature</GlossaryTerm>
                                                                 </label>
                                                                 <MtlxSelect
                                                                     value={sig}
@@ -1236,7 +1472,7 @@
                                                         {showVersionPicker && (
                                                             <React.Fragment>
                                                                 <label className="text-[11px] font-medium text-fg-subtle">
-                                                                    Version
+                                                                    <GlossaryTerm term="version">Version</GlossaryTerm>
                                                                 </label>
                                                                 <MtlxSelect
                                                                     value={versionIdx}
@@ -1258,12 +1494,12 @@
                                                     </div>
                                                 )}
                                             </div>
+                                            {!inline && !contentsColumn && <DocsPageContentsRow {...pageContents} />}
                                         </div>
 
-                                        {/* Wrapped in PreviewErrorBoundary since previews touch
-                                            wasm/GL and a render throw here would otherwise blank
-                                            the whole page — no other error boundary exists. */}
-                                        <PreviewErrorBoundary>
+                                        {/* Description with the preview card, Inputs and outputs, then the Preview
+                                            section: one component, since both previews share a viewer. */}
+                                        <DocsPreviewBoundary lead={descriptionLead} between={portsSection}>
                                         <Node3DPreview
                                             nodeName={selectedNode.name}
                                             library={selectedNode.lib}
@@ -1275,15 +1511,71 @@
                                             onEnable={togglePreviews}
                                             active={active}
                                             embed={chromeless}
-                                        />
-                                        </PreviewErrorBoundary>
+                                            lead={descriptionLead}
+                                            sectionClass={DOCS_TOC_SECTION}
+                                        >
+                                            {portsSection}
+                                        </Node3DPreview>
+                                        </DocsPreviewBoundary>
 
-                                        {/* Inline implementation-nodegraph preview
-                                            (js/docs/impl-preview.jsx), toggled by the
-                                            "View implementation" badge above. Sits between
-                                            the 3D preview and the Implementations matrix. */}
+                                        {/* Notes: prose after/between tables (sub-headings, equations, ...) */}
+                                        {selectedNode.info.notes && (
+                                            <div data-docs-toc="Notes" className={DOCS_TOC_SECTION}>
+                                            <DocsSectionHeading>Notes</DocsSectionHeading>
+                                                <RichBlocks
+                                                    text={selectedNode.info.notes}
+                                                    refs={refs}
+                                                    className="[&>*:last-child]:mb-0"
+                                                />
+                                            </div>
+                                        )}
+
+                                        {/* Implementation-target matrix: which shading
+                                            languages the standard library ships an
+                                            implementation for, per signature. */}
+                                        {implRows && implRows.length > 0 && (
+                                        <section data-docs-toc="Implementations" className={DOCS_TOC_SECTION}>
+                                        <DocsSectionHeading action={(canViewImpl || canViewSource) ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={toggleImplPanel}
+                                                    title={canViewImpl ? "Show this node's library implementation graph inline" : "Show this signature's implementation source code inline, per shading language"}
+                                                    aria-pressed={implPanelOpen}
+                                                    className={'inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[11px] font-medium transition-colors ' + (
+                                                        implPanelOpen
+                                                            ? 'bg-accent-fill-pressed/30 border-accent-fill/60 text-accent-fg-strong'
+                                                            : 'border-line-strong/50 bg-chrome/70 text-fg-muted hover:bg-hover hover:border-line-strong hover:text-fg'
+                                                    )}
+                                                >
+                                                    <MtlxIcon name="transfer" className="w-3.5 h-3.5" />
+                                                    View implementation
+                                                </button>
+                                            ) : null}>
+                                            <GlossaryTerm term="implementation">Implementations</GlossaryTerm>
+                                        </DocsSectionHeading>
+                                        <ImplTargetMatrix
+                                            nodeName={selectedNode.name}
+                                            signature={selectedGroup ? selectedGroup.key : null}
+                                            implRows={implRows}
+                                            allTargets={genData ? genData.allTargets : []}
+                                            bare
+                                        />
+                                        {/* Implementation source panel (js/docs/impl-source.jsx), toggled by
+                                            the View implementation button in the Implementations heading. */}
+                                        {canViewSource && implPanelOpen && (
+                                            <div className="mt-4" data-docs-impl-anchor="">
+                                                <DocsImplSourcePanel
+                                                    lib={selectedNode.lib}
+                                                    group={selectedNode.group}
+                                                    nodeName={selectedNode.name}
+                                                    implRow={implRowForSig}
+                                                    ndNames={implNdNames}
+                                                    onClose={() => setImplPanelOpen(false)}
+                                                />
+                                            </div>
+                                        )}
                                         {canViewImpl && implPanelOpen && (
-                                            <div className="mt-4 mb-4">
+                                            <div className="mt-4" data-docs-impl-anchor="">
                                                 <DocsImplPreviewPanel
                                                     open={implPanelOpen}
                                                     lib={selectedNode.lib}
@@ -1297,70 +1589,27 @@
                                                 />
                                             </div>
                                         )}
-
-                                        {/* Implementation-target matrix: which shading
-                                            languages the standard library ships an
-                                            implementation for, per signature. */}
-                                        <ImplTargetMatrix
-                                            nodeName={selectedNode.name}
-                                            signature={selectedGroup ? selectedGroup.key : null}
-                                            implRows={genData && selectedNode
-                                                ? ((genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name) || {}).impl || [])
-                                                : null}
-                                            allTargets={genData ? genData.allTargets : []}
-                                        />
-
-                                        {/* Description: paragraphs before the first table, or a
-                                            styled placeholder when the spec has no entry at all. */}
-                                        {isUndocumented(selectedNode.info) ? (
-                                            <div className="flex items-start gap-3 mt-4 mb-4">
-                                                <div className="w-9 h-9 rounded-[9px] bg-accent-wash/10 border border-accent-wash/25 flex items-center justify-center text-accent-fg shrink-0">
-                                                    <MtlxIcon name="info-circle" className="w-[18px] h-[18px]" />
-                                                </div>
-                                                <div className="min-w-0 text-sm leading-5 text-fg-muted pt-0.5">
-                                                    <div className="text-fg-soft font-medium">No specification entry for this node.</div>
-                                                    <div className="mt-0.5">Ports, types and defaults below are read from its MaterialX nodedef; descriptions are unavailable.</div>
-                                                </div>
-                                            </div>
-                                        ) : (
-                                            <RichBlocks
-                                                text={selectedNode.info.description}
-                                                refs={refs}
-                                                className="mb-8"
-                                            />
+                                        </section>
                                         )}
 
-                                        {/* Port tables: from the spec, or, for undocumented
-                                            nodes, synthesized from the MaterialX nodedef with
-                                            a disclaimer (suppressed above when already shown). */}
-                                        {effectiveTables.length > 0 ? (
-                                            <div className="space-y-6">
-                                                {isAutoTable && !isUndocumented(selectedNode.info) && <AutoDocNotice />}
-                                                {displayTables.map((table, i) => (
-                                                    <PortTable key={sigCount > 1 ? (sig + ':' + i) : i} table={table} columns={columns} refs={refs}
-                                                        defaultsOverride={defaultsOverride} typesOverride={typesOverride} />
-                                                ))}
-                                            </div>
-                                        ) : (
-                                            <NodeDefPortsTable
-                                                rows={(genData && selectedNode && (genEntryFor(genData, selectedNode.lib, selectedNode.group, selectedNode.name) || {}).defPorts) || []}
-                                                showNotice={!isUndocumented(selectedNode.info)}
-                                            />
-                                        )}
+                                        {/* Example materials using this node (js/docs/used-in.jsx). */}
+                                        <div data-docs-toc="Example materials" className={DOCS_TOC_SECTION}>
+                                        <DocsUsedInExamples key={selKey(selectedNode)} examples={usedIn.items} galleryHref={IN_VSCODE || chromeless ? null : usedIn.href} canOpen={!IN_VSCODE && !chromeless} />
+                                        </div>
 
-                                        {/* Notes: prose after/between tables (sub-headings, equations, ...) */}
-                                        {selectedNode.info.notes && (
-                                            <RichBlocks
-                                                text={selectedNode.info.notes}
-                                                refs={refs}
-                                                className="mt-8 pt-6 border-t border-line"
-                                            />
+                                        {/* Definition changes per MaterialX version (js/docs/node-history.jsx). */}
+                                        <div data-docs-toc="History" className={DOCS_TOC_SECTION}>
+                                        {window.DocsNodeHistory && changesData && (
+                                            <DocsNodeHistory key={'h:' + selKey(selectedNode)} history={selectedHistory}
+                                                range={[changesData.versions[0], changesData.versions[changesData.versions.length - 1]]}
+                                                versions={changesData.versions} onViewImplementation={viewImplementationOf} />
                                         )}
+                                        </div>
 
                                         {/* References: footnotes cited by this node */}
                                         {references.length > 0 && (
-                                            <div className="mt-8 pt-6 border-t border-line">
-                                                <h4 className="text-[11px] font-medium text-fg-subtle mb-3">References</h4>
+                                            <div className={DOCS_TOC_SECTION} data-docs-toc="References">
+                                                <DocsSectionHeading>References</DocsSectionHeading>
                                                 <ol className="space-y-2 text-sm text-fg-muted">
                                                     {references.map((r, i) => (
                                                         <li key={r.key} className="flex gap-2">
@@ -1379,6 +1628,20 @@
                                                 </ol>
                                             </div>
                                         )}
+
+                                        {/* Shading models: links to the translation nodes (js/docs/translations.jsx). */}
+                                        <div data-docs-toc="Translations" className={DOCS_TOC_SECTION}>
+                                        {window.DocsTranslationLinks && translationsData && (
+                                            <DocsTranslationLinks data={translationsData} model={selectedNode.name} jsonData={jsonData} onOpenNode={openRelated} />
+                                        )}
+                                        </div>
+
+                                        {/* Related nodes, last: variants, family, often connected, translations (js/docs/related.jsx). */}
+                                        <div data-docs-toc="Related nodes" className={DOCS_TOC_SECTION}>
+                                        {window.DocsRelatedStrip && relatedData && (
+                                            <DocsRelatedStrip items={relatedData[selKey(selectedNode)]} jsonData={jsonData} onOpen={openRelated} />
+                                        )}
+                                        </div>
                                     </div>
                                 ) : (
                                     <div className="flex flex-col items-center justify-center gap-3 h-full">
@@ -1389,10 +1652,15 @@
                                     </div>
                                 )}
                             </div>
+                            {!inline && contentsColumn && selectedNode && (
+                                <DocsPageContentsSide {...pageContents} className={!chromeless && sidebarCollapsed ? 'border-l border-line-subtle px-4 py-6' : 'self-start max-h-full rounded-xl border border-line-subtle px-2 py-4'} />
+                            )}
+                            </div>
                         </div>
                     )}
                 </div>
                 </div>
+                </DocsCodeWords.Provider>
             );
         }
 

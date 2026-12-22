@@ -11,18 +11,9 @@
 //
 // Two families of exports:
 //   - SAME_AS_RE/resolveType/isOutputPort/uniqTypeTokens/signatureLabel/
-//     SIG_FAMILY_EXPANSIONS/expandSigToken/pickTableForType — a trimmed,
-//     otherwise VERBATIM Node port of js/docs/port-tables.jsx's
-//     signature-label helper cluster (not a require() of it — that file
-//     is Babel/JSX, executed in a browser <script type="text/babel">
-//     context with no module.exports, and exports its OWN copies of
-//     these onto `window` only for its internal use — see that file's
-//     own "no consumers outside this file" export-list comment). Kept
-//     byte-for-byte identical logic so a table match (or signature label)
-//     made here and one made by the docs site itself (js/docs-app.jsx's
-//     `pickTableForType(portTables, selectedGroup.type)`, js/docs/
-//     port-tables.jsx's own signatureLabel) never disagree for the same
-//     table data.
+//     SIG_FAMILY_EXPANSIONS/expandSigToken/pickTableForType: port of
+//     js/docs/port-tables.jsx's helpers, except isOutputPort keeps the prefix
+//     rule (no nodedef join here); tests/unit/vscode-output-ports.test.mjs.
 //   - extractElementContext/buildSigToken/renderPortsMarkdown — new
 //     helpers with no site-side counterpart, specific to turning a raw
 //     .mtlx document's text + a tag-name offset into a signature and a
@@ -58,9 +49,8 @@ const resolveType = (ports, portName, seen) => {
     return m[2] ? `${resolved}, ${m[2]}` : resolved;
 };
 
-// A port counts as an OUTPUT when its key is literally 'out', or its
-// description starts with "Output" (the spec's own convention for
-// naming a non-'out' output port, e.g. multi-output nodes).
+// OUTPUT when named 'out' or described "Output..." (the spec's wording); the
+// docs site uses this only as a fallback, see the header comment.
 const isOutputPort = (name, row) =>
     name === 'out' || /^output\b/i.test(row.description || '');
 

@@ -54,6 +54,7 @@
     "test:embed": "playwright test",
     "test:embed:smoke": "playwright test --grep @smoke",
     "test:vscode": "playwright test --config=playwright.vscode.config.mjs",
+    "nodelib:history": "node scripts/build-nodelib-history.mjs",
     "gallery:manifest": "node scripts/build-gallery.mjs",
     "gallery:thumbs": "node scripts/gallery-shots.mjs",
     "gallery:data": "npm run gallery:manifest && npm run gallery:thumbs",

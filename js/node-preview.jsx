@@ -73,7 +73,111 @@
         const FOLDER_HEADER_CLASS = 'w-[calc(100%+1.5rem)] flex items-center gap-1.5 -mx-3 px-2.5 py-1.5 border-t border-b '
             + 'border-line bg-chrome/40 text-[10px] font-medium text-fg-muted '
             + 'hover:bg-chrome/70 hover:text-fg-soft transition-colors';
-        const Node3DPreview = ({ nodeName, library, nodegroup, preferredType, preferredDef, disabledNotice, enabled, onEnable, active = true, embed = EMBED }) => {
+        // Keeps the description and the sections between on screen when the preview crashes.
+        class DocsPreviewBoundary extends PreviewErrorBoundary {
+            render() {
+                if (!this.state.error) return this.props.children;
+                return <React.Fragment><div className="-mt-6">{this.props.lead}<div className="mt-4">{super.render()}</div></div>{this.props.between}</React.Fragment>;
+            }
+        }
+
+        // One live viewer shared by two slots, the top card and the Preview section. The host
+        // element holding the canvas moves between them (no remount, same WebGL context); the
+        // slot without it shows a still of the last frame. Returns the slot wiring.
+        const useViewerSlots = ({ viewRef, canvasRef, isFullscreen, nodeKey, stamp }) => {
+            const [host] = React.useState(() => {
+                const el = document.createElement('div');
+                el.className = 'absolute inset-0';
+                return el;
+            });
+            const [at, setAt] = React.useState('top');
+            const atRef = React.useRef('top');
+            const slots = React.useRef({ top: null, section: null });
+            const stills = React.useRef({ top: null, section: null });
+            const seen = React.useRef({ top: 0, section: 0 });
+            // Set by hover, touch or focus in a slot; holds until that slot leaves the screen.
+            const pin = React.useRef(null);
+            const fsRef = React.useRef(isFullscreen);
+            fsRef.current = isFullscreen;
+            // Still for one slot, rendered at that slot's own size so the framing matches
+            // what the viewer shows there. Same context, one offscreen-sized frame.
+            const capture = React.useCallback((name) => {
+                const view = viewRef.current, src = canvasRef.current;
+                const slot = slots.current[name], still = stills.current[name];
+                if (!view || !view.beginCapture || !slot || !still || !src || !src.getClientRects().length) return;
+                const scale = Math.min(window.devicePixelRatio || 1, 2);
+                const width = Math.round(slot.clientWidth * scale), height = Math.round(slot.clientHeight * scale);
+                try {
+                    if (!width || !height || !view.beginCapture({ width, height })) return;
+                    try {
+                        const pixels = view.captureFrame();
+                        still.width = width; still.height = height;
+                        still.getContext('2d').putImageData(pixels, 0, 0);
+                    } finally { view.endCapture(); }
+                } catch (e) { /* the still is best-effort */ }
+            }, []);
+            const moveTo = React.useCallback((to) => {
+                if (atRef.current === to || fsRef.current || !slots.current[to]) return;
+                capture(atRef.current);
+                atRef.current = to;
+                slots.current[to].appendChild(host);
+                setAt(to);
+            }, []);
+            const claim = (to) => { pin.current = { to, seen: seen.current[to] > 0 }; moveTo(to); };
+            // Slots can mount late (or remount), so the host is placed after every commit.
+            React.useLayoutEffect(() => {
+                const slot = slots.current[atRef.current];
+                if (slot && host.parentNode !== slot) slot.appendChild(host);
+            });
+            // Runs every commit, observing again only when a slot element changed.
+            const watch = React.useRef({});
+            React.useEffect(() => {
+                const { top: t, section: s } = slots.current;
+                if (watch.current.t === t && watch.current.s === s) return;
+                if (watch.current.io) watch.current.io.disconnect();
+                watch.current = { t, s };
+                if (!t || !s || typeof IntersectionObserver === 'undefined') return;
+                const io = new IntersectionObserver((entries) => {
+                    entries.forEach((e) => { seen.current[e.target === t ? 'top' : 'section'] = e.intersectionRatio; });
+                    const r = seen.current, held = pin.current;
+                    if (held && r[held.to] > 0) held.seen = true;
+                    else if (held && held.seen) pin.current = null;
+                    if (pin.current || r.top === r.section) return;
+                    moveTo(r.section > r.top ? 'section' : 'top');
+                }, { threshold: [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1] });
+                io.observe(t); io.observe(s);
+                watch.current.io = io;
+            });
+            React.useEffect(() => () => { if (watch.current.io) watch.current.io.disconnect(); watch.current = {}; }, []);
+            // A new node drops the old stills; edits and finished loads refresh them.
+            React.useEffect(() => {
+                Object.values(stills.current).forEach((c) => { if (c) { c.width = 1; c.height = 1; } });
+            }, [nodeKey]);
+            React.useEffect(() => {
+                if (!stamp) return undefined;
+                const other = () => (atRef.current === 'top' ? 'section' : 'top');
+                const timers = [
+                    setTimeout(() => { if (seen.current[other()] > 0) capture(other()); }, 150),
+                    setTimeout(() => capture(other()), 1500),
+                ];
+                return () => timers.forEach(clearTimeout);
+            }, [stamp]);
+            return { host, at, slots, stills, claim };
+        };
+
+        // One slot: fixed size set by the caller, the still under the live viewer.
+        const PreviewSlot = ({ name, wiring, className }) => (
+            <div ref={(el) => { wiring.slots.current[name] = el; }} onPointerEnter={() => wiring.claim(name)}
+                className={'relative bg-stage overflow-hidden ' + className}>
+                <canvas ref={(el) => { wiring.stills.current[name] = el; }} width="1" height="1" aria-hidden="true"
+                    className="absolute inset-0 w-full h-full object-cover"
+                    style={wiring.at === name ? { visibility: 'hidden', transition: 'visibility 0s 200ms' } : undefined} />
+            </div>
+        );
+
+        // lead: the description, wrapped around the top card. children: the sections
+        // between it and the Preview section.
+        const Node3DPreview = ({ nodeName, library, nodegroup, preferredType, preferredDef, disabledNotice, enabled, onEnable, active = true, embed = EMBED, lead = null, sectionClass = '', children = null }) => {
             // Lets a future multi-view shell pause this preview's render loop
             // when backgrounded, without unmounting. Standalone index.html
             // never passes this prop, so it defaults true and is a no-op.
@@ -164,22 +268,22 @@
             // geometry/pause controls overlay stays usable; the canvas is
             // h-full and the engine's ResizeObserver handles the buffer.
             const viewportRef = React.useRef(null);
-            // Preview/params row: layout by the ROW's own width, not the
-            // window's, so a narrow VS Code panel stacks instead of
-            // squeezing. 720px clears the fixed 24rem viewport plus a
-            // usable params column; picked empirically, not a Tailwind bp.
-            const previewRowRef = React.useRef(null);
-            const [rowWide, setRowWide] = React.useState(true);
-            React.useEffect(() => {
-                const el = previewRowRef.current;
-                if (!el || typeof ResizeObserver === 'undefined') return undefined;
-                const ro = new ResizeObserver((entries) => {
-                    const w = entries[0] && entries[0].contentRect ? entries[0].contentRect.width : el.clientWidth;
-                    setRowWide(w >= 720);
-                });
+            // Layout by the page's own width, not the window's: the top card sits beside
+            // the description from 520px, the parameters beside the large preview from 860px.
+            const leadRef = React.useRef(null);
+            const sectionRef = React.useRef(null);
+            const headingRef = React.useRef(null);
+            const [pageWidth, setPageWidth] = React.useState(860);
+            React.useLayoutEffect(() => {
+                const el = leadRef.current;
+                if (!el) return undefined;
+                const measure = () => { if (el.clientWidth) setPageWidth(el.clientWidth >= 860 ? 860 : el.clientWidth >= 520 ? 520 : 0); };
+                measure();
+                if (typeof ResizeObserver === 'undefined') return undefined;
+                const ro = new ResizeObserver(measure);
                 ro.observe(el);
                 return () => ro.disconnect();
-            }, []);
+            }, [enabled]);
             // ONE global geometry choice for every docs node preview (the
             // preview dropdown and the Settings popup expose the same
             // state). 'default' resolves per node type (experimental);
@@ -1141,6 +1245,7 @@
                             // (no orbit/zoom), matching the graph
                             // editor's preview. Ignored for other geoms.
                             sceneOrbit: false,
+                            fitSubject: true,
                             autoRotate: rotating,
                             backdrop,
                             isMounted: () => mounted,
@@ -1244,6 +1349,7 @@
                                         needsLighting,
                                         geomName: geom,
                                         sceneOrbit: false,
+                                        fitSubject: true,
                                         autoRotate: rotating,
                                         backdrop,
                                         isMounted: () => mounted,
@@ -1569,23 +1675,25 @@
             // survives entering/leaving fullscreen on purpose.
             const [fsParamsOpen, setFsParamsOpen] = React.useState(true);
             React.useEffect(() => { setParamFoldersOpen({}); }, [identKey]);
+            const stampRef = React.useRef({ n: 0 });
+            const stamp = React.useMemo(() => (loading ? 0 : ++stampRef.current.n), [loading, values, viewEpoch, backdrop, pageWidth]);
+            const wiring = useViewerSlots({ viewRef, canvasRef, isFullscreen, nodeKey, stamp });
 
             // Disabled state: cheap placeholder instead of canvas/panel. No
             // hooks may be declared after this point — toggling `enabled`
             // reuses this instance, so a later hook would crash it (React 310).
             if (enabled === false) {
                 return (
-                    <div className="flex items-center justify-between gap-3 bg-surface-sunken border border-line rounded-lg px-4 py-3 my-6 text-sm text-fg-muted">
-                        <span>3D previews are disabled (global setting).</span>
-                        {onEnable && (
-                            <button
-                                onClick={onEnable}
-                                className="text-xs px-2 py-1 rounded bg-chip hover:bg-hover-strong text-fg-soft transition-colors flex-none"
-                            >
-                                Enable previews
-                            </button>
-                        )}
-                    </div>
+                    <React.Fragment>
+                        <div ref={leadRef} className="-mt-6">
+                            {lead}
+                            <div className="mt-4 flex items-center flex-wrap gap-x-2 text-xs text-fg-subtle">
+                                <span>3D previews are off.</span>
+                                {onEnable && <button type="button" onClick={onEnable} className="text-accent-fg hover:text-accent-fg-strong">Turn on</button>}
+                            </div>
+                        </div>
+                        {children}
+                    </React.Fragment>
                 );
             }
 
@@ -1823,10 +1931,18 @@
                 );
             };
 
-            // Desktop (lg+): panel sits right of the preview; mobile stacks
-            // it below. Notice/error render as a slim row, hiding (not
-            // unmounting) the viewport so the canvas ref survives.
-            const suppressed = !!(notice || error);
+            // A notice or error shows as a slim line under the description; both slots go
+            // away while the viewer host (and its canvas ref) survives detached.
+            const shownNotice = notice || disabledNotice;
+            const suppressed = !!(shownNotice || error);
+            const inSection = wiring.at === 'section';
+            const customize = () => {
+                const el = sectionRef.current;
+                if (!el) return;
+                const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+                if (headingRef.current) headingRef.current.focus({ preventScroll: true });
+            };
             // Compare mode: only meaningful for translation nodes with a
             // live source render — a dead/failed source never shows the
             // divider/labels (target-only stays exactly today's behavior).
@@ -1902,9 +2018,9 @@
             // the two is mounted at a time; the remount on a fullscreen
             // toggle is harmless since all values live in state here.
             const renderParamsHeader = (extraButtons) => (
-                <div className="flex items-center justify-between px-3 py-2 border-b border-line flex-none">
+                <div className="flex items-center flex-wrap justify-between gap-x-3 gap-y-1.5 px-3 py-2 border-b border-line flex-none">
                     <span className="text-sm font-semibold text-fg">Parameters</span>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                         <button
                             onClick={onExportMtlx}
                             disabled={loading}
@@ -1956,7 +2072,7 @@
             // is used; the fullscreen sidebar stays single-column.
             const renderParamsBody = (wide) => (
                 <div className={'overflow-y-auto p-3 flex-1 custom-scrollbar'
-                    + (wide ? ' grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-x-4 gap-y-3 content-start' : ' space-y-3')
+                    + (wide ? ' grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-x-4 gap-y-3 content-start' : ' space-y-3')
                     + (loading ? ' pointer-events-none opacity-50 select-none' : '')}>
                     {paramGroups.ungrouped.map((p) => (
                         // Key includes nodeName: different nodes
@@ -1984,7 +2100,7 @@
                                     <span className="truncate">{f.name}</span>
                                 </button>
                                 {open && (
-                                    <div className={wide ? 'mt-2 grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-x-4 gap-y-3' : 'mt-2 space-y-3'}>
+                                    <div className={wide ? 'mt-2 grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-x-4 gap-y-3' : 'mt-2 space-y-3'}>
                                         {f.params.map((p) => (
                                             <div key={identKey + ':' + p.uniform + ':' + resetNonce}>
                                                 <ParamLabel p={p} />
@@ -1998,32 +2114,11 @@
                     })}
                 </div>
             );
-            return (
-                <div className="my-6">
-                {notice && (
-                    <div className="text-sm text-fg-muted bg-surface-sunken border border-line rounded-lg px-4 py-3">
-                        {notice}
-                    </div>
-                )}
-                {!notice && error && (
-                    <div className="text-sm text-warning bg-surface-sunken border border-warning-hue/40 rounded-lg px-4 py-3">
-                        {error}
-                    </div>
-                )}
-                <div ref={previewRowRef} className={(rowWide ? 'flex flex-row' : 'flex flex-col') + ' gap-4' + (suppressed ? ' hidden' : '')}>
+            const viewer = (
                     <div
                         ref={viewportRef}
-                        // With params, the viewport is a fixed 24rem square
-                        // and the params card takes the remaining width;
-                        // without params (nothing to give the space to) it
-                        // keeps the old full-width flex-1 sizing. Layout is
-                        // driven by the ROW's own width (rowWide), not the
-                        // window's, so it also stacks in a narrow panel.
-                        className={params.length > 0
-                            ? (rowWide ? "relative w-96 flex-none h-96 bg-stage border border-line rounded-lg overflow-hidden" : "relative w-full h-64 sm:h-80 bg-stage border border-line rounded-lg overflow-hidden")
-                            : "relative w-full flex-1 min-w-0 h-64 sm:h-80 bg-stage border border-line rounded-lg overflow-hidden"}
-                        // width too: the md/lg:w-96 author style would
-                        // otherwise pin native fullscreen at 24rem wide
+                        className={'absolute inset-0 overflow-hidden' + (isFullscreen ? ' bg-stage' : '')}
+                        // Author sizes would otherwise pin native fullscreen
                         // (the CSS-maximize fallback inlines its own).
                         style={isFullscreen ? { height: '100%', width: '100%' } : undefined}
                     >
@@ -2033,11 +2128,9 @@
                                 {modelError}
                             </div>
                         )}
-                        {/* Controls overlay: default full strip when
-                            fullscreen or no params exist; otherwise the
-                            compact strip top-right (maximize last) with
-                            the geometry select at the top-LEFT. */}
-                        {(isFullscreen || params.length === 0) ? renderViewportControls(false) : (
+                        {/* Controls overlay, Preview section only: the full strip in fullscreen or
+                            without parameters, else buttons top right and the picker top left. */}
+                        {(isFullscreen || (inSection && params.length === 0)) ? renderViewportControls(false) : inSection && (
                             <React.Fragment>
                                 {renderViewportControls(true)}
                                 <MtlxSelect
@@ -2081,8 +2174,8 @@
                         {isCompareActive && (
                             <React.Fragment>
                                 <CompareDivider pos={sliderPos} onPos={setSliderPos} />
-                                <CompareLabel side="left">{compareSourceCat}</CompareLabel>
-                                <CompareLabel side="right">{compareTargetCat + ' via translation'}</CompareLabel>
+                                {inSection && <CompareLabel side="left">{compareSourceCat}</CompareLabel>}
+                                {inSection && <CompareLabel side="right">{compareTargetCat + ' via translation'}</CompareLabel>}
                             </React.Fragment>
                         )}
                         {/* Fullscreen-only collapsible parameters sidebar:
@@ -2115,16 +2208,50 @@
                             </button>
                         ))}
                     </div>
-                    {params.length > 0 && !isFullscreen && (
-                        <div className={rowWide ? "flex-1 min-w-0 bg-surface-sunken border border-line rounded-lg flex flex-col h-96" : "w-full bg-surface-sunken border border-line rounded-lg flex flex-col max-h-80"}>
-                            {renderParamsHeader(null)}
-                            {renderParamsBody(true)}
-                        </div>
+            );
+            const hasPanel = params.length > 0 || loading;
+            return (
+                <React.Fragment>
+                    <div ref={leadRef} className="-mt-6 flow-root">
+                        {!suppressed && (
+                            <div className={'bg-surface-raised border border-line rounded-xl overflow-hidden '
+                                + (pageWidth ? 'float-right w-[47%] max-w-[30rem] ml-6 mb-4' : 'w-full mb-6')}>
+                                <PreviewSlot name="top" wiring={wiring} className={pageWidth === 860 ? 'h-80' : pageWidth ? 'h-64' : 'h-[13.75rem]'} />
+                                <button type="button" onClick={customize} title="Go to the Preview section with the parameters and view settings"
+                                    className="flex items-center justify-center gap-1.5 w-full h-10 border-t border-line text-sm font-medium text-fg-soft hover:bg-hover hover:text-fg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-fill/60">
+                                    <MtlxIcon name="pencil" className="w-4 h-4" />
+                                    Customize
+                                </button>
+                            </div>
+                        )}
+                        {lead}
+                        {suppressed && (
+                            <div className={'mt-4 flex items-start gap-1.5 text-xs ' + (shownNotice ? 'text-fg-subtle' : 'text-warning')}>
+                                <MtlxIcon name={shownNotice ? 'info-circle' : 'alert-triangle'} className="w-4 h-4 shrink-0" />
+                                <span className="min-w-0 break-words">{shownNotice || error}</span>
+                            </div>
+                        )}
+                    </div>
+                    {children}
+                    {!suppressed && (
+                        <section ref={sectionRef} data-docs-toc="Preview" className={sectionClass}
+                            onFocusCapture={() => wiring.claim('section')} onPointerDownCapture={() => wiring.claim('section')}>
+                            <DocsSectionHeading headingRef={headingRef}>Preview</DocsSectionHeading>
+                            <div className={'grid gap-4 ' + (pageWidth === 860 && hasPanel ? 'grid-cols-2' : 'grid-cols-1')}>
+                                <PreviewSlot name="section" wiring={wiring} className={'border border-line rounded-lg ' + (pageWidth === 860 ? 'h-[28rem]' : pageWidth ? 'h-[22rem]' : 'h-64')} />
+                                {hasPanel && (
+                                    <div className={'min-w-0 bg-surface-sunken border border-line rounded-lg flex flex-col ' + (pageWidth === 860 ? 'h-[28rem]' : 'max-h-[19rem]')}>
+                                        {renderParamsHeader(null)}
+                                        {!isFullscreen && renderParamsBody(true)}
+                                    </div>
+                                )}
+                            </div>
+                        </section>
                     )}
-                </div>
-                </div>
+                    {ReactDOM.createPortal(viewer, wiring.host)}
+                </React.Fragment>
             );
         };
 
         // ---- public API ----
-        Object.assign(window, { Node3DPreview });
+        Object.assign(window, { Node3DPreview, DocsPreviewBoundary });

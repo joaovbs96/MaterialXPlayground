@@ -73,7 +73,7 @@ function useGalleryDebounced(value, delay) {
     return debounced;
 }
 
-// Reads q/family/tag/m/page off "#!gallery?..." (builder's hash-param
+// Reads q/family/tag/m/page/node/nd off "#!gallery?..." (builder's hash-param
 // pattern); {} when the current hash isn't a gallery route or carries no
 // query. Repeated tag= params become patch.tags (unknown ids dropped).
 function parseGalleryHash() {
@@ -88,6 +88,9 @@ function parseGalleryHash() {
     if (params.has('page')) patch.page = params.get('page');
     const tagList = params.getAll('tag').filter((t) => GALLERY_TAG_FILTERS.some((f) => f.id === t));
     if (tagList.length) patch.tags = tagList;
+    // "Uses node" filter (js/shared/node-uses.js): node=<category>, optional nd=ND_... signatures.
+    const uses = window.MtlxNodeUses ? window.MtlxNodeUses.parseUsesFilter(params) : { node: null, nds: [] };
+    if (uses.node) { patch.node = uses.node; patch.nds = uses.nds; }
     return patch;
 }
 
@@ -581,6 +584,14 @@ function MtlxGalleryApp({ active } = {}) {
     const [family, setFamily] = React.useState(initialHashState.family || 'all');
     const [tags, setTags] = React.useState(initialHashState.tags || []);
     const [openId, setOpenId] = React.useState(initialHashState.m || null);
+    const [usesNode, setUsesNode] = React.useState(initialHashState.node || null);
+    const [usesNds, setUsesNds] = React.useState(initialHashState.nds || []);
+    // The uses index loads only once a node filter is first applied; null until then.
+    const [usesData, setUsesData] = React.useState(null);
+    React.useEffect(() => {
+        if (!usesNode || usesData || !window.MtlxNodeUses) return;
+        window.MtlxNodeUses.loadNodeUses().then((d) => setUsesData(d || 'error'));
+    }, [usesNode, usesData]);
     const [pageSize, setPageSize] = React.useState(readGalleryPageSize);
     const [page, setPage] = React.useState(() => {
         const n = parseInt(initialHashState.page, 10);
@@ -600,6 +611,8 @@ function MtlxGalleryApp({ active } = {}) {
             setFamily(patch.family || 'all');
             setTags(patch.tags || []);
             setOpenId(patch.m || null);
+            setUsesNode(patch.node || null);
+            setUsesNds(patch.nds || []);
             const n = parseInt(patch.page, 10);
             setPage(Number.isFinite(n) && n >= 1 ? n : 1);
         };
@@ -614,6 +627,10 @@ function MtlxGalleryApp({ active } = {}) {
         if (debouncedQuery.trim()) params.set('q', debouncedQuery.trim());
         if (family !== 'all') params.set('family', family);
         GALLERY_TAG_FILTERS.forEach((t) => { if (tags.indexOf(t.id) !== -1) params.append('tag', t.id); });
+        if (usesNode) {
+            params.set('node', usesNode);
+            usesNds.forEach((nd) => params.append('nd', nd));
+        }
         if (openId) params.set('m', openId);
         if (page > 1) params.set('page', String(page));
         const qs = params.toString();
@@ -621,7 +638,7 @@ function MtlxGalleryApp({ active } = {}) {
         if (window.location.hash !== hash) {
             try { history.replaceState(null, '', hash); } catch (e) { /* best-effort */ }
         }
-    }, [debouncedQuery, family, tags, openId, page]);
+    }, [debouncedQuery, family, tags, usesNode, usesNds, openId, page]);
 
     const materials = manifest && manifest.materials ? manifest.materials : null;
     const tag = (manifest && manifest.source && manifest.source.tag)
@@ -634,10 +651,22 @@ function MtlxGalleryApp({ active } = {}) {
         return [{ id: 'all', label: 'All' }, ...GALLERY_FAMILY_ORDER.filter((f) => present.has(f.id))];
     }, [materials]);
 
+    // docPaths of the materials using the filtered node, from the same index as
+    // the docs node page's cards; null while it loads or with no node filter.
+    const usesPaths = React.useMemo(() => {
+        if (!usesNode || !usesData) return null;
+        if (usesData === 'error') return new Set();
+        return new Set(window.MtlxNodeUses.materialsUsing(usesData, usesNode, usesNds).map((h) => h.material.docPath));
+    }, [usesNode, usesNds, usesData]);
+    const usesLoading = !!usesNode && !usesPaths;
+    const usesSignatures = React.useMemo(() => (usesNode && usesData && usesData !== 'error'
+        ? window.MtlxNodeUses.usedNodeDefs(usesData, usesNode) : []), [usesNode, usesData]);
+
     const filtered = React.useMemo(() => {
-        if (!materials) return [];
+        if (!materials || usesLoading) return [];
         const q = debouncedQuery.trim().toLowerCase();
         return materials.filter((m) => {
+            if (usesPaths && !usesPaths.has(m.docPath)) return false;
             if (family !== 'all' && m.family !== family) return false;
             // AND semantics: every active tag must be present on the material.
             if (tags.length && !tags.every((t) => (m.tags || []).indexOf(t) !== -1)) return false;
@@ -646,7 +675,7 @@ function MtlxGalleryApp({ active } = {}) {
             if (m.familyLabel.toLowerCase().indexOf(q) !== -1) return true;
             return (m.tags || []).some((t) => t.toLowerCase().indexOf(q) !== -1);
         });
-    }, [materials, family, tags, debouncedQuery]);
+    }, [materials, family, tags, debouncedQuery, usesPaths, usesLoading]);
 
     const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
     const pagedMaterials = React.useMemo(
@@ -656,12 +685,13 @@ function MtlxGalleryApp({ active } = {}) {
 
     // Clamps a deep-linked page number once the manifest loads and the
     // real page count is known, so an out-of-range request just lands on
-    // the last page instead of showing an empty grid forever.
+    // the last page instead of showing an empty grid forever. Waits for the
+    // "Uses node" index too: the list is empty while it loads.
     React.useEffect(() => {
-        if (!materials) return;
+        if (!materials || usesLoading) return;
         setPage((p) => Math.min(Math.max(p, 1), pageCount));
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [materials]);
+    }, [materials, usesLoading]);
 
     const changeFamily = (id) => { setFamily(id); setPage(1); };
     const changeQuery = (v) => { setQuery(v); setPage(1); };
@@ -669,7 +699,18 @@ function MtlxGalleryApp({ active } = {}) {
         setTags((prev) => prev.indexOf(id) !== -1 ? prev.filter((t) => t !== id) : [...prev, id]);
         setPage(1);
     };
-    const clearFilters = () => { setQuery(''); setFamily('all'); setTags([]); setPage(1); };
+    const clearFilters = () => { setQuery(''); setFamily('all'); setTags([]); setUsesNode(null); setUsesNds([]); setPage(1); };
+    const clearUsesFilter = () => { setUsesNode(null); setUsesNds([]); setPage(1); };
+    const changeUsesSignature = (v) => { if (v !== '__set') { setUsesNds(v === '' ? [] : [v]); setPage(1); } };
+    // Signature choices: any, each used nodedef with its count, and the link's own set.
+    const usesOptions = React.useMemo(() => {
+        const opts = [{ value: '', label: 'Any signature' }];
+        if (usesNds.length > 1) opts.push({ value: '__set', label: usesNds.length + ' signatures from the node page' });
+        usesSignatures.forEach((u) => opts.push({ value: u.nd, label: u.nd + ' (' + u.count + ')' }));
+        usesNds.forEach((nd) => { if (!opts.some((o) => o.value === nd)) opts.push({ value: nd, label: nd + ' (0)' }); });
+        return opts;
+    }, [usesSignatures, usesNds]);
+    const usesValue = usesNds.length === 1 ? usesNds[0] : usesNds.length > 1 ? '__set' : '';
     // Overlay pill handoff: close the overlay, then layer that label on top
     // of the current filters instead of replacing them.
     const applyFamilyFilter = (id) => { setOpenId(null); setFamily(id); setPage(1); };
@@ -695,7 +736,7 @@ function MtlxGalleryApp({ active } = {}) {
         if (gridRef.current) gridRef.current.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }, [page]);
 
-    const isFiltered = family !== 'all' || tags.length > 0 || debouncedQuery.trim() !== '';
+    const isFiltered = family !== 'all' || tags.length > 0 || debouncedQuery.trim() !== '' || !!usesNode;
     const pageSuffix = pageCount > 1 ? ', page ' + page + ' of ' + pageCount : '';
     const countLabel = !materials ? '' : !isFiltered
         ? materials.length + ' material' + (materials.length === 1 ? '' : 's') + pageSuffix
@@ -881,6 +922,38 @@ function MtlxGalleryApp({ active } = {}) {
                             </div>
                         </div>
 
+                        {usesNode && (
+                            <div className="flex flex-wrap items-center gap-2" data-gallery-uses-filter>
+                                <span className={'inline-flex items-center gap-1.5 h-8 pl-3.5 pr-1.5 rounded-full border text-[13px] font-medium ' + GALLERY_CHIP_ACTIVE}>
+                                    <span>Uses node <span className="font-mono">{usesNode}</span></span>
+                                    <button
+                                        type="button"
+                                        onClick={clearUsesFilter}
+                                        title="Remove the Uses node filter"
+                                        aria-label={'Remove the Uses node filter: ' + usesNode}
+                                        className="inline-flex items-center justify-center w-5 h-5 rounded-full hover:bg-hover"
+                                    >
+                                        <MtlxIcon name="x" className="w-3.5 h-3.5" />
+                                    </button>
+                                </span>
+                                {usesSignatures.length > 0 && (
+                                    <MtlxSelect
+                                        value={usesValue}
+                                        options={usesOptions}
+                                        defValue=""
+                                        onChange={changeUsesSignature}
+                                        ariaLabel="Node signature"
+                                        size="md"
+                                        variant="field"
+                                        font="mono"
+                                    />
+                                )}
+                                <a href={'#/' + encodeURIComponent(usesNode)} className="text-xs text-accent-fg hover:text-accent-fg-strong transition-colors">
+                                    Node docs
+                                </a>
+                            </div>
+                        )}
+
                         <div className="flex items-center justify-between gap-3">
                             <div className="flex items-center gap-2 text-xs text-fg-subtle">
                                 <span>{countLabel}</span>
@@ -908,9 +981,20 @@ function MtlxGalleryApp({ active } = {}) {
                             </div>
                         </div>
 
-                        {filtered.length === 0 ? (
-                            <div className="flex items-center justify-center py-16 text-sm text-fg-subtle text-center">
-                                No materials match these filters.
+                        {usesLoading ? (
+                            <div className="flex items-center justify-center h-40 text-fg-muted text-sm animate-pulse">Loading node usage…</div>
+                        ) : filtered.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center gap-2 py-16 text-sm text-fg-subtle text-center" data-gallery-empty>
+                                {usesNode && usesData === 'error'
+                                    ? 'The node usage index could not be loaded.'
+                                    : usesNode && usesPaths && usesPaths.size === 0
+                                        ? <span>No gallery material uses <span className="font-mono text-fg-muted">{usesNds.length === 1 ? usesNds[0] : usesNode}</span>.</span>
+                                        : 'No materials match these filters.'}
+                                {usesNode && (
+                                    <button type="button" onClick={clearUsesFilter} className="text-xs text-accent-fg hover:text-accent-fg-strong transition-colors">
+                                        Remove the Uses node filter
+                                    </button>
+                                )}
                             </div>
                         ) : (
                             <>

@@ -1,4 +1,4 @@
-// sidebar.jsx — docs page's left-hand node tree (DocsSidebar) and "?" Help
+// sidebar.jsx: docs page's left-hand node tree (DocsSidebar) and "?" Help
 // modal (DocsHelpDialog), extracted from js/docs-app.jsx's App. Loaded as
 // text/babel, so the API is exported onto window.
 
@@ -12,17 +12,104 @@
             <MtlxIcon name="chevron-down" className="w-4 h-4 inline-block mr-1 text-fg-muted" />
         );
 
-        // DocsSidebar — the "Node Library" panel (header + lib/group/node
+        // Search-match highlight and the ranked result list's section labels
+        // (js/docs/search-index.js tiers: name, port name, description, all words).
+        const SEARCH_MARK = 'bg-accent-wash/20 text-accent-fg-strong rounded-[2px]';
+        const SEARCH_TIER_LABELS = ['Name matches', 'Port matches', 'Description matches', 'All words match'];
+        const Highlight = ({ text, at, len }) => (
+            <React.Fragment>{text.slice(0, at)}<mark className={SEARCH_MARK}>{text.slice(at, at + len)}</mark>{text.slice(at + len)}</React.Fragment>
+        );
+        // The port a result matched on, so its page opens with that port showing.
+        const matchedPort = (reason) => {
+            const name = reason.port || ((reason.where || []).find((w) => w.port) || {}).port;
+            return name ? { name } : null;
+        };
+
+        // Why a result matched: the port name, or a short description snippet.
+        function SearchReason({ reason }) {
+            if (reason.kind === 'port') {
+                return <span>port <code className="font-mono text-fg-muted"><Highlight text={reason.port} at={reason.at} len={reason.len} /></code></span>;
+            }
+            if (reason.kind === 'desc' || reason.kind === 'portdesc') {
+                const sn = reason.snippet;
+                return (
+                    <span>
+                        {reason.kind === 'portdesc' && <React.Fragment>port <code className="font-mono text-fg-muted">{reason.port}</code>: </React.Fragment>}
+                        {sn.before}<mark className={SEARCH_MARK}>{sn.match}</mark>{sn.after}
+                    </span>
+                );
+            }
+            if (reason.kind === 'words') {
+                return (
+                    <span>
+                        {reason.where.map((w, i) => (
+                            <React.Fragment key={w.word}>
+                                {i > 0 && ', '}
+                                <mark className={SEARCH_MARK}>{w.word}</mark>
+                                {' in '}{w.in === 'port' ? <React.Fragment>port <code className="font-mono text-fg-muted">{w.port}</code></React.Fragment> : w.in}
+                            </React.Fragment>
+                        ))}
+                    </span>
+                );
+            }
+            return null;
+        }
+        // Flat ranked list shown instead of the tree while a text query is set.
+        function SearchResultList({ results, jsonData, selectedNode, setSelectedNode, stats }) {
+            if (!results.length) return <div className="text-xs text-fg-subtle italic">No matching nodes.</div>;
+            return (
+                <ul className="space-y-0.5 text-sm" aria-label="Search results">
+                    {results.map((r, i) => {
+                        const isSelected = selectedNode && selectedNode.name === r.name
+                            && selectedNode.lib === r.lib && selectedNode.group === r.group;
+                        const undoc = stats && stats.undocKeys.has(`${r.lib}-${r.group}-${r.name}`);
+                        const header = i === 0 || results[i - 1].tier !== r.tier;
+                        const tierCount = header ? results.filter((x) => x.tier === r.tier).length : 0;
+                        return (
+                            <li key={r.lib + '/' + r.group + '/' + r.name}>
+                                {header && (
+                                    <div className={'text-[11px] font-medium text-fg-subtle pb-1 ' + (i === 0 ? '' : 'pt-3')}>
+                                        {SEARCH_TIER_LABELS[r.tier]} <span className="tabular-nums text-fg-faint">{tierCount}</span>
+                                    </div>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedNode({ lib: r.lib, group: r.group, name: r.name, info: jsonData[r.lib][r.group][r.name], port: matchedPort(r.reason) })}
+                                    aria-current={isSelected ? 'true' : undefined}
+                                    className={'w-full text-left py-1 px-2 rounded ' + (isSelected
+                                        ? 'bg-selection/20 text-accent-fg-strong'
+                                        : 'text-fg-muted hover:bg-hover hover:text-fg')}
+                                >
+                                    <span className="flex items-baseline gap-2 min-w-0">
+                                        <span className="font-mono text-xs break-all">
+                                            {r.reason.kind === 'name' ? <Highlight text={r.name} at={r.reason.at} len={r.reason.len} /> : r.name}
+                                            {undoc && <span title="No docs" className="inline-block w-1.5 h-1.5 rounded-full bg-fg-faint ml-1.5 align-middle" />}
+                                        </span>
+                                        <span className="ml-auto shrink-0 text-[10px] text-fg-faint">{r.lib}/{r.group}</span>
+                                    </span>
+                                    {r.reason.kind !== 'name' && (
+                                        <span className="block text-[11px] leading-4 text-fg-subtle mt-0.5 break-words"><SearchReason reason={r.reason} /></span>
+                                    )}
+                                </button>
+                            </li>
+                        );
+                    })}
+                </ul>
+            );
+        }
+
+        // DocsSidebar: the "Node Library" panel (header + lib/group/node
         // tree). Purely presentational: App owns all state and derived
         // data and passes it down as props.
         function DocsSidebar({
-            treeData, docFilter, forceOpen, searchQuery, setSearchQuery, matchCount,
+            treeData, searchResults, jsonData, docFilter, forceOpen, searchQuery, setSearchQuery, matchCount,
             searchOutType, searchInType, setSearchOutType, setSearchInType,
             outputTypeOptions, takesTypeOptions,
             expandAll, collapseAll, expandedLibs, toggleLib, expandedGroups, toggleGroup,
             selectedNode, setSelectedNode,
             stats, applyDocFilter, showPreviews, togglePreviews, onShowHelp, collapsed, onCollapse,
             fileFilter, onPickFiles, onClearFileFilter, showFilePicker,
+            historyOptions, newInFilter, setNewInFilter, changedInFilter, setChangedInFilter,
         }) {
             // Hidden <input type=file>, clicked via the "Filter by file"
             // button below; App does the reading/scanning (pickFileFilter).
@@ -73,8 +160,8 @@
                                     aria-pressed={showPreviews}
                                     aria-label="Toggle 3D previews"
                                     title={showPreviews
-                                        ? '3D previews are on — click to disable the WebGL node previews (saves resources on slow machines)'
-                                        : '3D previews are off — click to enable the WebGL node previews'}
+                                        ? '3D previews are on. Click to disable the WebGL node previews (saves resources on slow machines)'
+                                        : '3D previews are off. Click to enable the WebGL node previews'}
                                     className={`p-1 rounded-md transition-colors ${
                                         showPreviews
                                             ? 'text-accent-fg hover:text-accent-fg-strong hover:bg-accent-wash/10'
@@ -133,7 +220,8 @@
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Search nodes"
+                                placeholder="Search names, ports, descriptions"
+                                aria-label="Search nodes by name, port or description"
                                 className="w-full bg-surface-sunken border border-line-control rounded-md h-8 pl-3 pr-16 text-sm text-fg-soft placeholder-fg-subtle focus:outline-none focus:border-focus"
                             />
                             <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
@@ -204,6 +292,42 @@
                                 className="flex-1 min-w-0"
                             />
                         </div>
+                        {/* Version history filters (js/docs/history.js): nodes first in,
+                            or with definition changes in, one MaterialX version. */}
+                        {historyOptions && (historyOptions.newIn.length > 0 || historyOptions.changedIn.length > 0) && (
+                            <div className="flex items-center gap-1.5 mb-2" role="group" aria-label="Filter by version history">
+                                <MtlxSelect
+                                    value={newInFilter || ''}
+                                    options={historyOptions.newIn}
+                                    defValue={null}
+                                    emptyOption="any"
+                                    valuePrefix="New in: "
+                                    onChange={(v) => setNewInFilter(v || '')}
+                                    title="Only show nodes whose definitions first appear in this MaterialX version"
+                                    ariaLabel="Filter by version a node is new in"
+                                    font="mono"
+                                    size="sm"
+                                    variant="sidebar"
+                                    block
+                                    className="flex-1 min-w-0"
+                                />
+                                <MtlxSelect
+                                    value={changedInFilter || ''}
+                                    options={historyOptions.changedIn}
+                                    defValue={null}
+                                    emptyOption="any"
+                                    valuePrefix="Changed in: "
+                                    onChange={(v) => setChangedInFilter(v || '')}
+                                    title="Only show nodes whose definitions changed in this MaterialX version (ports, types, defaults, UI hints)"
+                                    ariaLabel="Filter by version a node changed in"
+                                    font="mono"
+                                    size="sm"
+                                    variant="sidebar"
+                                    block
+                                    className="flex-1 min-w-0"
+                                />
+                            </div>
+                        )}
                         {/* File-based filter: narrows the tree to categories
                             present in one or more locally picked .mtlx
                             files (AND'd with the search/type filters above).
@@ -251,6 +375,11 @@
                         )}
                     </div>
                     <div className="px-4 pb-4 pt-1">
+                    {searchResults ? (
+                        <SearchResultList results={searchResults} jsonData={jsonData} selectedNode={selectedNode}
+                            setSelectedNode={setSelectedNode} stats={stats} />
+                    ) : (
+                    <React.Fragment>
                     {docFilter !== 'all' && !forceOpen && Object.keys(treeData).length === 0 && (
                         <div className="text-xs text-fg-subtle italic">No matching nodes.</div>
                     )}
@@ -292,7 +421,7 @@
                                                                     && selectedNode.name === nodeName
                                                                     && selectedNode.lib === lib
                                                                     && selectedNode.group === group;
-                                                                // Keys come from App's stats memo — avoids recomputing
+                                                                // Keys come from App's stats memo: avoids recomputing
                                                                 // isUndocumented (and rebuilding port tables) per keystroke.
                                                                 const undoc = stats && stats.undocKeys.has(`${lib}-${group}-${nodeName}`);
                                                                 const rowCls = isSelected
@@ -319,16 +448,20 @@
                             </div>
                         ))}
                     </div>
+                    </React.Fragment>
+                    )}
                     </div>
                 </div>
             );
         }
 
-        // DocsHelpDialog — the "?" Help modal. App keeps ownership of showHelp
+        // DocsHelpDialog: the "?" Help modal. App keeps ownership of showHelp
         // state and its useEscapeToClose(...) call (least change from the
         // original single-file App); this component just receives open/onClose.
-        function DocsHelpDialog({ open, onClose }) {
+        const HELP_LIST = 'list-disc pl-5 space-y-1.5 marker:text-fg-faint';
+        function DocsHelpDialog({ open, onClose, removedNodes }) {
             if (!open) return null;
+            const helpVersion = window.MTLX_HEADER_VERSION || (window.MtlxAssets && window.MtlxAssets.MTLX_TAG) || '';
             // Help popup: click-outside or Esc closes. Rendered via a portal
             // directly under <body>, so a transformed/filtered ancestor can't
             // hijack position:fixed's containing block and break the overlay.
@@ -357,43 +490,51 @@
                         </div>
                         <div className="space-y-3 text-sm text-fg-secondary">
                             <p>
-                                Documentation browser and live previews for the MaterialX node libraries.
+                                A reference for every node in the MaterialX {helpVersion} libraries. Descriptions
+                                and port tables come from the official specification; types, defaults, UI hints
+                                and implementations come from the library node definitions. The same pages open
+                                from the Graph Editor and from VS Code hovers.
                             </p>
-                            <p>
-                                This page is a browsable reference for the MaterialX node libraries. The
-                                documentation is parsed live from the official specification (pinned to the
-                                version shown in the header) and joined with the node definitions reported
-                                by the MaterialX runtime itself.
-                            </p>
-                            <p>
-                                <span className="font-semibold text-fg">Browsing.</span>{' '}
-                                The left panel lists every node, grouped by library and node group. The
-                                segmented control above the search box shows all nodes, only documented, or
-                                only undocumented ones, each with its count. Use the search box to filter by
-                                name, and the icon next to it to expand or collapse everything. The
-                                "Inputs"/"Outputs" row below filters by port type: "Outputs" keeps nodes
-                                with a signature that outputs the chosen type, "Inputs" keeps nodes with a
-                                signature that takes it as an input; choosing "any" clears a filter. Typing{' '}
-                                <code>out:&lt;type&gt;</code> or <code>in:&lt;type&gt;</code> directly into
-                                the search box (e.g. <code>out:color3</code>) does the same thing and can be
-                                combined with a name and with each other.
-                            </p>
-                            <p>
-                                <span className="font-semibold text-fg">Documentation.</span>{' '}
-                                Selecting a node shows its description, port tables, and references from the
-                                specification. Links to other nodes open directly in the app; everything else
-                                opens the official spec on GitHub.
-                            </p>
-                            <p>
-                                <span className="font-semibold text-fg">3D preview.</span>{' '}
-                                Most nodes render live in WebGL: drag to orbit, scroll to zoom. The controls
-                                on the viewport switch the preview geometry, start/stop the turntable
-                                rotation, show the environment as background, save a PNG preview, and go
-                                full screen. Editing values in the parameter panel regenerates the shader,
-                                and the node can be downloaded as a .mtlx document with the current values.
-                                The cube button in the panel header toggles all WebGL previews globally, to
-                                save resources on slow machines.
-                            </p>
+                            <div>
+                                <div className="font-semibold text-fg mb-1">Finding a node</div>
+                                <ul className={HELP_LIST}>
+                                    <li>The left panel groups nodes by library, then node group. <span className="text-fg">All</span>, <span className="text-fg">Docs</span> and <span className="text-fg">No docs</span> switch between every node, nodes with a specification entry, and nodes without one (marked with a gray dot).</li>
+                                    <li>The search box matches node names, port names and descriptions. Results are ranked in that order, and each one says why it matched. With several words, nodes matching every word in any order follow the exact-phrase matches. The button beside it expands or collapses every group.</li>
+                                    <li><span className="text-fg">Inputs</span> and <span className="text-fg">Outputs</span> keep nodes with a signature that takes or returns a type. Typing <code>in:color3</code> or <code>out:float</code> in the search box does the same and combines with a text search.</li>
+                                    <li><span className="text-fg">New in</span> keeps nodes that first appear in a MaterialX version, <span className="text-fg">Changed in</span> nodes whose definitions changed in it. Both combine with the search and the other filters.</li>
+                                    <li><span className="text-fg">Filter by file</span> narrows the tree to the nodes used in the .mtlx files you pick (in VS Code, use the Filter Node Docs by Current File command).</li>
+                                    <li>Every node has its own link, <code>#/library/group/node</code>; <span className="text-fg">Copy link</span> copies it (not shown in VS Code or the desktop app).</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <div className="font-semibold text-fg mb-1">Reading a node</div>
+                                <ul className={HELP_LIST}>
+                                    <li><span className="text-fg">Related</span>, at the bottom of the page, links nearby nodes grouped by reason, each with a one-line summary: the <span className="text-fg">2D/3D variant</span>; the <span className="text-fg">Same family</span>, from hand-picked families (such as image, tiledimage and hextiledimage) with the closest siblings first, plus tiled shape variants; up to two nodes <span className="text-fg">Nearby in the specification</span> when the node has no family and its specification section has four nodes or fewer; nodes <span className="text-fg">Often connected</span> to this one in at least three example materials (common utility nodes such as add, multiply and mix left out); hand-picked nodes it is <span className="text-fg">Used with</span>; and the shading models a model <span className="text-fg">Translates to/from</span>.</li>
+                                    <li><span className="text-fg">Signature</span> picks one of the node's type signatures, and <span className="text-fg">Version</span> one of its nodedef versions (same ports, different defaults). The tables and the preview follow the choice.</li>
+                                    <li>Port tables list inputs and outputs with type, default and valid values, each with its description below. Color defaults show a swatch in sRGB, with a second half over a checkerboard for the alpha of color4; hover it for the raw linear value. Tabs such as <span className="text-fg">Base</span> or <span className="text-fg">Coat</span> come from the library's UI folders; other long tables show their first ports and a button for the rest. A search result that matched a port opens the page with that port showing.</li>
+                                    <li>Hover a range to see whether it comes from the specification or the library nodedef. A <span className="text-fg">soft limit</span> is the range of an editor's slider: values beyond it are allowed. Neither limit clamps the shader.</li>
+                                    <li>Nodes without a specification entry get tables generated from their nodedefs, with a notice saying so.</li>
+                                    <li>Terms with a dotted underline, such as BSDF or nodedef, show a short definition and the specification section it comes from on hover or keyboard focus.</li>
+                                    <li><span className="text-fg">Implementations</span> shows which shading languages implement the selected signature. <span className="text-fg">View implementation</span> shows the node graph behind it, or for nodes written in code, the source for each shading language, with copy and download. <span className="text-fg">Official spec</span> opens the node's entry on GitHub.</li>
+                                    <li><span className="text-fg">Copy XML</span> copies a node element for the selected signature and version, with every input set to its default value, ready to paste into a .mtlx document.</li>
+                                    <li>Shading model pages (standard_surface, open_pbr_surface, gltf_pbr, UsdPreviewSurface) have a <span className="text-fg">Translations</span> section linking to the library translation nodes to and from the other models. A translation node page has a <span className="text-fg">Translation</span> section: each input it works out, as a formula read off the graph or the inputs it uses, with comments from the library file; <span className="text-fg">See nodes</span> shows the part of the graph behind that input. The inputs copied straight across and those <span className="text-fg">Not carried over</span> are listed below it.</li>
+                                    <li><span className="text-fg">History</span> lists what changed per MaterialX version, newest first, comparing the library files from 1.38.0 on (not the specification text, so wording changes in the spec do not appear). It covers signatures added, removed or renamed; ports added or removed; port types, defaults, uniform and enum values; display names (uiname), folders (uifolder) and UI hints (uimin, uimax, uisoftmin, uisoftmax, uistep, uiadvanced, uivisible); nodegroup, nodedef version and deprecation. It also flags implementation changes: a nodegraph's node types, connections and values (internal node names and layout ignored), and each shading language's source code (comments and whitespace ignored), with links to compare the file on GitHub. Each version opens the defining file on GitHub at that release. A <span className="text-fg">New in</span> badge marks a node or signature added after 1.38.0.</li>
+                                    {removedNodes && removedNodes.length > 0 && (
+                                        <li>Nodes removed from the library since 1.38.0 have no page here: {removedNodes.map((r, i) => (
+                                            <React.Fragment key={r.node}>{i ? ', ' : ''}<code className="font-mono text-fg-soft">{r.node}</code> (last in {r.last})</React.Fragment>
+                                        ))}.</li>
+                                    )}
+                                    <li><span className="text-fg">Used in example materials</span> shows up to six of the example materials that use the node as cards with their gallery thumbnails (Show all lists the rest), with buttons to open each one in the Viewer or the Graph Editor (not in VS Code).</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <div className="font-semibold text-fg mb-1">3D preview</div>
+                                <ul className={HELP_LIST}>
+                                    <li>Most nodes render live: drag to orbit, scroll to zoom. The viewport buttons change the geometry and background, pause the rotation, save a PNG and go full screen.</li>
+                                    <li>Editing a value in <span className="text-fg">Parameters</span> updates the preview. <span className="text-fg">Download .mtlx</span> saves the node with your values, <span className="text-fg">Send to Editor</span> opens it in the Graph Editor (not in VS Code), and <span className="text-fg">Reset</span> restores the defaults.</li>
+                                    <li>The cube button at the top of the left panel turns every preview off or on, to save resources on slow machines.</li>
+                                </ul>
+                            </div>
                             <p className="text-fg-muted">
                                 Something broken or missing? Report it on the{' '}
                                 <a

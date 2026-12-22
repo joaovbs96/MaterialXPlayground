@@ -138,6 +138,16 @@ const VIEW_DEPS = {
         css: ['vendor/katex/katex.min.css'],
         scripts: [
             'vendor/katex/katex.min.js',
+            // Plain-JS docs helpers, shared with tests/unit via a Node eval.
+            'js/docs/search-index.js',
+            'js/docs/xml-snippet.js',
+            'js/docs/glossary.js',
+            'js/docs/history.js',
+            'js/docs/number-format.js',
+            'js/docs/port-values.js',
+            'js/docs/port-groups.js',
+            'js/docs/translation-graph.js',
+            'js/shared/node-uses.js',
         ],
         babelScripts: [
             'js/shared/mtlx-ui.jsx',
@@ -148,7 +158,15 @@ const VIEW_DEPS = {
             'js/docs/port-tables.jsx',
             'js/docs/impl-matrix.jsx',
             'js/docs/impl-preview.jsx',
+            'js/shared/code-block.jsx',
+            'js/docs/impl-source.jsx',
             'js/docs/sidebar.jsx',
+            'js/shared/material-card.jsx',
+            'js/docs/used-in.jsx',
+            'js/docs/node-history.jsx',
+            'js/docs/related.jsx',
+            'js/docs/translations.jsx',
+            'js/docs/page-contents.jsx',
             'js/node-preview.jsx',
         ],
         app: 'js/docs-app.jsx',
@@ -275,7 +293,7 @@ const VIEW_DEPS = {
     // 'galleryDetail' below, loaded only once a card is opened.
     gallery: {
         css: [],
-        scripts: [],
+        scripts: ['js/shared/node-uses.js'],
         babelScripts: [
             'js/shared/mtlx-ui.jsx',
             'js/shared/hero-grid.jsx',
@@ -318,6 +336,13 @@ const VIEW_DEPS = {
             'js/graph/node-component.jsx',
             'js/graph/graph-preview.jsx',
         ],
+    },
+    // Dependency-only bundle: node thumbnails for a MtlxGraphPreview with the
+    // `thumbnails` prop, loaded by that preview only (the worker starts on demand).
+    graphThumbs: {
+        css: [],
+        scripts: ['js/graph/thumb-scheduler.js', 'js/graph/thumb-client.js'],
+        babelScripts: [],
     },
     // Dependency-only bundle: highlight.js and its XML pack, for read-only
     // .mtlx source panes loaded on demand (the About page's Look inside).
@@ -382,7 +407,7 @@ const VIEW_DEPS = {
     start: {
         css: [],
         scripts: [],
-        babelScripts: [],
+        babelScripts: ['js/shared/material-card.jsx'],
         app: 'js/desktop/start-app.jsx',
         globalName: 'DesktopStartApp',
     },

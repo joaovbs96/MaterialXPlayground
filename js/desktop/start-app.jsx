@@ -162,24 +162,6 @@ function StartRecentRow({ item, opensIn, first, onOpen }) {
     );
 }
 
-function StartSample({ m }) {
-    const [imgFailed, setImgFailed] = React.useState(false);
-    return (
-        <a
-            href={'#!gallery?m=' + encodeURIComponent(m.id)}
-            className="flex flex-col gap-2.5 p-3 rounded-xl border border-line-subtle bg-surface-raised hover:border-line-strong transition-colors min-w-0"
-        >
-            <span className="aspect-square rounded-lg overflow-hidden bg-surface-sunken flex items-center justify-center text-fg-faint">
-                {m.thumb && !imgFailed
-                    ? <img src={'gallery/' + m.thumb} alt="" loading="lazy" className="w-full h-full object-cover" onError={() => setImgFailed(true)} />
-                    : <MtlxIcon name="sphere" className="w-8 h-8" />}
-            </span>
-            <span className="text-[13px] font-medium text-fg truncate">{m.name}</span>
-            {m.shader && <span className="font-mono text-[11px] text-fg-subtle truncate">{m.shader}</span>}
-        </a>
-    );
-}
-
 // window.mtlxDesktop (electron/preload/preload.js), or null. call()
 // tolerates a missing method (an older or simulated bridge) by resolving
 // to undefined instead of throwing.
@@ -227,10 +209,9 @@ function DesktopStartApp({ active }) {
     // is optional in local builds; without it the section is left out.
     React.useEffect(() => {
         let cancelled = false;
-        fetch('gallery/manifest.json', { cache: 'no-cache' })
-            .then((r) => (r.ok ? r.json() : null))
+        window.mtlxGalleryManifest()
             .then((data) => {
-                if (cancelled || !data || !Array.isArray(data.materials)) return;
+                if (cancelled || !data) return;
                 const all = data.materials.filter((m) => m && m.id && m.name);
                 const picked = all.filter((m) => m.origin === 'playground').concat(all.filter((m) => m.origin !== 'playground'));
                 setSamples(picked.slice(0, 5));
@@ -427,7 +408,7 @@ function DesktopStartApp({ active }) {
                                     <a href="#!gallery" className="ml-auto text-[13px] text-accent-fg hover:text-accent-fg-strong">Open Material Gallery</a>
                                 </div>
                                 <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                                    {samples.map((m) => <StartSample key={m.id} m={m} />)}
+                                    {samples.map((m) => <MtlxMaterialCard key={m.id} name={m.name} thumb={m.thumb} subtitle={m.shader} href={'#!gallery?m=' + encodeURIComponent(m.id)} />)}
                                 </div>
                             </section>
                         )}

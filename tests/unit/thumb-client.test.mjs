@@ -516,6 +516,43 @@ async function bootShader(env, client, cards, caps = { parallelCompile: true }) 
 }
 const sigFor = (k) => 'S:' + k.slice(1);
 
+test('storage: false keeps the editor defaults and never reads or writes the stored toggles', async () => {
+  const env = makeEnv({ stored: 'false', shader: 'true' });
+  env.store.set('mtlxGraphThumbnailSize', 'large');
+  const before = JSON.stringify(Array.from(env.store));
+  const client = env.Client.create({ storage: false });
+  assert.equal(client.menuState('').checked, true);
+  assert.equal(client.sizeMenuState().checked, false);
+  assert.equal(client.sizeOf('', 'n:a'), 'small');
+  assert.equal(client.isEnabled('', 's:m', true, 'shader'), false);
+  const w = await boot(env, client, [card('n:a'), shaderCard('s:m')]);
+  const m = answerSigs(w, sigFor);
+  deepEq(m.keys.map((k) => k.key), [keyOf('n:a')]);
+  client.toggleMenuSize();
+  client.toggleShaderMenu();
+  client.toggleMenu('');
+  assert.equal(JSON.stringify(Array.from(env.store)), before);
+  client.dispose();
+});
+
+test('visibleIds keeps the nodes that intersect the viewport, measured or not', () => {
+  const env = makeEnv();
+  const size = () => ({ w: 100, h: 50 });
+  const nodes = [
+    { id: 'a', position: { x: 0, y: 0 }, width: 240, height: 80 },
+    { id: 'b', position: { x: 500, y: 0 } },
+    { id: 'c', position: { x: -150, y: 10 } },
+    { id: 'd', position: { x: 10, y: 10 }, hidden: true },
+    { id: 'e' },
+  ];
+  // Box 400 x 300 at zoom 1, panned so the flow origin sits at the box's top left.
+  deepEq(env.Client.visibleIds(nodes, { x: 0, y: 0, zoom: 1 }, 400, 300, size), ['a']);
+  // Zoomed out to 0.5: the box covers flow x 0..800, so b comes in.
+  deepEq(env.Client.visibleIds(nodes, { x: 0, y: 0, zoom: 0.5 }, 400, 300, size), ['a', 'b']);
+  // Panned right by 100 px: flow x -100..300, so c's right edge (-50) is in.
+  deepEq(env.Client.visibleIds(nodes, { x: 100, y: 0, zoom: 1 }, 400, 300, size), ['a', 'c']);
+});
+
 test('shader thumbnails off: no scene message, no GLB or environment fetch, no shader job', async () => {
   const env = makeEnv();
   const client = env.Client.create({});
@@ -1141,4 +1178,88 @@ test('a worker bitmap is copied into a page-owned canvas and closed, so killing 
   assert.equal(client.get(A).bitmap, shown);
   assert.equal(renders(w1).length, 0);
   client.dispose();
+});
+
+test('a shared client serves several previews in turn with one worker', async () => {
+  const env = makeEnv();
+  const hub = env.Client.createShared();
+  const a = hub.attach({});
+  const b = hub.attach({});
+  a.noteXml('<materialx a/>');
+  a.setScope('g', [card('n:x', { target: { id: 'n:x', scope: 'g' } })], { entered: true });
+  b.noteXml('<materialx b/>');
+  b.setScope('g', [card('n:x', { target: { id: 'n:x', scope: 'g' } })], { entered: true });
+  const A = a.keyOf('g', 'n:x');
+  const B = b.keyOf('g', 'n:x');
+  assert.notEqual(A, B, 'same scope and node in two previews are two keys');
+  await env.advance(0);
+  assert.equal(env.workers.length, 1);
+  const w = env.workers[0];
+  w.emit({ type: 'ready', capabilities: {} });
+  await env.advance(500);
+  const docA = answerSigs(w, () => 'SA');
+  assert.equal(docA.xml, '<materialx a/>');
+  deepEq(docA.keys.map((k) => [k.key, k.target.scope]), [[A, 'g']]);
+  await env.advance(0);
+  assert.equal(b.get(B).state, 'off', 'the second preview waits its turn');
+
+  const job = renders(w)[0];
+  w.emit({ type: 'result', jobId: job.jobId, key: A, sig: 'SA', bitmap: bitmap(), notices: [], approx: false });
+  await env.settle(); // the hand-over runs in a microtask
+  await env.advance(500);
+  const docB = w.posted.filter((p) => p.type === 'setDocument').pop();
+  assert.equal(docB.xml, '<materialx b/>');
+  answerSigs(w, () => 'SB');
+  await env.advance(0);
+  assert.equal(a.get(A).state, 'ready', 'the first preview keeps its image');
+  assert.equal(b.get(B).state, 'pending');
+  assert.equal(env.workers.length, 1);
+
+  // Leaving the view stops the worker; coming back finishes the pending turn.
+  hub.release();
+  assert.equal(w.terminated, true);
+  await env.advance(5000);
+  assert.equal(env.workers.length, 1);
+  hub.resume();
+  await env.advance(0);
+  assert.equal(env.workers.length, 2);
+  const w2 = env.workers[1];
+  w2.emit({ type: 'ready', capabilities: {} });
+  await env.settle();
+  await env.advance(500);
+  assert.equal(answerSigs(w2, () => 'SB').xml, '<materialx b/>');
+  await env.advance(0);
+  const job2 = renders(w2)[0];
+  w2.emit({ type: 'result', jobId: job2.jobId, key: B, sig: 'SB', bitmap: bitmap(), notices: [], approx: false });
+  await env.settle();
+  assert.equal(b.get(B).state, 'ready');
+
+  a.dispose();
+  b.dispose();
+  hub.dispose();
+  assert.equal(w2.terminated, true);
+  assert.equal(a.get(A).state, 'off');
+});
+
+test('a shared client hands over when the active preview goes away', async () => {
+  const env = makeEnv();
+  const hub = env.Client.createShared();
+  const a = hub.attach({});
+  const b = hub.attach({});
+  a.noteXml('<materialx a/>');
+  a.setScope('', [card('n:x')], { entered: true });
+  b.noteXml('<materialx b/>');
+  b.setScope('', [card('n:y')], { entered: true });
+  await env.advance(0);
+  const w = env.workers[0];
+  w.emit({ type: 'ready', capabilities: {} });
+  await env.advance(500);
+  answerSigs(w, () => 'SA');
+  a.dispose();
+  await env.settle();
+  await env.advance(500);
+  const docB = w.posted.filter((p) => p.type === 'setDocument').pop();
+  assert.equal(docB.xml, '<materialx b/>');
+  deepEq(docB.keys.map((k) => k.key), [b.keyOf('', 'n:y')]);
+  hub.dispose();
 });

@@ -67,6 +67,8 @@
             {"fg":"code-syntax-function","bg":"surface-raised","kind":"text"},
             {"fg":"code-syntax-param","bg":"surface-raised","kind":"text"},
             {"fg":"code-inline-fg","bg":"surface-sunken","kind":"text"},
+            {"fg":"code-inline-fg","bg":"surface-raised","kind":"text"},
+            {"fg":"code-inline-fg","bg":"surface-base","kind":"text"},
             {"fg":"line-strong","bg":"surface-raised","kind":"ui"},
             {"fg":"line-strong","bg":"surface-sunken","kind":"ui"},
             {"fg":"line","bg":"surface-base","kind":"decorative"},
