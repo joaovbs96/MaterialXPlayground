@@ -1,5 +1,5 @@
-// tests/embed/preview-quality-effects.spec.mjs: preview Quality effects (render
-// parity P8). Below Quality the embed loads no effect file and the shader has no
+// tests/embed/preview-quality-effects.spec.mjs: preview Quality effects.
+// Below Quality the embed loads no effect file and the shader has no
 // SSAO block; at the embed's own Quality level SSAO, specular AA and the HDR
 // presentation load on demand (MtlxRender.loadEffect) and render.
 

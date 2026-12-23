@@ -1,9 +1,8 @@
 // Unit coverage for the diffuse bounce v3 bake (js/usd-scene-skyvis.js's
 // bakeBounceGeometry/shadeBounce, js/usd-scene-renderer.js's
-// makeEStoredSampler, js/mtlx-engine.js's patchDiffuseBounceAdd). See
-// scratchpad/displacement-verified/color-parity/bounce/v3-design.md.
+// makeEStoredSampler, js/mtlx-engine.js's patchDiffuseBounceAdd).
 //
-// Six things matter here (v3-design.md section 10):
+// Six things matter here:
 //   1. voxelizeStage's no-option path stays byte identical to before this
 //      change (the shared baker also feeds sky visibility and the AO
 //      volume, so a regression there is silent everywhere else);
@@ -282,8 +281,7 @@ function loadPatchDiffuseBounceAdd() {
 function loadBothPatches() {
   const source = fs.readFileSync(path.join(ROOT, 'js', 'shared', 'mtlx-gen-core.js'), 'utf8');
   // patchAmbientOcclusion now calls ensureEnvOcclusionGlobal (the local
-  // reflections' occlusion-compensation global, see
-  // scratchpad/displacement-verified/reflections/design.md section 5.6),
+  // reflections' occlusion-compensation global),
   // declared just above it; include it so this standalone extraction still
   // resolves that reference.
   const helperStart = source.indexOf('const ensureEnvOcclusionGlobal =');

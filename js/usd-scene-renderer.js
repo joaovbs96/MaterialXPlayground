@@ -3,7 +3,7 @@
 // Renderer for the extracted USD scene snapshot. The USD parser/worker owns
 // composition and produces typed mesh data; this module owns one Three.js
 // renderer, per-object transforms, and MaterialX material instances.
-// One IIFE (P6): the body stays unindented so source-sliced unit tests keep
+// One IIFE: the body stays unindented so source-sliced unit tests keep
 // their anchors; only the window exports at the bottom leave it.
 (() => {
 
@@ -498,8 +498,7 @@ const sceneResolveDomeTexture = (fileMap, stage, rawRef) => {
 // to the engine's mx_latlong yaw. UsdLuxDomeLight puts the lat-long centre
 // at local +Z; mx_latlong (with u_envMatrix = makeRotationY(PI/2 + rad))
 // puts it at local -Z, and USD's row-vector transform convention makes the
-// two not simply additive. Derived and verified in
-// scratchpad/displacement-verified/color-parity/dome-yaw/dome-yaw.md.
+// two not simply additive.
 const sceneDomeYawDegFromRotation = (rotationDeg) => (((90 - Number(rotationDeg || 0)) % 360) + 360) % 360;
 
 // Splits a dome's local-to-world matrix YXZ into RotY(yaw) * tilt: the slider owns
@@ -824,7 +823,7 @@ const mxLatlongProjectionJS = (nx, ny, nz) => {
 
 // Irradiance sampler for the diffuse bounce v3 bake (shadeBounce in
 // js/usd-scene-skyvis.js). Replaces computeBounceERef's whole-sphere mean:
-// v3-design.md section 1 found the two surfaces that actually light a
+// the two surfaces that actually light a
 // typical blocker sit 2 to 2.2 times ABOVE that mean, so a global mean
 // halved the bounce term before anything else happened. Evaluates the SAME
 // convolved irradiance map the shader samples (env.irradianceConvolvedData,
@@ -842,9 +841,8 @@ const mxLatlongProjectionJS = (nx, ny, nz) => {
 // Returns a closure eStored(nx, ny, nz, Vb) -> [r, g, b] in stored units
 // (pi already folded in, matching mx_environment_irradiance): the convolved
 // dome term at that normal plus the key light's own contribution, gated by
-// Vb (the blocker's own mean sky visibility from the sky bake --
-// v3-design.md section 6's proxy for "is the blocker itself lit by the
-// key"). Returns null when the readback is unavailable (WebGL1, missing
+// Vb (the blocker's own mean sky visibility from the sky bake, a proxy
+// for "is the blocker itself lit by the key"). Returns null when the readback is unavailable (WebGL1, missing
 // float colour buffer, or the SH irradiance path is selected), which makes
 // the whole bounce bake a safe-fail no-op.
 const makeEStoredSampler = (env, envExposure, envMatrix, keyDirWorld) => {
@@ -3482,7 +3480,7 @@ const scenePruneUnreachableNodes = (xml) => {
             return parts;
         };
 
-        // ---- Displacement (P9) ----
+        // ---- Displacement ----
         const materialIsDisplaced = (path) => {
             const info = byPath.get(String(path || ''));
             return !!(info && info.compiled && info.compiled.displacement);
@@ -5045,7 +5043,7 @@ const scenePruneUnreachableNodes = (xml) => {
         };
         // Re-runs ONLY the shading pass (js/usd-scene-skyvis.js's
         // shadeBounce) against the cached geometry pass, on a dome yaw,
-        // exposure or environment change: v3-design.md section 7's split,
+        // exposure or environment change, a split
         // avoiding a full re-march (28600 cells x 32 rays) for something
         // that only changes what each hit's irradiance evaluates to.
         const reshadeSkyBounce = () => {
@@ -5133,8 +5131,7 @@ const scenePruneUnreachableNodes = (xml) => {
         // material's own local-env term forced to 0 so the capture cannot
         // recurse, reprojected to a 512x256 lat-long map and GGX-prefiltered
         // by the same mip-to-alpha convention as the dome's own chain. See
-        // js/usd-scene-localenv.js and
-        // scratchpad/displacement-verified/reflections/design.md section 5.
+        // js/usd-scene-localenv.js.
         // Safe-fail: any missing dependency or thrown error leaves the
         // texture null, which is an exact no-op at the shader (strength
         // forced to 0 in applyLocalEnv below).

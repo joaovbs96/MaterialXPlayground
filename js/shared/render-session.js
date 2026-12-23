@@ -18,8 +18,8 @@
         ENGINE = deps;
     };
 
-    // Names every handle must expose as a function (P3-DESIGN.md section 2).
-    // Shared by the preview and, from P6 S3, the Scene handle.
+    // Names every handle must expose as a function.
+    // Shared by the preview and the Scene handle.
     const HANDLE_CONTRACT = Object.freeze([
         'dispose', 'setActive', 'getSleepState', 'getCamera', 'setCamera', 'resetCamera',
         'setAutoRotate', 'frameAll', 'renderNow', 'snapshot', 'snapshotPixels', 'beginCapture',
@@ -35,7 +35,7 @@
     const HANDLE_ALIASES = Object.freeze(['setEnvBackground']);
 
     // Generic fallbacks for the handful of core names a content is allowed
-    // to skip. The preview uses every one of these; the Scene (P6 S3)
+    // to skip. The preview uses every one of these; the Scene
     // supplies its own real implementations instead.
     const buildHandleDefaults = (handle) => ({
         frameAll: () => handle.resetCamera(),
@@ -677,8 +677,8 @@
             ctx.drawImage(renderer.domElement, 0, 0, w, h);
             return ctx.getImageData(0, 0, w, h);
         };
-        // Explicit renders must restore the real layout size FIRST (design
-        // section 5): a no-op unless the caller supplied a sleep gate.
+        // Explicit renders must restore the real layout size FIRST
+        // (sleep support): a no-op unless the caller supplied a sleep gate.
         const wake = () => { if (ensureAwake) ensureAwake(); };
         return {
             // PNG snapshot of the CURRENT view. The drawing buffer isn't
@@ -825,7 +825,7 @@
         return () => window.removeEventListener('mtlx-settings-changed', handler);
     };
 
-    // One render session over a content adapter (P6-CONTRACT.md): renderer,
+    // One render session over a content adapter: renderer,
     // camera, sizing, sleep, environment, backdrop, linear pass, loop, capture
     // and the handle. start() keeps the old createMtlxRenderView boot order.
     const createRenderSession = ({
@@ -860,7 +860,7 @@
         let envRadiance = null, envIrradiance = null, envMips = 0, envExposure = 1.0;
         let envBgTexture = null, envRotationRad = 0, envKeyLight = null, envSoftKeyDir = null;
         let envHasFile = false, envPrefilteredIrr = false, currentEnvRef = null;
-        // Owner tag from setEnvironment(env, {user}); recorded only (S2 reads it).
+        // Owner tag from setEnvironment(env, {user}); recorded only.
         let envOwner = null;
         const envMapGate = window.MtlxRender.createEnvMapGate();
         const wheelHint = createWheelHint(canvas);
