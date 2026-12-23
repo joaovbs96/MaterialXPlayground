@@ -26,12 +26,9 @@
 
     var qs = new URLSearchParams(window.location.search);
 
-    // ------------------------------------------------------------------
-    // Origin handling (docs/EMBEDDING.md, Security): inbound messages must come from
-    // window.parent (and from `origin` when given); replies never use '*', they wait
-    // in a queue until the parent origin is known. `origin=null` counts as absent.
-    // scheme://host[:port] prefix of an origin or URL. A regex, not URL().origin,
-    // which reports 'null' for custom schemes such as Electron's app://.
+    // Origins: messages are only accepted from window.parent (and `origin` when given); replies wait
+    // in a queue until the parent origin is known, never '*'. `origin=null` counts as absent.
+    // The prefix is a regex because URL().origin is 'null' for custom schemes such as app://.
     function cleanOrigin(v) {
         var m = v && v !== 'null' ? /^([a-z][a-z0-9+.-]*:\/\/[^\/?#\s]+)/i.exec(String(v)) : null;
         return m ? m[1] : null;

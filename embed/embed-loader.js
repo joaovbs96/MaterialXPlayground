@@ -1,10 +1,6 @@
-// embed/embed-loader.js: loads embed/gen/mtlx-engine.js, then waits for
-// MtlxAssets.ready (mtlx-ui.js and viewer-app.js resolve asset URLs at their top
-// level), then runs the remaining scripts one at a time, in order.
-//
-// Plain <script src> loads: the engine builds an absolute import() URL for the
-// MaterialX WASM, so it no longer needs the old fetch-and-inline trick, which a
-// CSP without 'unsafe-inline' would block.
+// Loads the engine, waits for MtlxAssets.ready (later scripts resolve asset URLs at their top
+// level), then runs the remaining scripts one at a time, in order. Plain <script src> loads,
+// because the page's CSP blocks inline scripts.
 (function () {
     function loadOne(src) {
         return new Promise(function (resolve, reject) {
