@@ -33,6 +33,7 @@
     // below. Add new external links here, never hardcode them in app files.
     var LINKS = {
         repo: 'https://github.com/joaovbs96/MaterialXPlayground',
+        marketplace: 'https://marketplace.visualstudio.com/items?itemName=MaterialXPlayground.materialx-playground',
         spec: 'https://github.com/AcademySoftwareFoundation/MaterialX/tree/' + MTLX_TAG + '/documents/Specification',
         // The footer's "source of truth" link deliberately points at main,
         // not the pinned tag: it names the authority, not what we parse.
