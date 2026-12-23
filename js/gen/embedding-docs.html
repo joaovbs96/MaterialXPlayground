@@ -20,6 +20,7 @@ and its assets can be deployed on any static host or your own site. See
   <span class="hljs-attr">src</span>=<span class="hljs-string">&quot;https://joaovbs96.github.io/MaterialXPlayground/embed/viewer.html?src=https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.6/resources/Materials/Examples/StandardSurface/standard_surface_greysphere_calibration.mtlx&amp;geometry=sphere&amp;controls=geometry,env,fullscreen&quot;</span>
   <span class="hljs-attr">width</span>=<span class="hljs-string">&quot;640&quot;</span> <span class="hljs-attr">height</span>=<span class="hljs-string">&quot;480&quot;</span> <span class="hljs-attr">style</span>=<span class="hljs-string">&quot;border:0&quot;</span>
   <span class="hljs-attr">loading</span>=<span class="hljs-string">&quot;lazy&quot;</span> <span class="hljs-attr">allow</span>=<span class="hljs-string">&quot;fullscreen&quot;</span> <span class="hljs-attr">allowfullscreen</span>
+  <span class="hljs-attr">sandbox</span>=<span class="hljs-string">&quot;allow-scripts allow-same-origin allow-downloads&quot;</span>
   <span class="hljs-attr">title</span>=<span class="hljs-string">&quot;MaterialX material preview&quot;</span>&gt;</span>
 <span class="hljs-tag">&lt;/<span class="hljs-name">iframe</span>&gt;</span></code></pre>
 <p>That&#39;s it, no <code>src=</code> on <code>.mtlx</code> at all also works: with no <code>src</code> param the viewer loads a
@@ -184,8 +185,20 @@ in-page, for reference while you work.</p>
 <tr>
 <td><code>origin</code></td>
 <td>origin URL (scheme + host + port)</td>
-<td><em>(none, accepts/broadcasts to any origin)</em></td>
-<td>Locks the embed&#39;s postMessage protocol to one parent origin. Only meaningful if you&#39;re scripting the iframe directly with <code>postMessage</code>; the <code>&lt;materialx-viewer&gt;</code> element sets this for you. See <a href="#security">Security</a>.</td>
+<td><em>(none, the parent origin the browser reports)</em></td>
+<td>Locks the embed&#39;s postMessage protocol to one parent origin. Only meaningful if you&#39;re scripting the iframe directly with <code>postMessage</code>; the <code>&lt;materialx-viewer&gt;</code> element sets this for you. <code>null</code> counts as absent. See <a href="#security">Security</a>.</td>
+</tr>
+<tr>
+<td><code>maxfilesize</code></td>
+<td>number (MB)</td>
+<td><code>256</code></td>
+<td>Largest file the viewer fetches: the <code>src</code> document, each crawled include and texture, <code>geometryUrl</code> and <code>envmap</code>. A larger file fails like a fetch error and is reported through <code>mtlx-error</code>. See <a href="#input-limits">Input limits</a>.</td>
+</tr>
+<tr>
+<td><code>fetchtimeout</code></td>
+<td>number (seconds)</td>
+<td><code>60</code></td>
+<td>Longest a single fetch may take, body included, before it is aborted and reported through <code>mtlx-error</code>. See <a href="#input-limits">Input limits</a>.</td>
 </tr>
 </tbody></table>
 <p>Every <code>boolean</code> param accepts <code>1</code>, <code>true</code>, <code>yes</code>, or <code>on</code> for true, and <code>0</code>, <code>false</code>, <code>no</code>,
@@ -315,6 +328,7 @@ always reported through the <code>mtlx-error</code> event so the mistake isn&#39
 <pre><code class="hljs language-html"><span class="hljs-tag">&lt;<span class="hljs-name">iframe</span>
   <span class="hljs-attr">src</span>=<span class="hljs-string">&quot;https://joaovbs96.github.io/MaterialXPlayground/embed/viewer.html?geometry=sphere&amp;transparent=1&quot;</span>
   <span class="hljs-attr">width</span>=<span class="hljs-string">&quot;480&quot;</span> <span class="hljs-attr">height</span>=<span class="hljs-string">&quot;360&quot;</span> <span class="hljs-attr">loading</span>=<span class="hljs-string">&quot;lazy&quot;</span> <span class="hljs-attr">style</span>=<span class="hljs-string">&quot;border:0&quot;</span>
+  <span class="hljs-attr">sandbox</span>=<span class="hljs-string">&quot;allow-scripts allow-same-origin allow-downloads&quot;</span>
   <span class="hljs-attr">title</span>=<span class="hljs-string">&quot;MaterialX material preview&quot;</span>&gt;</span>
 <span class="hljs-tag">&lt;/<span class="hljs-name">iframe</span>&gt;</span></code></pre>
 <p><strong>Geometry constraint.</strong> <code>shaderball-scene</code>, the default geometry, is an authored room (walls, floor, backdrop) that fills the whole frame, so it can never look transparent. Requesting <code>transparent=1</code> against it (including by simply omitting <code>geometry</code> altogether) falls back to <code>shaderball</code> instead, and reports the substitution through <code>mtlx-error</code>. The geometries that do work with <code>transparent</code> are <code>shaderball</code>, <code>sphere</code>, <code>cube</code>, <code>cloth</code>, and <code>shaderball-mtlx</code>.</p>
@@ -328,6 +342,7 @@ This is experimental.</p>
 <pre><code class="hljs language-html"><span class="hljs-tag">&lt;<span class="hljs-name">iframe</span>
   <span class="hljs-attr">src</span>=<span class="hljs-string">&quot;https://joaovbs96.github.io/MaterialXPlayground/embed/viewer.html?geometry=shaderball-scene&amp;forcetransparency=1&quot;</span>
   <span class="hljs-attr">width</span>=<span class="hljs-string">&quot;480&quot;</span> <span class="hljs-attr">height</span>=<span class="hljs-string">&quot;360&quot;</span> <span class="hljs-attr">loading</span>=<span class="hljs-string">&quot;lazy&quot;</span> <span class="hljs-attr">style</span>=<span class="hljs-string">&quot;border:0&quot;</span>
+  <span class="hljs-attr">sandbox</span>=<span class="hljs-string">&quot;allow-scripts allow-same-origin allow-downloads&quot;</span>
   <span class="hljs-attr">title</span>=<span class="hljs-string">&quot;MaterialX material preview&quot;</span>&gt;</span>
 <span class="hljs-tag">&lt;/<span class="hljs-name">iframe</span>&gt;</span></code></pre>
 <p>Unlike <code>transparent</code>, there is no geometry constraint: it works with every <code>geometry</code> value,
@@ -520,6 +535,20 @@ reloads the iframe (a real navigation, with a fresh <code>ready</code> handshake
 <td>Yes</td>
 </tr>
 <tr>
+<td><code>maxfilesize</code></td>
+<td><code>.maxFileSize</code></td>
+<td>number (MB)</td>
+<td><code>256</code></td>
+<td>No (reload)</td>
+</tr>
+<tr>
+<td><code>fetchtimeout</code></td>
+<td><code>.fetchTimeout</code></td>
+<td>number (seconds)</td>
+<td><code>60</code></td>
+<td>No (reload)</td>
+</tr>
+<tr>
 <td><code>base</code></td>
 <td><code>.base</code></td>
 <td>URL string</td>
@@ -643,6 +672,9 @@ calling these.</p>
 <td>A load/parse/compile failure, a <code>postMessage</code> error, a client-side error (e.g. <code>base</code> couldn&#39;t be determined), or a configuration mistake the viewer recovered from on its own: an unrecognized <code>geometry</code>, an unknown <code>controls</code> name, <code>transparent</code> requested against a geometry that can&#39;t support it, an <code>accent</code>/<code>surface</code>/<code>text</code>/<code>radius</code> value that failed validation, an unresolved <code>material</code>, a malformed <code>camera</code> pose, a failed or unsupported <code>envmap</code>, a failed or unsupported <code>geometryUrl</code>, or an unrecognized <code>wheel</code>/<code>version</code>/<code>backdrop</code>/<code>forcetransparency</code> value.</td>
 </tr>
 </tbody></table>
+<p>Event details can carry text from the loaded document (material names, file names and URLs
+inside error messages). Treat them as untrusted text: show them with <code>textContent</code>, never
+<code>innerHTML</code>.</p>
 <pre><code class="hljs language-js"><span class="hljs-keyword">const</span> el = <span class="hljs-variable language_">document</span>.<span class="hljs-title function_">querySelector</span>(<span class="hljs-string">&#x27;materialx-viewer&#x27;</span>);
 el.<span class="hljs-title function_">addEventListener</span>(<span class="hljs-string">&#x27;mtlx-ready&#x27;</span>, <span class="hljs-function">(<span class="hljs-params">e</span>) =&gt;</span> <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-string">&#x27;engine version&#x27;</span>, e.<span class="hljs-property">detail</span>.<span class="hljs-property">version</span>));
 el.<span class="hljs-title function_">addEventListener</span>(<span class="hljs-string">&#x27;mtlx-renderables&#x27;</span>, <span class="hljs-function">(<span class="hljs-params">e</span>) =&gt;</span> <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-string">&#x27;materials:&#x27;</span>, e.<span class="hljs-property">detail</span>));
@@ -759,6 +791,7 @@ other, valid params in the same request still apply normally.</p>
 <pre><code class="hljs language-html"><span class="hljs-tag">&lt;<span class="hljs-name">iframe</span>
   <span class="hljs-attr">src</span>=<span class="hljs-string">&quot;https://joaovbs96.github.io/MaterialXPlayground/embed/viewer.html?geometry=sphere&amp;controls=geometry,env&amp;accent=%232563eb&amp;surface=%23ffffff&amp;text=%23111111&amp;radius=2px&quot;</span>
   <span class="hljs-attr">width</span>=<span class="hljs-string">&quot;480&quot;</span> <span class="hljs-attr">height</span>=<span class="hljs-string">&quot;360&quot;</span> <span class="hljs-attr">loading</span>=<span class="hljs-string">&quot;lazy&quot;</span> <span class="hljs-attr">style</span>=<span class="hljs-string">&quot;border:0&quot;</span>
+  <span class="hljs-attr">sandbox</span>=<span class="hljs-string">&quot;allow-scripts allow-same-origin allow-downloads&quot;</span>
   <span class="hljs-attr">title</span>=<span class="hljs-string">&quot;MaterialX material preview&quot;</span>&gt;</span>
 <span class="hljs-tag">&lt;/<span class="hljs-name">iframe</span>&gt;</span></code></pre>
 <p>That example themes the HUD to a light, blue-accented look, e.g. to match a host page&#39;s own
@@ -919,23 +952,111 @@ put into the iframe&#39;s URL against what <code>embed/embed-boot.js</code> repo
 <code>mtlx-error</code> naming exactly which ones went missing. A hand-written <code>&lt;iframe&gt;</code> has no such
 check (nothing on your page runs inside it to compare against); if the viewer loads with
 unexpected defaults, check the Network panel for a redirect on the <code>viewer.html</code> request.</p>
+<h2 id="input-limits">Input limits</h2>
+<p>Everything the viewer fetches for you (the <code>src</code> document, the includes and textures it
+references, <code>geometryUrl</code>, <code>envmap</code>) is held to a few limits, so a huge or slow file fails
+cleanly instead of freezing or crashing the viewer. Each failure is reported through
+<code>mtlx-error</code>; a texture over a limit falls back to the node&#39;s default color like any other
+failed texture.</p>
+<table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Default</th>
+<th>Change it with</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Size of one fetched file</td>
+<td>256 MB</td>
+<td><code>maxfilesize</code> (MB)</td>
+</tr>
+<tr>
+<td>Time for one fetch, body included</td>
+<td>60 seconds</td>
+<td><code>fetchtimeout</code> (seconds)</td>
+</tr>
+<tr>
+<td>Texture references fetched per document</td>
+<td>256</td>
+<td>fixed</td>
+</tr>
+<tr>
+<td>Everything one document fetches, together</td>
+<td>1024 MB</td>
+<td>fixed</td>
+</tr>
+<tr>
+<td>Width or height of a fetched image (from its header, checked before decoding)</td>
+<td>16384 pixels</td>
+<td>fixed</td>
+</tr>
+</tbody></table>
+<p>Documents and textures you pass to <code>load()</code> yourself are not fetched by the viewer, so these
+limits don&#39;t apply to them. A <code>.gltf</code> model&#39;s sibling <code>.bin</code> buffer is fetched by the glTF
+loader and is not covered by the size and time limits.</p>
 <h2 id="security">Security</h2>
+<h3 id="the-postmessage-protocol">The <code>postMessage</code> protocol</h3>
+<p>The embed only acts on messages whose <code>event.source</code> is the page that frames it
+(<code>window.parent</code>), so a sibling frame, an opener or a popup can&#39;t drive it. Its replies
+never target <code>&#39;*&#39;</code>.</p>
 <p>Pass <code>origin=&lt;https://your-site.example&gt;</code> (or, using the custom element, it&#39;s set for you
-automatically to <code>window.location.origin</code>) to lock the embed&#39;s <code>postMessage</code> protocol to one
-parent:</p>
+automatically to <code>window.location.origin</code>) to lock the protocol to one parent origin:</p>
 <ul>
 <li>Inbound: the embed drops any message whose <code>event.origin</code> doesn&#39;t match <code>origin</code> exactly.</li>
-<li>Outbound: every reply targets that exact origin instead of <code>&#39;*&#39;</code>.</li>
+<li>Outbound: every reply targets that exact origin.</li>
 </ul>
+<p>Without <code>origin</code>, replies go to the parent&#39;s origin as the browser reports it
+(<code>location.ancestorOrigins</code> where supported, otherwise the <code>document.referrer</code> the parent&#39;s
+page sent). If neither is available (for example Firefox with a <code>no-referrer</code> policy on your
+page), replies, <code>ready</code> included, wait until your page sends its first message, and then go
+to that message&#39;s origin. Pass <code>origin</code> if your page waits for <code>ready</code> before sending
+anything.</p>
+<p>A page with an opaque origin (opened from <code>file://</code>, or itself inside a sandboxed frame
+without <code>allow-same-origin</code>) has no origin a reply can be addressed to. <code>origin=null</code> counts
+as no <code>origin</code>; such a page can still send commands, but receives no replies or events. Serve
+the page over <code>http(s)</code> instead.</p>
 <p>The custom element adds a second layer on top of that: it verifies every inbound message&#39;s
 <code>event.source</code> is actually <em>its own</em> iframe&#39;s <code>contentWindow</code> (not some other frame on the
 page) before acting on it or dispatching a DOM event, so multiple <code>&lt;materialx-viewer&gt;</code>
-instances on one page can&#39;t cross-talk even without <code>origin</code> set.</p>
-<p>Without <code>origin</code>, the embed accepts commands from, and broadcasts to, any frame that can
-reach it. That&#39;s the default because a hand-written <code>&lt;iframe&gt;</code> has no way to know its host&#39;s
-origin in advance. It&#39;s an acceptable default because the protocol never carries anything
-secret: no auth tokens, no user data, only the <code>.mtlx</code> XML/textures/render-state the host
-itself chose to send. Pass <code>origin</code> explicitly wherever that assumption doesn&#39;t hold.</p>
+instances on one page can&#39;t cross-talk.</p>
+<h3 id="iframe-sandbox">Iframe sandbox</h3>
+<p>The element creates its iframe with
+<code>sandbox=&quot;allow-scripts allow-same-origin allow-downloads&quot;</code>, and every <code>&lt;iframe&gt;</code> example in
+this doc does the same. Each token is needed:</p>
+<ul>
+<li><code>allow-scripts</code>: the viewer is a script application.</li>
+<li><code>allow-same-origin</code>: the viewer fetches its own engine and assets, and replies from its
+real origin, which the element checks. Without it, the iframe gets an opaque origin, its
+asset fetches fail, and every reply is dropped.</li>
+<li><code>allow-downloads</code>: the Screenshot and Record GIF buttons save files. Without it they
+silently do nothing.</li>
+</ul>
+<p>Fullscreen is granted by <code>allow=&quot;fullscreen&quot;</code> (plus the legacy <code>allowfullscreen</code>), not by a
+sandbox token. Everything else stays blocked: top-level navigation, popups, modal dialogs,
+form submission and pointer lock. When the viewer is served from the same origin as your
+page, <code>allow-scripts</code> plus <code>allow-same-origin</code> lets it lift its own sandbox, so the sandbox
+only protects you when the viewer lives on another origin (as the hosted copy does).</p>
+<h3 id="content-security-policy">Content Security Policy</h3>
+<p><code>embed/viewer.html</code> carries its own CSP in a <code>&lt;meta&gt;</code> tag: scripts only from its own origin,
+no inline scripts, no plugins, no forms, no frames. It needs <code>&#39;unsafe-eval&#39;</code> because the
+MaterialX and Basis WASM glue code builds functions at runtime. <code>connect-src</code> allows any
+<code>https:</code> (and <code>http:</code>, for self-hosted plain-HTTP copies) URL, since <code>src</code>, <code>envmap</code> and
+<code>geometryUrl</code> can point anywhere; a browser still blocks <code>http:</code> fetches from an <code>https:</code> page.</p>
+<h3 id="self-hosting-who-may-frame-your-copy">Self-hosting: who may frame your copy</h3>
+<p>Anyone can frame a public <code>viewer.html</code> and point it at a URL. The viewer then fetches that
+URL from <em>its</em> origin and hands back names, errors and snapshot pixels. For the hosted copy
+that reveals nothing: everything on its origin is public. A self-hosted copy on an intranet,
+behind a VPN, IP allowlist or single sign-on can be used to read files from that origin that
+the framing site couldn&#39;t reach itself. If you self-host:</p>
+<ul>
+<li>Serve <code>embed/viewer.html</code> with a <code>frame-ancestors</code> header naming the sites allowed to embed
+it, for example
+<code>Content-Security-Policy: frame-ancestors &#39;self&#39; https://your-site.example</code>.
+It has to be an HTTP response header: browsers ignore <code>frame-ancestors</code> in a <code>&lt;meta&gt;</code> tag.
+If you use <code>X-Frame-Options</code> as well, <code>frame-ancestors</code> takes precedence in current browsers.</li>
+<li>Don&#39;t serve <code>embed/</code> from an origin that also serves private files.</li>
+</ul>
 <h2 id="limitations">Limitations</h2>
 <p>Stated plainly, so nothing here surprises you at integration time:</p>
 <ul>
@@ -949,7 +1070,8 @@ no sidebar UI in chromeless mode to show a drop&#39;s result anyway.</li>
 denies the Fullscreen API and the engine falls back to a non-native CSS &quot;maximize&quot;. The
 <code>&lt;materialx-viewer&gt;</code> element sets this (and <code>allow=&quot;fullscreen&quot;</code>) on its iframe
 automatically; a hand-written <code>&lt;iframe&gt;</code> must add both attributes itself, as in every
-example above.</li>
+example above. If you add a <code>sandbox</code> attribute, keep the three tokens listed under
+<a href="#iframe-sandbox">Iframe sandbox</a>.</li>
 <li><strong>Animated materials.</strong> <code>time</code> and <code>frame</code> nodes run on a clock that matches MaterialXView:
 seconds since the page loaded and a per-frame counter, sent to the shader as 32-bit
 floats. After a couple of days with the same page open (kiosk-style embeds), the animation

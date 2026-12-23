@@ -24,6 +24,7 @@ and its assets can be deployed on any static host or your own site. See
   src="https://joaovbs96.github.io/MaterialXPlayground/embed/viewer.html?src=https://raw.githubusercontent.com/AcademySoftwareFoundation/MaterialX/v1.39.6/resources/Materials/Examples/StandardSurface/standard_surface_greysphere_calibration.mtlx&geometry=sphere&controls=geometry,env,fullscreen"
   width="640" height="480" style="border:0"
   loading="lazy" allow="fullscreen" allowfullscreen
+  sandbox="allow-scripts allow-same-origin allow-downloads"
   title="MaterialX material preview">
 </iframe>
 ```
@@ -69,7 +70,9 @@ in-page, for reference while you work.
 | `surface` | CSS color | `#1f2937` | HUD button/panel background color. See [Theming](#theming). |
 | `text` | CSS color | `#d1d5db` | HUD text/icon color. See [Theming](#theming). |
 | `radius` | CSS `<length>` | `4px` | HUD button/select corner radius. See [Theming](#theming). |
-| `origin` | origin URL (scheme + host + port) | *(none, accepts/broadcasts to any origin)* | Locks the embed's postMessage protocol to one parent origin. Only meaningful if you're scripting the iframe directly with `postMessage`; the `<materialx-viewer>` element sets this for you. See [Security](#security). |
+| `origin` | origin URL (scheme + host + port) | *(none, the parent origin the browser reports)* | Locks the embed's postMessage protocol to one parent origin. Only meaningful if you're scripting the iframe directly with `postMessage`; the `<materialx-viewer>` element sets this for you. `null` counts as absent. See [Security](#security). |
+| `maxfilesize` | number (MB) | `256` | Largest file the viewer fetches: the `src` document, each crawled include and texture, `geometryUrl` and `envmap`. A larger file fails like a fetch error and is reported through `mtlx-error`. See [Input limits](#input-limits). |
+| `fetchtimeout` | number (seconds) | `60` | Longest a single fetch may take, body included, before it is aborted and reported through `mtlx-error`. See [Input limits](#input-limits). |
 
 Every `boolean` param accepts `1`, `true`, `yes`, or `on` for true, and `0`, `false`, `no`,
 or `off` for false, case-insensitively (so `autorotate=on` and `background=TRUE` both work,
@@ -130,6 +133,7 @@ always reported through the `mtlx-error` event so the mistake isn't silent:
 <iframe
   src="https://joaovbs96.github.io/MaterialXPlayground/embed/viewer.html?geometry=sphere&transparent=1"
   width="480" height="360" loading="lazy" style="border:0"
+  sandbox="allow-scripts allow-same-origin allow-downloads"
   title="MaterialX material preview">
 </iframe>
 ```
@@ -150,6 +154,7 @@ This is experimental.
 <iframe
   src="https://joaovbs96.github.io/MaterialXPlayground/embed/viewer.html?geometry=shaderball-scene&forcetransparency=1"
   width="480" height="360" loading="lazy" style="border:0"
+  sandbox="allow-scripts allow-same-origin allow-downloads"
   title="MaterialX material preview">
 </iframe>
 ```
@@ -219,6 +224,8 @@ reloads the iframe (a real navigation, with a fresh `ready` handshake).
 | `surface` | `.surface` | CSS color | `#1f2937` | Yes |
 | `text` | `.text` | CSS color | `#d1d5db` | Yes |
 | `radius` | `.radius` | CSS `<length>` | `4px` | Yes |
+| `maxfilesize` | `.maxFileSize` | number (MB) | `256` | No (reload) |
+| `fetchtimeout` | `.fetchTimeout` | number (seconds) | `60` | No (reload) |
 | `base` | `.base` | URL string | the directory `mtlx-viewer.js` was loaded from | No (read once per activation) |
 | `poster` | `.poster` | URL string | (none) | No (placeholder image only, before the iframe activates) |
 | `eager` | `.eager` | boolean | off | No (read once, on connect. Creates the iframe immediately instead of waiting to scroll into view; the `IntersectionObserver` still runs alongside it, so an evicted instance can come back once it's visible again.) |
@@ -278,6 +285,10 @@ Dispatched as `CustomEvent`s on the element itself:
 | `mtlx-ready` | `{ version: string \| null }` | The MaterialX engine finished loading inside the iframe (once per iframe activation). |
 | `mtlx-renderables` | `[{ name, type }, ...]`, the array itself is the `detail` | A document finished parsing; lists its renderable materials/shaders. Fires for the page's own initial document and for every later `load()` call alike. When it's answering a `load()`, the underlying `postMessage` reply carries that call's correlation id on the wire (that's what settles `load()`'s returned promise); the event's own `detail` is unaffected, still just the plain array. |
 | `mtlx-error` | `{ message: string }` | A load/parse/compile failure, a `postMessage` error, a client-side error (e.g. `base` couldn't be determined), or a configuration mistake the viewer recovered from on its own: an unrecognized `geometry`, an unknown `controls` name, `transparent` requested against a geometry that can't support it, an `accent`/`surface`/`text`/`radius` value that failed validation, an unresolved `material`, a malformed `camera` pose, a failed or unsupported `envmap`, a failed or unsupported `geometryUrl`, or an unrecognized `wheel`/`version`/`backdrop`/`forcetransparency` value. |
+
+Event details can carry text from the loaded document (material names, file names and URLs
+inside error messages). Treat them as untrusted text: show them with `textContent`, never
+`innerHTML`.
 
 ```js
 const el = document.querySelector('materialx-viewer');
@@ -360,6 +371,7 @@ other, valid params in the same request still apply normally.
 <iframe
   src="https://joaovbs96.github.io/MaterialXPlayground/embed/viewer.html?geometry=sphere&controls=geometry,env&accent=%232563eb&surface=%23ffffff&text=%23111111&radius=2px"
   width="480" height="360" loading="lazy" style="border:0"
+  sandbox="allow-scripts allow-same-origin allow-downloads"
   title="MaterialX material preview">
 </iframe>
 ```
@@ -550,25 +562,98 @@ put into the iframe's URL against what `embed/embed-boot.js` reports receiving, 
 check (nothing on your page runs inside it to compare against); if the viewer loads with
 unexpected defaults, check the Network panel for a redirect on the `viewer.html` request.
 
+## Input limits
+
+Everything the viewer fetches for you (the `src` document, the includes and textures it
+references, `geometryUrl`, `envmap`) is held to a few limits, so a huge or slow file fails
+cleanly instead of freezing or crashing the viewer. Each failure is reported through
+`mtlx-error`; a texture over a limit falls back to the node's default color like any other
+failed texture.
+
+| Limit | Default | Change it with |
+| --- | --- | --- |
+| Size of one fetched file | 256 MB | `maxfilesize` (MB) |
+| Time for one fetch, body included | 60 seconds | `fetchtimeout` (seconds) |
+| Texture references fetched per document | 256 | fixed |
+| Everything one document fetches, together | 1024 MB | fixed |
+| Width or height of a fetched image (from its header, checked before decoding) | 16384 pixels | fixed |
+
+Documents and textures you pass to `load()` yourself are not fetched by the viewer, so these
+limits don't apply to them. A `.gltf` model's sibling `.bin` buffer is fetched by the glTF
+loader and is not covered by the size and time limits.
+
 ## Security
 
+### The `postMessage` protocol
+
+The embed only acts on messages whose `event.source` is the page that frames it
+(`window.parent`), so a sibling frame, an opener or a popup can't drive it. Its replies
+never target `'*'`.
+
 Pass `origin=<https://your-site.example>` (or, using the custom element, it's set for you
-automatically to `window.location.origin`) to lock the embed's `postMessage` protocol to one
-parent:
+automatically to `window.location.origin`) to lock the protocol to one parent origin:
 
 - Inbound: the embed drops any message whose `event.origin` doesn't match `origin` exactly.
-- Outbound: every reply targets that exact origin instead of `'*'`.
+- Outbound: every reply targets that exact origin.
+
+Without `origin`, replies go to the parent's origin as the browser reports it
+(`location.ancestorOrigins` where supported, otherwise the `document.referrer` the parent's
+page sent). If neither is available (for example Firefox with a `no-referrer` policy on your
+page), replies, `ready` included, wait until your page sends its first message, and then go
+to that message's origin. Pass `origin` if your page waits for `ready` before sending
+anything.
+
+A page with an opaque origin (opened from `file://`, or itself inside a sandboxed frame
+without `allow-same-origin`) has no origin a reply can be addressed to. `origin=null` counts
+as no `origin`; such a page can still send commands, but receives no replies or events. Serve
+the page over `http(s)` instead.
 
 The custom element adds a second layer on top of that: it verifies every inbound message's
 `event.source` is actually *its own* iframe's `contentWindow` (not some other frame on the
 page) before acting on it or dispatching a DOM event, so multiple `<materialx-viewer>`
-instances on one page can't cross-talk even without `origin` set.
+instances on one page can't cross-talk.
 
-Without `origin`, the embed accepts commands from, and broadcasts to, any frame that can
-reach it. That's the default because a hand-written `<iframe>` has no way to know its host's
-origin in advance. It's an acceptable default because the protocol never carries anything
-secret: no auth tokens, no user data, only the `.mtlx` XML/textures/render-state the host
-itself chose to send. Pass `origin` explicitly wherever that assumption doesn't hold.
+### Iframe sandbox
+
+The element creates its iframe with
+`sandbox="allow-scripts allow-same-origin allow-downloads"`, and every `<iframe>` example in
+this doc does the same. Each token is needed:
+
+- `allow-scripts`: the viewer is a script application.
+- `allow-same-origin`: the viewer fetches its own engine and assets, and replies from its
+  real origin, which the element checks. Without it, the iframe gets an opaque origin, its
+  asset fetches fail, and every reply is dropped.
+- `allow-downloads`: the Screenshot and Record GIF buttons save files. Without it they
+  silently do nothing.
+
+Fullscreen is granted by `allow="fullscreen"` (plus the legacy `allowfullscreen`), not by a
+sandbox token. Everything else stays blocked: top-level navigation, popups, modal dialogs,
+form submission and pointer lock. When the viewer is served from the same origin as your
+page, `allow-scripts` plus `allow-same-origin` lets it lift its own sandbox, so the sandbox
+only protects you when the viewer lives on another origin (as the hosted copy does).
+
+### Content Security Policy
+
+`embed/viewer.html` carries its own CSP in a `<meta>` tag: scripts only from its own origin,
+no inline scripts, no plugins, no forms, no frames. It needs `'unsafe-eval'` because the
+MaterialX and Basis WASM glue code builds functions at runtime. `connect-src` allows any
+`https:` (and `http:`, for self-hosted plain-HTTP copies) URL, since `src`, `envmap` and
+`geometryUrl` can point anywhere; a browser still blocks `http:` fetches from an `https:` page.
+
+### Self-hosting: who may frame your copy
+
+Anyone can frame a public `viewer.html` and point it at a URL. The viewer then fetches that
+URL from *its* origin and hands back names, errors and snapshot pixels. For the hosted copy
+that reveals nothing: everything on its origin is public. A self-hosted copy on an intranet,
+behind a VPN, IP allowlist or single sign-on can be used to read files from that origin that
+the framing site couldn't reach itself. If you self-host:
+
+- Serve `embed/viewer.html` with a `frame-ancestors` header naming the sites allowed to embed
+  it, for example
+  `Content-Security-Policy: frame-ancestors 'self' https://your-site.example`.
+  It has to be an HTTP response header: browsers ignore `frame-ancestors` in a `<meta>` tag.
+  If you use `X-Frame-Options` as well, `frame-ancestors` takes precedence in current browsers.
+- Don't serve `embed/` from an origin that also serves private files.
 
 ## Limitations
 
@@ -584,7 +669,8 @@ Stated plainly, so nothing here surprises you at integration time:
   denies the Fullscreen API and the engine falls back to a non-native CSS "maximize". The
   `<materialx-viewer>` element sets this (and `allow="fullscreen"`) on its iframe
   automatically; a hand-written `<iframe>` must add both attributes itself, as in every
-  example above.
+  example above. If you add a `sandbox` attribute, keep the three tokens listed under
+  [Iframe sandbox](#iframe-sandbox).
 - **Animated materials.** `time` and `frame` nodes run on a clock that matches MaterialXView:
   seconds since the page loaded and a per-frame counter, sent to the shader as 32-bit
   floats. After a couple of days with the same page open (kiosk-style embeds), the animation

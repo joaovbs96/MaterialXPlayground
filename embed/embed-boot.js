@@ -26,47 +26,58 @@
 
     var qs = new URLSearchParams(window.location.search);
 
-    // ------------------------------------------------------------------
-    // Origin handling.
-    //
-    // `?origin=<https://host.example>` names the ONE parent origin this
-    // embed expects. When present: inbound messages from any OTHER origin
-    // are dropped outright, and every outbound postMessage targets that
-    // exact origin (never '*'). This is the safe, verifiable
-    // configuration, and the one a production embed should use.
-    //
-    // When ABSENT: inbound messages are accepted from any origin (there is
-    // no way to know the right one), and outbound messages target '*'.
-    // TRADEOFF, spelled out rather than left implicit: an embed with no
-    // `origin` param is discoverable by any other frame/window that can
-    // reach this iframe (e.g. a malicious sibling frame). It can send
-    // this page commands (load a different document, change geometry) and
-    // observe the replies. This is acceptable ONLY because the protocol
-    // never carries anything secret: no auth tokens, no user data, nothing
-    // beyond the .mtlx XML/textures the host itself chose to load and
-    // render-state numbers/booleans. A future consumer with stricter
-    // requirements should always pass `origin`.
-    var EXPECTED_ORIGIN = qs.get('origin') || null;
-    var MSG_PREFIX = 'mtlx-embed:';
-
-    function targetOrigin() {
-        return EXPECTED_ORIGIN || '*';
+    // Origins: messages are only accepted from window.parent (and `origin` when given); replies wait
+    // in a queue until the parent origin is known, never '*'. `origin=null` counts as absent.
+    // The prefix is a regex because URL().origin is 'null' for custom schemes such as app://.
+    function cleanOrigin(v) {
+        var m = v && v !== 'null' ? /^([a-z][a-z0-9+.-]*:\/\/[^\/?#\s]+)/i.exec(String(v)) : null;
+        return m ? m[1] : null;
     }
+    function parentOriginFromBrowser() {
+        try {
+            var ao = window.location.ancestorOrigins;
+            if (ao && ao.length) return cleanOrigin(ao[0]);
+        } catch (e) { /* not supported: fall through to the referrer */ }
+        return cleanOrigin(document.referrer);
+    }
+    var EXPECTED_ORIGIN = cleanOrigin(qs.get('origin'));
+    var MSG_PREFIX = 'mtlx-embed:';
 
     // No-op when not actually embedded (viewer.html opened directly),
     // avoids posting to (and looping messages back from) ourselves.
     var embedded = window.parent && window.parent !== window;
 
-    function post(name, payload) {
-        if (!embedded) return;
-        var msg = Object.assign({ type: MSG_PREFIX + name }, payload || {});
+    var parentOrigin = EXPECTED_ORIGIN || (embedded ? parentOriginFromBrowser() : null);
+    var OUTBOX_MAX = 64;
+    var outbox = [];
+
+    function send(msg) {
         try {
-            window.parent.postMessage(msg, targetOrigin());
+            window.parent.postMessage(msg, parentOrigin);
         } catch (e) {
             // Structured-clone failure or a torn-down parent frame: never
             // let a bad outbound payload break the viewer itself.
             console.error('[embed] postMessage failed:', e);
         }
+    }
+
+    function post(name, payload) {
+        if (!embedded) return;
+        var msg = Object.assign({ type: MSG_PREFIX + name }, payload || {});
+        if (parentOrigin) send(msg);
+        else if (outbox.length < OUTBOX_MAX) outbox.push(msg);
+    }
+
+    // Called for every accepted inbound message: learns the parent's origin
+    // when nothing else named it, then flushes the queued replies.
+    function noteParentOrigin(origin) {
+        if (parentOrigin || EXPECTED_ORIGIN) return;
+        var o = cleanOrigin(origin);
+        if (!o) return;
+        parentOrigin = o;
+        var queued = outbox;
+        outbox = [];
+        queued.forEach(send);
     }
 
     // Echoes the inbound message's `id` (if any) onto an outbound payload,
@@ -257,6 +268,18 @@
     }
     var initialCameraPose = parseCameraParam(qs.get('camera'));
     var initialCameraApplied = false; // applied once, to the first view build only, see onView().
+
+    // Input limits for everything this page fetches (js/shared/fetch-limits.js):
+    // `maxfilesize` in MB per file and `fetchtimeout` in seconds per fetch; an
+    // absent or non-positive value keeps the default.
+    if (window.MtlxFetchLimits) {
+        var maxFileMb = parseNumber(qs.get('maxfilesize'));
+        var fetchTimeoutS = parseNumber(qs.get('fetchtimeout'));
+        window.MtlxFetchLimits.enable({
+            maxFileBytes: maxFileMb > 0 ? maxFileMb * 1024 * 1024 : undefined,
+            timeoutMs: fetchTimeoutS > 0 ? fetchTimeoutS * 1000 : undefined,
+        });
+    }
 
     // Not folded into props.geometry yet - the registry has nothing named
     // 'custom' until applyGeometryUrl's fetch resolves.
@@ -773,9 +796,11 @@
     };
 
     window.addEventListener('message', function (event) {
+        if (!embedded || event.source !== window.parent) return;
         if (EXPECTED_ORIGIN && event.origin !== EXPECTED_ORIGIN) return;
         var msg = event.data;
         if (!msg || typeof msg.type !== 'string' || msg.type.indexOf(MSG_PREFIX) !== 0) return;
+        noteParentOrigin(event.origin);
         var name = msg.type.slice(MSG_PREFIX.length);
         var handler = HANDLERS[name];
         if (handler) handler(msg);

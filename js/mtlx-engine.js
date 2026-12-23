@@ -796,6 +796,9 @@ const expandZips = async (map) => {
 // transformChild(childXml, key), when given, post-processes each resolved
 // child before the wrapper strip (used by the Scene's canonicalization).
 const resolveIncludes = async (xml, fileMap, fromDir, visited, opts) => {
+    // An unresolved href echoed into a comment: no '--', and no '<' or '>', so a
+    // crafted single-quoted href cannot rebuild an <xi:include> tag in the text.
+    const includeCommentHref = (href) => href.replace(/--/g, '- -').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     visited = visited || new Set();
     const options = opts || {};
     const exact = !!options.exact;
@@ -814,7 +817,7 @@ const resolveIncludes = async (xml, fileMap, fromDir, visited, opts) => {
             const hit = findFileForRef(fileMap, href, { exact: true, fromDir });
             if (!hit) {
                 if (options.warnings) options.warnings.push('Unresolved MaterialX include ' + href + ' from ' + (fromDir || '.'));
-                parts.push('<!-- unresolved include: ' + href.replace(/--/g, '- -') + ' -->');
+                parts.push('<!-- unresolved include: ' + includeCommentHref(href) + ' -->');
                 continue;
             }
             if (visited.has(hit.key)) continue; // already in this document closure, skip silently
@@ -833,7 +836,7 @@ const resolveIncludes = async (xml, fileMap, fromDir, visited, opts) => {
         const hit = findFileForRef(fileMap, refPath) || findFileForRef(fileMap, href);
         if (!hit || visited.has(hit.key)) {
             console.warn('xi:include not resolvable from dropped files:', href);
-            parts.push('<!-- unresolved include: ' + href.replace(/--/g, '- -') + ' -->');
+            parts.push('<!-- unresolved include: ' + includeCommentHref(href) + ' -->');
             continue;
         }
         visited.add(hit.key);
@@ -2161,6 +2164,10 @@ const loadCustomPreviewGeomFromFile = async (input) => {
     return commitCustomGeom(root, primary.name, id);
 };
 
+// fetch() under the embed's input limits (js/shared/fetch-limits.js) when
+// they are on; a plain fetch everywhere else.
+const limitedFetch = (url) => (window.MtlxFetchLimits ? window.MtlxFetchLimits.fetch(url) : fetch(url));
+
 // Fetches and loads a model from a URL, same pipeline as the file picker.
 // gltf/glb pass the model's directory as resourcePath so GLTFLoader can
 // fetch a sibling .bin; extension is sniffed after stripping query/fragment.
@@ -2171,7 +2178,7 @@ const loadCustomPreviewGeomFromUrl = async (url) => {
     if (ext !== 'obj' && ext !== 'glb' && ext !== 'gltf') {
         throw new Error('Unsupported model URL "' + url + '": expected .obj, .glb, or .gltf.');
     }
-    const r = await fetch(url);
+    const r = await limitedFetch(url);
     if (!r.ok) throw new Error('Failed to fetch model "' + url + '" (HTTP ' + r.status + ').');
     const data = ext === 'glb' ? await r.arrayBuffer() : await r.text();
     const base = clean.slice(clean.lastIndexOf('/') + 1) || 'custom';
@@ -2334,7 +2341,7 @@ const getModelUrlGeometry = (url) => {
             const clean = abs.split('?')[0].split('#')[0];
             const ext = clean.slice(clean.lastIndexOf('.') + 1).toLowerCase();
             const base = clean.slice(clean.lastIndexOf('/') + 1) || 'model';
-            const r = await fetch(abs);
+            const r = await limitedFetch(abs);
             if (!r.ok) throw new Error('HTTP ' + r.status);
             const data = ext === 'glb' ? await r.arrayBuffer() : await r.text();
             const opts = ext === 'obj' ? undefined : { resourcePath: clean.slice(0, clean.lastIndexOf('/') + 1) };

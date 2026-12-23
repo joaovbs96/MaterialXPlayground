@@ -589,6 +589,22 @@ const crawlDocumentFiles = async (docUrl, rootKey, isAllowedUrl) => {
   const skipped = [];
   const textureFetches = [];
   const MAX_DOCS = 12; // guard only, see fetchPresetFiles history
+  // Embed input limits (js/shared/fetch-limits.js); null when they are off.
+  const FL = window.MtlxFetchLimits;
+  const limits = FL ? FL.current() : null;
+  let crawlBytes = 0;
+  const countBytes = n => {
+    crawlBytes += n;
+    if (limits && crawlBytes > limits.maxCrawlBytes) {
+      const e = new Error('Document files are over the ' + Math.round(limits.maxCrawlBytes / 1048576) + ' MB total download limit.');
+      e.mtlxLimit = true;
+      throw e;
+    }
+  };
+  const crawlFetch = u => FL ? FL.fetch(u, {
+    onBytes: countBytes
+  }) : fetch(u);
+  let textureRefCount = 0;
   const visited = new Set([docUrl]);
   const queue = [{
     url: docUrl,
@@ -601,7 +617,7 @@ const crawlDocumentFiles = async (docUrl, rootKey, isAllowedUrl) => {
     } = queue.shift();
     let xml;
     try {
-      const res = await fetch(url);
+      const res = await crawlFetch(url);
       if (!res.ok) throw new Error('HTTP ' + res.status + ' fetching ' + url);
       xml = await res.text();
     } catch (e) {
@@ -671,11 +687,25 @@ const crawlDocumentFiles = async (docUrl, rootKey, isAllowedUrl) => {
         });
         continue;
       }
+      if (limits && ++textureRefCount > limits.maxTextureRefs) {
+        const capErr = new Error('Over the ' + limits.maxTextureRefs + ' texture reference limit, not fetched');
+        capErr.mtlxLimit = true;
+        skipped.push({
+          kind: 'texture',
+          ref,
+          url: texUrl,
+          reason: 'fetch-failed',
+          error: capErr
+        });
+        continue;
+      }
       textureFetches.push((async () => {
         try {
-          const r = await fetch(texUrl);
+          const r = await crawlFetch(texUrl);
           if (!r.ok) throw new Error('HTTP ' + r.status);
-          map[ref] = await r.blob();
+          const blob = await r.blob();
+          if (FL) await FL.checkImageDims(blob, ref);
+          map[ref] = blob;
         } catch (texErr) {
           mtlxWarn('document texture fetch failed (falls back to the checker):', ref, texErr);
           skipped.push({
