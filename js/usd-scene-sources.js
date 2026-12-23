@@ -49,7 +49,7 @@
     const expandSceneZips = (entries) => loadCommonModule().then((module) => module.expandSceneZips(entries, async (data) => {
         const JSZipLib = await window.MtlxVendor.load('jszip');
         return JSZipLib.loadAsync(data);
-    }));
+    }, window.MtlxZip.createReader(window.MtlxZip.LIMITS.scene)));
     // detectRootKind plus the content check: an .xml root that is not a Mitsuba
     // scene gives '' (no supported scene).
     const detectRootKindForFiles = async (files, rootPath) => {
