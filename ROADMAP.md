@@ -145,4 +145,5 @@ Where MaterialX Playground is heading, grouped by area: the rendering engine sha
 - [done] **Sidebar and commands**: Actions, Insert Node, the document's textures and files, and an outline in sync with the Graph Editor, plus Open in Graph Editor, Open in Material Viewer, Open in Scene Viewer, Open Node Library Documentation, New MaterialX Document and New Material from Example.
 - [done] **Restricted Mode**: workspace trust is supported, referenced files stay inside the workspace, and validation runs off the editor thread.
 - [idea] **ShadingLanguageX (SLX) in the VSCode extension**: open .mxsl files in the extension, compiled to MaterialX and shown in the viewer and graph editor as view-only documents, with the ShadingLanguageX export target available there too.
-- [in progress] **Officially Releasing extension on VSCode Extensions**: publish the extension on the VS Code Marketplace so it is easier to find, install and update. A publish workflow for the VS Code Marketplace and Open VSX is ready; the first listing goes out with a release.
+- [done] **Officially Releasing extension on VSCode Extensions**: the extension is on the VS Code Marketplace, so it is easier to find, install and update.
+- [planned] **Extension on Open VSX**: the same extension for VSCodium, Cursor and other editors that use that store. The publish workflow is ready.

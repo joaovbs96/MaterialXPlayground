@@ -401,7 +401,7 @@ jobs:
           path: ${{ runner.temp }}/${{ steps.pkg.outputs.vsix_name }}.vsix
           if-no-files-found: error
 
-  # Phase 6, final step: build the desktop installers. Mandatory matrix,
+  # Final step: build the desktop installers. Mandatory matrix,
   # not a convenience: electron-builder cross-compiles poorly, so mac
   # artifacts need the macos runner and linux artifacts the ubuntu one.
   # `needs: package` certifies the tree once (build, stale gate, check)
