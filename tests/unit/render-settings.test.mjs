@@ -215,7 +215,7 @@ test('rejectStored: a stored geometry of custom is treated as undefined, falls t
   assert.equal(legacyCustomSkip.MtlxRenderSettings.get('geometry', { surface: 'viewer' }), 'cube');
 });
 
-test('transmission (P7): scalar at preview Performance/Default, rgbt only at Quality, never stored', () => {
+test('transmission: scalar at preview Performance/Default, rgbt only at Quality, never stored', () => {
   const { MtlxRenderSettings, store } = loadStore();
   for (const surface of ['viewer', 'compare', 'docs', 'graph', 'embed']) {
     assert.equal(MtlxRenderSettings.get('transmission', { surface }), 'scalar', surface);
@@ -234,7 +234,7 @@ test('transmission (P7): scalar at preview Performance/Default, rgbt only at Qua
   assert.equal(MtlxRenderSettings.rowsFor('viewer', { ui: true }).some((r) => r.key === 'transmission'), false);
 });
 
-test('per-surface preview levels (P8): a Viewer level never moves Docs, Graph or Compare', () => {
+test('per-surface preview levels: a Viewer level never moves Docs, Graph or Compare', () => {
   const { MtlxRenderSettings: RS, store } = loadStore();
   RS.setLevel('viewer', 'quality');
   assert.equal(RS.getLevel('viewer'), 'quality');

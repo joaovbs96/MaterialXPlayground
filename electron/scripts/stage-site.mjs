@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // stage-site.mjs: copies the runtime payload (the unmodified site) into
-// electron/dist-site/ for packaging, per docs/local/ELECTRON.md's staging
-// include list. dist-site/ is cleaned first and is gitignored output.
+// electron/dist-site/ for packaging, using the lists below.
+// dist-site/ is cleaned first and is gitignored output.
 import { promises as fs, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

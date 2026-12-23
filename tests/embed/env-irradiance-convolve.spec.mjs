@@ -1,7 +1,5 @@
 // Hardware proof for the GPU cosine-convolved diffuse irradiance map
-// (js/mtlx-engine.js DIFFUSE_ENV_METHOD='convolve', see
-// scratchpad/displacement-verified/color-parity/direct-scale/
-// irradiance-design.md section 4b). Engine-only: builds a synthetic
+// (js/mtlx-engine.js DIFFUSE_ENV_METHOD='convolve'). Engine-only: builds a synthetic
 // environment and calls window.ensureConvolvedIrradiance(renderer, env)
 // directly, so it needs no js/usd-scene-renderer.js or js/usd-scene-app.jsx
 // wiring. Run only under the GPU config, where the unmasked renderer is a
@@ -165,9 +163,8 @@ test('@scene GPU-convolved irradiance matches a CPU brute-force integral on real
     // samples a coarse 64x32 half-float source texture at the shader's own
     // 128x64 integration grid -- a real, expected quantization residual at
     // this deliberately small source resolution (observed 3.9-4.1% here).
-    // A separate, tighter methodology
-    // (scratchpad/displacement-verified/color-parity/irradiance-fixed/diag-real-env.mjs,
-    // which reads env.radiance back and brute-forces from the SAME
+    // A separate, tighter methodology (one
+    // that reads env.radiance back and brute-forces from the SAME
     // discretized data ensureConvolvedIrradiance itself sampled) confirmed
     // the shipped convolution agrees with its own brute-force reference to
     // under 1% on the real production HDR, so this looser bound is about

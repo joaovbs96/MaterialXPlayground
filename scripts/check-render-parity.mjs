@@ -124,7 +124,7 @@ function checkManifestShape() {
     for (const profile of Object.keys(row.profiles || {})) {
       const P = row.profiles[profile];
       if (!P.levels) { problems.push(`row "${row.key}" profile "${profile}" has no levels`); continue; }
-      // Governed preview rows resolve per surface (P8); a shared stored key would leak a level across surfaces.
+      // Governed preview rows resolve per surface; a shared stored key would leak a level across surfaces.
       const levelValues = new Set(LEVELS.map((l) => JSON.stringify(P.levels[l] !== undefined ? P.levels[l] : P.levels.default)));
       if (profile === "preview" && levelValues.size > 1 && P.storage) {
         problems.push(`row "${row.key}" preview profile differs per level but declares storage "${P.storage}"`);
@@ -138,7 +138,7 @@ function checkManifestShape() {
     }
   }
 
-  // Every dropKey names an entry of the engine's SAMPLER_BUDGET_DROP_ORDER (P8), which lives in the shared generation core.
+  // Every dropKey names an entry of the engine's SAMPLER_BUDGET_DROP_ORDER, which lives in the shared generation core.
   const engineText = readFileSync(path.join(REPO_ROOT, "js", "mtlx-engine.js"), "utf8")
     + readFileSync(path.join(REPO_ROOT, "js", "shared", "mtlx-gen-core.js"), "utf8");
   const dropBlock = (engineText.match(/const SAMPLER_BUDGET_DROP_ORDER = \[([\s\S]*?)\n\];/) || [])[1] || "";
@@ -156,7 +156,7 @@ function checkManifestShape() {
 // (b) storage key literal scan
 // ---------------------------------------------------------------------
 // Files where guarded storage keys are still read/written directly
-// (empty since P5: the Scene routes through the store).
+// (empty: the Scene routes through the store).
 const PENDING_FILES = [];
 
 // { key, file, reason }: legitimate non-manifest uses of an 'mtlx*' key.
@@ -186,8 +186,8 @@ const ALLOW = [
   { key: "mtlx_texture_decode_limit", file: "js/mtlx-engine.js", reason: "debug kill switch" },
   { key: "mtlx_scene_prefilter_fix", file: "js/mtlx-engine.js", reason: "debug kill switch" },
   { key: "mtlx_feature_gated_shaders", file: "js/usd-scene-renderer.js", reason: "debug kill switch, not a user-facing setting" },
-  { key: "mtlx_show_previews", file: "js/docs-app.jsx", reason: "docs-only UI preference, out of scope for the P1 manifest" },
-  { key: "mtlxDisplacementNormalEps", file: "js/shared/mesh-displacement.js", reason: "debug tuning epsilon, out of scope for the P1 manifest" },
+  { key: "mtlx_show_previews", file: "js/docs-app.jsx", reason: "docs-only UI preference, out of scope for the settings manifest" },
+  { key: "mtlxDisplacementNormalEps", file: "js/shared/mesh-displacement.js", reason: "debug tuning epsilon, out of scope for the settings manifest" },
 ];
 
 function listSourceFiles() {
@@ -439,6 +439,9 @@ const EMBED_PAYLOAD_BUDGET = 1960000;
 
 // Excluded by design: MaterialX WASM/.data, models, env maps, documents and the optional vendor/materialx probe.
 const EAGER_EMBED_FILES = [
+  "embed/embed-preboot.js",
+  "js/shared/fetch-limits.js",
+  "embed/embed-loader.js",
   "js/shared/theme-tokens.js",
   "js/shared/theme.js",
   "js/gen/theme-tokens.css",
@@ -477,14 +480,14 @@ const EAGER_EMBED_FILES = [
 // Boot fetches no tag in embed/viewer.html names: js/mtlx-assets.js reads the version list at load.
 const EAGER_EMBED_RUNTIME_FETCHES = ["js/gen/mtlx-versions.json"];
 
-// Every file embed/viewer.html loads at boot: <script src>, stylesheet <link href>,
-// the fetchAndRunInline engine and the REMAINING chain, all root-relative per its <base>.
-function viewerHtmlBootFiles(viewerHtml) {
+// Every file embed/viewer.html loads at boot: <script src>, stylesheet <link href>, and
+// embed/embed-loader.js's loadOne engine and REMAINING chain, all root-relative per its <base>.
+function viewerHtmlBootFiles(viewerHtml, loaderJs) {
   const found = new Set();
   for (const m of viewerHtml.matchAll(/<script\b[^>]*\bsrc\s*=\s*"([^"]+)"/g)) found.add(m[1]);
   for (const m of viewerHtml.matchAll(/<link\b[^>]*\brel\s*=\s*"stylesheet"[^>]*\bhref\s*=\s*"([^"]+)"/g)) found.add(m[1]);
-  for (const m of viewerHtml.matchAll(/fetchAndRunInline\('([^']+)'\)/g)) found.add(m[1]);
-  const remaining = viewerHtml.match(/var REMAINING = \[([^\]]*)\]/);
+  for (const m of loaderJs.matchAll(/loadOne\('([^']+)'\)/g)) found.add(m[1]);
+  const remaining = loaderJs.match(/var REMAINING = \[([^\]]*)\]/);
   if (remaining) for (const m of remaining[1].matchAll(/'([^']+)'/g)) found.add(m[1]);
   return found;
 }
@@ -495,13 +498,16 @@ function checkEmbedConsistency() {
   // build-embed TARGETS vs viewer.html REMAINING.
   const buildEmbedSrc = readFileSync(path.join(REPO_ROOT, "scripts", "build-embed.mjs"), "utf8");
   const viewerHtml = readFileSync(path.join(REPO_ROOT, "embed", "viewer.html"), "utf8");
+  // The loader is its own file (embed/embed-loader.js) so the page CSP can forbid inline scripts.
+  const loaderJs = readFileSync(path.join(REPO_ROOT, "embed", "embed-loader.js"), "utf8");
   const targetOutMatches = [...buildEmbedSrc.matchAll(/out:\s*"([^"]+)"/g)].map((m) => m[1]);
-  const remainingMatch = viewerHtml.match(/var REMAINING = \[([^\]]*)\]/);
+  const remainingMatch = loaderJs.match(/var REMAINING = \[([^\]]*)\]/);
+  if (!viewerHtml.includes('<script src="embed/embed-loader.js"></script>')) problems.push("embed/viewer.html no longer loads embed/embed-loader.js");
   if (!remainingMatch) {
-    problems.push("could not find REMAINING array in embed/viewer.html");
+    problems.push("could not find REMAINING array in embed/embed-loader.js");
   } else {
     const remaining = [...remainingMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
-    // mtlx-engine.js loads via a separate fetchAndRunInline call, not REMAINING;
+    // mtlx-engine.js loads via a separate loadOne call, not REMAINING;
     // embed-boot.js is REMAINING's last entry but not a build-embed output.
     // mtlx-gen-core.js, mtlx-three-material.js and mtlx-scene-assembly.js are plain <script>s before the engine, also not in REMAINING.
     const targetsMinusEngine = targetOutMatches.filter((t) => t !== "embed/gen/mtlx-engine.js" && t !== "embed/gen/mtlx-gen-core.js" && t !== "embed/gen/mtlx-three-material.js" && t !== "embed/gen/mtlx-scene-assembly.js");
@@ -509,12 +515,12 @@ function checkEmbedConsistency() {
     if (!viewerHtml.includes('<script src="embed/gen/mtlx-three-material.js"></script>')) problems.push("embed/viewer.html no longer loads embed/gen/mtlx-three-material.js before the engine");
     if (!viewerHtml.includes('<script src="embed/gen/mtlx-scene-assembly.js"></script>')) problems.push("embed/viewer.html no longer loads embed/gen/mtlx-scene-assembly.js before the engine");
     const remainingMinusBoot = remaining.filter((r) => r !== "embed/embed-boot.js");
-    const engineInRemaining = viewerHtml.includes("fetchAndRunInline('embed/gen/mtlx-engine.js')");
-    if (!engineInRemaining) problems.push("embed/viewer.html no longer eagerly loads embed/gen/mtlx-engine.js via fetchAndRunInline");
+    const engineInRemaining = loaderJs.includes("loadOne('embed/gen/mtlx-engine.js')");
+    if (!engineInRemaining) problems.push("embed/embed-loader.js no longer eagerly loads embed/gen/mtlx-engine.js via loadOne");
     const a = JSON.stringify(targetsMinusEngine.slice().sort());
     const b = JSON.stringify(remainingMinusBoot.slice().sort());
     if (a !== b) {
-      problems.push(`build-embed TARGETS outputs (${a}) do not match embed/viewer.html REMAINING (${b})`);
+      problems.push(`build-embed TARGETS outputs (${a}) do not match embed/embed-loader.js REMAINING (${b})`);
     }
   }
 
@@ -534,7 +540,7 @@ function checkEmbedConsistency() {
   }
 
   // EAGER_EMBED_FILES must match what embed/viewer.html really loads at boot, both ways.
-  const bootFiles = viewerHtmlBootFiles(viewerHtml);
+  const bootFiles = viewerHtmlBootFiles(viewerHtml, loaderJs);
   for (const f of bootFiles) {
     if (!EAGER_EMBED_FILES.includes(f)) problems.push(`embed/viewer.html loads ${f} at boot but EAGER_EMBED_FILES does not count it (add it, so the payload budget sees it)`);
   }
@@ -562,7 +568,7 @@ function checkEmbedConsistency() {
 }
 
 // ---------------------------------------------------------------------
-// (g) handle-contract guard (P3-DESIGN.md section 4 S5, "guard (c)"):
+// (g) handle-contract guard:
 // an unambiguous HANDLE_CONTRACT name must not reappear as an
 // object-literal key/shorthand in js/mtlx-engine.js outside the preview
 // content object that feeds MtlxRender.buildHandle. dispose,
@@ -570,7 +576,7 @@ function checkEmbedConsistency() {
 // e.g. the peel pipeline's `{render, dispose}`) so they are excluded;
 // the unit test covers those instead. Scene files are PENDING.
 // ---------------------------------------------------------------------
-// Emptied in P6 S3: the Scene builds its handle through buildHandle too.
+// Empty: the Scene builds its handle through buildHandle too.
 const HANDLE_GUARD_PENDING_FILES = [];
 // Files whose handle literals feed buildHandle: core names are allowed only
 // inside their `session`/`content` literals (the engine has only `content`).
@@ -610,7 +616,7 @@ function findObjectLiteralRange(text, constName) {
 function checkHandleContractGuard() {
   const problems = [];
   const names = loadHandleContract().filter((n) => !HANDLE_GUARD_GENERIC_NAMES.has(n) && n !== "__debug");
-  // The engine, the Scene app and every js/usd-scene-*.js module (P6 S5).
+  // The engine, the Scene app and every js/usd-scene-*.js module.
   const handleGuardFiles = HANDLE_GUARD_FIXED_FILES.concat(listSourceFiles().filter((f) => /^js\/usd-scene-[^/]+\.js$/.test(f)));
   for (const file of handleGuardFiles) {
     const text = readFileSync(path.join(REPO_ROOT, file), "utf8");
@@ -637,7 +643,7 @@ function checkHandleContractGuard() {
 }
 
 // ---------------------------------------------------------------------
-// (h) renderer-creation guard (P3-DESIGN.md section 4 S5, "guard (d)"):
+// (h) renderer-creation guard:
 // `new THREE.WebGLRenderer(`, `getContext('webgl2'` and
 // `toneMappingExposure =` only in js/shared/render-session.js, plus a
 // short, verified allowlist.
@@ -647,7 +653,7 @@ const RENDERER_CREATION_PATTERNS = [
   "getContext('webgl2'",
   "toneMappingExposure =",
 ];
-// Emptied in P6 S2: the Scene acquires its renderer through the session.
+// Empty: the Scene acquires its renderer through the session.
 const RENDERER_CREATION_PENDING_FILES = [];
 // Verified one-off sites: a warm-compile probe context, the KTX2 basis
 // support probe, shell.jsx's WebGL2-availability probe, and Compare's
@@ -686,23 +692,19 @@ function checkRendererCreationGuard() {
 }
 
 // ---------------------------------------------------------------------
-// (i) resolver/texture-session duplication ledger (P4-DESIGN.md section 6
-// "Slices", every slice's note): the engine copies below intentionally
-// duplicate a Scene function's behavior (P4c's exact:true resolvers and
-// texture session) rather than the Scene calling the shared one yet, since
-// P4 does not touch js/usd-scene-renderer.js. PENDING until the Scene
-// switches over (P6, per P4-DESIGN.md section 3 "Scene in P6"). This does
-// not fail the build: it is a visible ledger so the duplication cannot
+// (i) resolver/texture-session duplication ledger: engine copies that
+// duplicate a Scene function's behavior (exact:true resolvers, texture
+// session). Does not fail the build: a visible ledger so the duplication cannot
 // silently rot, checked by confirming BOTH named symbols still exist.
 // ---------------------------------------------------------------------
-// Emptied in P6 S4: the Scene resolves files, includes and UDIM tiles and
+// Empty: the Scene resolves files, includes and UDIM tiles and
 // plans/decodes textures through the engine (exact resolvers, mesh-udim,
 // createTextureSession). The deleted copies must not come back.
 const RESOLVER_DUPLICATION_PENDING = [];
 const RESOLVER_DELETED_SCENE_COPIES = [
   "sceneJoinPath", "sceneKtx2SiblingPath", "resolveSceneIncludes", "decodeUnboundedSceneTexture",
   "sceneUdimCode", "sceneUdimTile", "sceneUdimTriangle", "sceneUdimRefs", "sceneCloneUniforms",
-  // P6 S5: displacement budget and cage subdivision go through the engine.
+  // Displacement budget and cage subdivision go through the engine.
   "resolveDisplacementLevel", "buildDisplacementEffectiveRecord",
 ];
 
@@ -711,7 +713,7 @@ function checkResolverDuplicationLedger() {
   const sceneText = readFileSync(path.join(REPO_ROOT, "js", "usd-scene-renderer.js"), "utf8");
   for (const name of RESOLVER_DELETED_SCENE_COPIES) {
     if (new RegExp(`\\bconst ${name}\\b`).test(sceneText)) {
-      problems.push(`js/usd-scene-renderer.js defines ${name} again; use the engine/shared helper (P6 S4)`);
+      problems.push(`js/usd-scene-renderer.js defines ${name} again; use the engine/shared helper`);
     }
   }
   if (problems.length) {
@@ -721,8 +723,8 @@ function checkResolverDuplicationLedger() {
 }
 
 // ---------------------------------------------------------------------
-// (j) IIFE guard (plan guard (d), P6 S2): js/shared/render-*.js, js/shared/fx-*.js
-// (P7) and js/usd-scene-*.js run as one IIFE, so no top-level name can collide with
+// (j) IIFE guard: js/shared/render-*.js, js/shared/fx-*.js
+// and js/usd-scene-*.js run as one IIFE, so no top-level name can collide with
 // the engine's unwrapped globals. First statement `(`, last `})(...);`.
 // ---------------------------------------------------------------------
 function checkIifeGuard() {

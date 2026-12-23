@@ -4008,8 +4008,8 @@
             // Export dialog's prefilled filename field.
             const defaultExportBase = () => String((parsed && parsed.label) || 'document').split('/').pop().replace(/\.(mtlx|mxsl)$/i, '');
 
-            // Hand the current document off to the material viewer (item
-            // F2.2's "Send to Viewer"). Serializes through the same
+            // Hand the current document off to the material viewer ("Send to
+            // Viewer"). Serializes through the same
             // resolveDocXml() as Export; `files` excludes the .mtlx itself.
             // View-only scene material: reload the same document editable, unsaved, named <base>_copy.
             const reopenAsCopy = async () => {
@@ -4466,7 +4466,7 @@
                 });
             };
 
-            // Toolbar "Export" button (item B1): opens the Export dialog
+            // Toolbar "Export" button: opens the Export dialog
             // with a prefilled filename and a preview of which textures a
             // ZIP export would bundle, instead of exporting immediately.
             const openExportDialog = () => {
@@ -6194,7 +6194,7 @@
                     onTogglePorts: () => togglePortsRef.current(id),
                     onPortAdd: (info) => onPortAddRef.current(info),
                 });
-                // Drop position (item A3): when resolving a drag-to-empty
+                // Drop position: when resolving a drag-to-empty
                 // connection, place the node so the handle about to be
                 // WIRED lands under the cursor instead of viewport center.
                 let pos = { x: 40, y: 40 };
@@ -6980,7 +6980,7 @@
                     for (const name of names) {
                         const el = mxSafe(() => doc.getNode(name), null);
                         if (!el) continue;
-                        // authoredOnly (item A4.2): this snapshot filters
+                        // authoredOnly: this snapshot filters
                         // `i.authored !== false` anyway, so skip collectPorts'
                         // unauthored enumeration instead of building/discarding it.
                         const ports = collectPorts(el, { authoredOnly: true });
@@ -7048,7 +7048,7 @@
                         }
                     }
 
-                    // 5+6 (merged, item A4.1): outbound boundary + rewrite
+                    // 5+6 (merged): outbound boundary + rewrite
                     // of external consumers in one pass. One graph output
                     // per distinct (source, outname) pair; outPins caches it.
                     const nodesById = new Map(flow.nodes.map((n) => [n.id, n]));
@@ -9108,11 +9108,11 @@
                              defColorspace: '' }]
                         : [])
                     : (displayNode.data.allInputs || displayNode.data.inputs || []));
-            // Group panelInputs by uifolder (item F2.3): ungrouped inputs
+            // Group panelInputs by uifolder: ungrouped inputs
             // render first; foldered ones bucket under a collapsible
             // header, preserving first-appearance folder order.
             const panelParamGroups = React.useMemo(() => {
-                // Sort by nodedef declaration order (item F3.0) before
+                // Sort by nodedef declaration order before
                 // grouping, on a COPY only — collectPorts' own array order
                 // stays untouched (node cards/layout consume it directly).
                 const sortedInputs = panelInputs.slice().sort((a, b) => {
@@ -10495,7 +10495,7 @@
                                             <span className="ml-1.5 whitespace-nowrap">Send to Viewer</span>
                                         </button>
                                     ) : null,
-                                    // Moved from the panel header (item F2.2): last control
+                                    // Moved from the panel header: last control
                                     // in row 1, sized to match the row's other icon buttons.
                                     collapse: (
                                         <button
@@ -11194,7 +11194,7 @@
                         <ValidateDialog status={validateStatus} open={validateOpen} onClose={() => setValidateOpen(false)} />
                     )}
 
-                    {/* Export dialog ("Export" button, item B1); also the
+                    {/* Export dialog ("Export" button); also the
                         desktop Export menu command, which can fire while the
                         restore/confirm dialogs are already up (z-[55]). */}
                     {exportDialog && (

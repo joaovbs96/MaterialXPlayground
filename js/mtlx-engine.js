@@ -403,7 +403,7 @@ const setDisplacementEnabled = (v, { persist = true } = {}) => {
 // "Texture Anisotropy" (Settings dialog, default 8). Sessions apply this
 // live via textureSession.setAnisotropy on every LIVE_VIEWS handle that has
 // one; configureLoadedTexture's own default (8) covers callers with no
-// session (Scene until P6, the legacy Map path).
+// session (the legacy Map path).
 let TEXTURE_ANISOTROPY = (() => {
     try { return Number(window.MtlxRenderSettings.get('textureAnisotropy', { surface: 'viewer' })) || 8; } catch (e) { return 8; }
 })();
@@ -531,8 +531,7 @@ const getSpecularEnvMethod = () => SPECULAR_ENV_METHOD;
 // Diffuse environment irradiance method. 'convolve' cosine-convolves the
 // radiance map directly on the GPU into a lat-long irradiance map, accurate
 // under small bright lights where the SH l<=2 reconstruction below loses
-// about 9% of a studio softbox's energy (see
-// scratchpad/displacement-verified/color-parity/direct-scale/direct-scale.md).
+// about 9% of a studio softbox's energy.
 // 'sh' is the original 9-coefficient spherical-harmonic path, kept as the
 // safe-fail target and the one embeds stay pinned to until verified there.
 let DIFFUSE_ENV_METHOD = (() => {
@@ -797,6 +796,9 @@ const expandZips = async (map) => {
 // transformChild(childXml, key), when given, post-processes each resolved
 // child before the wrapper strip (used by the Scene's canonicalization).
 const resolveIncludes = async (xml, fileMap, fromDir, visited, opts) => {
+    // An unresolved href echoed into a comment: no '--', and no '<' or '>', so a
+    // crafted single-quoted href cannot rebuild an <xi:include> tag in the text.
+    const includeCommentHref = (href) => href.replace(/--/g, '- -').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     visited = visited || new Set();
     const options = opts || {};
     const exact = !!options.exact;
@@ -815,7 +817,7 @@ const resolveIncludes = async (xml, fileMap, fromDir, visited, opts) => {
             const hit = findFileForRef(fileMap, href, { exact: true, fromDir });
             if (!hit) {
                 if (options.warnings) options.warnings.push('Unresolved MaterialX include ' + href + ' from ' + (fromDir || '.'));
-                parts.push('<!-- unresolved include: ' + href.replace(/--/g, '- -') + ' -->');
+                parts.push('<!-- unresolved include: ' + includeCommentHref(href) + ' -->');
                 continue;
             }
             if (visited.has(hit.key)) continue; // already in this document closure, skip silently
@@ -834,7 +836,7 @@ const resolveIncludes = async (xml, fileMap, fromDir, visited, opts) => {
         const hit = findFileForRef(fileMap, refPath) || findFileForRef(fileMap, href);
         if (!hit || visited.has(hit.key)) {
             console.warn('xi:include not resolvable from dropped files:', href);
-            parts.push('<!-- unresolved include: ' + href.replace(/--/g, '- -') + ' -->');
+            parts.push('<!-- unresolved include: ' + includeCommentHref(href) + ' -->');
             continue;
         }
         visited.add(hit.key);
@@ -1103,7 +1105,7 @@ const bindDroppedTextures = (view, fileMap, onBound) => {
     if (view && typeof view.onDisplacementFileMap === 'function') view.onDisplacementFileMap(fileMap);
     if (view && typeof view.bindTextureFileMap === 'function') view.bindTextureFileMap(fileMap);
     const bound = [], missing = [], udimFirstTile = [];
-    // P4d stage 2: one entry per <UDIM> ref this drop touched, however it
+    // One entry per <UDIM> ref this drop touched, however it
     // was resolved (single first-tile bind here, or a full per-mesh split
     // via bindTextureFileMap above, which a live view reports separately
     // through getUdimTileCount()); a diagnostics-only report field.
@@ -1122,7 +1124,7 @@ const bindDroppedTextures = (view, fileMap, onBound) => {
         } catch (e) { ref = ''; }
         if (!ref) continue; // no file reference recorded
 
-        // F3: a preview handle's own textureSession owns decode/refcount/
+        // A preview handle's own textureSession owns decode/refcount/
         // dispose instead of the shared TEXTURE_CACHE Map, so a rebuild does
         // not leak the previous GL copies. Falls back to the Map path below
         // when the view has no session (Scene, legacy callers).
@@ -1287,7 +1289,7 @@ const bindDroppedTextures = (view, fileMap, onBound) => {
 // after their last release (no-flash rebind); each session clones a proto
 // into one wrapper per (source, samplerModes) via configureLoadedTexture,
 // uploaded only on that session's own renderer. TEXTURE_CACHE above stays
-// for the legacy Map path (Scene, until P6).
+// for the legacy Map path.
 // ------------------------------------------------------------------
 const TEXTURE_SOURCE_IDLE_BUDGET = 256 * 1024 * 1024;
 const TEXTURE_SOURCES = new Map(); // key -> { proto, bytes, refs }
@@ -2165,6 +2167,10 @@ const loadCustomPreviewGeomFromFile = async (input) => {
     return commitCustomGeom(root, primary.name, id);
 };
 
+// fetch() under the embed's input limits (js/shared/fetch-limits.js) when
+// they are on; a plain fetch everywhere else.
+const limitedFetch = (url) => (window.MtlxFetchLimits ? window.MtlxFetchLimits.fetch(url) : fetch(url));
+
 // Fetches and loads a model from a URL, same pipeline as the file picker.
 // gltf/glb pass the model's directory as resourcePath so GLTFLoader can
 // fetch a sibling .bin; extension is sniffed after stripping query/fragment.
@@ -2175,7 +2181,7 @@ const loadCustomPreviewGeomFromUrl = async (url) => {
     if (ext !== 'obj' && ext !== 'glb' && ext !== 'gltf') {
         throw new Error('Unsupported model URL "' + url + '": expected .obj, .glb, or .gltf.');
     }
-    const r = await fetch(url);
+    const r = await limitedFetch(url);
     if (!r.ok) throw new Error('Failed to fetch model "' + url + '" (HTTP ' + r.status + ').');
     const data = ext === 'glb' ? await r.arrayBuffer() : await r.text();
     const base = clean.slice(clean.lastIndexOf('/') + 1) || 'custom';
@@ -2338,7 +2344,7 @@ const getModelUrlGeometry = (url) => {
             const clean = abs.split('?')[0].split('#')[0];
             const ext = clean.slice(clean.lastIndexOf('.') + 1).toLowerCase();
             const base = clean.slice(clean.lastIndexOf('/') + 1) || 'model';
-            const r = await fetch(abs);
+            const r = await limitedFetch(abs);
             if (!r.ok) throw new Error('HTTP ' + r.status);
             const data = ext === 'glb' ? await r.arrayBuffer() : await r.text();
             const opts = ext === 'obj' ? undefined : { resourcePath: clean.slice(0, clean.lastIndexOf('/') + 1) };
@@ -3299,9 +3305,9 @@ const evaluateDisplacement = async ({ renderer, displacement, geometry, worldMat
 // ------------------------------------------------------------------
 // createTriangleBudget / prepareDisplacementBase / buildDisplacedGeometry /
 // createDisplacementRunner: displacement pipeline pieces shared out of the
-// preview's createMtlxRenderView (P4d stage 1). Stateless helpers first,
-// the stateful runner last; a future per-tile evaluate (UDIM, P4d stage 2)
-// and the Scene (P6) reuse these instead of their own copies.
+// preview's createMtlxRenderView. Stateless helpers first,
+// the stateful runner last; a future per-tile evaluate (UDIM)
+// and the Scene reuse these instead of their own copies.
 // ------------------------------------------------------------------
 
 // Highest level <= requestedLevel keeping baseTriangles*4^level inside a
@@ -3619,7 +3625,7 @@ const createDisplacementRunner = ({
         }),
         settled: () => (runInFlight ? (settlePromise || Promise.resolve()) : Promise.resolve()),
         dispose: () => { cancel(); },
-        // P4d stage 2: per-call evaluate for a caller-supplied geometry
+        // Per-call evaluate for a caller-supplied geometry
         // (a UDIM tile's vertex subset), independent of build()/evaluate()'s
         // own token/state bookkeeping. The caller scatters the returned
         // offsets back onto the shared base and runs buildDisplacedGeometry
@@ -3644,7 +3650,7 @@ const findUdimRefs = (introspected) => (introspected || [])
 // (name -> texture). shareSlots true (Preview): every OTHER slot object is
 // the SAME reference as base's, so setUniforms/env setters/peel/tryRefresh/
 // sliders that mutate a slot's `.value` in place reach every variant for
-// free. shareSlots false (Scene, P6): sceneCloneUniforms behavior instead
+// free. shareSlots false (Scene): sceneCloneUniforms behavior instead
 // (js/usd-scene-renderer.js ~1287): value objects cloned, textures shared.
 const createUdimVariantUniforms = (base, tileBindings, { shareSlots = true } = {}) => {
     const names = Object.keys(tileBindings || {});
@@ -4663,7 +4669,7 @@ const createPeelPipeline = (renderer, { getDisplayTransform: getDisplayTransform
 
 // ------------------------------------------------------------------
 // createPreviewContent: the preview content adapter driven by
-// MtlxRender.createRenderSession (js/shared/render-session.js, P6-CONTRACT.md):
+// MtlxRender.createRenderSession (js/shared/render-session.js):
 // codegen, the GLB shaderball scene, framing, geometry, displacement, UDIM, material binding.
 // ------------------------------------------------------------------
 const createPreviewContent = ({
@@ -4723,7 +4729,7 @@ const createPreviewContent = ({
     let udimBucketsKey = null, udimBuckets = null, udimFileMap = null;
     let udimNoticeText = null, udimTileCount = 0;
     const PREVIEW_UDIM_MAX_TILES = 64;
-    // This view's refcounted texture session (F3); disposed before the renderer.
+    // This view's refcounted texture session; disposed before the renderer.
     let textureSession = null;
     let unsubTextureAnisotropy = null;
     // Scene-mode state: instantiated GLB root and its per-view material clones.
@@ -4808,7 +4814,7 @@ const createPreviewContent = ({
     // Current, complete set of displacement-derived notices
     // (subdivision cap/drop, plus the latest evaluation run's
     // own notices), for getDisplacementState() and the status
-    // event; owned by dispRunner (P4d stage 1).
+    // event; owned by dispRunner.
     const currentDispNotices = () => dispRunner.getState().notices;
     // Rebuilt, never appended, so re-runs cannot stack stale copies.
     const syncHandleNotices = () => {
@@ -4871,7 +4877,7 @@ const createPreviewContent = ({
         await dispRunner.evaluate();
     };
 
-    // P4d stage 2: custom-geometry UDIM split. Removes any
+    // Custom-geometry UDIM split. Removes any
     // previous split's child meshes and restores mesh.geometry's
     // full index; a no-op when there is nothing to tear down.
     const teardownUdimParts = () => {
@@ -5209,7 +5215,7 @@ const createPreviewContent = ({
         },
         attach: (h) => {
             renderer = h.renderer;
-            // F3: one texture session per preview handle (unbounded, like
+            // One texture session per preview handle (unbounded, like
             // today's preview loads); tiers/exact are the Scene's knobs.
             textureSession = createTextureSession({ renderer, isAlive: () => !stopped, anisotropy: getTextureAnisotropy() });
             unsubTextureAnisotropy = window.MtlxRenderSettings && window.MtlxRenderSettings.subscribe
@@ -5353,7 +5359,7 @@ const createPreviewContent = ({
                 });
             } else if (what === 'exposure') {
                 // IBL-only multiplier; the key light is energy split out of the
-                // env map (D5), so its bound intensity tracks it too.
+                // env map, so its bound intensity tracks it too.
                 if (uniforms.u_envLightIntensity) uniforms.u_envLightIntensity.value = e.exposure;
                 updateKeyLightUniformEntry(uniforms, rigCount, e.keyLight, e.rotation, e.exposure);
                 if (sceneGroup) {
@@ -5388,7 +5394,7 @@ const createPreviewContent = ({
             return viewIsTransparent && FORCE_TRANSPARENCY;
         },
 
-        // Called by the P3 setters through LIVE_VIEWS on every live
+        // Called by the render-settings setters through LIVE_VIEWS on every live
         // view; a no-op for flat2d or a material with no displacement.
         refreshDisplacement: () => {
             if (flat2d || !displacementSources) return;
@@ -5412,7 +5418,7 @@ const createPreviewContent = ({
         isInteracting: () => !!controls && (orbitDragging || performance.now() - orbitEndedAt < 600),
         // Texture session stats (wrapper/source counts, reserved bytes,
         // current anisotropy). Not a core handle-contract name; the
-        // Textures card UI itself is deferred (P4-DESIGN.md section 3).
+        // Textures card UI itself is not built yet.
         getTextureStats: () => (textureSession ? textureSession.stats() : null),
         // Fullscreen "fit to ball" toggle: keeps the whole shaderball
         // visible while fullscreen, FOV-only (camera position/
@@ -5462,7 +5468,7 @@ const createPreviewContent = ({
             syncHandleNotices();
             handle.isTransparent = !!srcs.transparent;
             handle.syncDisplacementSources(srcs.displacement || null);
-            // P4d stage 2: a material swap can change which (if any)
+            // A material swap can change which (if any)
             // UDIM refs are present; rebuild the split against the last
             // file map this view saw, if any.
             if (udimFileMap) applyUdimSplit(srcs.introspected, udimFileMap);
@@ -5522,7 +5528,7 @@ const createPreviewContent = ({
                 runDisplacement();
             }
         },
-        // P4d stage 2: bindDroppedTextures calls this once per drop for
+        // bindDroppedTextures calls this once per drop for
         // every live view (same pattern as onDisplacementFileMap above);
         // splits custom geometry into per-UDIM-tile sub-meshes when the
         // current material has UDIM refs. Not a core handle-contract
@@ -5572,7 +5578,7 @@ const createPreviewContent = ({
                     });
                 }
             } catch (e) { /* already disposed/invalid */ }
-            // F3: wrapper clones BEFORE the renderer (renderer.dispose clears
+            // Wrapper clones BEFORE the renderer (renderer.dispose clears
             // the properties map onTextureDispose needs).
             if (unsubTextureAnisotropy) { unsubTextureAnisotropy(); unsubTextureAnisotropy = null; }
             try { if (textureSession) textureSession.dispose(); } catch (e) { /* already disposed/invalid */ }

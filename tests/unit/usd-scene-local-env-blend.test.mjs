@@ -3,10 +3,8 @@
 // js/mtlx-engine.js's patchLocalEnvironmentRadiance. Checked against hand
 // values for the premultiplied un-multiply and the strength/coverage early
 // returns. No occlusion compensation: `occlusion` never reaches the
-// environment radiance term in the first place (see
-// scratchpad/displacement-verified/reflections/overshoot.md), so an
-// earlier revision's compensation factor was removed. See
-// scratchpad/displacement-verified/reflections/design.md sections 5.5/5.9.
+// environment radiance term in the first place, so an earlier
+// revision's compensation factor was removed.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

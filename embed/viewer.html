@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <!-- CSP (docs/EMBEDDING.md, Security). Must precede <base> and every script. No inline
+         scripts: they live in embed/embed-preboot.js and embed/embed-loader.js. 'unsafe-eval'
+         is for the MaterialX and Basis WASM glue (new Function); connect-src stays open for src/envmap/geometryUrl. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https: http: data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MaterialX Viewer</title>
 
@@ -62,30 +66,9 @@
             inset: 0;
         }
     </style>
-    <script>
-        // Reads `transparent` before the engine loads, so html/body never
-        // flashes opaque while the engine and the MaterialX WASM load. embed-boot.js
-        // re-applies this once mounted, and handles the live toggle.
-        (function () {
-            var v = (new URLSearchParams(window.location.search).get('transparent') || '').trim().toLowerCase();
-            if (['1', 'true', 'yes', 'on'].indexOf(v) !== -1) {
-                document.documentElement.style.setProperty('--mtlx-page-bg', 'transparent');
-            }
-        })();
-    </script>
     <script src="js/shared/theme-tokens.js"></script>
-    <script>
-        // `theme` (auto, a registry id or a theme code): read before theme.js, so a preset or a custom theme applies
-        // before first paint; never persisted. Absent, unknown, host-limited (vscode) or an invalid code means dark.
-        // A code (mtlx2.) passes through untouched: theme.js decodes it strictly and loads the engine on demand.
-        (function () {
-            var raw = (new URLSearchParams(window.location.search).get('theme') || '').trim();
-            var t = raw.toLowerCase();
-            var reg = (window.MTLX_THEME_TOKENS && window.MTLX_THEME_TOKENS.registry) || [];
-            window.__MTLX_THEME_PREF__ = /^mtlx\d+\./.test(raw) ? raw : t === 'auto' ? 'system' : (reg.some(function (e) { return e.id === t && (!e.hosts || e.hosts.indexOf('web') >= 0); }) ? t : 'dark');
-            window.__MTLX_THEME_NO_PERSIST__ = true;
-        })();
-    </script>
+    <!-- `transparent` and `theme` query params, read before theme.js and first paint. -->
+    <script src="embed/embed-preboot.js"></script>
     <script src="js/shared/theme.js"></script>
     <link rel="stylesheet" href="js/gen/theme-tokens.css">
     <!-- Token utility rules go BEFORE embed.css so its hand rules (bg-transparent) still win, as the old palette mirrors did. -->
@@ -115,6 +98,8 @@
     <script src="js/gen/vendor-deps.js"></script>
     <script src="js/shared/vendor-runtime.js"></script>
     <script src="js/mtlx-assets.js"></script>
+    <!-- Size, time and image-size limits on fetched inputs; embed-boot.js turns them on. -->
+    <script src="js/shared/fetch-limits.js"></script>
 </head>
 <body>
     <div id="root"></div>
@@ -165,91 +150,8 @@
          engine calls MtlxRender.bindEngine() on its own last line. -->
     <script src="js/shared/render-session.js"></script>
 
-    <script>
-        // Loads the remaining precompiled scripts (scripts/build-embed.mjs)
-        // and embed-boot.js, in order, working around two load-order
-        // hazards a plain run of <script src> tags would hit:
-        //
-        // 1. js/mtlx-engine.js:68 does `import('./js/materialx/' + ver +
-        //    '/JsMaterialXGenShader.js')` — a DYNAMIC import(). Per the
-        //    HTML spec, a dynamic import() inside a classic (non-module)
-        //    script resolves its specifier against that SCRIPT'S OWN base
-        //    URL, not document.baseURI/the <base> tag above — a different
-        //    rule than fetch()/new URL(..., document.baseURI)/relative
-        //    <script src> attributes, which all DO respect <base>. Loaded
-        //    as a plain `<script src="embed/gen/mtlx-engine.js">`, that
-        //    own-URL would be .../embed/gen/mtlx-engine.js, so the
-        //    import() would resolve to .../embed/gen/js/materialx/…
-        //    (confirmed 404 in testing) instead of .../js/materialx/… .
-        //    index.html/webview.html never hit this: babel-standalone
-        //    fetches js/mtlx-engine.js's SOURCE and injects the transformed
-        //    result as an INLINE script (no src attribute), whose base URL
-        //    IS the document's own — this loader reproduces that same
-        //    fetch-then-inline-inject shape for the precompiled output,
-        //    without needing Babel to do it.
-        //
-        // 2. js/mtlx-assets.js (loaded in <head>) starts its local-vs-
-        //    remote probe at parse time but resolves ASYNCHRONOUSLY. The
-        //    main app never races this: js/shell.jsx's loadViewDeps()
-        //    awaits window.MtlxAssets.ready once before loading any
-        //    per-view script. This page has no shell to do that waiting
-        //    for it, but two of the remaining scripts call
-        //    window.MtlxAssets.repoUrl()/resourcesRoot() at their own TOP
-        //    LEVEL, synchronously, the moment they execute — js/shared/
-        //    mtlx-ui.jsx's MTLX_PRESETS_BASE and js/viewer-app.jsx's
-        //    DEFAULT_MATERIAL_URL. Running them before MtlxAssets.ready
-        //    settles would let those calls resolve in "remote" mode even
-        //    on a self-hosted offline build (see the plan's "Hosted by
-        //    default, self-hosting supported" decision) — wrong until the
-        //    next full page load, not just briefly.
-        //
-        // Each step waits for the previous to FINISH executing before the
-        // next even starts loading — required because embed/gen/mtlx-ui.js
-        // and embed/gen/viewer-app.js are each wrapped in their own IIFE
-        // (scripts/build-embed.mjs's `wrap: true`) and reach each other's
-        // exports only via window (each file's own
-        // Object.assign(window, {...}) at the bottom); embed/gen/
-        // mtlx-engine.js is unwrapped (`wrap: false`) and shares top-level
-        // const/let bindings with later scripts via the ordinary global
-        // script scope regardless of how it was loaded.
-        (function () {
-            function fetchAndRunInline(src) {
-                return fetch(src, { cache: 'no-cache' })
-                    .then(function (res) {
-                        if (!res.ok) throw new Error('Failed to fetch ' + src + ': ' + res.status);
-                        return res.text();
-                    })
-                    .then(function (code) {
-                        var el = document.createElement('script');
-                        el.textContent = code;
-                        document.body.appendChild(el);
-                    });
-            }
-            function loadOne(src) {
-                return new Promise(function (resolve, reject) {
-                    var el = document.createElement('script');
-                    el.src = src;
-                    el.onload = resolve;
-                    el.onerror = function () { reject(new Error('Failed to load ' + src)); };
-                    document.body.appendChild(el);
-                });
-            }
-            fetchAndRunInline('embed/gen/mtlx-engine.js')
-                .then(function () { return window.MtlxAssets.ready; })
-                .then(function () {
-                    var REMAINING = ['embed/gen/mtlx-ui.js', 'embed/gen/embed-controls.js', 'embed/gen/viewer-app.js', 'embed/embed-boot.js'];
-                    return REMAINING.reduce(function (chain, src) {
-                        return chain.then(function () { return loadOne(src); });
-                    }, Promise.resolve());
-                })
-                .catch(function (e) {
-                    console.error('[embed] failed to load viewer scripts:', e);
-                    var root = document.getElementById('root');
-                    if (root) {
-                        root.innerHTML = '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgb(var(--mtlx-error-text));font:13px ui-sans-serif,system-ui,sans-serif;text-align:center;padding:16px;">Failed to load the MaterialX viewer — see the browser console for details.</div>';
-                    }
-                });
-        })();
-    </script>
+    <!-- Loads embed/gen/mtlx-engine.js, waits for MtlxAssets.ready, then the remaining
+         precompiled scripts and embed-boot.js in order; see that file. -->
+    <script src="embed/embed-loader.js"></script>
 </body>
 </html>
