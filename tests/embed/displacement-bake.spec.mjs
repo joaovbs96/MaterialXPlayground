@@ -1,4 +1,4 @@
-// tests/embed/displacement-bake.spec.mjs: P4 acceptance for js/mtlx-engine.js's
+// tests/embed/displacement-bake.spec.mjs: acceptance for js/mtlx-engine.js's
 // standalone displacement generation and per-vertex GPU evaluation. Runs
 // against the real #!viewer engine globals, inline .mtlx strings only.
 

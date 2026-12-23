@@ -11,8 +11,7 @@
 // outbound post() calls exactly. See that file's header comment for the
 // full protocol rationale (id correlation, origin handling).
 //
-// Why an iframe at all, and why lazy: see the "Embeddable MaterialX
-// Viewer" plan. Short version — the main app can't be mounted into a host
+// Why an iframe at all, and why lazy: the main app can't be mounted into a host
 // page's own JS context without breaking it (Tailwind Preflight, a
 // last-wins THREE global, ~130 unprefixed globals), so each viewer is its
 // own iframe: its own 3.84 MB WASM instance AND its own WebGL context.
@@ -53,7 +52,7 @@ window.MTLX_DIFFUSE_ENV = 'sh';
     // Configurable via MaterialXViewerElement.maxLiveIframes (a static
     // property, not an attribute — this is a page-wide budget, not a
     // per-element one). Default ~6, comfortably under the 8-16 browser
-    // WebGL-context ceiling the plan calls out, leaving headroom for
+    // WebGL-context ceiling, leaving headroom for
     // anything else on the page holding a context.
     var LIVE = new Set();
 
@@ -329,8 +328,8 @@ window.MTLX_DIFFUSE_ENV = 'sh';
         // A shadow root keeps the placeholder/iframe wrapper's own styling
         // isolated from the host page's CSS in both directions — belt and
         // braces alongside the iframe boundary, which is what actually keeps
-        // the RENDERED VIEWER safe from the host (see the plan's Tailwind-
-        // Preflight finding). display:block + a default aspect-ratio so the
+        // the RENDERED VIEWER safe from the host (Tailwind Preflight would
+        // otherwise leak in). display:block + a default aspect-ratio so the
         // element has sane size with zero host CSS; a host rule targeting
         // the tag/class/id, or an inline style, overrides it normally.
 

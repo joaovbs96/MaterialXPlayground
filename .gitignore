@@ -52,7 +52,7 @@ docs/local/
 # deploy time, never committed.
 gallery/
 
-# Claude Code local settings and agent worktrees
+# Local agent settings and worktrees
 .claude/
 
 .usd-chess-test-results/**
