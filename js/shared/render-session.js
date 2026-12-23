@@ -428,15 +428,20 @@
         if (ext !== '.hdr' && ext !== '.exr') {
             return Promise.reject(new Error('Unsupported environment URL "' + url + '". Expected .hdr or .exr.'));
         }
-        if (ext === '.hdr' && typeof THREE.RGBELoader === 'undefined') {
-            return Promise.reject(new Error('RGBELoader unavailable (script blocked/offline). Cannot load .hdr environments.'));
-        }
-        if (ext === '.exr' && typeof THREE.EXRLoader === 'undefined') {
-            return Promise.reject(new Error('EXRLoader unavailable (script blocked/offline). Cannot load .exr environments.'));
-        }
         // Embed input limits (js/shared/fetch-limits.js): byte cap, timeout, header dimensions.
         const FL = window.MtlxFetchLimits;
-        return (FL ? FL.fetch(url) : fetch(url))
+        // RGBELoader loads on demand where the page skips it at boot (the embed).
+        const loaderReady = ext === '.hdr' && window.MtlxVendor
+            ? window.MtlxVendor.ensure('three-rgbe', () => typeof THREE.RGBELoader !== 'undefined') : Promise.resolve();
+        return loaderReady.then(() => {
+            if (ext === '.hdr' && typeof THREE.RGBELoader === 'undefined') {
+                throw new Error('RGBELoader unavailable (script blocked/offline). Cannot load .hdr environments.');
+            }
+            if (ext === '.exr' && typeof THREE.EXRLoader === 'undefined') {
+                throw new Error('EXRLoader unavailable (script blocked/offline). Cannot load .exr environments.');
+            }
+            return FL ? FL.fetch(url) : fetch(url);
+        })
             .then((r) => {
                 if (!r.ok) throw new Error('Failed to fetch environment "' + url + '" (HTTP ' + r.status + ').');
                 return r.arrayBuffer();

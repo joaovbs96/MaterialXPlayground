@@ -908,6 +908,7 @@ module itself, the largest asset by far) and <code>js/vendor/</code> (the EXR lo
 <li><code>models/</code>, the preview geometry GLBs (<code>shaderball</code>, <code>cloth</code>, etc.).</li>
 <li><code>env_maps/</code>, the default HDRI environment.</li>
 <li><code>vendor/three/</code> and <code>vendor/react/</code>, the rendering and UI runtime.</li>
+<li><code>vendor/utif/</code> and <code>vendor/pako/</code>, the TIFF decoder and its inflate helper, loaded on the first <code>.tif</code> texture.</li>
 </ul>
 <p><strong>The directory depth matters.</strong> <code>embed/viewer.html</code> sets <code>&lt;base href=&quot;../&quot;&gt;</code> so that
 <code>js/mtlx-engine.js</code>&#39;s asset resolution (which is written for a root-level page, e.g.

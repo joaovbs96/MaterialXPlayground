@@ -432,56 +432,65 @@ function checkRenderFeaturesDoc() {
 // ---------------------------------------------------------------------
 // (f) embed build/runtime consistency
 // ---------------------------------------------------------------------
-// Current eager embed payload (bytes), now including embed/gen/*.js and
-// embed/embed-boot.js, is ~2,282,131; budget is that measured total x 1.03.
-// Raised for createTextureSession (js/mtlx-engine.js, precompiled into
-// embed/gen/mtlx-engine.js) adds the refcounted-source/wrapper/idle-LRU
-// texture pipeline and the exact:true resolvers.
-// Raised for the light theme: palette and runtime (js/shared/theme*.js, js/gen/theme-tokens.css), embed theme handling.
-// Raised for the code-syntax-* theme tokens (+2.7 KB in theme-tokens.js and theme-tokens.css).
+// Eager embed payload: every file embed/viewer.html fetches at boot, through embed/embed-boot.js.
+// Measured 2026-12-20 at 1,901,852 committed (LF) bytes; budget is that x 1.03, rounded up to 10 KB.
 // Raise deliberately (with a comment on why) if the payload grows further.
-const EMBED_PAYLOAD_BUDGET = 2400000;
+const EMBED_PAYLOAD_BUDGET = 1960000;
 
+// Excluded by design: MaterialX WASM/.data, models, env maps, documents and the optional vendor/materialx probe.
 const EAGER_EMBED_FILES = [
-  "vendor/react/react.production.min.js",
-  "vendor/react/react-dom.production.min.js",
-  "vendor/three/three.min.js",
-  "vendor/three/RGBELoader.js",
-  "vendor/three/fflate.min.js",
-  "js/vendor/EXRLoader.js",
-  "vendor/pako/pako_inflate.min.js",
-  "vendor/utif/UTIF.js",
-  "vendor/three/GLTFLoader.js",
-  "vendor/three/DRACOLoader.js",
-  "vendor/three/KTX2Loader.js",
-  "vendor/three/OBJLoader.js",
-  "vendor/three/OrbitControls.js",
-  "js/mtlx-assets.js",
-  "js/shared/fetch-limits.js",
   "embed/embed-preboot.js",
+  "js/shared/fetch-limits.js",
   "embed/embed-loader.js",
   "js/shared/theme-tokens.js",
   "js/shared/theme.js",
   "js/gen/theme-tokens.css",
+  "embed/gen/theme-utilities.css",
+  "embed/embed.css",
+  "embed/embed-controls.css",
+  "vendor/react/react.production.min.js",
+  "vendor/react/react-dom.production.min.js",
+  "vendor/three/three.min.js",
+  "vendor/three/fflate.min.js",
+  "js/vendor/EXRLoader.js",
+  "vendor/three/GLTFLoader.js",
+  "vendor/three/OrbitControls.js",
+  "js/gen/vendor-deps.js",
+  "js/shared/vendor-runtime.js",
+  "js/mtlx-assets.js",
   "js/shared/ui-commons.js",
-  "js/shared/gif-encoder.js",
+  "js/shared/texture-formats.js",
   "js/shared/mesh-subdivision.js",
   "js/shared/mesh-displacement.js",
   "js/shared/mesh-udim.js",
-  "js/shared/mtlx-turntable.js",
   "js/shared/render-settings.js",
   "embed/gen/mtlx-gen-core.js",
   "embed/gen/mtlx-three-material.js",
   "embed/gen/mtlx-scene-assembly.js",
   "js/shared/render-environment.js",
   "js/shared/render-session.js",
-  "embed/gen/embed-controls.js",
+  "js/gen/mtlx-versions.json",
   "embed/gen/mtlx-engine.js",
   "embed/gen/mtlx-ui.js",
+  "embed/gen/embed-controls.js",
   "embed/gen/viewer-app.js",
-  "embed/gen/theme-utilities.css",
   "embed/embed-boot.js",
 ];
+
+// Boot fetches no tag in embed/viewer.html names: js/mtlx-assets.js reads the version list at load.
+const EAGER_EMBED_RUNTIME_FETCHES = ["js/gen/mtlx-versions.json"];
+
+// Every file embed/viewer.html loads at boot: <script src>, stylesheet <link href>, and
+// embed/embed-loader.js's loadOne engine and REMAINING chain, all root-relative per its <base>.
+function viewerHtmlBootFiles(viewerHtml, loaderJs) {
+  const found = new Set();
+  for (const m of viewerHtml.matchAll(/<script\b[^>]*\bsrc\s*=\s*"([^"]+)"/g)) found.add(m[1]);
+  for (const m of viewerHtml.matchAll(/<link\b[^>]*\brel\s*=\s*"stylesheet"[^>]*\bhref\s*=\s*"([^"]+)"/g)) found.add(m[1]);
+  for (const m of loaderJs.matchAll(/loadOne\('([^']+)'\)/g)) found.add(m[1]);
+  const remaining = loaderJs.match(/var REMAINING = \[([^\]]*)\]/);
+  if (remaining) for (const m of remaining[1].matchAll(/'([^']+)'/g)) found.add(m[1]);
+  return found;
+}
 
 function checkEmbedConsistency() {
   const problems = [];
@@ -528,6 +537,15 @@ function checkEmbedConsistency() {
     if (!embeddingDocs.includes(row.embed.attr)) {
       problems.push(`row "${row.key}" embed.attr "${row.embed.attr}" is not mentioned in docs/EMBEDDING.md`);
     }
+  }
+
+  // EAGER_EMBED_FILES must match what embed/viewer.html really loads at boot, both ways.
+  const bootFiles = viewerHtmlBootFiles(viewerHtml, loaderJs);
+  for (const f of bootFiles) {
+    if (!EAGER_EMBED_FILES.includes(f)) problems.push(`embed/viewer.html loads ${f} at boot but EAGER_EMBED_FILES does not count it (add it, so the payload budget sees it)`);
+  }
+  for (const f of EAGER_EMBED_FILES) {
+    if (!bootFiles.has(f) && !EAGER_EMBED_RUNTIME_FETCHES.includes(f)) problems.push(`EAGER_EMBED_FILES lists ${f}, which embed/viewer.html no longer loads at boot (remove it, or add it to EAGER_EMBED_RUNTIME_FETCHES)`);
   }
 
   // Eager embed payload budget.

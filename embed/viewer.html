@@ -89,18 +89,14 @@
     <script src="vendor/react/react.production.min.js"></script>
     <script src="vendor/react/react-dom.production.min.js"></script>
     <script src="vendor/three/three.min.js"></script>
-    <script src="vendor/three/RGBELoader.js"></script>
     <script src="vendor/three/fflate.min.js"></script>
     <script src="js/vendor/EXRLoader.js"></script>
-    <script src="vendor/pako/pako_inflate.min.js"></script>
-    <script src="vendor/utif/UTIF.js"></script>
     <script src="vendor/three/GLTFLoader.js"></script>
-    <script src="vendor/three/DRACOLoader.js"></script>
-    <!-- KTX2Loader: decodes .ktx2 compressed textures (loadKtx2Texture,
-         js/mtlx-engine.js). See index.html for the generator/provenance note. -->
-    <script src="vendor/three/KTX2Loader.js"></script>
-    <script src="vendor/three/OBJLoader.js"></script>
     <script src="vendor/three/OrbitControls.js"></script>
+    <!-- RGBELoader, UTIF (+ pako), DRACOLoader, OBJLoader, KTX2Loader and TGALoader load on
+         first use through the vendor runtime below (MtlxVendor.ensure), not at boot. -->
+    <script src="js/gen/vendor-deps.js"></script>
+    <script src="js/shared/vendor-runtime.js"></script>
     <script src="js/mtlx-assets.js"></script>
     <!-- Size, time and image-size limits on fetched inputs; embed-boot.js turns them on. -->
     <script src="js/shared/fetch-limits.js"></script>
@@ -128,13 +124,11 @@
          viewer-app.js (precompiled from js/viewer-app.jsx) consumes it. -->
     <script src="js/shared/texture-formats.js"></script>
 
-    <!-- 360 GIF turntable recording: plain scripts, used by
-         RecordGifDialog (js/shared/mtlx-ui.jsx) on demand. -->
-    <script src="js/shared/gif-encoder.js"></script>
+    <!-- GIF recording (gif-encoder.js, mtlx-turntable.js) loads when the Record
+         dialog first opens (loadGifRecorderScripts, js/shared/mtlx-ui.jsx). -->
     <script src="js/shared/mesh-subdivision.js"></script>
     <script src="js/shared/mesh-displacement.js"></script>
     <script src="js/shared/mesh-udim.js"></script>
-    <script src="js/shared/mtlx-turntable.js"></script>
 
     <!-- Settings store: plain JS, no transform needed. Must precede
          embed/gen/mtlx-engine.js, whose setters route through it. -->

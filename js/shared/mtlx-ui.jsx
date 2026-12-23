@@ -192,6 +192,27 @@ const loadRecordGifSettings = (transparentDefault) => {
     return defaults;
 };
 
+// The encoder and recorder scripts load when the dialog first opens on pages that skip them
+// at boot (the embed); pages whose VIEW_DEPS already loaded both resolve at once.
+let gifScriptsLoad = null;
+const gifRecorderLoaded = () => typeof window.recordTurntableGif === 'function' && typeof window.createGifRecorder === 'function';
+const loadGifRecorderScripts = () => {
+    if (gifRecorderLoaded()) return Promise.resolve();
+    if (!gifScriptsLoad) {
+        const inject = (rel) => new Promise((resolve, reject) => {
+            const tag = document.createElement('script');
+            tag.src = new URL(rel, document.baseURI).href;
+            tag.onload = () => { tag.remove(); resolve(); };
+            tag.onerror = () => { tag.remove(); reject(new Error('could not load ' + tag.src)); };
+            document.head.appendChild(tag);
+        });
+        gifScriptsLoad = (typeof window.createGifRecorder === 'function' ? Promise.resolve() : inject('js/shared/gif-encoder.js'))
+            .then(() => (typeof window.recordTurntableGif === 'function' ? null : inject('js/shared/mtlx-turntable.js')));
+        gifScriptsLoad.catch(() => { gifScriptsLoad = null; });
+    }
+    return gifScriptsLoad;
+};
+
 // GIF recorder dialog (Turntable or Current camera): settings -> record -> download.
 // No Tailwind (its own mtlx-rec- CSS above) since this also mounts inside
 // the Tailwind-less embed via ViewportControls'/EmbedControls' Record button.
@@ -205,10 +226,19 @@ const RecordGifDialog = ({ open, onClose, viewRef, baseName, transparent }) => {
     const offscreenRef = React.useRef(null);
     const abortRef = React.useRef(null);
     const [modeChoice, setModeChoice] = React.useState(null);
+    const [, setRecorderLoaded] = React.useState(gifRecorderLoaded);
 
     React.useEffect(() => {
         try { localStorage.setItem(RECORD_GIF_KEY, JSON.stringify(settings)); } catch (e) { /* ignore */ }
     }, [settings]);
+
+    // Fetches the recorder on open; the re-render picks up its frame-count rule.
+    React.useEffect(() => {
+        if (!open || gifRecorderLoaded()) return undefined;
+        let live = true;
+        loadGifRecorderScripts().then(() => { if (live) setRecorderLoaded(true); }, (e) => console.warn('[record-gif]', errMsg(e)));
+        return () => { live = false; };
+    }, [open]);
 
     // Aborts any in-flight recording on unmount, so a view/route switch
     // mid-capture doesn't leave the encoder worker running unattended.
@@ -283,6 +313,7 @@ const RecordGifDialog = ({ open, onClose, viewRef, baseName, transparent }) => {
         abortRef.current = controller;
         try {
             if (view.whenDisplacementSettled) await view.whenDisplacementSettled();
+            await loadGifRecorderScripts();
             const blob = await window.recordTurntableGif(view, {
                 width: outWidth,
                 height: outHeight,

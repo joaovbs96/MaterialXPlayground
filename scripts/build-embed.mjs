@@ -45,11 +45,12 @@ const CHECK_MODE = !!cliValues.check;
 // throws at runtime, not a build error, if nothing catches it.
 //
 // Entries: relative path exactly as it appears in an index.html <script
-// src="...">, mapped to why embed/viewer.html doesn't load it. Empty
-// today — every such script index.html loads is also loaded by
-// embed/viewer.html.
+// src="...">, mapped to why embed/viewer.html doesn't load it.
 const INTENTIONALLY_EXCLUDED = {
-  // "vendor/three/example.js": "one-line reason",
+  "vendor/three/RGBELoader.js": "loaded on first .hdr through MtlxVendor (three-rgbe); a default embed uses the .exr environment",
+  "vendor/utif/UTIF.js": "loaded on first .tif through MtlxVendor (utif, after pako); a default embed has no TIFF texture",
+  "vendor/three/DRACOLoader.js": "loaded on first Draco glTF through MtlxVendor (three-draco-loader); the bundled models are not Draco",
+  "vendor/three/OBJLoader.js": "loaded on first .obj through MtlxVendor (three-obj); a default embed uses the bundled .glb models",
 };
 
 // Matches `<script ... src="PATH">` tags where PATH starts with
@@ -154,10 +155,11 @@ const TARGETS = [
   { src: "js/shared/mtlx-gen-core.js", out: "embed/gen/mtlx-gen-core.js", wrap: false, compact: true, comments: false },
   { src: "js/shared/mtlx-three-material.js", out: "embed/gen/mtlx-three-material.js", wrap: false, compact: true, comments: false },
   { src: "js/shared/mtlx-scene-assembly.js", out: "embed/gen/mtlx-scene-assembly.js", wrap: false, compact: true, comments: false },
-  { src: "js/mtlx-engine.js", out: "embed/gen/mtlx-engine.js", wrap: false, compact: true },
-  { src: "js/shared/mtlx-ui.jsx", out: "embed/gen/mtlx-ui.js", wrap: true },
-  { src: "js/embed-controls.jsx", out: "embed/gen/embed-controls.js", wrap: true },
-  { src: "js/viewer-app.jsx", out: "embed/gen/viewer-app.js", wrap: true },
+  // Every embed/gen output is compacted with comments dropped; GLSL in template strings is untouched.
+  { src: "js/mtlx-engine.js", out: "embed/gen/mtlx-engine.js", wrap: false, compact: true, comments: false },
+  { src: "js/shared/mtlx-ui.jsx", out: "embed/gen/mtlx-ui.js", wrap: true, compact: true, comments: false },
+  { src: "js/embed-controls.jsx", out: "embed/gen/embed-controls.js", wrap: true, compact: true, comments: false },
+  { src: "js/viewer-app.jsx", out: "embed/gen/viewer-app.js", wrap: true, compact: true, comments: false },
 ];
 
 // The exact config js/shell.jsx:79-83 (loadJsxApp) and index.html's own

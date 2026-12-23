@@ -116,7 +116,7 @@ Release zip, fetched at build time only, never committed:
 }
 ```
 
-A dependency with `module` loads on demand: `await MtlxVendor.load("example-wasm")` (`js/shared/vendor-runtime.js`).
+A dependency with `module` loads on demand: `await MtlxVendor.load("example-wasm")` (`js/shared/vendor-runtime.js`). For a script that some pages load eagerly and others skip, `await MtlxVendor.ensure(id, isReady)` loads it only when `isReady()` is false and resolves `false` instead of rejecting; `MtlxVendor.ensure("three", isReady, "KTX2Loader.js")` does the same for a file the vendor step generates into a dependency's dir, and only for those (an allowlist in `js/shared/vendor-runtime.js`, today just `three/KTX2Loader.js`).
 
 The diff after `npm run build` touches `scripts/vendor-deps.mjs`, `vendor/vendor-manifest.json`, `vendor/<dir>/**` (unless `fetchOnly`), `js/gen/vendor-deps.js`, `.gitignore` (only when `fetchOnly`), `.vscodeignore` (a new allow line unless `vscode: false`), the build-id stamp, `vscode_extension/media/webview.html`, and `package.json`/`package-lock.json` (npm deps only). The extension packaging checks (`scripts/check-vsix-files.mjs` and `scripts/check-vsix-package.mjs`, the packaged `.vsix` file rules every workflow that packages or publishes one runs) read the registry too, so they need no edit: every manifest file of a shipped dep is required, and the folder of every `vscode: false` dep is forbidden.
 
