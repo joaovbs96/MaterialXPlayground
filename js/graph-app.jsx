@@ -741,7 +741,8 @@
             // ---- Autosave (js/shared/mtlx-autosave.js): disabled under
             // VS Code, where the on-disk file is the source of truth and
             // __mtlxNotifyEdit already syncs every debounced edit.
-            const AUTOSAVE_ON = !IN_VSCODE && !!(window.MtlxAutosave && window.MtlxAutosave.available());
+            const AUTOSAVE_ON = !IN_VSCODE && !!(window.MtlxAutosave && window.MtlxAutosave.available()
+                && (typeof window.MtlxAutosave.enabled !== 'function' || window.MtlxAutosave.enabled()));
             // Mirrors mtlx-autosave.js's own XML_MAX (not exposed on its
             // public surface) so canSave() can pre-check the same cap.
             const AUTOSAVE_XML_MAX = 2 * 1024 * 1024;

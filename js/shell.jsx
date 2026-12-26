@@ -714,7 +714,11 @@ function DesktopNoticeBar() {
 
     if (!window.__MTLX_ELECTRON__ || notices.length === 0) return null;
 
-    const dismiss = (kind) => setNotices((prev) => prev.filter((n) => n.kind !== kind));
+    const dismiss = (kind) => {
+        setNotices((prev) => prev.filter((n) => n.kind !== kind));
+        // Main clears the update notice in every window.
+        if (kind === 'update-available' && window.__mtlxUpdates) window.__mtlxUpdates.dismiss();
+    };
 
     return (
         <div
@@ -731,9 +735,14 @@ function DesktopNoticeBar() {
                             ? 'border-warning-border/50 bg-warning-bg/30 text-warning-text'
                             : 'border-line-strong/50 bg-surface-raised/30 text-fg-soft')}
                 >
-                    <span className="flex-1">{n.text}</span>
+                    {n.update && typeof n.update.version === 'string' ? (
+                        <DesktopUpdateNoticeBody text={n.text} version={n.update.version} />
+                    ) : (
+                        <span className="flex-1">{n.text}</span>
+                    )}
                     <button
                         type="button"
+                        title="Dismiss"
                         onClick={() => dismiss(n.kind)}
                         className={(n.level === 'warn' ? 'text-warning-text hover:text-warning-text-strong' : 'text-fg-soft hover:text-fg')
                             + ' leading-none'}
@@ -747,68 +756,503 @@ function DesktopNoticeBar() {
     );
 }
 
-// Settings dialog opened from the header cog (js/site-header.js). Unlike
-// DesktopCloseConfirmDialog above, this is a normal below-header popup, and
-// its only setting so far is the same preference the native menu checkbox
-// toggles (main.js's setOpenInNewWindow); more rows can be added here later.
-function DesktopSettingsDialog() {
-    const [open, setOpen] = React.useState(false);
-    const [openInNewWindow, setOpenInNewWindowState] = React.useState(true);
-    const [showRecentInSystem, setShowRecentInSystemState] = React.useState(true);
-    const [documentOpenView, setDocumentOpenViewState] = React.useState('graph');
-    // safeMode is the persisted preference; safeModeActive is what THIS
-    // launch actually did with it (they differ right after a toggle,
-    // until "Relaunch now" or a manual restart catches safeMode up).
-    const [safeMode, setSafeModeState] = React.useState(false);
-    const [safeModeActive, setSafeModeActiveState] = React.useState(false);
-    // platform/jumpListStatus come from main over the bridge (contextIsolation
-    // hides process.platform from the renderer); null until the first read.
-    const [platform, setPlatform] = React.useState(null);
-    const [jumpListStatus, setJumpListStatus] = React.useState('ok');
-    // MtlxSelect below lives in js/shared/mtlx-ui.jsx, which Home (this
-    // dialog's usual host) never loads eagerly; fetch it on first open via
-    // the shell's memoized loader instead of crashing on a bare reference.
-    const [mtlxUiReady, setMtlxUiReady] = React.useState(typeof MtlxSelect !== 'undefined');
-    const panelRef = React.useRef(null);
+// Update notice body: the release page opens in the system browser through
+// main, which builds the URL from the version itself (main.js openReleasePage).
+function DesktopUpdateNoticeBody({ text, version }) {
+    const U = window.__mtlxUpdates;
+    if (!U) return <span className="flex-1">{text}</span>;
+    const btn = 'h-6 inline-flex items-center justify-center text-[11px] px-2 rounded-md border transition-colors';
+    return (
+        <span className="flex-1 flex flex-col gap-1.5">
+            <span>{text}</span>
+            <span className="flex items-center gap-2 flex-wrap">
+                <button
+                    type="button"
+                    onClick={() => U.openRelease(version)}
+                    className={btn + ' mtlx-fill-accent-translucent border-accent-base text-on-accent mtlx-fill-accent-translucent-hover'}
+                >Open release page</button>
+                <button
+                    type="button"
+                    onClick={() => U.skip(version)}
+                    className={btn + ' bg-control/80 border-line-strong text-fg-secondary hover:bg-hover/80'}
+                >Skip this version</button>
+            </span>
+        </span>
+    );
+}
+
+const UPDATE_FREQUENCY_LABELS = { launch: 'Every launch', daily: 'Once a day', weekly: 'Once a week', never: 'Never' };
+
+function describeUpdateResult(state) {
+    const r = state && state.lastResult;
+    if (!r) return null;
+    if (r.status === 'up-to-date') return 'Up to date';
+    if (r.status === 'available') {
+        return 'Version ' + r.latest + ' is available' + (state.skippedVersion === r.latest ? ' (skipped)' : '');
+    }
+    return 'Could not check: ' + (r.reason || 'unknown error');
+}
+
+const DESKTOP_RELAUNCH_NOTE = 'Takes effect after relaunch';
+const DESKTOP_RELOAD_NOTE = 'Takes effect after reload';
+
+// One row of the desktop Settings dialog, in the render settings panel's row idiom:
+// label, hint and an optional restart note on the left, the control on the right.
+function DesktopSettingRow({ label, hint, note, children, testId, stacked }) {
+    return (
+        <div data-testid={testId} className="py-2.5 border-b border-line/60 last:border-b-0">
+            <div className={stacked ? '' : 'flex items-center justify-between gap-3'}>
+                <div className="min-w-0">
+                    <div className="text-xs font-medium text-fg-secondary">{label}</div>
+                    {hint ? <div className="mt-0.5 text-[11px] text-fg-muted">{hint}</div> : null}
+                    {note ? (
+                        <div className="mt-0.5 flex items-center gap-1 text-[11px] text-fg-subtle">
+                            <MtlxIcon name="refresh" className="w-3 h-3 shrink-0" />{note}
+                        </div>
+                    ) : null}
+                </div>
+                {children ? <div className={stacked ? 'mt-2' : 'shrink-0'}>{children}</div> : null}
+            </div>
+        </div>
+    );
+}
+
+// A ranged number as the viewer's slider plus number field (SliderField), in a settings row.
+function DesktopSliderRow({ label, hint, note, unit, value, min, max, step, defaultValue, onChange, testId, children }) {
+    const commit = (v) => {
+        const n = v === '' ? defaultValue : Number(v);
+        if (Number.isFinite(n)) onChange(Math.min(max, Math.max(min, Math.round(n / step) * step)));
+    };
+    return (
+        <div data-testid={testId} className="py-2.5 border-b border-line/60 last:border-b-0">
+            <SliderField label={label} unit={unit} value={value} min={min} max={max} step={step}
+                defaultValue={defaultValue} onSlider={commit} onNumber={commit} />
+            {hint ? <div className="mt-1 text-[11px] text-fg-muted">{hint}</div> : null}
+            {note ? <div className="mt-0.5 text-[11px] text-fg-subtle">{note}</div> : null}
+            {children}
+        </div>
+    );
+}
+
+// Updates tab: the staged frequency plus the live state and Check now. A manual
+// check always asks once, "Never" included: the click is the user's consent.
+function DesktopUpdateCheckRow({ frequency, defaultFrequency, onFrequency }) {
+    const [state, setState] = React.useState(null);
+    const [checking, setChecking] = React.useState(false);
+    const U = window.__mtlxUpdates;
 
     React.useEffect(() => {
-        if (!open || mtlxUiReady) return undefined;
+        if (!U) return undefined;
         let cancelled = false;
-        loadJsxApp('js/shared/mtlx-ui.jsx').then(() => {
-            if (!cancelled) setMtlxUiReady(true);
-        });
+        U.getState().then((s) => { if (!cancelled && s) setState(s); });
         return () => { cancelled = true; };
-    }, [open, mtlxUiReady]);
+    }, []);
+
+    if (!U || !state) return null;
+    const value = UPDATE_FREQUENCY_LABELS[frequency] ? frequency : 'daily';
+    const checkNow = () => {
+        setChecking(true);
+        U.checkNow().then((s) => { if (s) setState(s); }).finally(() => setChecking(false));
+    };
+    const result = checking ? 'Checking…' : describeUpdateResult(state);
+    const last = state.lastCheckedAt ? new Date(state.lastCheckedAt).toLocaleString() : 'never';
+    return (
+        <div id="mtlx-desktop-update-row">
+            <DesktopSettingRow
+                label="Check for updates automatically"
+                hint={'Asks GitHub (api.github.com) for the latest release. Nothing is downloaded or installed. "Never" sends no request on its own.'}
+            >
+                <MtlxSelect
+                    value={value}
+                    options={['launch', 'daily', 'weekly', 'never']}
+                    labels={UPDATE_FREQUENCY_LABELS}
+                    defValue={defaultFrequency || 'daily'}
+                    onChange={onFrequency}
+                    ariaLabel="Check for updates automatically"
+                    size="sm"
+                    variant="field"
+                />
+            </DesktopSettingRow>
+            <DesktopSettingRow
+                label={'Version ' + state.currentVersion}
+                hint={<React.Fragment>
+                    <span className="block">Last checked: {last}</span>
+                    {result ? <span className="block text-fg-soft">{result}</span> : null}
+                    <span className="block">Check now sends one request, whatever the frequency.</span>
+                </React.Fragment>}
+            >
+                <button type="button" disabled={checking} onClick={checkNow} className={BTN_SECONDARY}>Check now</button>
+            </DesktopSettingRow>
+        </div>
+    );
+}
+
+// Renderer-side settings (no main involvement): load, default and save per key.
+// Theme and quality go through their own runtimes, so the header picker and the
+// viewers' presets stay in sync with what is stored here.
+const DESKTOP_QUALITY_SURFACES = ['viewer', 'compare'];
+const readFlag = (key) => { try { return !!localStorage.getItem(key); } catch (e) { return false; } };
+const writeFlag = (key, on) => {
+    try {
+        if (on) localStorage.setItem(key, '1');
+        else localStorage.removeItem(key);
+    } catch (e) { /* storage blocked */ }
+};
+const DESKTOP_LOCAL_FIELDS = {
+    theme: {
+        load: () => (window.MtlxTheme && window.MtlxTheme.getPreference()) || 'system',
+        def: () => 'system',
+        save: (v) => { if (window.MtlxTheme) window.MtlxTheme.setPreference(v); },
+    },
+    reduceMotion: {
+        load: () => (window.MtlxMotion ? window.MtlxMotion.preference() : 'system'),
+        def: () => 'system',
+        save: (v) => { if (window.MtlxMotion) window.MtlxMotion.setPreference(v); },
+    },
+    defaultQuality: {
+        load: () => window.MtlxRenderSettings.getLevel(DESKTOP_QUALITY_SURFACES[0]),
+        def: () => window.MtlxRenderSettings.getDefaultLevel(DESKTOP_QUALITY_SURFACES[0]),
+        save: (v) => DESKTOP_QUALITY_SURFACES.forEach((s) => window.MtlxRenderSettings.setLevel(s, v)),
+    },
+    autosave: {
+        load: () => !window.MtlxAutosave || window.MtlxAutosave.storedEnabled(),
+        def: () => true,
+        save: (v) => { if (window.MtlxAutosave) window.MtlxAutosave.setEnabled(v); },
+    },
+    debugShaders: { load: () => readFlag('mtlxDebugShaders'), def: () => false, save: (v) => writeFlag('mtlxDebugShaders', v) },
+    perfLog: { load: () => readFlag('mtlxPerfLog'), def: () => false, save: (v) => writeFlag('mtlxPerfLog', v) },
+};
+
+const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// A built-in tab from its keys: main keys go to main in one validated patch
+// (desktop-settings.js), local keys through DESKTOP_LOCAL_FIELDS.
+function builtinDesktopTab(id, label, keys, render) {
+    const local = (k) => DESKTOP_LOCAL_FIELDS[k];
+    return {
+        id, label, render,
+        load: (ctx) => {
+            const out = {};
+            keys.forEach((k) => { out[k] = local(k) ? local(k).load() : ctx.main[k]; });
+            return out;
+        },
+        defaults: (ctx) => {
+            const out = {};
+            keys.forEach((k) => { out[k] = local(k) ? local(k).def() : (ctx.main.defaults || {})[k]; });
+            return out;
+        },
+        apply: async (values, prev, ctx) => {
+            const patch = {};
+            keys.forEach((k) => {
+                if (sameValue(values[k], prev[k])) return;
+                if (local(k)) local(k).save(values[k]);
+                else patch[k] = values[k];
+            });
+            if (!Object.keys(patch).length || typeof window.__mtlxApplyDesktopSettings !== 'function') return {};
+            const result = await window.__mtlxApplyDesktopSettings(patch);
+            if (result) ctx.updateMain(result);
+            return {};
+        },
+    };
+}
+
+function DesktopRecentLimitRow({ values, set, defaults }) {
+    const [cleared, setCleared] = React.useState(false);
+    const clear = () => {
+        if (typeof window.__mtlxClearRecents === 'function') window.__mtlxClearRecents();
+        setCleared(true);
+    };
+    return (
+        <DesktopSliderRow
+            label="Recent files" unit="files" value={values.recentLimit} min={1} max={30} step={1}
+            defaultValue={defaults.recentLimit} onChange={(n) => set({ recentLimit: n })}
+            hint="How many recently opened files the start screen, Open Recent and the jump list keep."
+        >
+            <div className="mt-2 flex items-center gap-2">
+                <button type="button" onClick={clear} className={BTN_SECONDARY} data-testid="desktop-settings-clear-recents">Clear recent files</button>
+                {cleared ? <span className="text-[11px] text-fg-muted">Cleared.</span> : null}
+            </div>
+        </DesktopSliderRow>
+    );
+}
+
+const DESKTOP_TABS = [
+    builtinDesktopTab('general', 'General',
+        ['documentOpenView', 'openInNewWindow', 'showStartScreen', 'restoreSession', 'recentLimit', 'showRecentInSystem'],
+        ({ values, set, defaults, ctx }) => {
+            const platform = ctx.main.platform;
+            return (
+                <React.Fragment>
+                    <DesktopSettingRow label="Open documents into" hint="The view a document lands in when it is opened without a specific view.">
+                        <MtlxSelect value={values.documentOpenView} options={['graph', 'viewer']}
+                            labels={{ graph: 'Graph Editor', viewer: 'Material Viewer' }} defValue={defaults.documentOpenView}
+                            onChange={(v) => set({ documentOpenView: v })} ariaLabel="Open documents into" size="sm" variant="field" />
+                    </DesktopSettingRow>
+                    <DesktopSettingRow label="Open files in a new window" hint="Documents opened from the OS get their own window instead of the current one.">
+                        <Toggle checked={!!values.openInNewWindow} onChange={(v) => set({ openInNewWindow: v })} />
+                    </DesktopSettingRow>
+                    <DesktopSettingRow label="Show the start screen on launch" hint="Same setting as the start screen's own checkbox.">
+                        <Toggle checked={!!values.showStartScreen} onChange={(v) => set({ showStartScreen: v })} />
+                    </DesktopSettingRow>
+                    <DesktopSettingRow label="Reopen last session on launch"
+                        hint="Reopens last session's windows with their documents and tools. Unsaved changes are not part of it; autosave keeps those.">
+                        <Toggle checked={!!values.restoreSession} onChange={(v) => set({ restoreSession: v })} />
+                    </DesktopSettingRow>
+                    <DesktopRecentLimitRow values={values} set={set} defaults={defaults} />
+                    {(platform === 'win32' || platform === 'darwin') ? (
+                        <DesktopSettingRow label={platform === 'darwin' ? 'Show recent files in the Dock' : 'Show recent files in the taskbar'}
+                            hint={'Publishes recently opened files to the ' + (platform === 'darwin' ? 'Dock menu.' : 'taskbar jump list.')}>
+                            <Toggle checked={!!values.showRecentInSystem} onChange={(v) => set({ showRecentInSystem: v })} />
+                        </DesktopSettingRow>
+                    ) : null}
+                    {values.showRecentInSystem && platform === 'win32' && ctx.main.jumpListStatus === 'blocked' ? (
+                        <div className="flex items-start gap-1.5 rounded border border-warning-hue/40 bg-warning-hue/10 px-2 py-1.5 text-[11px] text-warning-text mt-2">
+                            Windows is blocking recent files from appearing in the jump list. Turn on
+                            "Show recommended files in Start, recent files in File Explorer, and items in Jump Lists"
+                            in Settings &gt; Personalization &gt; Start to fix this.
+                        </div>
+                    ) : null}
+                </React.Fragment>
+            );
+        }),
+    builtinDesktopTab('appearance', 'Appearance', ['theme', 'interfaceZoom', 'reduceMotion'],
+        ({ values, set, defaults }) => {
+            const list = (window.MtlxTheme && window.MtlxTheme.list()) || [];
+            const themes = [{ value: 'system', label: 'System' }].concat(list.filter((t) => t.id !== 'vscode').map((t) => ({ value: t.id, label: String(t.label || t.id) })));
+            if (!themes.some((t) => t.value === values.theme)) themes.push({ value: values.theme, label: values.theme });
+            const os = window.MtlxMotion && window.MtlxMotion.osReduced() ? 'on' : 'off';
+            return (
+                <React.Fragment>
+                    <DesktopSettingRow label="Theme" hint="Same choice as the header's theme menu.">
+                        <MtlxSelect value={values.theme} options={themes} defValue={defaults.theme}
+                            onChange={(v) => set({ theme: v })} ariaLabel="Theme" size="sm" variant="field" />
+                    </DesktopSettingRow>
+                    <DesktopSliderRow label="Interface zoom" unit="%" value={values.interfaceZoom} min={90} max={150} step={10}
+                        defaultValue={defaults.interfaceZoom} onChange={(n) => set({ interfaceZoom: n })}
+                        hint="Scales the whole interface in every window." />
+                    <DesktopSettingRow label="Reduce motion" hint={'Turns off animated transitions. Follow system uses the OS setting, currently ' + os + '.'}>
+                        <MtlxSelect value={values.reduceMotion} options={['system', 'on', 'off']}
+                            labels={{ system: 'Follow system', on: 'On', off: 'Off' }} defValue={defaults.reduceMotion}
+                            onChange={(v) => set({ reduceMotion: v })} ariaLabel="Reduce motion" size="sm" variant="field" />
+                    </DesktopSettingRow>
+                </React.Fragment>
+            );
+        }),
+    builtinDesktopTab('rendering', 'Rendering', ['safeMode', 'highPerformanceGpu', 'defaultQuality'],
+        ({ values, set, ctx }) => {
+            const H = window.MtlxRenderHud;
+            const platform = ctx.main.platform;
+            const levels = [{ id: 'performance', label: 'Performance', icon: 'bolt', title: 'Fastest to build and draw' }].concat(H.PREVIEW_QUALITY_LEVELS);
+            return (
+                <React.Fragment>
+                    <DesktopSettingRow label="Safe mode (software rendering)" note={DESKTOP_RELAUNCH_NOTE}
+                        hint="Turns off hardware acceleration. Use it if views stay blank or the app crashes on this machine.">
+                        <Toggle checked={!!values.safeMode} onChange={(v) => set({ safeMode: v })} />
+                    </DesktopSettingRow>
+                    {(platform === 'win32' || platform === 'darwin') ? (
+                        <DesktopSettingRow label="Prefer the high-performance GPU" note={DESKTOP_RELAUNCH_NOTE}
+                            hint="On machines with two GPUs, asks for the discrete one. Ignored in safe mode.">
+                            <Toggle checked={!!values.highPerformanceGpu} onChange={(v) => set({ highPerformanceGpu: v })} />
+                        </DesktopSettingRow>
+                    ) : null}
+                    <DesktopSettingRow stacked label="Default render quality"
+                        hint="The Material Viewer and Material Compare preset. Applied to open views too; the Scene Viewer keeps its own preset.">
+                        <div className="flex">
+                            <H.QualitySegments tone="panel" levels={levels} value={values.defaultQuality}
+                                testIdPrefix="desktop-settings-quality" onChange={(id) => set({ defaultQuality: id })} />
+                        </div>
+                    </DesktopSettingRow>
+                </React.Fragment>
+            );
+        }),
+    builtinDesktopTab('updates', 'Updates', ['updateFrequency'],
+        ({ values, set, defaults }) => (
+            <DesktopUpdateCheckRow frequency={values.updateFrequency} defaultFrequency={defaults.updateFrequency}
+                onFrequency={(v) => set({ updateFrequency: v })} />
+        )),
+    builtinDesktopTab('files', 'Files', ['autosave'],
+        ({ values, set }) => (
+            <DesktopSettingRow label="Autosave" note={DESKTOP_RELOAD_NOTE}
+                hint="Keeps a recovery copy of unsaved Graph Editor changes, offered after a crash or a forced quit. It saves on every edit, so there is no interval to set.">
+                <Toggle checked={!!values.autosave} onChange={(v) => set({ autosave: v })} />
+            </DesktopSettingRow>
+        )),
+];
+
+function DesktopAdvancedFolders() {
+    const open = (name) => { if (typeof window.__mtlxOpenAppFolder === 'function') window.__mtlxOpenAppFolder(name); };
+    return (
+        <DesktopSettingRow label="App folders" hint="The settings folder holds this app's settings, recent files and start screen thumbnails.">
+            <div className="flex items-center gap-2">
+                <button type="button" onClick={() => open('logs')} className={BTN_SECONDARY}>Open logs folder</button>
+                <button type="button" onClick={() => open('settings')} className={BTN_SECONDARY}>Open settings folder</button>
+            </div>
+        </DesktopSettingRow>
+    );
+}
+
+function DesktopResetAllRow({ onResetAll, busy }) {
+    const [confirming, setConfirming] = React.useState(false);
+    return (
+        <DesktopSettingRow label="Reset all settings" hint={confirming
+            ? 'Every setting in every tab goes back to its default and is applied now. Recent files and custom themes are kept.'
+            : 'Back to the defaults in every tab, applied at once.'}>
+            {confirming ? (
+                <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => setConfirming(false)} className={BTN_SECONDARY}>Cancel</button>
+                    <button type="button" disabled={busy} data-testid="desktop-settings-reset-all-confirm"
+                        onClick={() => { setConfirming(false); onResetAll(); }}
+                        className={BTN_SECONDARY + ' hover:text-error hover:border-error-border/60'}>Reset all settings</button>
+                </div>
+            ) : (
+                <button type="button" onClick={() => setConfirming(true)} className={BTN_SECONDARY}>Reset all settings&hellip;</button>
+            )}
+        </DesktopSettingRow>
+    );
+}
+
+const DESKTOP_ADVANCED_TAB = builtinDesktopTab('advanced', 'Advanced', ['debugShaders', 'perfLog'],
+    ({ values, set, onResetAll, busy }) => (
+        <React.Fragment>
+            <DesktopSettingRow label="Shader debug output" note={DESKTOP_RELOAD_NOTE}
+                hint="Logs generated GLSL, uniforms and preview documents to the developer console (View > Toggle Developer Tools).">
+                <Toggle checked={!!values.debugShaders} onChange={(v) => set({ debugShaders: v })} />
+            </DesktopSettingRow>
+            <DesktopSettingRow label="Graph timing log" note={DESKTOP_RELOAD_NOTE} hint="Logs Graph Editor and engine timings to the developer console.">
+                <Toggle checked={!!values.perfLog} onChange={(v) => set({ perfLog: v })} />
+            </DesktopSettingRow>
+            <DesktopAdvancedFolders />
+            <DesktopResetAllRow onResetAll={onResetAll} busy={busy} />
+        </React.Fragment>
+    ));
+
+// Extra tabs registered by other scripts: (window.MtlxDesktopSettingsTabs ||= []).push({ id, label, load?,
+// defaults, apply, render }). load/defaults return the values; render({ values, set, defaults, ui }) stages with set(patch);
+// apply(values, previous) runs on Apply/OK when changed, may resolve { relaunch: true }; a failure stays inside its tab.
+window.MtlxDesktopSettingsTabs = window.MtlxDesktopSettingsTabs || [];
+const DESKTOP_TAB_ID_RE = /^[a-z0-9-]{1,32}$/;
+
+function extensionDesktopTabs() {
+    const reserved = DESKTOP_TABS.map((t) => t.id).concat(DESKTOP_ADVANCED_TAB.id);
+    const out = [];
+    (Array.isArray(window.MtlxDesktopSettingsTabs) ? window.MtlxDesktopSettingsTabs : []).forEach((t) => {
+        const ok = t && typeof t === 'object' && typeof t.id === 'string' && DESKTOP_TAB_ID_RE.test(t.id)
+            && typeof t.label === 'string' && typeof t.render === 'function' && typeof t.defaults === 'function' && typeof t.apply === 'function'
+            && (t.load === undefined || typeof t.load === 'function') && reserved.indexOf(t.id) === -1 && !out.some((o) => o.id === t.id);
+        if (!ok) {
+            console.warn('[settings] ignored a desktop settings tab with a missing or reserved id, label or function', t && t.id);
+            return;
+        }
+        out.push({
+            id: t.id, label: t.label, extension: true,
+            load: () => (t.load ? t.load() : t.defaults()),
+            defaults: () => t.defaults(),
+            apply: (values, prev) => t.apply(values, prev),
+            render: (props) => t.render({ values: props.values, set: props.set, defaults: props.defaults, ui: props.ui }),
+        });
+    });
+    return out;
+}
+
+// Contains a throwing tab render to that tab's body.
+class DesktopSettingsTabBoundary extends React.Component {
+    constructor(props) { super(props); this.state = { error: null }; }
+    static getDerivedStateFromError(error) { return { error }; }
+    render() {
+        if (this.state.error) {
+            return <div className="py-3 text-[11px] text-error">{'This tab failed to draw: ' + String((this.state.error && this.state.error.message) || this.state.error)}</div>;
+        }
+        return this.props.children;
+    }
+}
+
+const DESKTOP_SETTINGS_UI = { Row: DesktopSettingRow, SliderRow: DesktopSliderRow, RELAUNCH_NOTE: DESKTOP_RELAUNCH_NOTE, RELOAD_NOTE: DESKTOP_RELOAD_NOTE };
+
+// Settings dialog opened from the header cog (js/site-header.js), a normal
+// below-header popup. Every tab's values are staged: Apply or OK writes the
+// tabs that changed, Cancel, Escape and an outside click drop the changes.
+function DesktopSettingsDialog() {
+    const [open, setOpen] = React.useState(false);
+    // MtlxSelect, Toggle and SliderField (mtlx-ui.jsx) and the tab strip
+    // (render-hud.jsx) are not loaded by Home, this dialog's usual host.
+    const [uiReady, setUiReady] = React.useState(() => typeof MtlxSelect !== 'undefined' && !!window.MtlxRenderHud);
+    const [main, setMain] = React.useState(null);
+    const [tabs, setTabs] = React.useState(null);
+    const [saved, setSaved] = React.useState({});
+    const [draft, setDraft] = React.useState({});
+    const [defaults, setDefaults] = React.useState({});
+    const [errors, setErrors] = React.useState({});
+    const [active, setActive] = React.useState('general');
+    const [busy, setBusy] = React.useState(false);
+    const [extRelaunch, setExtRelaunch] = React.useState(false);
+    const panelRef = React.useRef(null);
+    const mainRef = React.useRef(null);
+    mainRef.current = main;
+
+    React.useEffect(() => {
+        if (!open || uiReady) return undefined;
+        let cancelled = false;
+        loadJsxApp('js/shared/mtlx-ui.jsx')
+            .then(() => loadJsxApp('js/shared/render-hud.jsx'))
+            .then(() => { if (!cancelled) setUiReady(true); });
+        return () => { cancelled = true; };
+    }, [open, uiReady]);
+
+    const ctxFor = (m) => ({
+        main: m,
+        updateMain: (patch) => setMain((prev) => {
+            const next = Object.assign({}, prev || {}, patch);
+            mainRef.current = next;
+            return next;
+        }),
+    });
+
+    // Loads every tab's values: main's fresh on each open (another window may
+    // have changed them), extension tabs from window.MtlxDesktopSettingsTabs.
+    const loadAll = async (m, list) => {
+        const ctx = ctxFor(m);
+        const nextSaved = {}, nextDefaults = {};
+        const usable = [];
+        for (const tab of list) {
+            try {
+                nextSaved[tab.id] = await tab.load(ctx);
+                nextDefaults[tab.id] = await tab.defaults(ctx);
+                usable.push(tab);
+            } catch (e) {
+                console.warn('[settings] tab "' + tab.id + '" could not load', e);
+            }
+        }
+        setTabs(usable);
+        setSaved(nextSaved);
+        setDraft(JSON.parse(JSON.stringify(nextSaved)));
+        setDefaults(nextDefaults);
+        setErrors({});
+    };
 
     React.useEffect(() => {
         if (!window.__MTLX_ELECTRON__) return undefined;
         const onOpen = () => {
             setOpen(true);
-            // Read fresh every time: a second window's own preference read
-            // stays independent from what this dialog last showed. This also
-            // means jumpListStatus is current as of the last buildJumpList().
-            if (typeof window.__mtlxGetDesktopSettings === 'function') {
-                window.__mtlxGetDesktopSettings().then((settings) => {
-                    if (!settings) return;
-                    if (typeof settings.openInNewWindow === 'boolean') {
-                        setOpenInNewWindowState(settings.openInNewWindow);
-                    }
-                    if (typeof settings.showRecentInSystem === 'boolean') {
-                        setShowRecentInSystemState(settings.showRecentInSystem);
-                    }
-                    if (settings.documentOpenView === 'viewer' || settings.documentOpenView === 'graph') {
-                        setDocumentOpenViewState(settings.documentOpenView);
-                    }
-                    if (typeof settings.safeMode === 'boolean') setSafeModeState(settings.safeMode);
-                    if (typeof settings.safeModeActive === 'boolean') setSafeModeActiveState(settings.safeModeActive);
-                    if (typeof settings.platform === 'string') setPlatform(settings.platform);
-                    if (typeof settings.jumpListStatus === 'string') setJumpListStatus(settings.jumpListStatus);
-                });
-            }
+            setTabs(null);
+            setExtRelaunch(false);
         };
         window.addEventListener('mtlx-desktop-settings', onOpen);
         return () => window.removeEventListener('mtlx-desktop-settings', onOpen);
     }, []);
+
+    React.useEffect(() => {
+        if (!open || !uiReady || tabs) return undefined;
+        let cancelled = false;
+        const get = typeof window.__mtlxGetDesktopSettings === 'function' ? window.__mtlxGetDesktopSettings() : Promise.resolve(null);
+        get.then((m) => {
+            if (cancelled || !m) return;
+            setMain(m);
+            mainRef.current = m;
+            const ext = extensionDesktopTabs();
+            loadAll(m, DESKTOP_TABS.concat(ext, [DESKTOP_ADVANCED_TAB]));
+        });
+        return () => { cancelled = true; };
+    }, [open, uiReady, tabs]);
 
     React.useEffect(() => {
         if (!open) return undefined;
@@ -820,7 +1264,7 @@ function DesktopSettingsDialog() {
     // Outside-pointerdown close (SettingsDialog pattern from mtlx-ui.jsx):
     // this effect only attaches once React has committed the render that
     // follows the click that opened the dialog, so it can never see that
-    // same click's own pointerdown.
+    // same click's own pointerdown. Portaled dropdowns stop their own.
     React.useEffect(() => {
         if (!open) return undefined;
         const onDown = (e) => {
@@ -831,39 +1275,58 @@ function DesktopSettingsDialog() {
         return () => window.removeEventListener('pointerdown', onDown);
     }, [open]);
 
-    const toggleOpenInNewWindow = (checked) => {
-        setOpenInNewWindowState(checked);
-        if (typeof window.__mtlxSetOpenInNewWindow === 'function') {
-            window.__mtlxSetOpenInNewWindow(checked);
-        }
-    };
+    const dirtyTabs = (tabs || []).filter((t) => !sameValue(draft[t.id], saved[t.id]));
 
-    // Turning this on rebuilds the jump list on main's side, so re-opening
-    // this dialog after fixing the Windows setting reads a cleared status.
-    const toggleShowRecentInSystem = (checked) => {
-        setShowRecentInSystemState(checked);
-        if (typeof window.__mtlxSetShowRecentInSystem === 'function') {
-            window.__mtlxSetShowRecentInSystem(checked);
+    // Applies every changed tab in order; a failing tab keeps its staged values and shows why.
+    const applyDrafts = async (drafts) => {
+        setBusy(true);
+        const nextSaved = Object.assign({}, saved);
+        const nextErrors = {};
+        let relaunch = false;
+        for (const tab of tabs || []) {
+            const d = drafts[tab.id];
+            if (sameValue(d, saved[tab.id])) continue;
+            try {
+                const r = await tab.apply(d, saved[tab.id], ctxFor(mainRef.current));
+                if (r && r.relaunch) relaunch = true;
+                nextSaved[tab.id] = JSON.parse(JSON.stringify(d));
+            } catch (e) {
+                nextErrors[tab.id] = String((e && e.message) || e);
+            }
         }
-    };
-
-    const changeDocumentOpenView = (value) => {
-        setDocumentOpenViewState(value);
-        if (typeof window.__mtlxSetDocumentOpenView === 'function') {
-            window.__mtlxSetDocumentOpenView(value);
-        }
-    };
-
-    // Only persists; it takes effect on the next launch, hence the
-    // "Relaunch now" button below whenever this drifts from safeModeActive.
-    const toggleSafeMode = (checked) => {
-        setSafeModeState(checked);
-        if (typeof window.__mtlxSetSafeMode === 'function') {
-            window.__mtlxSetSafeMode(checked);
-        }
+        setSaved(nextSaved);
+        setErrors(nextErrors);
+        if (relaunch) setExtRelaunch(true);
+        setBusy(false);
+        try { window.dispatchEvent(new CustomEvent('mtlx-desktop-settings-changed', { detail: mainRef.current })); } catch (e) { /* best-effort */ }
+        return Object.keys(nextErrors).length === 0;
     };
 
     if (!open) return null;
+
+    const activeTab = (tabs || []).find((t) => t.id === active) || (tabs || [])[0];
+    const set = (id) => (patch) => setDraft((prev) => Object.assign({}, prev, { [id]: Object.assign({}, prev[id], patch) }));
+    const resetTab = () => { if (activeTab) setDraft((prev) => Object.assign({}, prev, { [activeTab.id]: defaults[activeTab.id] })); };
+    const resetAllDrafts = () => {
+        const next = {};
+        (tabs || []).forEach((t) => { next[t.id] = defaults[t.id]; });
+        return next;
+    };
+    const resetAllNow = () => {
+        const next = resetAllDrafts();
+        setDraft(next);
+        applyDrafts(next);
+    };
+    const onApply = () => applyDrafts(draft);
+    const onOk = () => applyDrafts(draft).then((ok) => { if (ok) setOpen(false); });
+    const m = main || {};
+    const mainRelaunch = m.safeMode !== m.safeModeActive || (!m.safeModeActive && !!m.highPerformanceGpu !== !!m.highPerformanceGpuActive);
+    const relaunchPending = mainRelaunch || extRelaunch;
+    const H = window.MtlxRenderHud;
+    const stripId = (id) => 'settings-' + id;
+    const labels = {};
+    (tabs || []).forEach((t) => { labels[stripId(t.id)] = t.label; });
+
     return (
         // top: header height (not inset-0/z-[70]): a normal popup, not the
         // window-closing dialog above, so it stops below the header.
@@ -873,102 +1336,47 @@ function DesktopSettingsDialog() {
         >
             <div
                 ref={panelRef}
-                className="bg-surface-raised border border-line-strong rounded-lg shadow-2xl w-80 max-w-[90%] p-4"
+                id="mtlx-desktop-settings"
+                className="bg-surface-raised border border-line-strong rounded-lg shadow-2xl w-[36rem] max-w-[92%] h-[32rem] max-h-[85%] flex flex-col overflow-hidden"
             >
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex-none flex items-center justify-between px-4 py-2.5 border-b border-line">
                     <div className="text-sm font-semibold text-fg">Settings</div>
-                    <button
-                        type="button"
-                        onClick={() => setOpen(false)}
-                        className="mtlx-icon-btn"
-                        title="Close"
-                        aria-label="Close"
-                    >
+                    <button type="button" onClick={() => setOpen(false)} className="mtlx-icon-btn" title="Close" aria-label="Close">
                         <MtlxIcon name="x" />
                     </button>
                 </div>
-                {!mtlxUiReady ? (
-                    <div className="text-[11px] text-fg-subtle">Loading settings&hellip;</div>
+                {!uiReady || !tabs || !activeTab ? (
+                    <div className="flex-1 p-4 text-[11px] text-fg-subtle">Loading settings&hellip;</div>
                 ) : (
                     <React.Fragment>
-                        <label className="flex items-start gap-2 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                className="mt-0.5"
-                                checked={openInNewWindow}
-                                onChange={(e) => toggleOpenInNewWindow(e.target.checked)}
-                            />
-                            <span>
-                                <span className="block text-[12px] text-fg-soft">Open Files in New Window</span>
-                                <span className="block text-[11px] text-fg-muted">
-                                    Open documents from the OS in a new window instead of the current one.
-                                </span>
-                            </span>
-                        </label>
-                        <div className="flex items-start justify-between gap-2 mt-3">
-                            <span>
-                                <span className="block text-[12px] text-fg-soft">Open Documents Into</span>
-                                <span className="block text-[11px] text-fg-muted">
-                                    Which view a document lands in when opened without a specific view requested.
-                                </span>
-                            </span>
-                            <MtlxSelect
-                                value={documentOpenView}
-                                options={['graph', 'viewer']}
-                                labels={{ graph: 'Graph Editor', viewer: 'Material Viewer' }}
-                                defValue="graph"
-                                onChange={changeDocumentOpenView}
-                                ariaLabel="Open Documents Into"
-                                size="sm"
-                                variant="field"
-                            />
+                        <H.TabStrip tabs={tabs.map((t) => stripId(t.id))} labels={labels} value={stripId(activeTab.id)}
+                            onChange={(id) => setActive(id.slice('settings-'.length))} />
+                        <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-4 py-1" data-testid={'desktop-settings-tab-' + activeTab.id}>
+                            {errors[activeTab.id] ? (
+                                <div className="mt-2 text-[11px] text-error">{'Could not apply: ' + errors[activeTab.id]}</div>
+                            ) : null}
+                            <DesktopSettingsTabBoundary key={activeTab.id}>
+                                {activeTab.render({
+                                    values: draft[activeTab.id] || {}, set: set(activeTab.id), defaults: defaults[activeTab.id] || {},
+                                    ctx: ctxFor(m), ui: DESKTOP_SETTINGS_UI, onResetAll: resetAllNow, busy,
+                                })}
+                            </DesktopSettingsTabBoundary>
                         </div>
-                        {(platform === 'win32' || platform === 'darwin') ? (
-                            <label className="flex items-start gap-2 cursor-pointer mt-3">
-                                <input
-                                    type="checkbox"
-                                    className="mt-0.5"
-                                    checked={showRecentInSystem}
-                                    onChange={(e) => toggleShowRecentInSystem(e.target.checked)}
-                                />
-                                <span>
-                                    <span className="block text-[12px] text-fg-soft">Show Recent Files in System</span>
-                                    <span className="block text-[11px] text-fg-muted">
-                                        Publish recently opened files to the {platform === 'darwin' ? 'Dock' : 'taskbar jump list'}.
-                                    </span>
-                                </span>
-                            </label>
-                        ) : null}
-                        {showRecentInSystem && platform === 'win32' && jumpListStatus === 'blocked' ? (
-                            <div className="flex items-start gap-1.5 rounded border border-warning-hue/40 bg-warning-hue/10 px-2 py-1.5 text-[11px] text-warning-text mt-2">
-                                Windows is blocking recent files from appearing in the jump list. Turn on
-                                "Show recommended files in Start, recent files in File Explorer, and items in Jump Lists"
-                                in Settings &gt; Personalization &gt; Start to fix this.
+                        {relaunchPending ? (
+                            <div className="flex-none flex items-center justify-between gap-2 px-4 py-2 border-t border-line text-[11px] text-fg-muted">
+                                <span>Some applied changes take effect after a relaunch.</span>
+                                <button type="button" onClick={() => { if (typeof window.__mtlxRelaunch === 'function') window.__mtlxRelaunch(); }}
+                                    className={BTN_PRIMARY}>Relaunch now</button>
                             </div>
                         ) : null}
-                        <label className="flex items-start gap-2 cursor-pointer mt-3">
-                            <input
-                                type="checkbox"
-                                className="mt-0.5"
-                                checked={safeMode}
-                                onChange={(e) => toggleSafeMode(e.target.checked)}
-                            />
-                            <span>
-                                <span className="block text-[12px] text-fg-soft">Safe mode (software rendering)</span>
-                                <span className="block text-[11px] text-fg-muted">
-                                    Turns off hardware acceleration on the next launch. Use it if views stay blank or the app crashes on this machine.
-                                </span>
-                            </span>
-                        </label>
-                        {safeMode !== safeModeActive ? (
-                            <button
-                                type="button"
-                                onClick={() => { if (typeof window.__mtlxRelaunch === 'function') window.__mtlxRelaunch(); }}
-                                className="mt-2 h-7 inline-flex items-center justify-center text-[11px] px-2.5 rounded-md border mtlx-fill-accent-translucent border-accent-base text-on-accent mtlx-fill-accent-translucent-hover transition-colors"
-                            >
-                                Relaunch now
-                            </button>
-                        ) : null}
+                        <div className="flex-none flex flex-wrap items-center gap-2 px-4 py-2.5 border-t border-line">
+                            <button type="button" onClick={resetTab} className={BTN_SECONDARY} title={'Back to the defaults of the ' + activeTab.label + ' tab'}>Reset</button>
+                            <button type="button" onClick={() => setDraft(resetAllDrafts())} className={BTN_SECONDARY} title="Back to the defaults in every tab">Reset all</button>
+                            <span className="flex-1" />
+                            <button type="button" onClick={() => setOpen(false)} className={BTN_SECONDARY}>Cancel</button>
+                            <button type="button" onClick={onApply} disabled={busy || !dirtyTabs.length} className={BTN_SECONDARY}>Apply</button>
+                            <button type="button" onClick={onOk} disabled={busy} className={BTN_PRIMARY}>OK</button>
+                        </div>
                     </React.Fragment>
                 )}
             </div>
@@ -1010,7 +1418,7 @@ function buildVendorEntries() {
 
 // Build Info & Licenses dialog opened from the header (i) button, available in
 // every host; it repeats the two disclaimer paragraphs of the web footer strip.
-// Taller/wider than DesktopSettingsDialog to fit the license text.
+// Taller than DesktopSettingsDialog, to fit the license text.
 let __licenseCache = null;
 function AboutDialog() {
     const [open, setOpen] = React.useState(false);
@@ -1362,7 +1770,7 @@ function Shell() {
     React.useEffect(() => {
         if (!IN_ELECTRON) return;
         if (window.location.hash !== '#!home') return;
-        if (!window.MtlxAutosave || !window.MtlxAutosave.available()) return;
+        if (!window.MtlxAutosave || !window.MtlxAutosave.available() || !window.MtlxAutosave.enabled()) return;
         if (window.MtlxAutosave.offerable(null, null).length > 0) {
             window.location.hash = '#!graph';
         }

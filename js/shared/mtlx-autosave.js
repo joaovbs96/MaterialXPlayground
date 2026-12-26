@@ -21,6 +21,10 @@
     var BEAT_MS = 20000;
     var STALE_MS = 180000;
     var AGE_MAX_MS = 7 * 24 * 3600 * 1000;
+    // Desktop Settings > Files switch, read once per page load so a view never
+    // half-follows a change; outside LS_PREFIX so session listing never sees it.
+    var OFF_KEY = 'mtlxAutosaveOff';
+    var OFF_AT_LOAD = (function () { try { return window.localStorage.getItem(OFF_KEY) === '1'; } catch (e) { return false; } })();
 
     // This tab's current session id (set by adoptSession) and the last
     // record written under it, kept in memory so beat()/writeRecord()
@@ -392,8 +396,23 @@
         return { ok: true, reason: null };
     }
 
+    function setEnabled(on) {
+        try {
+            if (on) window.localStorage.removeItem(OFF_KEY);
+            else window.localStorage.setItem(OFF_KEY, '1');
+        } catch (e) { /* storage blocked */ }
+    }
+
+    function storedEnabled() {
+        try { return window.localStorage.getItem(OFF_KEY) !== '1'; } catch (e) { return true; }
+    }
+
     window.MtlxAutosave = {
         available: available,
+        // enabled(): this page load's switch; storedEnabled()/setEnabled(): the stored one, for the next load.
+        enabled: function () { return !OFF_AT_LOAD; },
+        storedEnabled: storedEnabled,
+        setEnabled: setEnabled,
         adoptSession: adoptSession,
         writeRecord: writeRecord,
         beat: beat,

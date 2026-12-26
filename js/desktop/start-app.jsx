@@ -219,6 +219,12 @@ function DesktopStartApp({ active }) {
         return () => window.removeEventListener('focus', refresh);
     }, [active, refresh]);
 
+    // The Settings dialog applied changes (its start screen switch among them).
+    React.useEffect(() => {
+        window.addEventListener('mtlx-desktop-settings-changed', refresh);
+        return () => window.removeEventListener('mtlx-desktop-settings-changed', refresh);
+    }, [refresh]);
+
     React.useEffect(() => {
         startCall('getAbout').then((a) => { if (a) setAbout(a); }, () => {});
     }, []);
