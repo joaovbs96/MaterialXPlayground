@@ -1,4 +1,4 @@
-// Coverage for batch C: unnamed-element diagnostics, and mapping
+// Coverage for unnamed-element diagnostics, and mapping
 // validate() messages about auto-generated names (e.g. "multiply1") onto
 // the actual unnamed element instead of the <materialx> line.
 import assert from 'node:assert/strict';

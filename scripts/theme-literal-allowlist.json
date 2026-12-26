@@ -47,7 +47,7 @@
   {
     "file": "index.html",
     "match": "#111827",
-    "reason": "theme-color meta: static pre-paint hint; Phase 2 updates it at runtime."
+    "reason": "theme-color meta: static pre-paint hint; the theme code updates it at runtime."
   },
   {
     "file": "blog-src/_includes/layouts/base.njk",

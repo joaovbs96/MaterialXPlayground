@@ -31,12 +31,9 @@ export const VENDOR_DEPS = [
       npm: "three",
       files: {
         "build/three.min.js": "three.min.js",
-        "examples/js/loaders/RGBELoader.js": "RGBELoader.js",
         "examples/js/loaders/GLTFLoader.js": "GLTFLoader.js",
-        "examples/js/loaders/OBJLoader.js": "OBJLoader.js",
         "examples/js/loaders/PLYLoader.js": "PLYLoader.js",
         "examples/js/controls/OrbitControls.js": "OrbitControls.js",
-        "examples/js/loaders/DRACOLoader.js": "DRACOLoader.js",
         "examples/js/libs/draco/gltf/draco_wasm_wrapper.js": "draco/draco_wasm_wrapper.js",
         // WASM-only, like the KaTeX woff2-only filter below: the app hard
         // requires WebAssembly anyway, so the JS fallback decoder is skipped.
@@ -60,6 +57,32 @@ export const VENDOR_DEPS = [
     source: { npm: "three", files: { "examples/js/loaders/TGALoader.js": "TGALoader.js" } },
     license: { url: "https://github.com/mrdoob/three.js/blob/HEAD/LICENSE" },
     module: { entry: "TGALoader.js", kind: "script", global: "THREE" },
+  },
+  {
+    // On-demand three.js loaders the embed skips at boot (MtlxVendor.load on first
+    // .hdr, .obj or Draco glTF); index.html still loads them eagerly.
+    id: "three-rgbe",
+    name: "three.js",
+    dir: "three",
+    source: { npm: "three", files: { "examples/js/loaders/RGBELoader.js": "RGBELoader.js" } },
+    license: { url: "https://github.com/mrdoob/three.js/blob/HEAD/LICENSE" },
+    module: { entry: "RGBELoader.js", kind: "script", global: "THREE" },
+  },
+  {
+    id: "three-obj",
+    name: "three.js",
+    dir: "three",
+    source: { npm: "three", files: { "examples/js/loaders/OBJLoader.js": "OBJLoader.js" } },
+    license: { url: "https://github.com/mrdoob/three.js/blob/HEAD/LICENSE" },
+    module: { entry: "OBJLoader.js", kind: "script", global: "THREE" },
+  },
+  {
+    id: "three-draco-loader",
+    name: "three.js",
+    dir: "three",
+    source: { npm: "three", files: { "examples/js/loaders/DRACOLoader.js": "DRACOLoader.js" } },
+    license: { url: "https://github.com/mrdoob/three.js/blob/HEAD/LICENSE" },
+    module: { entry: "DRACOLoader.js", kind: "script", global: "THREE" },
   },
   {
     id: "three-147",
@@ -108,6 +131,8 @@ export const VENDOR_DEPS = [
     name: "UTIF.js",
     source: { npm: "utif", files: { "UTIF.js": "UTIF.js", LICENSE: "LICENSE.txt" } },
     license: { url: "https://github.com/photopea/UTIF.js/blob/HEAD/LICENSE", file: "LICENSE.txt" },
+    // Loaded on demand (after pako, which UTIF captures at load) on the embed's first .tif.
+    module: { entry: "UTIF.js", kind: "script", global: "UTIF" },
   },
   {
     id: "pako",
@@ -120,6 +145,7 @@ export const VENDOR_DEPS = [
       files: { "dist/pako_inflate.min.js": "pako_inflate.min.js", LICENSE: "LICENSE.txt" },
     },
     license: { url: "https://github.com/nodeca/pako/blob/HEAD/LICENSE", file: "LICENSE.txt" },
+    module: { entry: "pako_inflate.min.js", kind: "script", global: "pako" },
   },
   {
     id: "reactflow",

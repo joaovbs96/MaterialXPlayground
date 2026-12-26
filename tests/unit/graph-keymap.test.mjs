@@ -100,7 +100,7 @@ test('no dispatched binding takes a reserved browser shortcut', () => {
   }
 });
 
-// Parity with the per-key handlers this table replaced (see the WP0a report's table).
+// Parity with the per-key handlers this table replaced.
 test('matching keeps the old modifier rules for every shortcut', () => {
   assert.equal(hit('Tab'), 'addNode');
   assert.equal(hit('Tab', { shift: true }), null);

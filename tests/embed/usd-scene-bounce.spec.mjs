@@ -2,8 +2,8 @@
 // the diffuse bounce v3 term (mx_diffuse_bounce_add, injected by
 // patchDiffuseBounceAdd in js/shared/mtlx-gen-core.js). Three checks:
 //   1. a plain (non-Scene) #!viewer compile does NOT get the bounce hook:
-//      previews generate with PREVIEW_FEATURE_OPTIONS (skipBounce, Render
-//      Parity P4b), so neither the function nor its u_skyBounceMap sampler
+//      previews generate with PREVIEW_FEATURE_OPTIONS (skipBounce),
+//      so neither the function nor its u_skyBounceMap sampler
 //      is declared there. The Scene compile path (compileMtlxSceneMaterial
 //      with sky visibility on) DOES get it, inside the same statement;
 //   2. storedSceneBounce() (js/usd-scene-renderer.js), the setting's

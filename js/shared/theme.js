@@ -316,7 +316,7 @@
         return cache.map(function (c) { return { id: c.id, label: c.label, base: c.base, group: 'custom', contrast: 'AA' }; });
     }
 
-    // Custom theme API (contract in docs/local/theme-tokens.md) until theme-custom.js is in: the async calls load it
+    // Custom theme API until theme-custom.js is in: the async calls load it
     // first (the first five names); setCustomThemes and deleteCustom run once it is in; listCustom, encodeTheme and decodeTheme start loading
     // it (mtlx-custom-themes-change follows) and meanwhile return [] or throw a short "still loading" error.
     'saveCustom previewDraft loadEngine getTokenGroups resolveCustomTheme setCustomThemes deleteCustom listCustom encodeTheme decodeTheme clearDraft'.split(' ').forEach(function (n, i) {
