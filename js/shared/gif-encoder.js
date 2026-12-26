@@ -1,6 +1,6 @@
-// Dependency-free animated GIF89a encoder (MMCQ quantization, Floyd-
-// Steinberg dithering, hash-table LZW) plus an off-main-thread recorder.
-// mtlxGifCore has no outer-scope refs: it is stringified into a Blob worker.
+// Dependency-free animated GIF89a encoder (MMCQ quantization, palette reuse
+// across similar frames, Floyd-Steinberg dithering, hash-table LZW) plus an
+// off-main-thread recorder. mtlxGifCore is stringified into a Blob worker.
 
 function mtlxGifCore() {
     'use strict';
@@ -10,19 +10,26 @@ function mtlxGifCore() {
     var HISTO_SIZE = 1 << (3 * SIGBITS);
     var MAX_ITER = 1000;
     var FRACT_BY_POPULATIONS = 0.75;
+    // A previous palette is reused while its estimated error on the new frame
+    // stays within this ratio (plus slack, in squared 8-bit levels) of a fresh one.
+    var REUSE_RATIO = 1.25;
+    var REUSE_SLACK = 0.5;
+    // Hot loops read this closure constant, not the global Infinity (slow in sandboxes).
+    var FAR = Infinity;
 
     function naturalOrder(a, b) { return a < b ? -1 : (a > b ? 1 : 0); }
 
     function getColorIndex(r, g, b) { return (r << (2 * SIGBITS)) + (g << SIGBITS) + b; }
 
     // MMCQ color box: bounds are in reduced (5-bit) channel space.
-    // count()/avg() derive from the shared histogram, so no per-pixel
-    // list needs to survive past histogram construction.
-    function VBox(r1, r2, g1, g2, b1, b2, histo) {
+    // count()/avg() derive from the shared histogram and per-cell channel
+    // sums, so no per-pixel list survives past histogram construction.
+    function VBox(r1, r2, g1, g2, b1, b2, histo, sums) {
         this.r1 = r1; this.r2 = r2;
         this.g1 = g1; this.g2 = g2;
         this.b1 = b1; this.b2 = b2;
         this.histo = histo;
+        this.sums = sums;
     }
 
     VBox.prototype.volume = function (force) {
@@ -48,21 +55,25 @@ function mtlxGifCore() {
     };
 
     VBox.prototype.copy = function () {
-        return new VBox(this.r1, this.r2, this.g1, this.g2, this.b1, this.b2, this.histo);
+        return new VBox(this.r1, this.r2, this.g1, this.g2, this.b1, this.b2, this.histo, this.sums);
     };
 
+    // True mean of the box's pixels: cell centres capped white at 252
+    // and shifted every entry by up to half a cell.
     VBox.prototype.avg = function (force) {
         if (this._avg === undefined || force) {
             var mult = 1 << RSHIFT;
-            var ntot = 0, rsum = 0, gsum = 0, bsum = 0, hval, i, j, k;
+            var ntot = 0, rsum = 0, gsum = 0, bsum = 0, hval, ci, i, j, k;
             for (i = this.r1; i <= this.r2; i++) {
                 for (j = this.g1; j <= this.g2; j++) {
                     for (k = this.b1; k <= this.b2; k++) {
-                        hval = this.histo[getColorIndex(i, j, k)];
+                        ci = getColorIndex(i, j, k);
+                        hval = this.histo[ci];
+                        if (!hval) continue;
                         ntot += hval;
-                        rsum += hval * (i + 0.5) * mult;
-                        gsum += hval * (j + 0.5) * mult;
-                        bsum += hval * (k + 0.5) * mult;
+                        rsum += this.sums[ci * 3];
+                        gsum += this.sums[ci * 3 + 1];
+                        bsum += this.sums[ci * 3 + 2];
                     }
                 }
             }
@@ -177,23 +188,32 @@ function mtlxGifCore() {
         return pq.map(function (vbox) { return vbox.avg(); });
     }
 
-    // Builds the reduced-space histogram and box bounds directly from
-    // an RGBA buffer, skipping pixels below the alpha threshold.
+    // Builds the reduced-space histogram (counts, channel sums, occupied
+    // cells) and box bounds from RGBA, skipping pixels below the alpha threshold.
     function buildHistogram(rgba, transparent) {
         var histo = new Int32Array(HISTO_SIZE);
+        var sums = new Float64Array(HISTO_SIZE * 3);
+        var cells = [];
+        var total = 0;
         var rmin = 31, rmax = 0, gmin = 31, gmax = 0, bmin = 31, bmax = 0;
         var any = false;
         for (var p = 0; p < rgba.length; p += 4) {
             if (transparent && rgba[p + 3] < 128) continue;
             var rv = rgba[p] >> RSHIFT, gv = rgba[p + 1] >> RSHIFT, bv = rgba[p + 2] >> RSHIFT;
-            histo[getColorIndex(rv, gv, bv)]++;
+            var ci = getColorIndex(rv, gv, bv);
+            if (histo[ci]++ === 0) cells.push(ci);
+            sums[ci * 3] += rgba[p]; sums[ci * 3 + 1] += rgba[p + 1]; sums[ci * 3 + 2] += rgba[p + 2];
+            total++;
             if (rv < rmin) rmin = rv; if (rv > rmax) rmax = rv;
             if (gv < gmin) gmin = gv; if (gv > gmax) gmax = gv;
             if (bv < bmin) bmin = bv; if (bv > bmax) bmax = bv;
             any = true;
         }
         if (!any) { rmin = gmin = bmin = 0; rmax = gmax = bmax = 0; }
-        return { histo: histo, box: new VBox(rmin, rmax, gmin, gmax, bmin, bmax, histo) };
+        return {
+            histo: histo, sums: sums, cells: cells, total: total,
+            box: new VBox(rmin, rmax, gmin, gmax, bmin, bmax, histo, sums)
+        };
     }
 
     function bitsForColorCount(n) {
@@ -357,17 +377,134 @@ function mtlxGifCore() {
     ByteBuffer.prototype.writeU16LE = function (v) { this.writeByte(v & 0xff); this.writeByte((v >> 8) & 0xff); };
     ByteBuffer.prototype.toUint8Array = function () { return this.buf.slice(0, this.len); };
 
-    function colorKey(r, g, b) { return ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3); }
+    // Scratch for Palette.prototype.collect; palettes never exceed 256 entries.
+    var scratchMin = new Float64Array(256);
+    var scratchIdx = new Uint8Array(256), scratchDist = new Float64Array(256);
 
-    function nearestColorIndex(palette, startIdx, r, g, b) {
-        var best = startIdx, bestDist = Infinity;
-        for (var i = startIdx; i < palette.length; i++) {
-            var c = palette[i];
-            var dr = c[0] - r, dg = c[1] - g, db = c[2] - b;
+    function grow(arr, need, Ctor) {
+        if (need <= arr.length) return arr;
+        var size = arr.length * 2;
+        while (size < need) size *= 2;
+        var next = new Ctor(size);
+        next.set(arr);
+        return next;
+    }
+
+    // Palette with an exact nearest-entry lookup. Each 5-bit cell caches the
+    // entries that can be nearest anywhere inside it, sorted by distance to the
+    // cell (locally sorted search), so no value inherits another value's choice.
+    function Palette(colors, startIdx) {
+        var n = colors.length;
+        this.colors = colors;
+        this.startIdx = startIdx;
+        this.n = n;
+        this.pr = new Float64Array(n); this.pg = new Float64Array(n); this.pb = new Float64Array(n);
+        for (var i = 0; i < n; i++) { this.pr[i] = colors[i][0]; this.pg[i] = colors[i][1]; this.pb[i] = colors[i][2]; }
+        // Candidate runs live in pools: per 8-level cell (index plus minimum
+        // distance to the cell) and per 32-level block, which narrows each cell's scan.
+        this.cellStart = new Int32Array(HISTO_SIZE).fill(-1);
+        this.cellLen = new Uint16Array(HISTO_SIZE);
+        this.poolIdx = new Uint8Array(4096); this.poolDist = new Float64Array(4096); this.poolLen = 0;
+        this.blockStart = new Int32Array(512).fill(-1);
+        this.blockLen = new Uint16Array(512);
+        this.blockIdx = new Uint8Array(4096); this.blockPoolLen = 0;
+    }
+
+    // Sorts into the scratch arrays the entries of src[from..to) (entry k itself
+    // when src is null) that can be nearest somewhere in the cube; per axis, with t
+    // the distance to the centre, the cube spans max(t - half, 0) to t + half.
+    Palette.prototype.collect = function (rc, gc, bc, half, src, from, to) {
+        var pr = this.pr, pg = this.pg, pb = this.pb;
+        var bound = FAR, k, j, a, b, c, d, m, count = 0;
+        for (k = from; k < to; k++) {
+            j = src ? src[k] : k;
+            a = pr[j] - rc; if (a < 0) a = -a;
+            b = pg[j] - gc; if (b < 0) b = -b;
+            c = pb[j] - bc; if (c < 0) c = -c;
+            d = (a + half) * (a + half) + (b + half) * (b + half) + (c + half) * (c + half);
+            if (d < bound) bound = d;
+            a = a > half ? a - half : 0; b = b > half ? b - half : 0; c = c > half ? c - half : 0;
+            scratchMin[j] = a * a + b * b + c * c;
+        }
+        for (k = from; k < to; k++) {
+            j = src ? src[k] : k;
+            if (scratchMin[j] > bound) continue;
+            m = count++;
+            while (m > 0 && scratchDist[m - 1] > scratchMin[j]) { scratchIdx[m] = scratchIdx[m - 1]; scratchDist[m] = scratchDist[m - 1]; m--; }
+            scratchIdx[m] = j; scratchDist[m] = scratchMin[j];
+        }
+        return count;
+    };
+
+    Palette.prototype.build = function (key) {
+        var bkey = ((key >> 12) << 6) | (((key >> 7) & 7) << 3) | ((key >> 2) & 7);
+        var bs = this.blockStart[bkey], count, k;
+        if (bs < 0) {
+            count = this.collect(((bkey >> 6) << 5) + 16, (((bkey >> 3) & 7) << 5) + 16, ((bkey & 7) << 5) + 16, 16, null, this.startIdx, this.n);
+            this.blockIdx = grow(this.blockIdx, this.blockPoolLen + count, Uint8Array);
+            bs = this.blockPoolLen;
+            for (k = 0; k < count; k++) this.blockIdx[bs + k] = scratchIdx[k];
+            this.blockPoolLen += count;
+            this.blockStart[bkey] = bs;
+            this.blockLen[bkey] = count;
+        }
+        count = this.collect(((key >> 10) << 3) + 4, (((key >> 5) & 31) << 3) + 4, ((key & 31) << 3) + 4, 4, this.blockIdx, bs, bs + this.blockLen[bkey]);
+        this.poolIdx = grow(this.poolIdx, this.poolLen + count, Uint8Array);
+        this.poolDist = grow(this.poolDist, this.poolLen + count, Float64Array);
+        var s = this.poolLen;
+        for (k = 0; k < count; k++) { this.poolIdx[s + k] = scratchIdx[k]; this.poolDist[s + k] = scratchDist[k]; }
+        this.poolLen += count;
+        this.cellStart[key] = s;
+        this.cellLen[key] = count;
+        return s;
+    };
+
+    // Stops once no remaining candidate can be closer; ties keep the lowest index.
+    Palette.prototype.nearest = function (r, g, b) {
+        r = r < 0 ? 0 : (r > 255 ? 255 : r);
+        g = g < 0 ? 0 : (g > 255 ? 255 : g);
+        b = b < 0 ? 0 : (b > 255 ? 255 : b);
+        var key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+        var s = this.cellStart[key];
+        if (s < 0) s = this.build(key);
+        var e = s + this.cellLen[key];
+        var poolIdx = this.poolIdx, poolDist = this.poolDist, pr = this.pr, pg = this.pg, pb = this.pb;
+        var best = poolIdx[s], bestDist = FAR;
+        for (var k = s; k < e; k++) {
+            if (poolDist[k] > bestDist) break;
+            var j = poolIdx[k];
+            var dr = pr[j] - r, dg = pg[j] - g, db = pb[j] - b;
             var dist = dr * dr + dg * dg + db * db;
-            if (dist < bestDist) { bestDist = dist; best = i; }
+            if (dist < bestDist || (dist === bestDist && j < best)) { bestDist = dist; best = j; }
         }
         return best;
+    };
+
+    // Plain linear scan, cheaper than building cell lists for one-off queries.
+    Palette.prototype.scan = function (r, g, b) {
+        var pr = this.pr, pg = this.pg, pb = this.pb;
+        var best = this.startIdx, bestDist = FAR;
+        for (var j = this.startIdx; j < this.n; j++) {
+            var dr = pr[j] - r, dg = pg[j] - g, db = pb[j] - b;
+            var dist = dr * dr + dg * dg + db * db;
+            if (dist < bestDist) { bestDist = dist; best = j; }
+        }
+        return best;
+    };
+
+    // Mean squared error (8-bit levels) of a frame's histogram against a
+    // palette, using each occupied cell's mean color as its representative.
+    function paletteError(palette, hist, oneOff) {
+        if (!hist.total) return 0;
+        var err = 0, cells = hist.cells, sums = hist.sums, histo = hist.histo;
+        for (var k = 0; k < cells.length; k++) {
+            var ci = cells[k], cnt = histo[ci];
+            var r = sums[ci * 3] / cnt, g = sums[ci * 3 + 1] / cnt, b = sums[ci * 3 + 2] / cnt;
+            var c = palette.colors[oneOff ? palette.scan(r, g, b) : palette.nearest(r, g, b)];
+            var dr = c[0] - r, dg = c[1] - g, db = c[2] - b;
+            err += cnt * (dr * dr + dg * dg + db * db);
+        }
+        return err / hist.total;
     }
 
     function createEncoder(options) {
@@ -378,20 +515,59 @@ function mtlxGifCore() {
         var transparent = !!options.transparent;
 
         var out = new ByteBuffer(4096 + width * height);
-        out.writeString('GIF89a');
-        out.writeU16LE(width);
-        out.writeU16LE(height);
-        out.writeByte(0x00);
-        out.writeByte(0x00);
-        out.writeByte(0x00);
-
-        out.writeByte(0x21); out.writeByte(0xFF); out.writeByte(0x0B);
-        out.writeString('NETSCAPE2.0');
-        out.writeByte(0x03); out.writeByte(0x01);
-        out.writeU16LE(repeat);
-        out.writeByte(0x00);
-
+        var startIdx = transparent ? 1 : 0;
+        var headerWritten = false;
         var finished = false;
+        var globalPalette = null;
+        var currentPalette = null;
+
+        function writeColorTable(colors) {
+            var size = nextPow2(Math.max(2, colors.length));
+            for (var pi = 0; pi < size; pi++) {
+                var col = pi < colors.length ? colors[pi] : [0, 0, 0];
+                out.writeByte(col[0]); out.writeByte(col[1]); out.writeByte(col[2]);
+            }
+        }
+
+        function tableSizeField(colors) {
+            return (Math.round(Math.log(nextPow2(Math.max(2, colors.length))) / Math.LN2) - 1) & 0x07;
+        }
+
+        // Deferred until the first frame, whose palette becomes the global color table.
+        function writeHeader() {
+            headerWritten = true;
+            out.writeString('GIF89a');
+            out.writeU16LE(width);
+            out.writeU16LE(height);
+            out.writeByte(globalPalette ? (0xF0 | tableSizeField(globalPalette.colors)) : 0x00);
+            out.writeByte(0x00);
+            out.writeByte(0x00);
+            if (globalPalette) writeColorTable(globalPalette.colors);
+
+            out.writeByte(0x21); out.writeByte(0xFF); out.writeByte(0x0B);
+            out.writeString('NETSCAPE2.0');
+            out.writeByte(0x03); out.writeByte(0x01);
+            out.writeU16LE(repeat);
+            out.writeByte(0x00);
+        }
+
+        // Keeps the current (or global) palette while it fits the frame about as
+        // well as a fresh one, so similar frames share colors and dither alike.
+        function choosePalette(hist) {
+            var quantized = quantizeColors(hist.histo, hist.box, transparent ? 255 : 256);
+            if (!quantized.length) quantized = [[0, 0, 0]];
+            var fresh = new Palette(transparent ? [[0, 0, 0]].concat(quantized) : quantized, startIdx);
+            if (!globalPalette) { globalPalette = currentPalette = fresh; return fresh; }
+
+            var best = currentPalette, bestErr = paletteError(currentPalette, hist);
+            if (globalPalette !== currentPalette) {
+                var globalErr = paletteError(globalPalette, hist);
+                if (globalErr < bestErr) { best = globalPalette; bestErr = globalErr; }
+            }
+            if (bestErr <= paletteError(fresh, hist, true) * REUSE_RATIO + REUSE_SLACK) fresh = best;
+            currentPalette = fresh;
+            return fresh;
+        }
 
         function addFrame(rgba, frameOptions) {
             if (finished) throw new Error('mtlx-gif: encoder already finished');
@@ -399,20 +575,11 @@ function mtlxGifCore() {
             var delayMs = frameOptions.delayMs !== undefined ? frameOptions.delayMs : 40;
             var dither = frameOptions.dither !== undefined ? frameOptions.dither : true;
 
-            var maxColors = transparent ? 255 : 256;
-            var hist = buildHistogram(rgba, transparent);
-            var quantized = quantizeColors(hist.histo, hist.box, maxColors);
-            if (!quantized.length) quantized = [[0, 0, 0]];
-
-            var palette = transparent ? [[0, 0, 0]].concat(quantized) : quantized;
-            var startIdx = transparent ? 1 : 0;
+            var paletteObj = choosePalette(buildHistogram(rgba, transparent));
+            var palette = paletteObj.colors;
             var colorDepth = bitsForColorCount(palette.length);
-            var tableSize = nextPow2(Math.max(2, palette.length));
 
             var indices = new Uint8Array(width * height);
-            var cache = new Int32Array(32768);
-            for (var ci = 0; ci < cache.length; ci++) cache[ci] = -1;
-
             var work = null;
             if (dither) {
                 work = new Float64Array(width * height * 3);
@@ -421,16 +588,6 @@ function mtlxGifCore() {
                     work[p * 3 + 1] = rgba[p * 4 + 1];
                     work[p * 3 + 2] = rgba[p * 4 + 2];
                 }
-            }
-
-            function lookup(r, g, b) {
-                r = r < 0 ? 0 : (r > 255 ? 255 : r);
-                g = g < 0 ? 0 : (g > 255 ? 255 : g);
-                b = b < 0 ? 0 : (b > 255 ? 255 : b);
-                var key = colorKey(r, g, b);
-                var idx = cache[key];
-                if (idx === -1) { idx = nearestColorIndex(palette, startIdx, r, g, b); cache[key] = idx; }
-                return idx;
             }
 
             for (var y = 0; y < height; y++) {
@@ -447,7 +604,7 @@ function mtlxGifCore() {
                     if (dither) { r = work[pos * 3]; g = work[pos * 3 + 1]; b = work[pos * 3 + 2]; }
                     else { r = rgba[pos * 4]; g = rgba[pos * 4 + 1]; b = rgba[pos * 4 + 2]; }
 
-                    var idx = lookup(r, g, b);
+                    var idx = paletteObj.nearest(r, g, b);
                     indices[pos] = idx;
 
                     if (dither) {
@@ -462,6 +619,7 @@ function mtlxGifCore() {
                 }
             }
 
+            if (!headerWritten) writeHeader();
             var disposal = transparent ? 2 : 1;
             var delayCs = Math.max(2, Math.round(delayMs / 10));
             out.writeByte(0x21); out.writeByte(0xF9); out.writeByte(0x04);
@@ -473,19 +631,22 @@ function mtlxGifCore() {
             out.writeByte(0x2C);
             out.writeU16LE(0); out.writeU16LE(0);
             out.writeU16LE(width); out.writeU16LE(height);
-            var sizeField = Math.round(Math.log(tableSize) / Math.LN2) - 1;
-            out.writeByte(0x80 | (sizeField & 0x07));
-
-            for (var pi = 0; pi < tableSize; pi++) {
-                var col = pi < palette.length ? palette[pi] : [0, 0, 0];
-                out.writeByte(col[0]); out.writeByte(col[1]); out.writeByte(col[2]);
+            if (paletteObj === globalPalette) {
+                out.writeByte(0x00);
+            } else {
+                out.writeByte(0x80 | tableSizeField(palette));
+                writeColorTable(palette);
             }
 
             encodeLZW(indices, colorDepth, out);
         }
 
         function finish() {
-            if (!finished) { out.writeByte(0x3B); finished = true; }
+            if (!finished) {
+                if (!headerWritten) writeHeader();
+                out.writeByte(0x3B);
+                finished = true;
+            }
             return out.toUint8Array();
         }
 
