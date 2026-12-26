@@ -9,10 +9,9 @@
 //
 // Captures run on a pool of workers pulling from a shared cursor. Each
 // capture still gets a FRESH page and a fresh viewer: reusing one warm
-// viewer and swapping documents through the embed's load() command was
-// measured slower (the long-lived page degrades: 13.3s -> ~16s per
-// material) and it hangs outright on xi:include documents, which the
-// `src` path resolves by crawling. See docs/local/GALLERY-ASSETS.md.
+// viewer and swapping documents through the embed's load() command got
+// slower as the long-lived page degraded, and it hangs outright on
+// xi:include documents, which the `src` path resolves by crawling.
 //
 // Usage: node scripts/gallery-shots.mjs [--manifest <path>] [--out <dir>]
 //                                       [--limit N] [--only <id>] [--jobs N]

@@ -172,7 +172,7 @@
             key: 'displacementNormals', label: 'Displacement Normals', group: 'geometry', order: 10, type: 'enum', options: ['mesh', 'analytic'], apply: 'geometry', ui: false,
             profiles: {
                 preview: { storage: 'mtlxDisplacementNormals', codec: 'enum', options: ['mesh', 'analytic'], query: 'displacementnormals', setter: 'setDisplacementNormalsMode', levels: { performance: 'mesh', default: 'mesh', quality: 'mesh' } },
-                // Shared with the preview (P6 S5): the Scene follows the engine's live mode, as it always did.
+                // Shared with the preview: the Scene follows the engine's live mode, as it always did.
                 stage: { storage: 'mtlxDisplacementNormals', codec: 'enum', options: ['mesh', 'analytic'], levels: { performance: 'mesh', default: 'mesh', quality: 'mesh' } },
             },
             surfaces: { viewer: 'yes', compare: 'yes', docs: NA("docs previews render a single node's output, so no displacement shader is ever bound"), graph: 'yes', embed: 'yes', scene: 'yes' },
@@ -710,7 +710,7 @@
             const s = row.surfaces[surface];
             if (s !== 'yes') return false;
             if (uiOnly && row.ui !== true) return false;
-            // A hidden profile (preview Quality effects, P8) is reachable through levels only.
+            // A hidden profile (preview Quality effects) is reachable through levels only.
             const P = row.profiles[PROFILE_OF[surface]];
             if (uiOnly && P && P.hidden) return false;
             return true;

@@ -158,8 +158,8 @@ const VIEW_DEPS = {
         css: [],
         scripts: [
            
-            // RecordGifDialog (mtlx-ui.jsx) calls window.recordTurntableGif;
-            // embed/viewer.html loads these two itself.
+            // RecordGifDialog (mtlx-ui.jsx) calls window.recordTurntableGif; the
+            // embed skips these and lets the dialog load them on first open.
             'js/shared/gif-encoder.js',
             'js/shared/mtlx-turntable.js',
             // Decodes .ktx2 compressed textures (loadKtx2Texture, js/mtlx-engine.js).

@@ -141,23 +141,26 @@ localStorage.setItem('mtlx_scene_prefilter_fix', '0');     // use the GGX-prefil
 
 The playground also ships as a VS Code extension: opening a `.mtlx` file brings up the Node Graph Editor and Material Viewer beside the text editor, with edits synced live in both directions (graph edits keep your file's formatting and comments), plus in-editor validation diagnostics, hover documentation, outline and go-to-definition/find-references, rename, document formatting, file links, snippets, auto-complete, color swatches with a picker, and the node library documentation as its own panel. A MaterialX Playground sidebar holds quick actions, an Insert Node panel, the document's textures and files, and an outline. A read-only Scene Viewer opens USD (`.usd`, `.usda`, `.usdc`, `.usdz`), glTF (`.gltf`, `.glb`) and OBJ files, and a "New Material from Example" gallery drops a ready-made material into your workspace. The views follow your VS Code color theme by default.
 
-> ⚠️ **Early, experimental release.** The extension is a work in progress and hasn't had wide testing yet, so expect rough edges and please report anything broken on the [issue tracker](https://github.com/joaovbs96/MaterialXPlayground/issues). For now it is distributed as a `.vsix` file on the releases page and does not auto-update; listings on the VS Code Marketplace and Open VSX are coming.
+> ⚠️ **Early, experimental release.** The extension is a work in progress and hasn't had wide testing yet, so expect rough edges and please report anything broken on the [issue tracker](https://github.com/joaovbs96/MaterialXPlayground/issues).
 
 ### Install
 
 Requires VS Code 1.100 or newer.
 
+Install [MaterialX Playground from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=MaterialXPlayground.materialx-playground), or run `code --install-extension MaterialXPlayground.materialx-playground`. Then open any `.mtlx` file: the playground opens beside the text editor automatically (configurable via the `materialxPlayground.*` settings; the older `materialx.*` names still work). All commands are under "MaterialX Playground:" in the Command Palette, including the standalone node documentation browser.
+
+For offline machines and editors without the Marketplace, install from the `.vsix`:
+
 1. Download the `.vsix` asset (named like `materialx-playground-vscode-v2026.8.3.vsix`) from the [VS Code extension page](https://joaovbs96.github.io/MaterialXPlayground/#!vscode) or the [latest release](https://github.com/joaovbs96/MaterialXPlayground/releases/latest).
 2. Install it either way:
    - **VS Code UI:** Extensions view → `···` (Views and More Actions) menu → **Install from VSIX…** → pick the downloaded file. Equivalently, run **"Extensions: Install from VSIX…"** from the Command Palette, or just drag the `.vsix` file onto the Extensions view.
    - **Command line:** `code --install-extension path/to/materialx-playground-vscode-<version>.vsix`
-3. Open any `.mtlx` file: the playground opens beside the text editor automatically (configurable via the `materialxPlayground.*` settings; the older `materialx.*` names still work). All commands are under "MaterialX Playground:" in the Command Palette, including the standalone node documentation browser.
 
 The packaged extension is fully self-contained: it bundles the MaterialX libraries, curated examples, and spec content, and performs no network requests.
 
 ### Update / uninstall
 
-There are no auto-updates: to update, download the `.vsix` from a newer release and install it over the existing one the same way. To uninstall, remove "MaterialX Playground" from the Extensions view, or run `code --uninstall-extension MaterialXPlayground.materialx-playground`. If you installed a `.vsix` from an older release, its ID was `local.materialx-playground`: uninstall that one first, before installing a new version.
+Marketplace installs update themselves. A `.vsix` install does not: download the `.vsix` from a newer release and install it over the existing one the same way. To uninstall, remove "MaterialX Playground" from the Extensions view, or run `code --uninstall-extension MaterialXPlayground.materialx-playground`. If you installed a `.vsix` from an older release, its ID was `local.materialx-playground`: uninstall that one first, before installing a new version.
 
 ## Desktop app (experimental)
 

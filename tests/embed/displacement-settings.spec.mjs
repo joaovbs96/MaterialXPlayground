@@ -1,7 +1,7 @@
 // tests/embed/displacement-settings.spec.mjs: the global Displacement and
 // preview Subdivision settings (js/mtlx-engine.js), same URL-seeds/persist/
 // dispatch contract as Force Transparency, plus pickSubdivisionLevel.
-// P6: the Settings dialog's Displacement/Subdivision rows on the real
+// The Settings dialog's Displacement/Subdivision rows on the real
 // #!viewer, driving the live view handle end to end.
 
 import { test, expect, WAIT_TIMEOUT } from './lib/test-base.mjs';

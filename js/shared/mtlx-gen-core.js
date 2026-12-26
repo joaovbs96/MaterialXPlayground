@@ -1184,16 +1184,14 @@ const patchAreaLightSourceCosine = (fs) => {
 // specular_roughness at high object-space frequency, as in
 // egg_brushed_steel), it can vary faster than the pixel footprint, and a
 // single-sample rasterizer turns that into isolated bright specular
-// fireflies a multi-sample path tracer (Karma at 32 spp) integrates away.
-// See scratchpad/displacement-verified/brushed-steel/report.md section 3-4.
+// fireflies that many samples per pixel would integrate away.
 //
 // Widens the alpha pair by the screen-space variance of the shading
 // normal AND of the roughness input that feeds mx_roughness_anisotropy,
 // both taken from dFdx/dFdy (core in GLSL ES 3.00 fragment shaders, no
 // extension needed). A flat normal and a constant roughness leave both
 // variance terms at (near) zero, so smooth, non-noisy materials are left
-// essentially unchanged (verified on the gray sphere, see
-// specular-aa/implementation.md).
+// essentially unchanged (verified on the gray sphere).
 //
 // Insertion anchor: immediately after mx_roughness_anisotropy's MAIN call
 // (not the coat or transmission ones), whose argument/output names are
@@ -1222,8 +1220,7 @@ const patchSpecularAA = (fs, { specularAA = false } = {}) => {
         //
         // Both constants are far below the textbook geometric-specular-AA
         // values (Filament's "specularAntiAliasingVariance"/"...Threshold"
-        // defaults, 0.15/0.18): measured on the real engine
-        // (specular-aa/implementation.md), the textbook scale saturated the
+        // defaults, 0.15/0.18): measured on the real engine, the textbook scale saturated the
         // threshold almost everywhere on egg_brushed_steel's egg, not just
         // at the aliasing pixels, because the material's fractal3d
         // roughness noise is fine-grained across essentially the WHOLE
@@ -1301,7 +1298,11 @@ const ensureEnvOcclusionGlobal = (src) => {
 
 const patchAmbientOcclusion = (fs, { skipSkyVis = false, skipAoVolume = false } = {}) => {
     const anchor = /(\/\/ Ambient occlusion\s*\n\s*)occlusion = 1\.0;/;
-    if (!anchor.test(fs)) return fs;
+    if (!anchor.test(fs)) {
+        // The slot comment without its assignment is a codegen contract change, not a shader without the slot.
+        if (fs.indexOf('// Ambient occlusion') !== -1) mtlxWarn('mtlx-engine: patchAmbientOcclusion anchor not found after the "// Ambient occlusion" slot; occlusion is not injected (MaterialX codegen changed?)');
+        return fs;
+    }
     // Sky visibility needs the world position; without that varying only the
     // screen space term is available and the volume lookup is skipped.
     // skipSkyVis is the sampler-budget drop: forces the ssao-only path so
@@ -1321,8 +1322,7 @@ const patchAmbientOcclusion = (fs, { skipSkyVis = false, skipAoVolume = false } 
     // CLOSURE_TYPE_INDIRECT, so it never darkened the environment radiance
     // Li in the first place. An earlier revision divided the local
     // reflection term by this value to "undo" that non-existent darkening,
-    // which amplified it by up to 20x instead (see
-    // scratchpad/displacement-verified/reflections/overshoot.md).
+    // which amplified it by up to 20x instead.
     const assignment = !hasWorldPos
         ? 'occlusion = mx_ssao_occlusion(); mx_envOcclusionValue = occlusion;'
         : (useVolume
@@ -1418,10 +1418,9 @@ const patchAmbientOcclusion = (fs, { skipSkyVis = false, skipAoVolume = false } 
 
 // Diffuse bounce v3: a REAL one-bounce irradiance estimate, baked per cell
 // from the blockers' own outgoing radiance (js/usd-scene-skyvis.js's
-// bakeBounceGeometry/shadeBounce), not a whole-scene mean. See
-// scratchpad/displacement-verified/color-parity/bounce/v3-design.md for the
-// derivation this replaces (v2's computeBounceERef/marchBounce, which used
-// a global mean and double-counted 1/pi).
+// bakeBounceGeometry/shadeBounce), not a whole-scene mean. It replaces
+// computeBounceERef/marchBounce, which used a global mean and
+// double-counted 1/pi.
 //
 // This is an ADDITIVE term on the shaded colour, not a multiplier on
 // `occlusion`: canonical.md (2026-09-20) found that at a typical Scene
@@ -1454,8 +1453,7 @@ const patchAmbientOcclusion = (fs, { skipSkyVis = false, skipAoVolume = false } 
 // The near-field term is additionally gated by min(mx_volume_occlusion(),
 // mx_ssao_occlusion()) when those helpers are compiled in (patchAmbientOcclusion
 // runs first): a concave corner with almost no local AO should not ALSO gain
-// a full one-bounce lift on top of its shadow deficit (see v3-design.md
-// section 9's "shadow corner" acceptance-criterion note). When the AO volume
+// a full one-bounce lift on top of its shadow deficit. When the AO volume
 // itself has been dropped from the sampler budget, mx_volume_occlusion is
 // never declared, so this falls back to mx_ssao_occlusion alone rather than
 // referencing an undeclared function.
@@ -1467,16 +1465,18 @@ const patchDiffuseBounceAdd = (fs, { skipSkyVis = false, skipBounce = false } = 
     // dubious enough that it hung the ANGLE/D3D11 shader compiler solid on
     // this asset's standard_surface network instead of failing loudly).
     const anchor = /shader_constructor_out\.color \+= occlusion \* (\w+)\.response;/;
-    const match = fs.match(anchor);
-    if (!match) return fs;
-    const hasWorldPos = !skipSkyVis && !skipBounce
-        && /\bin\s+vec3\s+positionWorld\s*;/.test(fs) && /\bin\s+vec3\s+normalWorld\s*;/.test(fs);
-    if (!hasWorldPos) return fs;
+    if (skipSkyVis || skipBounce) return fs;
+    const hasWorldPos = /\bin\s+vec3\s+positionWorld\s*;/.test(fs) && /\bin\s+vec3\s+normalWorld\s*;/.test(fs);
     // Needs the surface's own diffuse albedo in scope at the injection
     // point; standard_surface's generated indirect block always computes
-    // this before combining layers. Anything else (a bespoke node graph, a
-    // future codegen contract change) safe-fails to no injection.
-    if (!/\bvec3\s+base_color_nonnegative_out\b/.test(fs)) return fs;
+    // this before combining layers. Anything else safe-fails to no injection.
+    const hasAlbedo = /\bvec3\s+base_color_nonnegative_out\b/.test(fs);
+    if (!anchor.test(fs)) {
+        // A standard_surface-shaped shader without the anchor is a codegen contract change, not a design skip.
+        if (hasWorldPos && hasAlbedo) mtlxWarn('mtlx-engine: patchDiffuseBounceAdd anchor not found in a standard_surface shader; diffuse bounce is not injected (MaterialX codegen changed?)');
+        return fs;
+    }
+    if (!hasWorldPos || !hasAlbedo) return fs;
     // base_color_nonnegative_out is a LOCAL variable inside the function
     // that contains this statement, not reachable from a separately
     // declared global function; pass it as an argument at the call site
@@ -1852,8 +1852,7 @@ const patchTransmissionAlpha = (fs, { skipRefraction = false, weightExpr = null 
 // Local environment reflections: substitutes a static per-stage cubemap
 // capture (js/usd-scene-localenv.js) into the generated prefilter's `Li`
 // lookup, so a reflective surface sees the studio set it sits in (floor,
-// cyc wall) rather than only the dome. See
-// scratchpad/displacement-verified/reflections/design.md section 5.5.
+// cyc wall) rather than only the dome.
 //
 // Sits at `Li` INSIDE the function patchScreenSpaceReflection renames to
 // mx_environment_radiance_ibl, so FG, fd.refraction and u_envLightIntensity
@@ -1914,8 +1913,7 @@ const patchLocalEnvironmentRadiance = (fs, { skipLocalEnv = false, notices = nul
         // CLOSURE_TYPE_INDIRECT, so it never darkens mx_environment_radiance
         // or this substituted Li in the first place. An earlier revision
         // divided by it here to "undo" a darkening that does not happen,
-        // amplifying the local term by up to 20x (see
-        // scratchpad/displacement-verified/reflections/overshoot.md).
+        // amplifying the local term by up to 20x.
         'vec3 mx_local_env_mix(vec3 domeLi, vec3 P, vec3 R, float lod)\n' +
         '{\n' +
         '    if (u_localEnvStrength <= 0.0) return domeLi;\n' +
@@ -3220,6 +3218,9 @@ const preferKtx2Sibling = (fileMap, hit) => {
 // Parses MaterialX XML keeping comments as elements in document order, so a
 // write puts them back where they were; builds without XmlReadOptions fall back.
 const readMtlxXml = async (mx, doc, xml) => {
+    // Includes are resolved before parsing (resolveIncludes); any leftover
+    // <xi:include text is defused so the WASM's own include scan never fetches.
+    xml = String(xml).replace(/<xi:include\b/gi, '&lt;xi:include');
     let opts = null;
     try {
         if (typeof mx.XmlReadOptions === 'function') { opts = new mx.XmlReadOptions(); opts.readComments = true; }
