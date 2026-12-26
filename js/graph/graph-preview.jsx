@@ -444,7 +444,7 @@
             const materialRequestSeqRef = React.useRef(0);
 
             const prefersReducedMotion = React.useMemo(() => {
-                try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+                try { return (window.MtlxMotion ? window.MtlxMotion.reduced() : window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
             }, []);
 
             const openScope = (name) => {

@@ -228,20 +228,27 @@
     window.__mtlxGetDesktopSettings = function () {
         return window.mtlxDesktop.getSettings();
     };
-    window.__mtlxSetOpenInNewWindow = function (value) {
-        window.mtlxDesktop.setOpenInNewWindow(value);
+    window.__mtlxApplyDesktopSettings = function (patch) {
+        return window.mtlxDesktop.applySettings(patch);
     };
-    window.__mtlxSetShowRecentInSystem = function (value) {
-        window.mtlxDesktop.setShowRecentInSystem(value);
+    window.__mtlxClearRecents = function () {
+        window.mtlxDesktop.clearRecents();
     };
-    window.__mtlxSetDocumentOpenView = function (value) {
-        window.mtlxDesktop.setDocumentOpenView(value);
-    };
-    window.__mtlxSetSafeMode = function (value) {
-        window.mtlxDesktop.setSafeMode(value);
+    window.__mtlxOpenAppFolder = function (name) {
+        return window.mtlxDesktop.openAppFolder(name);
     };
     window.__mtlxRelaunch = function () {
         window.mtlxDesktop.relaunch();
+    };
+
+    // Update check (js/shell.jsx's DesktopUpdateCheckRow and the update notice).
+    window.__mtlxUpdates = {
+        getState: function () { return window.mtlxDesktop.getUpdateState(); },
+        checkNow: function () { return window.mtlxDesktop.checkForUpdates(); },
+        setFrequency: function (value) { window.mtlxDesktop.setUpdateFrequency(value); },
+        openRelease: function (version) { window.mtlxDesktop.openReleasePage(version); },
+        dismiss: function () { window.mtlxDesktop.dismissUpdate(); },
+        skip: function (version) { window.mtlxDesktop.skipUpdate(version); },
     };
 
     // Shell-level notice bar (js/shell.jsx's DesktopNoticeBar): safe-mode
