@@ -1,0 +1,73 @@
+# Runs every Playwright test of the site (tests/embed/**) once a night, split
+# over eight machines. It reports only: no pull request waits for it.
+
+name: Embed tests (full)
+
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: embed-tests-full
+  cancel-in-progress: true
+
+jobs:
+  changed:
+    # Skips the night when main did not move since the last run.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Look for new commits
+        id: check
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ -n "$(git log -1 --since='25 hours ago' --format=%H)" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  test:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    strategy:
+      # One broken part must not hide the results of the others.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    name: Part ${{ matrix.shard }} of 8
+    runs-on: ubuntu-latest
+    # Same image as embed-tests.yml. Tag matches package.json.
+    container: mcr.microsoft.com/playwright:v1.62.1-jammy
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Regenerate embed bundles
+        run: node scripts/build.mjs embed
+
+      # The github reporter lists each failed test on the run page.
+      - name: Run this part of the suite
+        run: npx playwright test --shard=${{ matrix.shard }}/8 --reporter=list,github

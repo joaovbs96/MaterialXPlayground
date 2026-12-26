@@ -1,5 +1,4 @@
-// Key-light/stage shadow atlas pieces shared by renderers (moved out of the Scene
-// renderer in render parity P9): atlas and record layout, the moments, blur and
+// Key-light/stage shadow atlas pieces shared by renderers: atlas and record layout, the moments, blur and
 // entry-depth materials, and pure face fitting/allocation. Exports MtlxRender.shadowAtlas.
 (function () {
     'use strict';

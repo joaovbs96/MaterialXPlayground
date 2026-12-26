@@ -1,10 +1,6 @@
-# Runs the Playwright suite for the embeddable MaterialX viewer
-# (tests/embed/**) on headless Chromium.
-#
-# Two tiers: PRs and pushes run only the @smoke test (one engine
-# boot, well under a minute). CI's software-rendered WebGL makes a
-# full boot 6-7x slower than local, so the 12-spec full suite is a
-# local/workflow_dispatch tool, not a per-PR check.
+# Runs the @smoke tier of the Playwright suite (tests/embed/**) on headless
+# Chromium for every change to the site. The full suite takes over an hour
+# with CI's software-rendered WebGL: embed-tests-full.yml runs it at night.
 #
 # Rebuilds embed/gen/*.js from source first, so tests exercise current code.
 
@@ -15,13 +11,10 @@ on:
     branches: [main]
     paths:
       - 'embed/**'
-      - 'js/viewer-app.jsx'
-      - 'js/mtlx-engine.js'
-      - 'js/embed-controls.jsx'
-      - 'js/shared/**'
-      - 'js/usd-scene-*.js'
-      - 'js/usd/**'
-      - 'js/mtlx-assets.js'
+      - 'js/**'
+      - 'css/**'
+      - 'index.html'
+      - 'vendor/**'
       - 'materials/**'
       - 'tests/embed/**'
       - 'playwright.config.mjs'
@@ -31,13 +24,10 @@ on:
   pull_request:
     paths:
       - 'embed/**'
-      - 'js/viewer-app.jsx'
-      - 'js/mtlx-engine.js'
-      - 'js/embed-controls.jsx'
-      - 'js/shared/**'
-      - 'js/usd-scene-*.js'
-      - 'js/usd/**'
-      - 'js/mtlx-assets.js'
+      - 'js/**'
+      - 'css/**'
+      - 'index.html'
+      - 'vendor/**'
       - 'materials/**'
       - 'tests/embed/**'
       - 'playwright.config.mjs'
@@ -45,11 +35,6 @@ on:
       - 'package-lock.json'
       - '.github/workflows/embed-tests.yml'
   workflow_dispatch:
-    inputs:
-      full:
-        description: 'Run the full embed suite instead of the smoke test'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -86,10 +71,5 @@ jobs:
       - name: Regenerate embed bundles
         run: node scripts/build.mjs embed
 
-      - name: Run full embed suite
-        if: github.event_name == 'workflow_dispatch' && inputs.full == true
-        run: npm run test:embed
-
       - name: Run smoke embed test
-        if: "!(github.event_name == 'workflow_dispatch' && inputs.full == true)"
         run: npm run test:embed:smoke

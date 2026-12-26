@@ -244,23 +244,25 @@ export async function readEntryText(data, maxBytes = Infinity) {
 // Expands .zip entries ([{ path, data }]) one level, keeping the paths inside
 // each zip. .usdz is a USD package and is never expanded. loadZip(data)
 // resolves to a JSZip instance; a nested zip stays as-is with a warning.
-export async function expandSceneZips(entries, loadZip) {
+// reader is a MtlxZip reader (js/shared/zip-limits.js) and enforces the limits.
+export async function expandSceneZips(entries, loadZip, reader) {
   const hidden = (p) => /(^|\/)(__MACOSX\/|\._[^/]*$|\.DS_Store$)/i.test(p);
   const files = [];
   const warnings = [];
   for (const entry of entries) {
     if (!/\.zip$/i.test(normalizePath(entry.path))) { files.push(entry); continue; }
-    let zip;
-    try { zip = await loadZip(entry.data); } catch (e) {
-      throw new Error("Could not read " + basenameOf(entry.path) + ": " + (e && e.message ? e.message : e));
-    }
-    for (const name of Object.keys(zip.files)) {
-      const item = zip.files[name];
+    const load = async (data) => {
+      try { return await loadZip(data); } catch (e) {
+        throw new Error("Could not read " + basenameOf(entry.path) + ": " + (e && e.message ? e.message : e));
+      }
+    };
+    const unpacked = await reader.readZip(entry.path, entry.data, load, (name) => {
       const path = normalizePath(name);
-      if (item.dir || hidden(path)) continue;
-      if (/\.zip$/i.test(path)) { warnings.push("[warning] Nested zip not expanded: " + path); continue; }
-      files.push({ path, data: await item.async("blob") });
-    }
+      if (hidden(path)) return false;
+      if (/\.zip$/i.test(path)) { warnings.push("[warning] Nested zip not expanded: " + path); return false; }
+      return true;
+    });
+    for (const f of unpacked) files.push({ path: normalizePath(f.name), data: f.data });
   }
   return { files, warnings };
 }

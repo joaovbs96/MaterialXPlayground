@@ -1,4 +1,4 @@
-// tests/embed/render-baseline.spec.mjs: @smoke render-parity baseline (P0).
+// tests/embed/render-baseline.spec.mjs: @smoke render-parity baseline.
 // Boots the embed engine ONCE, loads the first tracked material via `src`,
 // then the other two through the live load(xml, opts) protocol
 // (embed/mtlx-viewer.js, posts into the running iframe, no WASM reboot -
@@ -111,8 +111,8 @@ test('@smoke render baseline: generated shader sources match the committed hashe
   const errors = await page.evaluate((j) => window.__viewers[j].__events.filter((e) => e.type === 'mtlx-error'), idx);
   expect(errors).toEqual([]);
 
-  // Render fingerprint (P3 S0): renderer/camera/controls/scene state that
-  // must not drift while the render session is extracted in later slices.
+  // Render fingerprint: renderer/camera/controls/scene state that
+  // must not drift across render session refactors.
   // Read off the plain material's handle, default backdrop (studio).
   results.fingerprint = await iframe.evaluate(() => {
     const h = window.__mtlxViewerHandle;

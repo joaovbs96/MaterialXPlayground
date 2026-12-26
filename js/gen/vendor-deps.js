@@ -63,7 +63,12 @@ window.MTLX_VENDOR_DEPS = {
     "dir": "pako",
     "name": "pako",
     "version": "1.0.11",
-    "licenseUrl": "https://github.com/nodeca/pako/blob/HEAD/LICENSE"
+    "licenseUrl": "https://github.com/nodeca/pako/blob/HEAD/LICENSE",
+    "module": {
+      "entry": "pako_inflate.min.js",
+      "kind": "script",
+      "global": "pako"
+    }
   },
   "react": {
     "dir": "react",
@@ -101,6 +106,39 @@ window.MTLX_VENDOR_DEPS = {
     "version": "0.147.0",
     "licenseUrl": "https://github.com/mrdoob/three.js/blob/HEAD/LICENSE"
   },
+  "three-draco-loader": {
+    "dir": "three",
+    "name": "three.js",
+    "version": "0.128.0",
+    "licenseUrl": "https://github.com/mrdoob/three.js/blob/HEAD/LICENSE",
+    "module": {
+      "entry": "DRACOLoader.js",
+      "kind": "script",
+      "global": "THREE"
+    }
+  },
+  "three-obj": {
+    "dir": "three",
+    "name": "three.js",
+    "version": "0.128.0",
+    "licenseUrl": "https://github.com/mrdoob/three.js/blob/HEAD/LICENSE",
+    "module": {
+      "entry": "OBJLoader.js",
+      "kind": "script",
+      "global": "THREE"
+    }
+  },
+  "three-rgbe": {
+    "dir": "three",
+    "name": "three.js",
+    "version": "0.128.0",
+    "licenseUrl": "https://github.com/mrdoob/three.js/blob/HEAD/LICENSE",
+    "module": {
+      "entry": "RGBELoader.js",
+      "kind": "script",
+      "global": "THREE"
+    }
+  },
   "three-tga": {
     "dir": "three",
     "name": "three.js",
@@ -122,7 +160,12 @@ window.MTLX_VENDOR_DEPS = {
     "dir": "utif",
     "name": "UTIF.js",
     "version": "3.1.0",
-    "licenseUrl": "https://github.com/photopea/UTIF.js/blob/HEAD/LICENSE"
+    "licenseUrl": "https://github.com/photopea/UTIF.js/blob/HEAD/LICENSE",
+    "module": {
+      "entry": "UTIF.js",
+      "kind": "script",
+      "global": "UTIF"
+    }
   },
   "xml-formatter": {
     "dir": "xml-formatter",

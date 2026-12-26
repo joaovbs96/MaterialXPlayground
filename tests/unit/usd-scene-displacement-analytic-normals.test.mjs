@@ -11,8 +11,7 @@ import { fileURLToPath } from 'node:url';
 // offsetsTangent/offsetsBitangent/analyticFrame fields that
 // evaluateDisplacement already returns per part, so the USD Scene view
 // (#!scene) always fell back to triangle-averaged mesh normals regardless
-// of getDisplacementNormalsMode(). See
-// scratchpad/displacement-verified/uv-diagnosis/normals-analytic/implementation.md.
+// of getDisplacementNormalsMode().
 //
 // This is a source-text assertion (like
 // usd-scene-displacement-notice-forwarding.test.mjs) rather than a call

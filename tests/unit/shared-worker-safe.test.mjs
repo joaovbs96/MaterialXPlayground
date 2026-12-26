@@ -124,6 +124,7 @@ test('mtlx-scene-assembly hooks default to the unmodified page and survive a sna
   assert.deepEqual(JSON.parse(JSON.stringify(MtlxSceneAssembly.hostSnapshot())), {
     specularEnvMethod: 'prefilter',
     diffuseEnvMethod: 'convolve',
+    gpuIrradiance: true,
     keyLightEnabled: true,
     legacyPrefilterLatch: false,
     perfLog: false,

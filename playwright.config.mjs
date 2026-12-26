@@ -3,8 +3,8 @@
 // load), so serializing keeps runs deterministic.
 //
 // Two tiers: `npm run test:embed:smoke` runs just @smoke (one boot);
-// `npm run test:embed` runs the full suite. CI runs only the smoke
-// tier per PR; the full suite is local/workflow_dispatch only.
+// `npm run test:embed` runs the full suite. CI runs the smoke tier
+// per PR and the full suite at night.
 
 import { defineConfig, devices } from '@playwright/test';
 

@@ -14,7 +14,7 @@ const HELP = 'Usage: node tests/perf/thumb-worker-probe.mjs [--out <dir>] [--fix
 
 function parseArgs(argv) {
   const out = {
-    out: path.join(ROOT, 'scratchpad/thumbs/wp5/out'),
+    out: path.join(ROOT, 'scratchpad/thumbs/worker-probe'),
     fixtures: path.join(ROOT, 'scratchpad/thumbs/fixtures'),
     size: 128, maxPerFixture: 40, software: false, parallel: false,
     shader: false, parity: false, prefiltered: true, goldens: path.join(ROOT, 'scratchpad/thumbs/scene-goldens-s0'),
@@ -276,7 +276,7 @@ const SHADER_TARGETS = [
   { name: 'nodegraph_surfaceshader', file: 'nodegraph_surface.mtlx', target: { id: 'o:surf_out', scope: 'NG_surf' } },
 ];
 
-// Runs in the page (serialized by toString): worker vs the S0 reference frames, with and without the room downscale.
+// Runs in the page (serialized by toString): worker vs the reference frames, with and without the room downscale.
 async function probeShader(job) {
   const win = window;
   const size = job.size;
@@ -510,7 +510,7 @@ async function probeShader(job) {
     out.cancelTest = cancelTest;
   };
 
-  // Full parity matrix: every S0 frame, room textures capped (default) then full size.
+  // Full parity matrix: every reference frame, room textures capped (default) then full size.
   const runParity = async () => {
     const abs2 = (p) => new URL(p, document.baseURI).href;
     const ovBytes = await (await fetch(abs2('env_maps/studio_kontrast_04_1k.exr'))).arrayBuffer();
@@ -648,7 +648,7 @@ async function composeShaderSheet(items, cell) {
 }
 
 async function mainShader(args) {
-  const outDir = path.join(ROOT, args.parity ? 'scratchpad/thumbs/s6' : 'scratchpad/thumbs/s3');
+  const outDir = path.join(ROOT, args.parity ? 'scratchpad/thumbs/shader-parity' : 'scratchpad/thumbs/shader');
   fs.mkdirSync(outDir, { recursive: true });
   const fixtureDir = path.join(ROOT, 'scratchpad/thumbs/scene-fixtures');
   const server = await startServer({ root: ROOT });

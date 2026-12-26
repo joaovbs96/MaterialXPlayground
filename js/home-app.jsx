@@ -741,7 +741,7 @@ function HeroOpenButton() {
 // Secondary hero action: the integration pages, for running it off the web.
 const HERO_LOCAL_ITEMS = [
     { id: 'desktop', href: '#!desktop', icon: 'device-desktop', label: 'Desktop app', hint: 'Windows, macOS, Linux' },
-    { id: 'vscode', href: '#!vscode', icon: 'brand-vscode', label: 'VS Code extension', hint: '.vsix from GitHub' },
+    { id: 'vscode', href: '#!vscode', icon: 'brand-vscode', label: 'VS Code extension', hint: 'On the VS Code Marketplace' },
 ];
 
 function HeroLocalButton() {

@@ -627,10 +627,14 @@ function decodePlyWithThree(buffer) {
   return out;
 }
 
-function defaultGunzip(bytes) {
-  const pako = typeof globalThis !== "undefined" ? globalThis.pako : undefined;
-  if (!pako || typeof pako.ungzip !== "function") throw new Error("pako unavailable, cannot read .ply.gz");
-  return pako.ungzip(bytes);
+function createDefaultGunzip() {
+  let unpack = null;
+  return (bytes, path) => {
+    const { pako, MtlxZip } = globalThis;
+    if (!pako || typeof pako.Inflate !== "function" || !MtlxZip) throw new Error("pako unavailable, cannot read .ply.gz");
+    unpack = unpack || MtlxZip.createGunzip(MtlxZip.LIMITS.scene);
+    return unpack(pako, bytes, path);
+  };
 }
 
 // An image infinite light as a textured dome: the equal-area square map is resampled
@@ -684,7 +688,7 @@ export async function loadPbrtStage({ files, rootPath, signal, onProgress, decod
   const root = normalizePath(rootPath);
   if (!fileByPath.has(root)) throw new Error("Root pbrt file not found: " + root);
   const decode = typeof decodePly === "function" ? decodePly : decodePlyWithThree;
-  const ungz = typeof gunzip === "function" ? gunzip : defaultGunzip;
+  const ungz = typeof gunzip === "function" ? gunzip : createDefaultGunzip();
 
   const { warnings, warn } = createWarningSink();
 
@@ -747,7 +751,7 @@ export async function loadPbrtStage({ files, rootPath, signal, onProgress, decod
   const readPly = async (path) => {
     if (plyCache.has(path)) return plyCache.get(path);
     let bytes = new Uint8Array(await toArrayBuffer(fileByPath.get(path).data));
-    if (/\.gz$/i.test(path) || (bytes[0] === 0x1f && bytes[1] === 0x8b)) bytes = ungz(bytes);
+    if (/\.gz$/i.test(path) || (bytes[0] === 0x1f && bytes[1] === 0x8b)) bytes = ungz(bytes, path);
     const buffer = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer : bytes.slice().buffer;
     const decoded = decode(buffer);
     plyCache.set(path, decoded);
@@ -781,7 +785,7 @@ export async function loadPbrtStage({ files, rootPath, signal, onProgress, decod
         arrays = trianglemeshArrays(shape.params);
       }
     } catch (e) {
-      if (e && e.name === "AbortError") throw e;
+      if (e && (e.name === "AbortError" || e.name === "ZipLimitError")) throw e;
       warn("Shape skipped: " + ((e && e.message) || e));
       continue;
     }

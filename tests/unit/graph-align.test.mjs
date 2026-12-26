@@ -92,7 +92,7 @@ test('only selected, stored, visible cards take part', () => {
   assert.equal(api.graphArrangeCount(nodes.slice(4), new Set(['n:hid']), null, 3), 0);
 });
 
-// S2: positions come back from the document on the writer's grid (graphLayoutUnits). Repeating any op on
+// Positions come back from the document on the writer's grid (graphLayoutUnits). Repeating any op on
 // them must report no move at all, so the editor writes nothing and records no undo step.
 test('repeating an op after positions round-trip through the document moves nothing', () => {
   const trip = (rects) => rects.map((r) => Object.assign({}, r, { x: api.graphLayoutUnits(r.x) * 240, y: api.graphLayoutUnits(r.y) * 240 }));

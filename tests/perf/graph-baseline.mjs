@@ -4,6 +4,7 @@
    time, edit-to-pixel latency, undo, box-select and drag frame times, and the work
    counters from js/graph/graph-counters.js. Plain Node/Playwright script, not a spec. */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
@@ -11,7 +12,7 @@ import { startServer } from '../embed/lib/server.mjs';
 import { makeTreeDoc } from '../embed/lib/graph-fixtures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const DEFAULT_OUT = 'C:\\Users\\joaov\\AppData\\Local\\Temp\\mxpt-renders\\graph-baseline';
+const DEFAULT_OUT = path.join(process.env.MTLX_TEST_OUT || os.tmpdir(), 'mtlx-playground', 'graph-baseline');
 
 const HELP = `Usage: node tests/perf/graph-baseline.mjs [options] <file> [<file> ...]
 

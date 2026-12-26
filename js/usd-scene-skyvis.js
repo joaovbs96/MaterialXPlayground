@@ -30,8 +30,7 @@
 //
 // The SAME voxel grid also carries a one-bounce diffuse irradiance bake (see
 // bakeBounceGeometry/shadeBounce below): the blockers' own outgoing radiance,
-// not a whole-scene mean, reflected onto every other cell. See
-// scratchpad/displacement-verified/color-parity/bounce/v3-design.md.
+// not a whole-scene mean, reflected onto every other cell.
 (function () {
     'use strict';
 
@@ -478,8 +477,7 @@
         };
     }
 
-    // GEOMETRY pass of the one-bounce diffuse irradiance bake (v3-design.md
-    // section 5/7). Depends only on the voxel grid and the sky bake's own
+    // GEOMETRY pass of the one-bounce diffuse irradiance bake. Depends only on the voxel grid and the sky bake's own
     // per-cell visibility, never on the environment/exposure, so it is cached
     // by the caller (js/usd-scene-renderer.js's buildSkyBounceVolume) and
     // re-run only when geometry rebuilds, not when the dome yaw or exposure
@@ -549,12 +547,11 @@
     // divided by pi, see makeEStoredSampler in js/usd-scene-renderer.js)
     // irradiance a surface with that normal and own sky visibility Vb would
     // receive: the convolved dome term plus the key light's own contribution,
-    // gated by Vb per v3-design.md section 6.
+    // gated by Vb.
     //
     // Per cell, per ray: L = blocked * albedoRGB[hit] * eStored(normal[hit],
     // blockerVis[hit]). Accumulates a scalar SH1 (L0 = mean luminance, L1 =
-    // 2 * mean(luminance * rayDirection), one RGBA8 sampler3D per
-    // v3-design.md section 4) plus ONE global albedo-weighted mean chroma
+    // 2 * mean(luminance * rayDirection), one RGBA8 sampler3D) plus ONE global albedo-weighted mean chroma
     // (u_bounceTint), normalized to luminance 1, and a single global scale
     // (the bake's own reconstructed maximum) so the UNORM8 encoding spans the
     // real range instead of clamping at 1.

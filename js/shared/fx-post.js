@@ -1,4 +1,4 @@
-/* Scene-linear HDR presentation (js/usd-scene-post.js until render parity P8):
+/* Scene-linear HDR presentation:
  * the Scene, and preview views at preview Quality (options.surface).
  * All scene paths, including both peel compositors, must honor the caller's
  * render target and outputLinear contract. This module never shades materials

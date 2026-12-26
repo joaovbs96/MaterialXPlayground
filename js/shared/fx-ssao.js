@@ -1,5 +1,5 @@
-// Screen-space ambient occlusion (moved out of the Scene renderer in render
-// parity P8): a view-depth/normal prepass, a half-resolution hemisphere pass
+// Screen-space ambient occlusion (moved out of the Scene renderer so the
+// preview can share it): a view-depth/normal prepass, a half-resolution hemisphere pass
 // and an edge-aware blur, bound to u_ssaoMap. Exports MtlxRender.createSsaoEffect.
 (function () {
     'use strict';

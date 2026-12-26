@@ -173,7 +173,7 @@ const RUNTIME_ASSETS = [
   "js/usd/mtlx-material-docs.js",
   "js/usd/pfm-image.js",
   // Node thumbnail worker pieces: loaded through Worker URLs and dynamic import().
-  // WP5 must add js/graph/thumb-worker.js once it exists.
+  // Add js/graph/thumb-worker.js here once it exists.
   "js/shared/worker-module-link.js",
   "js/graph/thumb-worker.js",
   "js/graph/thumb-signature.js",

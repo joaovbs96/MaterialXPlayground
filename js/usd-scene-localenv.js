@@ -2,8 +2,7 @@
 //
 // MaterialX's image based lighting has no visibility term: a reflective
 // surface always sees the dome, never the studio set it is actually sitting
-// in (floor, cyc wall). See scratchpad/displacement-verified/reflections/
-// design.md for the survey and the Karma AOV evidence this addresses.
+// in (floor, cyc wall). This module supplies that local set.
 //
 // This module captures the LIVE, already-lit stage once from a probe at its
 // centre into a small cubemap, reprojects it to a lat-long map, and
@@ -82,8 +81,7 @@
     // occlusion, which the generated closures read in their direct-light
     // branches, never in CLOSURE_TYPE_INDIRECT, so it never darkens this
     // term in the first place. An earlier revision divided by it here,
-    // amplifying the local term by up to 20x for no reason (see
-    // scratchpad/displacement-verified/reflections/overshoot.md).
+    // amplifying the local term by up to 20x for no reason.
     function blendLocalEnv(domeLi, sample, strength) {
         const s = Math.max(0, Math.min(1, Number(strength) || 0));
         if (s <= 0) return domeLi.slice();
@@ -151,7 +149,7 @@
     // A copy of js/mtlx-engine.js's PREFILTER_GLSL that accumulates and
     // writes vec4 instead of vec3, with the source already premultiplied
     // (RGB * A) so the GGX convolution of colour and coverage stays
-    // consistent (see design.md section 5.3). Sample count is lower than
+    // consistent. Sample count is lower than
     // the engine's dome chain (256 vs 1024): this runs on every rebuild,
     // not once per environment load, and the source is already a blurry
     // one-bounce capture where the extra dome samples buy little.
@@ -342,8 +340,7 @@
         return cubeTarget;
     }
 
-    // capture(renderer, scene, options) -> see design.md section 5.1 for
-    // the returned shape. Fail-soft throughout: any missing capability or
+    // capture(renderer, scene, options) -> the local capture, or null. Fail-soft throughout: any missing capability or
     // thrown error returns null rather than throwing, so a caller can treat
     // a null result exactly like "feature off".
     function capture(renderer, scene, options) {
@@ -396,7 +393,7 @@
             renderer.readRenderTargetPixels(equirectTarget, 0, 0, MAP_WIDTH, MAP_HEIGHT, equirectPixels);
 
             // Premultiply RGB by A (coverage) before the prefilter convolves
-            // colour and coverage together (design.md section 5.3).
+            // colour and coverage together.
             let coverageSum = 0;
             for (let i = 0; i < MAP_WIDTH * MAP_HEIGHT; i++) {
                 const a = equirectPixels[i * 4 + 3];

@@ -79,6 +79,21 @@
       "version": "0.147.0"
     },
     {
+      "id": "three-draco-loader",
+      "kind": "npm",
+      "version": "0.128.0"
+    },
+    {
+      "id": "three-obj",
+      "kind": "npm",
+      "version": "0.128.0"
+    },
+    {
+      "id": "three-rgbe",
+      "kind": "npm",
+      "version": "0.128.0"
+    },
+    {
       "id": "three-tga",
       "kind": "npm",
       "version": "0.128.0"
@@ -450,7 +465,7 @@
     },
     {
       "path": "three/DRACOLoader.js",
-      "dep": "three",
+      "dep": "three-draco-loader",
       "source": "three@0.128.0",
       "sha256": "bbd4a1bb08f05d9c8df1b411644a1fc31a32fdcd36489e5bcdfe6c4fa2b8e4e9",
       "bytes": 13453
@@ -471,7 +486,7 @@
     },
     {
       "path": "three/OBJLoader.js",
-      "dep": "three",
+      "dep": "three-obj",
       "source": "three@0.128.0",
       "sha256": "e3c4cf3a6b061b6956e8e8d5cc360cf95da456dcced32961f859c8be6849a579",
       "bytes": 21560
@@ -492,7 +507,7 @@
     },
     {
       "path": "three/RGBELoader.js",
-      "dep": "three",
+      "dep": "three-rgbe",
       "source": "three@0.128.0",
       "sha256": "f6ba8cf5df528f1fd38b749d46cd7799a40b80d4eb1a5c5c072d31b1eae7f816",
       "bytes": 12572

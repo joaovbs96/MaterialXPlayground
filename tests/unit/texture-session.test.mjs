@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ENGINE_SOURCE = fs.readFileSync(path.join(ROOT, 'js', 'mtlx-engine.js'), 'utf8');
-// The Scene's own copies were deleted in P6 S4; their frozen pre-P6 text is the oracle.
+// The Scene's own copies were deleted; their frozen text is the oracle.
 const SCENE_SOURCE = fs.readFileSync(path.join(ROOT, 'tests', 'unit', 'fixtures', 'scene-legacy-p5.js'), 'utf8');
 
 function extractStatement(source, name, filename) {
@@ -283,7 +283,7 @@ test('LRU eviction closes the idle prototype bitmap once the 256 MiB idle budget
     assert.equal(cache.has(key), false, 'the idle prototype is evicted once far over the 256 MiB budget');
 });
 
-test('release drops one wrapper and its source reference (P6 S4)', async () => {
+test('release drops one wrapper and its source reference', async () => {
     const engine = loadEngineTextureSession();
     const cache = new Map();
     const session = engine.createTextureSession({ cache });

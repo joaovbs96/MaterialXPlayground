@@ -1,6 +1,6 @@
-// Frozen pre-P6 copies of the Scene's exact resolvers, UDIM helpers and its
-// displacement triangle budget (js/usd-scene-renderer.js at P6 S3/S4), kept
-// verbatim as the parity oracle for the shared engine helpers (P6 S4, S5).
+// Frozen copies of the Scene's old exact resolvers, UDIM helpers and its
+// displacement triangle budget (js/usd-scene-renderer.js before they moved to the
+// engine), kept verbatim as the parity oracle for the shared engine helpers.
 const sceneNormPath = (value) => String(value || '').replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\//, '');
 const sceneDir = (value) => {
     const p = sceneNormPath(value);

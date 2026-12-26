@@ -1,4 +1,4 @@
-// tests/embed/context-restore.spec.mjs: P3 S6 acceptance for the shared
+// tests/embed/context-restore.spec.mjs: acceptance for the shared
 // useRenderContextRecovery hook (js/shared/mtlx-ui.jsx). Forces a real
 // WEBGL_lose_context/restoreContext cycle on the embed's live preview
 // canvas and checks a fresh window.__mtlxViewerHandle appears with the

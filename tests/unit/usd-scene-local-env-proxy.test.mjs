@@ -1,8 +1,7 @@
 // Unit coverage for the parallax proxy math in js/usd-scene-localenv.js
 // (intersectProxyBox), the plain-JS mirror of the GLSL helper
 // mx_local_env_direction injected by js/mtlx-engine.js's
-// patchLocalEnvironmentRadiance. See
-// scratchpad/displacement-verified/reflections/design.md section 5.4/5.9.
+// patchLocalEnvironmentRadiance.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

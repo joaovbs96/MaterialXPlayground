@@ -1,7 +1,7 @@
-// tests/embed/env-first-build.spec.mjs: P4a-F1 behavioural pin. The
+// tests/embed/env-first-build.spec.mjs: behavioural pin. The
 // preview's FIRST material build must prefilter/convolve its environment
-// the same way a later setEnvironment() call does (P4-DESIGN.md Findings
-// F1), so re-running the SAME environment through the view's own
+// the same way a later setEnvironment() call does,
+// so re-running the SAME environment through the view's own
 // setEnvironment path must be a visual no-op: the first build already
 // matched what the shader was generated for.
 
@@ -14,7 +14,7 @@ const ENV_HDR_PATH = '/tests/embed/fixtures/env/test-env.hdr';
 // deterministic (no TAA/noise here), so this only absorbs rounding.
 const MAX_CHANNEL_DELTA = 2;
 
-test('re-applying the same environment after the first build changes nothing (F1)', async ({ page, embedURL }) => {
+test('re-applying the same environment after the first build changes nothing', async ({ page, embedURL }) => {
   await gotoHarness(page, embedURL);
 
   const idx = await createViewer(page, {
@@ -41,7 +41,7 @@ test('re-applying the same environment after the first build changes nothing (F1
     const a = h.snapshotPixels(64, 64);
     // Re-binds the CURRENT environment through the view's own
     // setEnvironment() path (js/shared/render-session.js's
-    // onDiffuseEnvMethodChange, P3-DESIGN.md section 4 S4), same method,
+    // onDiffuseEnvMethodChange), same method,
     // no shader rebuild: the exact rebind the first build must already match.
     const method = window.getDiffuseEnvMethod();
     window.setDiffuseEnvMethod(method);

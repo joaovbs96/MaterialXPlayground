@@ -1,5 +1,4 @@
-// Back-face thickness pass for transmissive solids (moved out of the Scene
-// renderer in render parity P7): one exit-distance target per closed volume,
+// Back-face thickness pass for transmissive solids: one exit-distance target per closed volume,
 // budgeted, bound per object draw. Exports MtlxRender.createThicknessEffect.
 (function () {
     'use strict';

@@ -155,7 +155,7 @@ const CASES = [
   ['TIF, scene tier step', 'bound(loadTifTexture(blob("rgba.tif"), "rgba.tif"))', LDR],
   ['RGBA EXR', 'loadExrTexture(blob("rgba.exr"))', [0.5, 0.5, 1]],
   ['RGBA EXR, scene tier step', 'bound(loadExrTexture(blob("rgba.exr")))', [0.5, 0.5, 1]],
-  // RRR mirrors the MaterialX 1.39.5 GL renderer; 1.39.6's gives (R, 0, 0), kept RRR by owner decision.
+  // RRR mirrors the MaterialX 1.39.5 GL renderer; 1.39.6's gives (R, 0, 0), kept RRR on purpose.
   ['1-channel EXR replicates (1.39.5 GL renderer convention)', 'loadExrTexture(blob("y.exr"))', [0.25, 0.25, 0.25]],
   ['2-channel EXR in R, G order', 'loadExrTexture(blob("rg.exr"))', [0.25, 0.75, 0]],
 ];

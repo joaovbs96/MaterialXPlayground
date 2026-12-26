@@ -5,7 +5,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
-// The Scene's floor clamp uses the shared helper since P6 S2
+// The Scene's floor clamp uses the shared helper
 // (js/shared/render-environment.js, MtlxRender.studioFloorPolarLimit).
 function loadFloorPolarLimit() {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');

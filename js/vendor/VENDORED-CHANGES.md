@@ -52,8 +52,7 @@ image's bottom-left corner. Downstream, the displacement material's `remap`/
 `multiply` chain turns a texel value of 0 into a small negative offset (about
 -0.0003) instead of the authored ~0 (texel value 1.0), producing a visible
 crease. This was fully diagnosed by hand-decoding the affected EXR's header
-and pixel data and by simulating the loader's exact index arithmetic; no
-scratch files are cited here since the write-up lived in a scratchpad, but the
+and pixel data and by simulating the loader's exact index arithmetic; the
 reasoning is reproduced above and in the fix's own code comment.
 
 How to verify: `node --test tests/unit/exr-loader-single-channel.test.mjs`

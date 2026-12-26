@@ -1,8 +1,8 @@
-// P4b F4: generatePreviewSourcesWithinBudget must not retry a drop key the
+// generatePreviewSourcesWithinBudget must not retry a drop key the
 // caller's base sceneFeatureOptions already set (PREVIEW_FEATURE_OPTIONS now
 // carries skipLocalEnv/skipBounce), and must only record/keep a drop when
 // countFragmentSamplers actually fell, so the notice never names a feature
-// the preview does not have (P4-DESIGN.md Findings F4, section 2).
+// the preview does not have.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

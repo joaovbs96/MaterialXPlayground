@@ -1,4 +1,4 @@
-// tests/embed/texture-memory.spec.mjs: P4c F3 acceptance. A preview
+// tests/embed/texture-memory.spec.mjs: acceptance. A preview
 // handle's own textureSession (createTextureSession) must free its GL
 // texture copies on dispose instead of leaking them into the shared
 // TEXTURE_CACHE Map, and two uniforms sharing one file must decode it once.

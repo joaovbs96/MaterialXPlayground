@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-/* Milestone 0 compile-speed harness. Plain Node/Playwright script (not a
+/* Compile-speed harness. Plain Node/Playwright script (not a
    test spec): measures cold-compile time for one material or one scene,
    sample by sample, each in a fresh browser. Modelled on tests/raster/run.mjs
    (backend args, source hashes, console capture) and reuses the embed test
-   server. See docs/local (Milestone 0 notes) for context. */
+   server. */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,7 +13,7 @@ import { chromium } from '@playwright/test';
 import { startServer } from '../embed/lib/server.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const DEFAULT_OUT_ROOT = 'C:\\Users\\joaov\\AppData\\Local\\Temp\\mxpt-renders\\compile-speed';
+const DEFAULT_OUT_ROOT = path.join(process.env.MTLX_TEST_OUT || os.tmpdir(), 'mtlx-playground', 'compile-speed');
 
 const HELP = `Usage: node tests/perf/compile-bench.mjs --mode material|scene --subject <folder> [options]
 

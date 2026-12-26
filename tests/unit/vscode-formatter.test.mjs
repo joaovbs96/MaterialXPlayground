@@ -1,6 +1,5 @@
 // Unit tests for vscode_extension/src/formatter.js: the xml-formatter
-// re-indent pass validated by scratchpad/fmt-spike (see
-// gate-results.md there for the full corpus check this mirrors).
+// re-indent pass, checked against a corpus of MaterialX documents.
 //
 // Also covers the DocumentFormattingEditProvider /
 // DocumentRangeFormattingEditProvider wiring, tested against a
@@ -28,7 +27,7 @@ if (fs.existsSync(SPIKE_NODE_MODULES)) {
 
 const formatter = require('../../vscode_extension/src/formatter.js');
 const DEP_AVAILABLE = formatter._internal.resolveXmlFormatter() !== null;
-const SKIP_REASON = 'xml-formatter not resolvable (no vendor/xml-formatter, no scratchpad/fmt-spike/node_modules: run the Batch D spike setup first)';
+const SKIP_REASON = 'xml-formatter not resolvable (no vendor/xml-formatter, no scratchpad/fmt-spike/node_modules)';
 
 function skipIfUnavailable(t) {
     if (!DEP_AVAILABLE) { t.skip(SKIP_REASON); return true; }

@@ -1,5 +1,5 @@
 // tests/embed/preview-transmission.spec.mjs: the preview `transmission` row
-// (render parity P7). Performance/Default keep scalar alpha (no RGB-T payload
+// Performance/Default keep scalar alpha (no RGB-T payload
 // in the shader, scalar peel); preview Quality builds the RGB-T payload and
 // the shared peel orchestrator composites it with the RGB-T pipeline.
 

@@ -69,7 +69,7 @@ const VSCODE_ASIDE = [
     {
         icon: 'refresh',
         title: 'Updating',
-        body: (<p className="text-[13.5px] leading-[19px] text-fg-muted">A .vsix install <strong className={STRONG_CLASS}>does not update itself</strong>. When a new release is out, download the new file and install it the same way; VS Code replaces the installed version in place. Your settings are kept.</p>),
+        body: (<p className="text-[13.5px] leading-[19px] text-fg-muted">Installed from the Marketplace, the extension <strong className={STRONG_CLASS}>updates itself</strong>. A .vsix install does not: download the new file and install it the same way, and VS Code replaces the installed version in place. Your settings are kept.</p>),
     },
     {
         icon: 'trash',
@@ -140,7 +140,7 @@ const VSCODE_SETTINGS = [
 
 // Limitation cards.
 const VSCODE_LIMITS = [
-    { title: 'Manual installs and updates', desc: 'Distributed as a .vsix from GitHub Releases for now. Listings on the VS Code Marketplace and Open VSX are coming; until then there are no automatic updates, so check this page or the releases feed for new versions.' },
+    { title: 'Not on Open VSX yet', desc: 'VSCodium, Cursor and other editors that use the Open VSX store do not list the extension. Install the .vsix there; it does not update itself, so check this page or the releases feed for new versions.' },
     { title: 'One MaterialX version, no Compare view', desc: 'The .vsix bundles only the default MaterialX build (v1.39.6). The Material Comparison view, the one feature that needs several versions side by side, stays web-only; the webview nav has just Material Viewer and Graph.' },
     { title: 'References must stay in the workspace folder', desc: 'Textures and included files must be inside the workspace folder that contains the document, or next to the document itself when no folder is open.' },
     { title: 'Some web-app UI is hidden', desc: "Home, New/Import/Presets, drag-and-drop, the Material Viewer's file sidebar, and Send-to buttons do not apply to a single open file, so the webview hides them. The Docs tab is replaced by the separate docs panel." },
@@ -159,23 +159,22 @@ const VSCODE_REQUIREMENTS = [
 // The four breadcrumb-style chips shown for the Extensions view path.
 const VSCODE_PATH_CHIPS = ['Extensions', '···', 'Install from VSIX...', 'pick the downloaded file'];
 
-// Disabled "coming soon" store control, shared by the hero and bottom CTA.
-function VscodeStoreSoon({ tooltip }) {
+const VSCODE_EXTENSION_ID = 'MaterialXPlayground.materialx-playground';
+
+// Marketplace button plus the .vsix download, shared by the hero and bottom CTA.
+function VscodeInstallButtons({ marketplaceHref, downloadHref, version, halo }) {
     return (
-        <span
-            role="link"
-            aria-disabled="true"
-            tabIndex={0}
-            className="group relative inline-flex items-center gap-2 h-11 px-4 rounded-[10px] border border-line bg-control/80 text-fg-subtle text-sm font-medium cursor-not-allowed"
-        >
-            <MtlxIcon name="brand-vscode" className="w-[18px] h-[18px] text-fg-subtle" />
-            Coming to the Marketplace and Open VSX
-            {tooltip && (
-                <span className="pointer-events-none absolute left-1/2 top-[calc(100%+8px)] -translate-x-1/2 translate-y-1 opacity-0 group-hover:opacity-100 group-hover:translate-y-0 group-focus-visible:opacity-100 group-focus-visible:translate-y-0 transition-all bg-surface-raised border border-line-strong text-fg-secondary text-xs font-normal px-2.5 py-1.5 rounded-lg whitespace-nowrap shadow-2xl">
-                    Not listed yet. Install from the .vsix for now.
-                </span>
-            )}
-        </span>
+        <>
+            <a href={marketplaceHref} target="_blank" rel="noopener noreferrer" className={PRIMARY_CTA_CLASS + (halo ? PRIMARY_CTA_HALO : '')}>
+                <MtlxIcon name="brand-vscode" className="w-[18px] h-[18px]" />
+                Install from the Marketplace
+            </a>
+            <a href={downloadHref} className="inline-flex items-center gap-2 h-11 px-4 rounded-[10px] border border-line-strong bg-control/80 hover:bg-hover text-fg text-sm font-medium transition-colors">
+                <MtlxIcon name="download" className="w-[18px] h-[18px] text-fg-muted" />
+                Download .vsix
+                <span className="font-normal text-fg-muted text-xs ml-0.5 pl-2.5 border-l border-line-strong">{version || 'latest release'}</span>
+            </a>
+        </>
     );
 }
 
@@ -227,7 +226,7 @@ function VscodeApp({ active } = {}) {
         { k: 'Latest', v: version || 'latest' },
         { k: 'Package', v: '.vsix' + (sizeLabel ? ' · ' + sizeLabel : '') },
         { k: 'VS Code', v: '1.100 or newer' },
-        { k: 'Distribution', v: '.vsix now, stores soon' },
+        { k: 'Distribution', v: 'Marketplace or .vsix' },
         { k: 'License', v: 'Apache 2.0' },
         {
             k: 'Source',
@@ -268,12 +267,7 @@ function VscodeApp({ active } = {}) {
                         </p>
 
                         <div className="flex flex-wrap gap-3 items-stretch pt-1">
-                            <a href={downloadHref} className={PRIMARY_CTA_CLASS + PRIMARY_CTA_HALO}>
-                                <MtlxIcon name="download" className="w-[18px] h-[18px]" />
-                                Download .vsix
-                                <span className="font-normal text-on-accent/75 text-xs ml-0.5 pl-2.5 border-l border-on-accent/30">{version || 'latest release'}</span>
-                            </a>
-                            <VscodeStoreSoon tooltip />
+                            <VscodeInstallButtons marketplaceHref={links.marketplace} downloadHref={downloadHref} version={version} halo />
                         </div>
 
                         <div className="flex items-center gap-2 flex-wrap text-xs text-fg-subtle">
@@ -379,23 +373,27 @@ function VscodeApp({ active } = {}) {
                 <section aria-labelledby="vscode-inst-h" className="space-y-9">
                     <SectionHead
                         id="vscode-inst-h"
-                        title="Install from the .vsix"
-                        blurb="The extension is not on the VS Code Marketplace or Open VSX yet, so it installs from a downloaded package. It takes about a minute."
+                        title="Install"
+                        blurb="The Marketplace is the quickest way and keeps the extension up to date. The .vsix is for offline machines and for editors without the Marketplace."
                         center
                     />
 
                     <ol className="list-none m-0 p-0 flex flex-col w-full max-w-[660px] mx-auto">
-                        <InstallStep n={1} title="Download the package">
-                            <p className="text-sm leading-[21px] text-fg-muted">Grab the latest <code className={CODE_CLASS}>.vsix</code> from the button above. It is a single file that bundles the whole app for offline use.</p>
+                        <InstallStep n={1} title="Install it from the Marketplace">
+                            <p className="text-sm leading-[21px] text-fg-muted">Open the Extensions view, search for <strong className={STRONG_CLASS}>MaterialX Playground</strong> and choose <strong className={STRONG_CLASS}>Install</strong>. Or from a terminal:</p>
+                            <CopyBlock text={'code --install-extension ' + VSCODE_EXTENSION_ID} />
+                            <div className="flex items-center gap-2.5 text-[11px] font-medium text-fg-faint">
+                                <span className="h-px flex-1 bg-line-subtle" aria-hidden="true" />
+                                or from the .vsix
+                                <span className="h-px flex-1 bg-line-subtle" aria-hidden="true" />
+                            </div>
+                            <p className="text-sm leading-[21px] text-fg-muted">Download the package, a single file that bundles the whole app for offline use. Then use the <strong className={STRONG_CLASS}>...</strong> menu in the title bar of the Extensions view:</p>
                             <div>
-                                <a href={downloadHref} className={SECONDARY_CTA_CLASS}>
+                                <a href={downloadHref} className={SECONDARY_CTA_CLASS + ' h-auto min-h-[34px] py-1.5'}>
                                     <MtlxIcon name="download" className="w-[15px] h-[15px] text-accent-fg shrink-0" />
-                                    <span className="truncate">{fileName}</span>
+                                    <span className="min-w-0 break-all">{fileName}</span>
                                 </a>
                             </div>
-                        </InstallStep>
-                        <InstallStep n={2} title="Install it in VS Code">
-                            <p className="text-sm leading-[21px] text-fg-muted">Open the Extensions view, then use the <strong className={STRONG_CLASS}>...</strong> menu in its title bar:</p>
                             <div className="flex items-center flex-wrap gap-1.5 text-[13px] text-fg-secondary">
                                 {VSCODE_PATH_CHIPS.map((label, i) => (
                                     <React.Fragment key={label}>
@@ -404,15 +402,10 @@ function VscodeApp({ active } = {}) {
                                     </React.Fragment>
                                 ))}
                             </div>
-                            <div className="flex items-center gap-2.5 text-[11px] font-medium text-fg-faint">
-                                <span className="h-px flex-1 bg-line-subtle" aria-hidden="true" />
-                                or from a terminal
-                                <span className="h-px flex-1 bg-line-subtle" aria-hidden="true" />
-                            </div>
                             <CopyBlock text={installSnippet} />
                             <p className="text-sm leading-[21px] text-fg-muted">You can also drag the file onto the Extensions view. Reload the window if VS Code asks.</p>
                         </InstallStep>
-                        <InstallStep n={3} title="Open a .mtlx file" last>
+                        <InstallStep n={2} title="Open a .mtlx file" last>
                             <p className="text-sm leading-[21px] text-fg-muted">
                                 Open a folder and choose <strong className={STRONG_CLASS}>Trust</strong> when VS Code asks; the Playground then opens beside the text editor automatically
                                 (setting <code className={CODE_CLASS}>materialxPlayground.autoOpenPlayground</code>).
@@ -452,17 +445,12 @@ function VscodeApp({ active } = {}) {
                     title="Try it in VS Code"
                     text={(
                         <>
-                            Download the .vsix, install it from the Extensions view, open a .mtlx file. Found a bug?{' '}
+                            Install it from the Marketplace and open a .mtlx file. Found a bug?{' '}
                             <a href={links.issues} target="_blank" rel="noopener noreferrer" className="text-accent-fg hover:text-accent-fg-strong">Open an issue on GitHub</a>.
                         </>
                     )}
                 >
-                    <a href={downloadHref} className={PRIMARY_CTA_CLASS}>
-                        <MtlxIcon name="download" className="w-[18px] h-[18px]" />
-                        Download .vsix
-                        <span className="font-normal text-on-accent/75 text-xs ml-0.5 pl-2.5 border-l border-on-accent/30">{version || 'latest release'}</span>
-                    </a>
-                    <VscodeStoreSoon />
+                    <VscodeInstallButtons marketplaceHref={links.marketplace} downloadHref={downloadHref} version={version} />
                 </ProductCta>
             </div>
 

@@ -366,7 +366,7 @@
           const loaders = {
             fflate: await vend('three-147', 'fflate.min.js'),
             exr: await importable(abs('js/vendor/EXRLoader.js')),
-            hdr: await vend('three', 'RGBELoader.js'),
+            hdr: await vend('three-rgbe', 'RGBELoader.js'),
             pako: await vend('pako', 'pako_inflate.min.js'),
             utif: await vend('utif', 'UTIF.js'),
           };

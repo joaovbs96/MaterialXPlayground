@@ -2,8 +2,8 @@
 // scripts/build-gallery.mjs
 //
 // Scans vendor/materialx/resources/Materials/Examples/**/*.mtlx plus a
-// handful of our own showcase materials, and writes gallery/manifest.json
-// (schema: docs/local/GALLERY.md). Pure Node (node:fs/node:path only, no
+// handful of our own showcase materials, and writes gallery/manifest.json.
+// Pure Node (node:fs/node:path only, no
 // XML parser): a regex/string port of vscode_extension/src/docScanner.js
 // and js/shared/mtlx-ui.jsx's extractFilenameRefs.
 //

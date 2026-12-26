@@ -3,7 +3,7 @@
    large size, in the dark and the light theme: the default document (root and NG_marble1), a
    synthetic showcase with long names, an interface card and a definition card, a mixed case
    (global small, one node large), the pill, the View menu and the node context menu. Every state
-   also runs a card-intersection check. Output: scratchpad/thumbs/wp6b/. */
+   also runs a card-intersection check. Output: scratchpad/thumbs/ui-capture/. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,7 @@ const HELP = 'Usage: node tests/perf/thumb-ui-capture.mjs [--out <dir>] [--softw
 const PILL = '[data-mtlx-thumb-pill]';
 
 function parseArgs(argv) {
-  const out = { out: path.join(ROOT, 'scratchpad/thumbs/wp6b'), software: false };
+  const out = { out: path.join(ROOT, 'scratchpad/thumbs/ui-capture'), software: false };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--help' || a === '-h') { console.log(HELP); process.exit(0); }

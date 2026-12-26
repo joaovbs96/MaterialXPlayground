@@ -1,4 +1,4 @@
-// tests/embed/usd-scene-displacement.spec.mjs: P9 acceptance for displacement
+// tests/embed/usd-scene-displacement.spec.mjs: acceptance for displacement
 // in the USD Scene. Builds a stage object directly (usd-scene-material-mix's
 // pattern) instead of going through the USD worker: inline .mtlx strings only.
 

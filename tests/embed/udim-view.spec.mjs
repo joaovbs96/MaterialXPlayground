@@ -1,4 +1,4 @@
-// tests/embed/udim-view.spec.mjs: P4d stage 2 acceptance for the Material
+// tests/embed/udim-view.spec.mjs: acceptance for the Material
 // Viewer's custom-geometry UDIM split (js/mtlx-engine.js's applyUdimSplit,
 // wired through bindDroppedTextures -> handle.bindTextureFileMap).
 // Runs against the real #!viewer engine globals, same pattern as

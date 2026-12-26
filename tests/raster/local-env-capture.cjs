@@ -3,10 +3,8 @@
  * tests/raster/occlusion-volume.cjs: node tests/raster/local-env-capture.cjs
  * This is NOT a substitute for a real GPU render. The design spec's actual
  * scene (mirror sphere, box, dome) is verified with headed captures on the
- * MaterialEggs assets instead (see
- * scratchpad/displacement-verified/reflections/implementation.md); a
- * synthetic headless GPU harness for this specific box scene was not built
- * in this pass.
+ * MaterialEggs assets instead; there is no synthetic headless GPU harness
+ * for this specific box scene.
  *
  * What this DOES check, against a synthetic captured environment (a
  * function of direction standing in for the reprojected/prefiltered

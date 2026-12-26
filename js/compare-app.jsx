@@ -40,7 +40,7 @@ const loadMtlxDocument = async (xmlText, version) => {
         throw new Error('readFromXmlString is not bound in this MaterialX build — cannot parse .mtlx files.');
     }
     try {
-        await mx.readFromXmlString(doc, xmlText);
+        await readMtlxXml(mx, doc, xmlText);
     } catch (e) {
         throw new Error('MaterialX could not parse the document: ' + mxErr(mx, e));
     }

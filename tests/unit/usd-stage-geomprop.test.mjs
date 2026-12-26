@@ -76,7 +76,7 @@ const { sceneGeometry, sceneObjectCastsShadow } = loadSceneGeometry();
 function loadUdimMeshParts() {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
   const source = fs.readFileSync(path.join(root, 'js', 'usd-scene-renderer.js'), 'utf8');
-  // meshParts classifies UDIM triangles with the shared helper (P6 S4).
+  // meshParts classifies UDIM triangles with the shared helper.
   const udimSandbox = { window: {} };
   vm.createContext(udimSandbox);
   vm.runInContext(fs.readFileSync(path.join(root, 'js', 'shared', 'mesh-udim.js'), 'utf8'), udimSandbox);

@@ -56,7 +56,7 @@ test('window.MtlxStudio exposes the same key set as before the move', () => {
   assert.deepEqual(Object.keys(MtlxStudio).sort(), expected.sort());
 });
 
-// The Scene's private studioFloorPolarLimit was deleted in P6 S2 (it calls
+// The Scene's private studioFloorPolarLimit was deleted (it calls
 // this shared one); its behaviour is pinned by usd-scene-floor-clamp.test.mjs.
 test('keyLightDirection rotates by -rad about Y, like the Scene\'s old inline copies', () => {
   const calls = [];

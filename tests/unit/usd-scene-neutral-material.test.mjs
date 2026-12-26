@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SOURCE = fs.readFileSync(path.join(ROOT, 'js', 'usd-scene-renderer.js'), 'utf8');
 
-// The Scene resolves files through the engine's exact resolvers (P6 S4); a
+// The Scene resolves files through the engine's exact resolvers; a
 // window carrying the real ones, extracted from js/shared/mtlx-gen-core.js.
 function engineResolverWindow() {
   const engine = fs.readFileSync(path.join(ROOT, 'js', 'shared', 'mtlx-gen-core.js'), 'utf8');

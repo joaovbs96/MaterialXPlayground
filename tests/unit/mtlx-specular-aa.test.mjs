@@ -1,10 +1,7 @@
 // Unit coverage for geometric specular anti-aliasing (js/mtlx-engine.js's
-// patchSpecularAA). See
-// scratchpad/displacement-verified/brushed-steel/report.md and
-// scratchpad/displacement-verified/brushed-steel/specular-aa/implementation.md:
-// egg_brushed_steel's specular_roughness is a fine procedural noise field
+// patchSpecularAA). egg_brushed_steel's specular_roughness is a fine procedural noise field
 // under an anisotropic GGX lobe, which sparkles under a single-sample
-// rasterizer the way a multi-sample path tracer (Karma) would not.
+// rasterizer and averages out with many samples per pixel.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -99,8 +96,7 @@ test('the variance formula: normal-slope and roughness-input variance from dFdx/
   assert.ok(out.includes('float normalVariance = dot(dNx, dNx) + dot(dNy, dNy);'));
   assert.ok(out.includes('float roughnessVariance = dRx * dRx + dRy * dRy;'));
   // Calibrated scale-down and a hard threshold, both far below the Filament
-  // textbook defaults (0.15/0.18): measured on the real engine
-  // (implementation.md), the textbook scale (and an intermediate 0.01/0.15/
+  // textbook defaults (0.15/0.18): measured on the real engine, the textbook scale (and an intermediate 0.01/0.15/
   // 0.06 attempt) both made the speckle metric WORSE end to end, because
   // this material's roughness noise and analytic-displacement normal are
   // fine-grained across nearly the whole surface, not just at outliers.

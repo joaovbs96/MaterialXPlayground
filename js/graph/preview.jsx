@@ -239,7 +239,7 @@
             // `isAlive` so its rAF loop survives reuse via applyMaterial().
             const shellAliveRef = React.useRef(true);
 
-            // ---- Viewport controls (item F2.1), mirrors node-preview.jsx.
+            // ---- Viewport controls, mirrors node-preview.jsx.
             // Geometry is selectable via the Settings popover's MtlxSelect
             // (persisted), not this strip; controls apply live via viewRef.
             const {
@@ -406,7 +406,7 @@
                                 if (viewRef) viewRef.current = null;
                             }
     
-                            // FAST PATH (item F3c): before any teardown, try
+                            // FAST PATH: before any teardown, try
                             // refreshing the EXISTING compiled view in place ,
                             // the scene is fixed, so any live view is eligible.
                             const live = liveViewRef.current;
@@ -642,7 +642,7 @@
                     className="flex flex-col flex-none w-full border-b border-line"
                     style={isFullscreen ? { height: '100%' } : undefined}
                 >
-                    {/* Viewport controls (F2.1/F2.2): two rows when docked
+                    {/* Viewport controls: two rows when docked
                         (send/colorspace/collapse, then geometry/screenshot/
                         env/settings), one row in fullscreen; see clusters. */}
                     <ViewportControls

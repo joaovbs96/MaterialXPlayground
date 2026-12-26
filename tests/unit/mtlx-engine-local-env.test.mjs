@@ -1,5 +1,4 @@
-// Unit coverage for js/mtlx-engine.js's patchLocalEnvironmentRadiance (see
-// scratchpad/displacement-verified/reflections/design.md section 5.5/5.9):
+// Unit coverage for js/mtlx-engine.js's patchLocalEnvironmentRadiance:
 // the patch rewrites exactly one `Li` assignment and nothing else, is
 // idempotent, no-ops with skipLocalEnv/without the anchor/without
 // positionWorld (pushing exactly one notice in the anchor-present cases),
@@ -148,8 +147,7 @@ test('the emitted blend applies no occlusion compensation (regression for the up
   // closures read in their direct-light branches, never in
   // CLOSURE_TYPE_INDIRECT, so it never darkened this term. A prior revision
   // divided the local term by mx_env_occlusion_value() to "undo" that
-  // non-existent darkening, amplifying it by up to 20x instead. See
-  // scratchpad/displacement-verified/reflections/overshoot.md. The
+  // non-existent darkening, amplifying it by up to 20x instead. The
   // declaration can still be emitted (patchAmbientOcclusion's writer needs
   // it), but mx_local_env_mix itself must not call it or reference `comp`.
   const patched = patchLocalEnvironmentRadiance(makeBody());

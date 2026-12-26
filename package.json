@@ -4,7 +4,6 @@
   "description": "Build and preview MaterialX materials in VS Code: a live node graph editor and 3D preview beside your .mtlx text, smart completion and validation, and a Scene Viewer for USD, glTF and OBJ.",
   "version": "2026.8.11",
   "publisher": "MaterialXPlayground",
-  "preview": true,
   "license": "Apache-2.0",
   "private": true,
   "icon": "images/icon.png",

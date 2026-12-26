@@ -3668,7 +3668,7 @@
                     case 'localReflections': return draftValues.localReflections ? 'Turn the local reflection capture off' : 'Reflect the captured studio set instead of only the environment';
                     case 'ssrOn': return ssrOn ? 'Turn screen-space reflections off' : 'Reflect the scene colour in specular through a screen-space trace';
                     case 'transparency': return draftValues.transparency ? 'Disable scene material transparency' : 'Enable scene material transparency';
-                    case 'diffuseEnv': return diffuseEnvConvolve ? 'Use the second-order spherical harmonic fit instead' : 'Cosine-convolve the environment on the GPU instead';
+                    case 'diffuseEnv': return diffuseEnvConvolve ? 'Use the second-order spherical harmonic fit instead' : 'Cosine-convolve the environment instead';
                     case 'displacement': return draftValues.displacement ? 'Disable displacement' : 'Enable displacement';
                     case 'hdrView': return handle ? undefined : 'Load a stage first';
                     default: return undefined;

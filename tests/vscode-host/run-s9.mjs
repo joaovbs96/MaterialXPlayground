@@ -5,6 +5,7 @@
 
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
 import { fileURLToPath } from 'url';
 import { downloadAndUnzipVSCode, runTests } from '@vscode/test-electron';
 
@@ -13,9 +14,9 @@ delete process.env.ELECTRON_RUN_AS_NODE;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WORKTREE_ROOT = path.resolve(__dirname, '..', '..');
 
-const FIXTURES_DIR = 'C:/Users/joaov/AppData/Local/Temp/mxpt-renders/stress-fixtures';
-const VSCODE_CACHE = 'C:/Users/joaov/AppData/Local/Temp/mxpt-renders/vscode-test-cache';
-const RESULTS_DIR = 'C:/Users/joaov/AppData/Local/Temp/claude/c--Users-joaov-Desktop-Programming-Projects-MaterialXNodeDocs/75b02cbf-b6a2-46f6-82b9-1aa04d93ec19/scratchpad/stress-results';
+const FIXTURES_DIR = path.join(process.env.MTLX_TEST_OUT || os.tmpdir(), 'mtlx-playground', 'stress-fixtures');
+const VSCODE_CACHE = path.join(process.env.MTLX_TEST_OUT || os.tmpdir(), 'mtlx-playground', 'vscode-test-cache');
+const RESULTS_DIR = path.join(process.env.MTLX_TEST_OUT || os.tmpdir(), 'mtlx-playground', 'stress-results');
 
 const SUITE_PATH = path.join(__dirname, 'suite', 'index.js');
 
