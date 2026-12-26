@@ -9,6 +9,40 @@
 (function () {
     'use strict';
 
+    // Reduce motion (desktop Settings > Appearance): 'on' or 'off' in localStorage, absent
+    // follows the OS. Only the desktop app sets the root class (rules in site-header.css);
+    // everywhere else MtlxMotion.reduced() is the OS preference, as before.
+    var MOTION_KEY = 'mtlxReduceMotion';
+    var motionMql = null;
+    try { motionMql = window.matchMedia('(prefers-reduced-motion: reduce)'); } catch (e) { motionMql = null; }
+    function motionPreference() {
+        var v = null;
+        try { v = window.localStorage.getItem(MOTION_KEY); } catch (e) { v = null; }
+        return v === 'on' || v === 'off' ? v : 'system';
+    }
+    function osReducedMotion() { return !!(motionMql && motionMql.matches); }
+    function reducedMotion() {
+        if (!window.__MTLX_ELECTRON__) return osReducedMotion();
+        var p = motionPreference();
+        return p === 'system' ? osReducedMotion() : p === 'on';
+    }
+    function applyMotion() {
+        if (!window.__MTLX_ELECTRON__ || !document.documentElement) return;
+        document.documentElement.classList.toggle('mtlx-reduce-motion', reducedMotion());
+    }
+    function setMotionPreference(p) {
+        try {
+            if (p === 'on' || p === 'off') window.localStorage.setItem(MOTION_KEY, p);
+            else window.localStorage.removeItem(MOTION_KEY);
+        } catch (e) { /* storage blocked */ }
+        applyMotion();
+    }
+    window.MtlxMotion = { reduced: reducedMotion, osReduced: osReducedMotion, preference: motionPreference, setPreference: setMotionPreference };
+    applyMotion();
+    if (motionMql && motionMql.addEventListener) motionMql.addEventListener('change', applyMotion);
+    // Other windows of the desktop app follow a changed preference.
+    window.addEventListener('storage', function (e) { if (!e || e.key === MOTION_KEY || e.key === null) applyMotion(); });
+
     // Subsite pages (the blog, a future tutorials site) set __MTLX_SUBSITE__
     // and __MTLX_APP_ROOT__ (the relative path back to the app) before this
     // script runs; every nav link and fetch there is prefixed with APP_ROOT.

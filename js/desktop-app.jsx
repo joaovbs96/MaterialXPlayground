@@ -51,8 +51,8 @@ const DESKTOP_HOW = [
     },
     {
         icon: 'wifi-off',
-        title: 'No network at all',
-        desc: (<>The app <strong className={STRONG_CLASS}>blocks every request that leaves your machine</strong>. Links to the website or GitHub open in your normal browser instead, never inside the app.</>),
+        title: 'No network, except the update check',
+        desc: (<>The app <strong className={STRONG_CLASS}>blocks every request that leaves your machine</strong>, except one check for a new release on GitHub, which you can turn off in Settings. Links to the website or GitHub open in your normal browser instead, never inside the app.</>),
     },
 ];
 
@@ -104,11 +104,16 @@ const DESKTOP_SETTINGS = [
         values: (<>Off <DefaultMark />, On</>),
         desc: 'Turns off hardware acceleration: slower, but works on more machines. Takes effect after a relaunch, which the dialog offers right away. You can also start the app with --safe-mode.',
     },
+    {
+        setting: 'Check for Updates',
+        values: (<>Every launch, Once a day <DefaultMark />, Once a week, Never</>),
+        desc: 'Asks GitHub for the latest release and shows a notice when a newer one is out, with a link to its page. Nothing is downloaded or installed, and Never sends no request at all. Check now checks right away.',
+    },
 ];
 
 // Limitation cards.
 const DESKTOP_LIMITS = [
-    { title: 'No automatic updates', desc: 'The app never checks for updates (it makes no network requests at all). Download a newer release and install it over the old one.' },
+    { title: 'No automatic updates', desc: 'The app tells you when a new release is out (Settings, Check for Updates), but never downloads or installs anything. Download the newer release and install it over the old one.' },
     { title: 'Not signed', desc: 'The builds are not code signed, so Windows SmartScreen and macOS Gatekeeper warn on first launch. The install steps above show how to get past each one.' },
     { title: 'macOS: Apple silicon only', desc: 'There is no build for Intel Macs.' },
     { title: 'One MaterialX version', desc: 'The app bundles only the default MaterialX build (v1.39.6), so Compare cannot load other versions side by side the way the website can.' },
@@ -120,7 +125,7 @@ const DESKTOP_LIMITS = [
 const DESKTOP_REQUIREMENTS = [
     { title: 'Windows, macOS or Linux', desc: 'Windows and Linux on 64-bit x86, macOS on Apple silicon, with a graphics driver that supports WebGL2.' },
     { title: 'Nothing else to install', desc: 'The MaterialX libraries, examples and spec pages ship inside the app. No account, no sign-in.' },
-    { title: 'Fully offline, no telemetry', desc: 'Requests to the network are blocked outright. Preferences and recent files stay in a settings folder on your machine.' },
+    { title: 'Offline, no telemetry', desc: 'Requests to the network are blocked outright, except the update check, which asks GitHub for the latest release, sends no personal data and can be turned off. Preferences and recent files stay in a settings folder on your machine.' },
 ];
 
 // Detects the visitor's desktop OS; null for phones, tablets and anything unknown.
@@ -213,8 +218,8 @@ function DesktopApp() {
     const facts = [
         { k: 'Latest', v: version || 'latest' },
         { k: 'Platforms', v: 'Win · Mac · Linux' },
-        { k: 'Network', v: 'Fully offline' },
-        { k: 'Updates', v: 'Manual, for now' },
+        { k: 'Network', v: 'Offline, update check only' },
+        { k: 'Updates', v: 'Notified, installed by hand' },
         { k: 'License', v: 'Apache 2.0' },
         {
             k: 'Source',

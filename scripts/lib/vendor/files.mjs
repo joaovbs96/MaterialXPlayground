@@ -6,6 +6,7 @@
 import { writeFile, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { downloadBuffer } from "../download.mjs";
 
 function sha256Of(buffer) {
   return createHash("sha256").update(buffer).digest("hex");
@@ -23,11 +24,9 @@ export function planFilesEntries(dep) {
 export async function collectFilesDep(dep, vendorRoot) {
   const manifestEntries = [];
   for (const planned of planFilesEntries(dep)) {
-    const res = await fetch(planned.url);
-    if (!res.ok) {
-      throw new Error(`${dep.id}: failed to download ${planned.url} - HTTP ${res.status} ${res.statusText}`);
-    }
-    const data = Buffer.from(await res.arrayBuffer());
+    const data = await downloadBuffer(planned.url).catch((err) => {
+      throw new Error(`${dep.id}: ${err.message}`, { cause: err });
+    });
     const actualSha256 = sha256Of(data);
     if (actualSha256 !== planned.sha256) {
       throw new Error(

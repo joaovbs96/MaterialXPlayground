@@ -1130,3 +1130,21 @@ button.mtlx-theme-more-btn {
     color: rgb(var(--mtlx-accent-fg-strong));
     border-color: rgb(var(--mtlx-accent-fg-strong));
 }
+
+/* Desktop Settings > Appearance > Reduce motion (class set by site-header.js, desktop app only).
+   Transitions end at once and one-shot animations jump to their end state;
+   spinners (animate-spin) keep turning, since they report that work is running. */
+html.mtlx-reduce-motion *,
+html.mtlx-reduce-motion *::before,
+html.mtlx-reduce-motion *::after {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+}
+html.mtlx-reduce-motion *:not(.animate-spin),
+html.mtlx-reduce-motion *::before,
+html.mtlx-reduce-motion *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+}

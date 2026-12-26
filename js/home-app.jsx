@@ -210,7 +210,7 @@ function FeaturedGallery({ items, active, fadeRef }) {
     const [idx, setIdx] = React.useState(0);
     const [held, setHeld] = React.useState(false);
     const [reduce] = React.useState(() => {
-        try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+        try { return (window.MtlxMotion ? window.MtlxMotion.reduced() : window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
     });
 
     const count = items.length;

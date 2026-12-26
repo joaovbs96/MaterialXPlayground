@@ -7,13 +7,14 @@
 //
 // Usage: node scripts/setup-ktx.mjs
 
-import { createWriteStream, existsSync } from "node:fs";
-import { mkdir, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { pipeline } from "node:stream/promises";
+import { downloadBuffer } from "./lib/download.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -84,9 +85,7 @@ async function downloadAsset(asset) {
 
   const url = `https://github.com/KhronosGroup/KTX-Software/releases/download/v${VERSION}/${asset.file}`;
   console.log(`downloading ${url} ...`);
-  const res = await fetch(url, { redirect: "follow" });
-  if (!res.ok) throw new Error(`download failed: ${res.status} ${res.statusText}`);
-  await pipeline(res.body, createWriteStream(dest));
+  await writeFile(dest, await downloadBuffer(url));
 
   const actual = await sha256File(dest);
   if (asset.sha256 && actual !== asset.sha256) {
