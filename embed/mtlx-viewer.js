@@ -18,13 +18,10 @@
 // Browsers cap live WebGL contexts around 8-16, so a page with a grid of
 // materials MUST NOT eagerly instantiate all of them — hence the
 // IntersectionObserver + LRU cap below.
-// Diffuse environment irradiance stays pinned to the SH path until the
-// convolved map (js/mtlx-engine.js DIFFUSE_ENV_METHOD) is verified in the
-// embed build. This flag documents the pin; the actual pin is enforced in
-// _buildSrcUrl() below by forwarding diffuseEnv=sh on the iframe's own URL,
-// since mtlx-engine.js reads window.location.search inside the iframe's
-// OWN window, not this page's.
-window.MTLX_DIFFUSE_ENV = 'sh';
+
+// Diffuse environment irradiance is pinned to the cosine convolution in
+// _buildSrcUrl() below (diffuseEnv=convolve on the iframe's own URL), so a
+// stored app preference cannot change an embed; inside embeds it runs on the CPU.
 
 (function () {
     'use strict';
@@ -501,10 +498,9 @@ window.MTLX_DIFFUSE_ENV = 'sh';
             // exact origin instead of '*'. See its header comment.
             // An opaque host (file://, sandboxed) reports 'null', which names no origin.
             if (window.location.origin && window.location.origin !== 'null') qp.set('origin', window.location.origin);
-            // Pins the iframe's own diffuse irradiance switch to 'sh' until
-            // the convolved map is verified for embeds (see the
-            // window.MTLX_DIFFUSE_ENV comment at the top of this file).
-            qp.set('diffuseEnv', 'sh');
+            // Pins the iframe's diffuse irradiance to the cosine convolution
+            // (see the comment at the top of this file).
+            qp.set('diffuseEnv', 'convolve');
             return url.href;
         }
 

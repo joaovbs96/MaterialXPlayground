@@ -102,6 +102,7 @@ function loadSceneUniformsHarness() {
     const combined = [
         extractStatement(CORE_SOURCE, 'parseUniforms'),
         extractStatement(THREE_MATERIAL_SOURCE, 'envRadianceForShading'),
+        extractStatement(THREE_MATERIAL_SOURCE, 'lazyEnvMap'),
         extractStatement(THREE_MATERIAL_SOURCE, 'envIrradianceForShading'),
         extractStatement(THREE_MATERIAL_SOURCE, 'makeLightEntry'),
         extractStatement(THREE_MATERIAL_SOURCE, 'currentLights'),
