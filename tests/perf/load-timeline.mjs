@@ -5,13 +5,14 @@
    [mtlx-perf] console parsing) but reports the FULL page-load timeline
    instead of just shader-compile time. Plain Node/Playwright script. */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { startServer } from '../embed/lib/server.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const DEFAULT_OUT_ROOT = 'C:\\Users\\joaov\\AppData\\Local\\Temp\\mxpt-renders\\load-timeline';
+const DEFAULT_OUT_ROOT = path.join(process.env.MTLX_TEST_OUT || os.tmpdir(), 'mtlx-playground', 'load-timeline');
 
 const HELP = `Usage: node tests/perf/load-timeline.mjs --mode viewer|scene|home [options]
 

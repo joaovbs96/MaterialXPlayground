@@ -175,7 +175,7 @@
         'native-titlebar-symbol': '#e5e7eb',
     };
 
-    // Palette rationale: docs/local/theme-tokens.md. Any token missing here falls back to dark.
+    // Any token missing here falls back to dark.
     const light = {
         'surface-base': '#f3f4f6',
         'surface-raised': '#ffffff',

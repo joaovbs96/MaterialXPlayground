@@ -149,7 +149,7 @@ async function scenarioEditorSession(ctx) {
             if (got.sha256 !== expected.sha256) mismatches.push(key + ': sha256 mismatch');
         }
 
-        // Generous 20s window for forwarded webview errors, per the plan --
+        // Generous 20s window for forwarded webview errors:
         // CI renders with a software GPU, so give it room to settle.
         await new Promise((r) => setTimeout(r, 20000));
         const newErrors = ctx.testApi.getErrors().length - errorsBefore;

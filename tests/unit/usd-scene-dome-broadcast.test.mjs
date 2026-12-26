@@ -1,4 +1,4 @@
-// P6 S2 fixes in js/usd-scene-renderer.js: an active stage dome ignores
+// Fixes in js/usd-scene-renderer.js: an active stage dome ignores
 // global environment broadcasts (LIVE_VIEWS setEnvironment without
 // {user:true}), and leaving the dome clears its tilt.
 import assert from 'node:assert/strict';

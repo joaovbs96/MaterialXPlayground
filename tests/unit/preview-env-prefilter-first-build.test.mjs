@@ -1,7 +1,7 @@
-// P4a-F1: the preview's FIRST material build must prefilter/convolve its
+// The preview's FIRST material build must prefilter/convolve its
 // environment the same way setEnvironment already does, so envRadiance/
 // envIrradiance match what the shader was generated for regardless of
-// session history (P4-DESIGN.md Findings F1). Pins two things: the shared
+// session history. Pins two things: the shared
 // resolveShadingEnv helper runs ensure*/read-back in the right order, and
 // the render session's first-build path and setEnvironment both go
 // through it rather than calling ensurePrefilteredEnv/ensureConvolvedIrradiance
@@ -77,7 +77,7 @@ test('resolveShadingEnv is the ONLY caller of ensurePrefilteredEnv/ensureConvolv
 });
 
 test('the first-build env fetch and setEnvironment both call resolveShadingEnv', () => {
-    // Both moved with the environment state into the render session (P6 S1).
+    // Both moved with the environment state into the render session.
     const sessionSource = fs.readFileSync(path.join(ROOT, 'js', 'shared', 'render-session.js'), 'utf8');
     const calls = sessionSource.match(/\bENGINE\.resolveShadingEnv\(renderer, env\)/g) || [];
     assert.equal(calls.length, 2, 'expected exactly two call sites: first build and setEnvironment');

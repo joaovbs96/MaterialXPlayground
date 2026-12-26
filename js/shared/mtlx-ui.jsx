@@ -192,6 +192,27 @@ const loadRecordGifSettings = (transparentDefault) => {
     return defaults;
 };
 
+// The encoder and recorder scripts load when the dialog first opens on pages that skip them
+// at boot (the embed); pages whose VIEW_DEPS already loaded both resolve at once.
+let gifScriptsLoad = null;
+const gifRecorderLoaded = () => typeof window.recordTurntableGif === 'function' && typeof window.createGifRecorder === 'function';
+const loadGifRecorderScripts = () => {
+    if (gifRecorderLoaded()) return Promise.resolve();
+    if (!gifScriptsLoad) {
+        const inject = (rel) => new Promise((resolve, reject) => {
+            const tag = document.createElement('script');
+            tag.src = new URL(rel, document.baseURI).href;
+            tag.onload = () => { tag.remove(); resolve(); };
+            tag.onerror = () => { tag.remove(); reject(new Error('could not load ' + tag.src)); };
+            document.head.appendChild(tag);
+        });
+        gifScriptsLoad = (typeof window.createGifRecorder === 'function' ? Promise.resolve() : inject('js/shared/gif-encoder.js'))
+            .then(() => (typeof window.recordTurntableGif === 'function' ? null : inject('js/shared/mtlx-turntable.js')));
+        gifScriptsLoad.catch(() => { gifScriptsLoad = null; });
+    }
+    return gifScriptsLoad;
+};
+
 // GIF recorder dialog (Turntable or Current camera): settings -> record -> download.
 // No Tailwind (its own mtlx-rec- CSS above) since this also mounts inside
 // the Tailwind-less embed via ViewportControls'/EmbedControls' Record button.
@@ -205,10 +226,19 @@ const RecordGifDialog = ({ open, onClose, viewRef, baseName, transparent }) => {
     const offscreenRef = React.useRef(null);
     const abortRef = React.useRef(null);
     const [modeChoice, setModeChoice] = React.useState(null);
+    const [, setRecorderLoaded] = React.useState(gifRecorderLoaded);
 
     React.useEffect(() => {
         try { localStorage.setItem(RECORD_GIF_KEY, JSON.stringify(settings)); } catch (e) { /* ignore */ }
     }, [settings]);
+
+    // Fetches the recorder on open; the re-render picks up its frame-count rule.
+    React.useEffect(() => {
+        if (!open || gifRecorderLoaded()) return undefined;
+        let live = true;
+        loadGifRecorderScripts().then(() => { if (live) setRecorderLoaded(true); }, (e) => console.warn('[record-gif]', errMsg(e)));
+        return () => { live = false; };
+    }, [open]);
 
     // Aborts any in-flight recording on unmount, so a view/route switch
     // mid-capture doesn't leave the encoder worker running unattended.
@@ -283,6 +313,7 @@ const RecordGifDialog = ({ open, onClose, viewRef, baseName, transparent }) => {
         abortRef.current = controller;
         try {
             if (view.whenDisplacementSettled) await view.whenDisplacementSettled();
+            await loadGifRecorderScripts();
             const blob = await window.recordTurntableGif(view, {
                 width: outWidth,
                 height: outHeight,
@@ -466,13 +497,27 @@ const crawlDocumentFiles = async (docUrl, rootKey, isAllowedUrl) => {
     const skipped = [];
     const textureFetches = [];
     const MAX_DOCS = 12; // guard only, see fetchPresetFiles history
+    // Embed input limits (js/shared/fetch-limits.js); null when they are off.
+    const FL = window.MtlxFetchLimits;
+    const limits = FL ? FL.current() : null;
+    let crawlBytes = 0;
+    const countBytes = (n) => {
+        crawlBytes += n;
+        if (limits && crawlBytes > limits.maxCrawlBytes) {
+            const e = new Error('Document files are over the ' + Math.round(limits.maxCrawlBytes / 1048576) + ' MB total download limit.');
+            e.mtlxLimit = true;
+            throw e;
+        }
+    };
+    const crawlFetch = (u) => (FL ? FL.fetch(u, { onBytes: countBytes }) : fetch(u));
+    let textureRefCount = 0;
     const visited = new Set([docUrl]);
     const queue = [{ url: docUrl, key: rootKey }];
     while (queue.length) {
         const { url, key } = queue.shift();
         let xml;
         try {
-            const res = await fetch(url);
+            const res = await crawlFetch(url);
             if (!res.ok) throw new Error('HTTP ' + res.status + ' fetching ' + url);
             xml = await res.text();
         } catch (e) {
@@ -517,11 +562,19 @@ const crawlDocumentFiles = async (docUrl, rootKey, isAllowedUrl) => {
                 skipped.push({ kind: 'texture', ref, url: texUrl, reason: 'disallowed' });
                 continue;
             }
+            if (limits && ++textureRefCount > limits.maxTextureRefs) {
+                const capErr = new Error('Over the ' + limits.maxTextureRefs + ' texture reference limit, not fetched');
+                capErr.mtlxLimit = true;
+                skipped.push({ kind: 'texture', ref, url: texUrl, reason: 'fetch-failed', error: capErr });
+                continue;
+            }
             textureFetches.push((async () => {
                 try {
-                    const r = await fetch(texUrl);
+                    const r = await crawlFetch(texUrl);
                     if (!r.ok) throw new Error('HTTP ' + r.status);
-                    map[ref] = await r.blob();
+                    const blob = await r.blob();
+                    if (FL) await FL.checkImageDims(blob, ref);
+                    map[ref] = blob;
                 } catch (texErr) {
                     mtlxWarn('document texture fetch failed (falls back to the checker):', ref, texErr);
                     skipped.push({ kind: 'texture', ref, url: texUrl, reason: 'fetch-failed', error: texErr });
@@ -3702,7 +3755,7 @@ const MtlxSelect = ({
     const triggerCap = typeof maxWidth === 'number' ? maxWidth : SELECT_TRIGGER_MAX_PX;
     const hasCallerMaxW = typeof className === 'string' && /(^|\s)max-w-/.test(className);
     // size="lg" is already full-width via SELECT_SIZE_CLS (sidebar
-    // fields): the plan keeps those at their container's width, only
+    // fields): those stay at their container's width, only
     // letting the LIST widen past them.
     const fitStyle = (block || size === 'lg' || hasCallerMaxW) ? undefined : {
         minWidth: Math.min(longestLabelPx + selectTriggerChromePx(size, hasIcon, hasDot), triggerCap),

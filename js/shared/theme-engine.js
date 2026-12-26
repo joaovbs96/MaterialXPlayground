@@ -129,7 +129,7 @@
     // ---- Recipes ----
     // Per base, per token: { from: seed } copies a seed; + mixToward/amount is an OKLab mix (amount may leave 0..1);
     // + lightness/chroma/hue are OKLCH offsets (chroma multiplies); { fixedFromBase: true } copies the base theme.
-    // Fitted by scratchpad calibration against the hand-authored dark and light maps; params always come from the base.
+    // Fitted by calibration against the hand-authored dark and light maps; params always come from the base.
     const RECIPES = {
         dark: {
             'surface-base': { from: 'background' },
