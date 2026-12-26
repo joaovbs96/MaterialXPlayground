@@ -1298,7 +1298,11 @@ const ensureEnvOcclusionGlobal = (src) => {
 
 const patchAmbientOcclusion = (fs, { skipSkyVis = false, skipAoVolume = false } = {}) => {
     const anchor = /(\/\/ Ambient occlusion\s*\n\s*)occlusion = 1\.0;/;
-    if (!anchor.test(fs)) return fs;
+    if (!anchor.test(fs)) {
+        // The slot comment without its assignment is a codegen contract change, not a shader without the slot.
+        if (fs.indexOf('// Ambient occlusion') !== -1) mtlxWarn('mtlx-engine: patchAmbientOcclusion anchor not found after the "// Ambient occlusion" slot; occlusion is not injected (MaterialX codegen changed?)');
+        return fs;
+    }
     // Sky visibility needs the world position; without that varying only the
     // screen space term is available and the volume lookup is skipped.
     // skipSkyVis is the sampler-budget drop: forces the ssao-only path so
@@ -1461,16 +1465,18 @@ const patchDiffuseBounceAdd = (fs, { skipSkyVis = false, skipBounce = false } = 
     // dubious enough that it hung the ANGLE/D3D11 shader compiler solid on
     // this asset's standard_surface network instead of failing loudly).
     const anchor = /shader_constructor_out\.color \+= occlusion \* (\w+)\.response;/;
-    const match = fs.match(anchor);
-    if (!match) return fs;
-    const hasWorldPos = !skipSkyVis && !skipBounce
-        && /\bin\s+vec3\s+positionWorld\s*;/.test(fs) && /\bin\s+vec3\s+normalWorld\s*;/.test(fs);
-    if (!hasWorldPos) return fs;
+    if (skipSkyVis || skipBounce) return fs;
+    const hasWorldPos = /\bin\s+vec3\s+positionWorld\s*;/.test(fs) && /\bin\s+vec3\s+normalWorld\s*;/.test(fs);
     // Needs the surface's own diffuse albedo in scope at the injection
     // point; standard_surface's generated indirect block always computes
-    // this before combining layers. Anything else (a bespoke node graph, a
-    // future codegen contract change) safe-fails to no injection.
-    if (!/\bvec3\s+base_color_nonnegative_out\b/.test(fs)) return fs;
+    // this before combining layers. Anything else safe-fails to no injection.
+    const hasAlbedo = /\bvec3\s+base_color_nonnegative_out\b/.test(fs);
+    if (!anchor.test(fs)) {
+        // A standard_surface-shaped shader without the anchor is a codegen contract change, not a design skip.
+        if (hasWorldPos && hasAlbedo) mtlxWarn('mtlx-engine: patchDiffuseBounceAdd anchor not found in a standard_surface shader; diffuse bounce is not injected (MaterialX codegen changed?)');
+        return fs;
+    }
+    if (!hasWorldPos || !hasAlbedo) return fs;
     // base_color_nonnegative_out is a LOCAL variable inside the function
     // that contains this statement, not reachable from a separately
     // declared global function; pass it as an argument at the call site
