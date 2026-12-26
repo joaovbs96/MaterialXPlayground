@@ -563,10 +563,9 @@
         const tag = requireSpecTag();
         const url = `https://raw.githubusercontent.com/${REPO}/${tag}/${SPEC_DIR}${filename}`;
         console.log(`spec docs: remote fetch (${filename}@${tag})`);
-        return fetch(url).then((r) => {
-            if (!r.ok) throw new Error('HTTP ' + r.status);
-            return r.text();
-        });
+        return import('./download.mjs')
+            .then(({ downloadBuffer }) => downloadBuffer(url))
+            .then((data) => data.toString('utf8'));
     };
 
     let specDocsPromise = null;
