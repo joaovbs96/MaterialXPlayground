@@ -25,6 +25,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { MTLX_VERSIONS, DEFAULT_MTLX_VERSION, mtlxVersionAssetUrl } from "./lib/mtlx-versions.mjs";
+import { downloadBuffer } from "./lib/download.mjs";
 import { extractFromZip } from "./lib/zip.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -70,11 +71,7 @@ function directoryIsComplete(entry) {
 async function downloadVersion(entry) {
   const url = mtlxVersionAssetUrl(entry);
   log(`downloading ${url} ...`);
-  const res = await fetch(url);
-  if (!res.ok) {
-    fail(`error: failed to download ${url} — HTTP ${res.status} ${res.statusText}`);
-  }
-  const zipData = Buffer.from(await res.arrayBuffer());
+  const zipData = await downloadBuffer(url).catch((err) => fail(`error: ${err.message}`));
 
   const actualZipSha256 = sha256Of(zipData);
   if (actualZipSha256 !== entry.zipSha256) {

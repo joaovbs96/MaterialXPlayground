@@ -17,6 +17,7 @@ import { loadResolvedDeps } from "./lib/vendor/registry.mjs";
 import { expandNpmEntries, collectNpmDep, readPkgVersion } from "./lib/vendor/npm.mjs";
 import { planFilesEntries, collectFilesDep } from "./lib/vendor/files.mjs";
 import { collectZipDep } from "./lib/vendor/zip.mjs";
+import { downloadBuffer } from "./lib/download.mjs";
 import { extractZipTree } from "./lib/zip.mjs";
 import { regenerateKtx2Loader, KTX2_LOADER_REL } from "./lib/vendor/ktx2.mjs";
 import { runMaterialx, checkMaterialxManifest } from "./lib/vendor/materialx-offline.mjs";
@@ -341,9 +342,7 @@ export async function runCheck() {
 }
 
 async function runHash(url) {
-  const res = await fetch(url);
-  if (!res.ok) fail(`error: failed to download ${url}: HTTP ${res.status} ${res.statusText}`);
-  const data = Buffer.from(await res.arrayBuffer());
+  const data = await downloadBuffer(url).catch((err) => fail(`error: ${err.message}`));
   const sha256 = sha256Of(data);
   log(`sha256: ${sha256}`);
   log(`bytes:  ${data.length}`);

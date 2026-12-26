@@ -7,6 +7,7 @@
 import { writeFile, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { downloadBuffer } from "../download.mjs";
 import { extractZipTree } from "../zip.mjs";
 
 function sha256Of(buffer) {
@@ -17,11 +18,9 @@ function toPosix(p) {
 }
 
 export async function collectZipDep(dep, vendorRoot) {
-  const res = await fetch(dep.source.zip);
-  if (!res.ok) {
-    throw new Error(`${dep.id}: failed to download ${dep.source.zip} - HTTP ${res.status} ${res.statusText}`);
-  }
-  const zipData = Buffer.from(await res.arrayBuffer());
+  const zipData = await downloadBuffer(dep.source.zip).catch((err) => {
+    throw new Error(`${dep.id}: ${err.message}`, { cause: err });
+  });
   const actualSha256 = sha256Of(zipData);
   if (actualSha256 !== dep.source.sha256) {
     throw new Error(
