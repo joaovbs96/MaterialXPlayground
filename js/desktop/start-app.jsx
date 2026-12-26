@@ -51,15 +51,16 @@ function StartActionButton({ icon, label, shortcut, primary, onClick }) {
     const cls = primary
         ? 'bg-accent-fill hover:bg-accent-fill-hover text-on-accent'
         : 'border border-line-strong bg-control hover:bg-hover text-fg';
+    // Labels wrap, never truncate; the shortcut lives in the tooltip like "Open material".
     return (
         <button
             type="button"
             onClick={onClick}
-            className={'h-10 w-full flex items-center gap-2.5 px-3 rounded-lg text-sm font-medium transition-colors ' + cls}
+            title={shortcut ? label + ' (' + shortcut + ')' : undefined}
+            className={'min-h-[2.5rem] py-2 w-full flex items-center gap-2.5 px-3 rounded-lg text-sm font-medium transition-colors ' + cls}
         >
             <MtlxIcon name={icon} className="w-[18px] h-[18px] shrink-0" />
-            <span className="flex-1 text-left truncate">{label}</span>
-            {shortcut && <kbd className={'font-mono text-[11px] font-normal ' + (primary ? 'opacity-80' : 'text-fg-muted')}>{shortcut}</kbd>}
+            <span className="flex-1 text-left">{label}</span>
         </button>
     );
 }
@@ -99,7 +100,7 @@ function StartOpenMaterialButton({ shortcut, defaultLabel, onOpen }) {
                     <MtlxIcon name="folder" className="w-[18px] h-[18px] shrink-0" />
                     {/* The keycap would squeeze the label in the 260px rail; the
                         shortcut lives in the tooltip and the File menu instead. */}
-                    <span className="flex-1 text-left truncate">Open material…</span>
+                    <span className="flex-1 text-left">Open material…</span>
                 </button>
                 <button
                     type="button"
