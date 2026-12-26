@@ -1,5 +1,3 @@
-// scripts/lib/download.mjs
-//
 // Shared download for the vendor scripts: retries busy servers and dropped
 // connections; any other HTTP error fails at once.
 
