@@ -770,12 +770,7 @@ function DesktopUpdateNoticeBody({ text, version }) {
                     type="button"
                     onClick={() => U.openRelease(version)}
                     className={btn + ' mtlx-fill-accent-translucent border-accent-base text-on-accent mtlx-fill-accent-translucent-hover'}
-                >Download</button>
-                <button
-                    type="button"
-                    onClick={() => U.openRelease(version)}
-                    className="text-[11px] text-accent-fg hover:text-accent-fg-strong underline"
-                >Release notes</button>
+                >Open release page</button>
                 <button
                     type="button"
                     onClick={() => U.skip(version)}
