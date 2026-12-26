@@ -919,7 +919,9 @@
                             const failedRefs = [];
                             const disallowedRefs = [];
                             for (const s of skipped || []) {
-                                if (s.reason === 'fetch-failed') failedRefs.push(s.ref);
+                                // An input limit (js/shared/fetch-limits.js) names its own reason.
+                                if (s.reason === 'fetch-failed' && s.error && s.error.mtlxLimit) notify('Could not load "' + s.ref + '": ' + s.error.message);
+                                else if (s.reason === 'fetch-failed') failedRefs.push(s.ref);
                                 else if (s.reason === 'disallowed') disallowedRefs.push(s.ref);
                             }
                             for (const ref of failedRefs) {
@@ -931,10 +933,11 @@
                             ingestRef.current(map, rootKey);
                             // ingest → loadDocument owns `busy` from here on.
                         })
-                        .catch(() => {
+                        .catch((e) => {
                             // Offline / blocked: back to the drop prompt, unless
                             // the user's own load is already in flight.
                             if (hasSession() || loadedRef.current) return;
+                            if (e && e.mtlxLimit) notify(e.message);
                             setBusy(false);
                             setStatus(IN_VSCODE || IN_ELECTRON ? null : "Couldn't reach GitHub for the default material. Drop a .mtlx or .mxsl anywhere on the page, or pick a Preset from the sidebar.");
                         });

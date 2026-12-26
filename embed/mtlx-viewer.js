@@ -11,8 +11,7 @@
 // outbound post() calls exactly. See that file's header comment for the
 // full protocol rationale (id correlation, origin handling).
 //
-// Why an iframe at all, and why lazy: see the "Embeddable MaterialX
-// Viewer" plan. Short version — the main app can't be mounted into a host
+// Why an iframe at all, and why lazy: the main app can't be mounted into a host
 // page's own JS context without breaking it (Tailwind Preflight, a
 // last-wins THREE global, ~130 unprefixed globals), so each viewer is its
 // own iframe: its own 3.84 MB WASM instance AND its own WebGL context.
@@ -50,7 +49,7 @@
     // Configurable via MaterialXViewerElement.maxLiveIframes (a static
     // property, not an attribute — this is a page-wide budget, not a
     // per-element one). Default ~6, comfortably under the 8-16 browser
-    // WebGL-context ceiling the plan calls out, leaving headroom for
+    // WebGL-context ceiling, leaving headroom for
     // anything else on the page holding a context.
     var LIVE = new Set();
 
@@ -105,7 +104,7 @@
         static get observedAttributes() {
             return ['src', 'geometry', 'env', 'exposure', 'autorotate', 'controls', 'background', 'backdrop', 'transparent', 'base', 'poster',
                 'accent', 'surface', 'text', 'radius', 'theme', 'material', 'camera', 'wheel', 'version', 'envmap', 'forcetransparency', 'geometryurl',
-                'displacement', 'previewsubdivision'];
+                'displacement', 'previewsubdivision', 'maxfilesize', 'fetchtimeout'];
         }
 
         constructor() {
@@ -159,7 +158,7 @@
                 return;
             }
             if (LIVE_ATTRS[name]) this._liveUpdate(name);
-            else this._reloadIfActive(); // src, autorotate, controls, base, wheel, version
+            else this._reloadIfActive(); // src, autorotate, controls, base, wheel, version, maxfilesize, fetchtimeout
         }
 
         // ---- attribute/property reflection --------------------------------
@@ -269,6 +268,14 @@
         get geometryUrl() { return this.getAttribute('geometryurl') || ''; }
         set geometryUrl(v) { this._reflect('geometryurl', v); }
 
+        // Input limits (docs/EMBEDDING.md, Input limits): MB per fetched file and
+        // seconds per fetch. Not live, they join the reload path.
+        get maxFileSize() { return this._num('maxfilesize'); }
+        set maxFileSize(v) { this._reflect('maxfilesize', v == null ? null : String(v)); }
+
+        get fetchTimeout() { return this._num('fetchtimeout'); }
+        set fetchTimeout(v) { this._reflect('fetchtimeout', v == null ? null : String(v)); }
+
         get base() {
             var b = this.getAttribute('base') || DEFAULT_BASE;
             if (!b) return '';
@@ -318,8 +325,8 @@
         // A shadow root keeps the placeholder/iframe wrapper's own styling
         // isolated from the host page's CSS in both directions — belt and
         // braces alongside the iframe boundary, which is what actually keeps
-        // the RENDERED VIEWER safe from the host (see the plan's Tailwind-
-        // Preflight finding). display:block + a default aspect-ratio so the
+        // the RENDERED VIEWER safe from the host (Tailwind Preflight would
+        // otherwise leak in). display:block + a default aspect-ratio so the
         // element has sane size with zero host CSS; a host rule targeting
         // the tag/class/id, or an inline style, overrides it normally.
 
@@ -403,6 +410,10 @@
                 return;
             }
             var iframe = document.createElement('iframe');
+            // allow-scripts: the viewer is a script app. allow-same-origin: it fetches its own
+            // assets and replies from its real origin, which this element checks. allow-downloads:
+            // the Screenshot and Record GIF buttons. Fullscreen comes from `allow`, not a token.
+            iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-downloads');
             iframe.setAttribute('allow', 'fullscreen');
             iframe.setAttribute('allowfullscreen', ''); // legacy boolean form — mtlx-engine.js's
             // nativeFullscreenAvailable() checks document.fullscreenEnabled, which is false in an
@@ -478,12 +489,15 @@
             if (this.hasAttribute('previewsubdivision') && this.previewSubdivision !== undefined) {
                 qp.set('previewsubdivision', String(this.previewSubdivision));
             }
+            if (this.maxFileSize !== undefined) qp.set('maxfilesize', String(this.maxFileSize));
+            if (this.fetchTimeout !== undefined) qp.set('fetchtimeout', String(this.fetchTimeout));
             Object.keys(THEME_ATTRS).forEach((name) => {
                 if (this[name]) qp.set(name, this[name]);
             });
             // The host's OWN origin — lets embed-boot.js target replies at this
             // exact origin instead of '*'. See its header comment.
-            qp.set('origin', window.location.origin);
+            // An opaque host (file://, sandboxed) reports 'null', which names no origin.
+            if (window.location.origin && window.location.origin !== 'null') qp.set('origin', window.location.origin);
             // Pins the iframe's diffuse irradiance to the cosine convolution
             // (see the comment at the top of this file).
             qp.set('diffuseEnv', 'convolve');

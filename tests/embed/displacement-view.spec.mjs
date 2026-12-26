@@ -1,4 +1,4 @@
-// tests/embed/displacement-view.spec.mjs: P5 acceptance for displacement
+// tests/embed/displacement-view.spec.mjs: acceptance for displacement
 // wired into createMtlxRenderView (subdivide + CPU displace + swap).
 // Runs against the real #!viewer engine globals, inline .mtlx strings only.
 

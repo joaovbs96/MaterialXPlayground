@@ -1,4 +1,4 @@
-// @scene P6 S3: the Scene handle is built by the shared render session
+// @scene: the Scene handle is built by the shared render session
 // (MtlxRender.buildHandle): full HANDLE_CONTRACT, live data fields, capture
 // through the session's controller (selection overlay excluded, transparent
 // None backdrop), setEnvMap, and WebGL context-loss recovery. Fixtures are inline.

@@ -56,8 +56,8 @@ ipcRenderer.on('mtlx-open-file', (event, payload) => {
     else pendingOpenFilePayload = payload;
 });
 
-// Renderer answering a future main-initiated save request (phase 5's
-// native Save menu); 'graph view is not open' mirrors bootstrap.js's own
+// Renderer answering a future main-initiated save request (a native
+// Save menu); 'graph view is not open' mirrors bootstrap.js's own
 // silent no-op reasoning when no callback has been registered yet.
 let requestSaveCallback = null;
 ipcRenderer.on('mtlx-request-save', async () => {

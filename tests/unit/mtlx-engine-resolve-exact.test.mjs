@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ENGINE_SOURCE = fs.readFileSync(path.join(ROOT, 'js', 'mtlx-engine.js'), 'utf8');
 const CORE_SOURCE = fs.readFileSync(path.join(ROOT, 'js', 'shared', 'mtlx-gen-core.js'), 'utf8');
-// The Scene's own copies were deleted in P6 S4; their frozen pre-P6 text is the oracle.
+// The Scene's own copies were deleted; their frozen text is the oracle.
 const SCENE_SOURCE = fs.readFileSync(path.join(ROOT, 'tests', 'unit', 'fixtures', 'scene-legacy-p5.js'), 'utf8');
 
 // Grabs one top-level `const NAME = ...;` statement verbatim, tracking
@@ -42,12 +42,14 @@ function loadEngineResolvers() {
         extractStatement(CORE_SOURCE, 'findFileForRef', 'mtlx-gen-core.js'),
         extractStatement(CORE_SOURCE, 'findFilesForRef', 'mtlx-gen-core.js'),
         extractStatement(CORE_SOURCE, 'preferKtx2Sibling', 'mtlx-gen-core.js'),
+        extractStatement(CORE_SOURCE, 'readMtlxXml', 'mtlx-gen-core.js'),
         extractStatement(ENGINE_SOURCE, 'resolveIncludes', 'mtlx-engine.js'),
         'this.joinRefPath = joinRefPath;',
         'this.findFileForRef = findFileForRef;',
         'this.findFilesForRef = findFilesForRef;',
         'this.preferKtx2Sibling = preferKtx2Sibling;',
         'this.resolveIncludes = resolveIncludes;',
+        'this.readMtlxXml = readMtlxXml;',
     ].join('\n\n');
     const context = { console };
     vm.runInNewContext(combined, context, { filename: path.join(ROOT, 'js', 'mtlx-engine.js') });
@@ -57,7 +59,7 @@ function loadEngineResolvers() {
 function loadSceneResolvers() {
     const combined = [
         // Stub: canonicalizeSceneFilenameInputs is Scene-only XML rewriting the
-        // engine's exact resolveIncludes does not perform (design section 4);
+        // engine's exact resolveIncludes does not perform;
         // resolveSceneIncludes calls it, so a passthrough keeps the slice runnable.
         'const canonicalizeSceneFilenameInputs = (xml) => xml;',
         extractStatement(SCENE_SOURCE, 'sceneNormPath', 'usd-scene-renderer.js'),
@@ -193,4 +195,38 @@ test('fuzzy findFileForRef and findFilesForRef ignore an absent opts argument ex
     const hits = engine.findFilesForRef(tileMap, 'tex.<UDIM>.png');
     assert.equal(hits.length, 2);
     assert.ok('code' in hits[0] && 'u' in hits[0] && 'v' in hits[0]);
+});
+
+// ---- unresolved-include comment never rebuilds an <xi:include> tag ----
+test('an unresolved single-quoted href cannot smuggle an <xi:include> into the comment', async () => {
+    const engine = loadEngineResolvers();
+    const xml = `<materialx><xi:include href='<xi:include href="https://evil.test/x.mtlx"/>'/></materialx>`;
+    for (const opts of [undefined, { exact: true, warnings: [] }]) {
+        const out = await engine.resolveIncludes(xml, {}, '', new Set(), opts);
+        assert.ok(!/<xi:include/.test(out), out);
+        assert.ok(out.includes('unresolved include: &lt;xi:include'), out);
+    }
+});
+
+// ---- an include tag that inlining puts back together never reaches the WASM ----
+test('readMtlxXml defuses an <xi:include> rebuilt around an empty included file', async () => {
+    const engine = loadEngineResolvers();
+    const xml = '<materialx><xi:in<xi:include href="empty.mtlx"/>clude href="https://evil.test/x.mtlx" /></materialx>';
+    const resolved = await engine.resolveIncludes(xml, { 'empty.mtlx': makeBlob('') }, '');
+    assert.ok(resolved.includes('<xi:include href="https://evil.test/x.mtlx" />'), resolved);
+    let read = null;
+    await engine.readMtlxXml({ readFromXmlString: async (doc, text) => { read = text; } }, {}, resolved);
+    assert.ok(read && !/<xi:include/i.test(read), read);
+});
+
+test('every view reads documents through readMtlxXml', () => {
+    const direct = [];
+    for (const dir of ['js', 'js/shared', 'js/graph', 'js/usd', 'js/docs', 'js/desktop']) {
+        const abs = path.join(ROOT, dir);
+        if (!fs.existsSync(abs)) continue;
+        for (const f of fs.readdirSync(abs)) {
+            if (/\.jsx?$/.test(f) && /\.readFromXmlString\(/.test(fs.readFileSync(path.join(abs, f), 'utf8'))) direct.push(dir + '/' + f);
+        }
+    }
+    assert.deepEqual(direct, ['js/shared/mtlx-gen-core.js']);
 });

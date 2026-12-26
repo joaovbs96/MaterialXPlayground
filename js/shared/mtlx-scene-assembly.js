@@ -1038,8 +1038,8 @@ const ensureConvolvedIrradiance = (renderer, env, method) => {
         // bake can evaluate the engine's own convolved irradiance at any
         // blocker normal by transliterating mx_latlong_projection and
         // bilinearly fetching this array, rather than approximating it with
-        // a whole-sphere mean (see v3-design.md section 1/2 for why the
-        // mean under-estimated the blockers by roughly 2x). 32 KB, no new
+        // a whole-sphere mean (which under-estimated the blockers by
+        // roughly 2x). 32 KB, no new
         // GPU work: this is the readback ensureConvolvedIrradiance already
         // performs for the half-float texture below.
         env.irradianceConvolvedData = pixels;

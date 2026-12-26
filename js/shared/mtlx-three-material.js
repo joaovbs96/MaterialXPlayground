@@ -160,10 +160,16 @@ const loadExrTexture = async (blob) => {
     }
 };
 
+// Loads an on-demand vendor script (MtlxVendor.ensure) unless isReady() already holds;
+// resolves false where it cannot load (workers, pages without the vendor runtime, offline).
+const ensureVendorScript = (id, isReady, relPath) => ((isReady() || typeof MtlxVendor === 'undefined')
+    ? Promise.resolve(!!isReady()) : MtlxVendor.ensure(id, isReady, relPath));
+
 // Parses a dropped .hdr Blob via THREE.RGBELoader's synchronous .parse().
 // Explicitly set to FloatType (not the default RGBE byte packing) so the
 // MaterialX sampler, which has no RGBE decode step, reads linear values.
 const loadHdrTexture = async (blob) => {
+    await ensureVendorScript('three-rgbe', () => typeof THREE.RGBELoader !== 'undefined');
     if (typeof THREE.RGBELoader === 'undefined') {
         console.warn('mtlx-engine: THREE.RGBELoader unavailable; .hdr textures keep the node default color.');
         return null;
@@ -183,11 +189,9 @@ const loadHdrTexture = async (blob) => {
 
 // Parses a dropped .tga Blob via THREE.TGALoader (three r128, loaded on first use through
 // MtlxVendor) into an 8bpc RGBA texture; rows come top first, so flipY stays off.
-// Pages without the vendor runtime (the embed) keep the node default with a warning.
+// Pages without the vendor runtime keep the node default with a warning.
 const loadTgaTexture = async (blob, path) => {
-    if (typeof THREE.TGALoader === 'undefined' && typeof MtlxVendor !== 'undefined' && MtlxVendor.has('three-tga')) {
-        try { await MtlxVendor.load('three-tga'); } catch (e) { console.warn('mtlx-engine: could not load TGALoader:', e); }
-    }
+    await ensureVendorScript('three-tga', () => typeof THREE.TGALoader !== 'undefined');
     if (typeof THREE.TGALoader === 'undefined') {
         console.warn('mtlx-engine: .tga textures are not supported here (no TGALoader); ' + (path || 'the texture') + ' keeps the node default color.');
         return null;
@@ -317,6 +321,13 @@ const UTIF_SUPPORTED_COMPRESSION = new Set([1, 3, 4, 5, 6, 7, 8, 32767, 32773]);
 // Baseline decode only (8/16-bit, common compressions); exotic TIFFs throw
 // so callers can warn instead of silently keeping an all-zero texture.
 const loadTifTexture = async (blob, path) => {
+    if (typeof UTIF === 'undefined') {
+        // pako first: UTIF captures self.pako once, when its script runs, so a failed
+        // pako load must not load UTIF (it would keep a missing pako until reload).
+        if (await ensureVendorScript('pako', () => typeof pako !== 'undefined')) {
+            await ensureVendorScript('utif', () => typeof UTIF !== 'undefined');
+        }
+    }
     if (typeof UTIF === 'undefined') {
         console.warn('mtlx-engine: UTIF unavailable (script blocked/offline); .tif textures keep the node default color.');
         return null;
@@ -1295,6 +1306,7 @@ globalThis.MtlxThreeMaterial = {
     shadowOffMatrix,
     getDummyTexWhite,
     getDummyTex3DWhite,
+    ensureVendorScript,
     loadExrTexture,
     loadHdrTexture,
     UTIF_SUPPORTED_COMPRESSION,

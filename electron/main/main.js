@@ -1,6 +1,6 @@
 // main.js: Electron main process, serving the unmodified site over a
-// pinned app:// origin (file:// cannot do this: see
-// docs/local/ELECTRON.md for why).
+// pinned app:// origin (file:// gives no stable origin for storage,
+// fetch and module loading).
 'use strict';
 
 const { app, BrowserWindow, protocol, session, shell, ipcMain, dialog, Menu, screen, clipboard, nativeTheme } = require('electron');

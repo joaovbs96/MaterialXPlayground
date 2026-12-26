@@ -1,7 +1,7 @@
 // Locks the Material Viewer preview's uniform binding (createMtlxSceneUniforms,
-// via the P4a switch) to a fixture recorded from the OLD per-preview fork
-// (bindMaterialUniforms, deleted in P4a stage 2). Allowed drift is exactly
-// P4-DESIGN.md section 1's D4/D5: u_envLightIntensity and the key-light
+// via the shared binding) to a fixture recorded from the OLD per-preview fork
+// (bindMaterialUniforms, since deleted). Allowed drift is exactly the
+// exposure diffs: u_envLightIntensity and the key-light
 // slot of u_lightData now read the live envExposure at bind time instead of
 // letting an introspected default win, and only when envExposure != 1.
 import assert from 'node:assert/strict';
@@ -187,8 +187,8 @@ function buildScenarios(three) {
                     'uniform float u_envLightIntensity;', 'uniform int u_numActiveLightSources;',
                     'uniform LightData u_lightData[3];',
                 ),
-                // MaterialX publishes a 1.0 default for the IBL intensity input
-                // (F2): the fork's stale guard lets it win over envExposure.
+                // MaterialX publishes a 1.0 default for the IBL intensity input:
+                // the fork's stale guard lets it win over envExposure.
                 introspected: [{ name: 'u_envLightIntensity', type: 'float', data: 1 }],
                 featureSkips: { shadowMap: true, occlusion: true },
                 maxLights: 3, payloadSupported: false,
@@ -274,18 +274,18 @@ function runScene(ctx, srcs, state) {
     });
 }
 
-// D1: the fork seeds u_shadowMap/u_shadowMatrix unconditionally (not
+// Shadow uniforms: the fork seeds u_shadowMap/u_shadowMatrix unconditionally (not
 // has()-gated), createMtlxSceneUniforms only when declared; harmless
 // (an extra, unused three.js uniform) and only ever visible when the
 // scenario's fs does not declare them itself (the kill-switch case).
 //
-// D6: createMtlxSceneUniforms seeds several has()-gated uniform groups
+// Extra groups: createMtlxSceneUniforms seeds several has()-gated uniform groups
 // the fork never bound at all (local env, SSAO, thickness/refraction,
 // scene radius, SSR/history, shadow transmittance/record cells). Every
 // seed here is its own inert no-op default (strength/scale 0, white,
 // identity), so binding them is a structural addition, not a pixel
-// change; see P4-DESIGN.md section 1's D6 for the one accepted
-// exception (a dropThicknessMap budget drop), not exercised below.
+// change; the one accepted exception (a dropThicknessMap budget
+// drop) is not exercised below.
 const ALWAYS_ALLOWED_DIFF_KEYS = [
     'u_shadowMap', 'u_shadowMatrix',
     'u_localEnvRadiance', 'u_localEnvMips', 'u_localEnvStrength', 'u_localEnvProbe',
@@ -296,11 +296,11 @@ const ALWAYS_ALLOWED_DIFF_KEYS = [
     'u_ssrEnabled', 'u_ssrStrength', 'u_ssrMaxRoughness',
     'u_historyViewProjectionMatrix', 'u_historyViewProjectionInverseMatrix', 'u_historyViewPosition',
     'u_viewProjectionInverseMatrix', 'u_shadowTransmittance', 'u_shadowRecordCells',
-    // D7: object-space transforms (and 1.39.6's object-space viewdirection) read these; unused otherwise.
+    // World matrices: object-space transforms (and 1.39.6's object-space viewdirection) read these; unused otherwise.
     'u_worldInverseMatrix', 'u_worldTransposeMatrix',
 ];
 
-test('createMtlxSceneUniforms matches the recorded preview fixture, except the documented D1/D4/D5 diffs', () => {
+test('createMtlxSceneUniforms matches the recorded preview fixture, except the documented diffs', () => {
     const ctx = loadSceneUniformsHarness();
     const scenarios = buildScenarios(ctx.THREE);
     const fixture = JSON.parse(fs.readFileSync(FIXTURE_PATH, 'utf8'));
@@ -319,7 +319,7 @@ test('createMtlxSceneUniforms matches the recorded preview fixture, except the d
         assert.deepEqual(unexpected, [], `scenario "${name}": unexpected uniform diffs vs the fixture: ${unexpected.join(', ')}`);
         for (const key of scenario.allowedDiffKeys) {
             assert.ok(diffKeys.includes(key) || scenario.state.envExposure === 1,
-                `scenario "${name}": expected "${key}" to differ (D4/D5) at envExposure != 1`);
+                `scenario "${name}": expected "${key}" to differ (exposure) at envExposure != 1`);
         }
     }
 });

@@ -605,7 +605,7 @@ void main() {
             refreshStudioShader,
             builtinMaterials,
             setStudioLinearOut,
-            // Sleep support (P3-DESIGN.md section 5): frees the spot's own
+            // Sleep support: frees the spot's own
             // VSM render target, three lazily recreates it on the next
             // shadow pass. hasShadowMap reports getSleepState()'s resident bit.
             disposeShadowMap: () => { if (studioLight && studioLight.shadow) studioLight.shadow.dispose(); },

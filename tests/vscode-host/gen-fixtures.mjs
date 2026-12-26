@@ -4,9 +4,11 @@
 // directly before it launches VS Code.
 'use strict';
 
+import os from 'os';
+import path from 'path';
 import { generateFixtures } from './lib/fixtures.mjs';
 
-const fixturesDir = process.argv[2] || 'C:/Users/joaov/AppData/Local/Temp/mxpt-renders/stress-fixtures';
+const fixturesDir = process.argv[2] || path.join(process.env.MTLX_TEST_OUT || os.tmpdir(), 'mtlx-playground', 'stress-fixtures');
 const started = Date.now();
 generateFixtures(fixturesDir).then((info) => {
     console.log('[gen-fixtures] done in ' + ((Date.now() - started) / 1000).toFixed(1) + 's');

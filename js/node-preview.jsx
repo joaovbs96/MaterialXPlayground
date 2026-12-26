@@ -1310,8 +1310,8 @@
                             const inputName = inp.getName();
                             const type = inp.getType();
                             const label = attrOf(inp, 'uiname') || inputName;
-                            // Collapsible parameter group this input belongs to
-                            // (item F2.3) — null/absent means "ungrouped",
+                            // Collapsible parameter group this input belongs to:
+                            // null/absent means "ungrouped",
                             // rendered at the top of the panel same as before.
                             const uifolder = attrOf(inp, 'uifolder');
                             let valueStr = null;
